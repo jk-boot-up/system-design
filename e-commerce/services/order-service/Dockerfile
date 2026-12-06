@@ -18,7 +18,7 @@ COPY --from=build /extracted/application/ ./
 # Training run for the class-data-sharing archive: faster start-up for autoscaled pods.
 RUN java -XX:ArchiveClassesAtExit=app.jsa -Dspring.context.exit=onRefresh \
     -Dspring.autoconfigure.exclude=org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration \
-    -Dspring.datasource.url=jdbc:postgresql://127.0.0.1:1/none -Dorder.jobs.enabled=false -Dspring.main.web-application-type=none \
+    -Dspring.datasource.url=jdbc:postgresql://127.0.0.1:1/none -Dorder.jobs.enabled=false \
     org.springframework.boot.loader.launch.JarLauncher || true
 
 FROM eclipse-temurin:25-jre
