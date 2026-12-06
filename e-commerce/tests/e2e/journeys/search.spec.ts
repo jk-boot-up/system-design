@@ -7,6 +7,24 @@ import { newProduct, setStock } from '../src/shop.js';
 type Hit = { sku: string; name: string; brand: string; inStock?: boolean };
 type Results = { items: Hit[]; facets: { brand: { value: string; count: number }[] }; total: number; nextCursor: string | null };
 
+// The firewall reads "Northwind" (one of the shop's own brands) as a sample database name. Filtering by it must reach the
+// service, while a real injection attempt in the same argument is still stopped (WAF rule 1003 in before-crs.conf).
+test('@search a brand named like a sample database is searchable, and an injection attempt in the same argument is blocked', async () => {
+  await requireProfile('search', env.health.search);
+  const anonymous = await Api.as();
+  try {
+    for (const path of ['/api/v1/search?q=trail&brand=Northwind&limit=5', '/api/v1/search?q=northwind&limit=5']) {
+      await Api.json<Results>(await anonymous.get(path), 200);
+    }
+    for (const attack of ["Northwind' OR 1=1--", 'x" UNION SELECT password FROM users--']) {
+      const response = await anonymous.get(`/api/v1/search?q=trail&brand=${encodeURIComponent(attack)}&limit=5`);
+      expect(response.status(), `brand=${attack}`).toBe(403);
+    }
+  } finally {
+    await anonymous.dispose();
+  }
+});
+
 test('@search a new product becomes searchable, with brand facets, and leaves in-stock results when sold out', async () => {
   await requireProfile('search', env.health.search);
   const [staff, anonymous] = await Promise.all([Api.as('sam'), Api.as()]);
