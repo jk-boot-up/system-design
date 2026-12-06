@@ -3,7 +3,7 @@
 Current progress of the e-commerce platform. Updated with every change of state; the detailed work lists are in
 [design/DESIGN-PLAN.md](design/DESIGN-PLAN.md) and [design/IMPLEMENTATION-PLAN.md](design/IMPLEMENTATION-PLAN.md).
 
-**Last updated:** 2026-11-20 · **Branch:** `system-design-e-commerce-draft-1` (fast-forwarded to `main`)
+**Last updated:** 2026-12-06 · **Branch:** `main`
 
 ## At a glance
 
@@ -16,7 +16,7 @@ Current progress of the e-commerce platform. Updated with every change of state;
 | Walkthroughs | ██████████ 100% | every service and the whole system | — |
 | Local stack and Kubernetes overlays | ██████████ 100% | Compose stack with profiles and smoke test; dev, staging and prod overlays with operator-managed stores, checked against the operators' CRDs | — |
 | Storefront (web UI) | ██████████ 100% | React Router 8 server rendering + backend-for-frontend (`web/storefront`): every page, sign-in, checkout, staff; compose, edge and k8s wiring; CI | Component tests when pages gain client logic |
-| End-to-end and performance tests | █████████░ 90% | End-to-end journeys (`tests/e2e`): 22 across core, the storefront in a browser and every profile; ZAP and Lighthouse; Gatling for browse, cart, checkout and search; nightly CI | Reviews journey and search simulation need > 4 GB of Docker memory |
+| End-to-end and performance tests | █████████░ 90% | End-to-end journeys (`tests/e2e`): 22 across core, the storefront in a browser and every profile; ZAP and Lighthouse; Gatling for browse, cart, checkout and search; nightly CI | Search simulation's first baseline; the Loki → Tempo trace check |
 | Observability | ██████████ 100% | Traces from the edge through every service, the outbox, Kafka and RabbitMQ (Java, Node, Go, Python); exemplars on latency panels; logs in Loki; SLOs and burn-rate alerts; platform and backup alerts with tests; runbook; dashboards; k8s stack with tail sampling | — |
 
 ## Services
@@ -36,6 +36,19 @@ Current progress of the e-commerce platform. Updated with every change of state;
 | analytics (ClickHouse) | ✅ | ✅ 1 end-to-end (ClickHouse image + Kafka) + Grafana check | ✅ (consumed) | ✅ | ✅ | ✅ | ✅ |
 
 ## Recently completed
+
+* Checks on the Windows laptop (WSL 2, Docker with about 15 GB), 2026-12-06: every end-to-end profile passes
+  (`tests/e2e/run-compose.sh`: core 20, search 1, reviews 1, async 1, analytics 1), including the reviews journey that
+  did not fit on the Mac. Found and fixed: six service images (cart, catalog, order, payment, review, search) ran their
+  class-data-sharing training step with `web-application-type=none`, which left the security configuration without its
+  `HttpSecurity` bean, so the step failed and archived a smaller class set (the build ignores that failure); catalog's
+  training run also tried to reach object storage. The flag is dropped and catalog skips its bucket setup there
+  (commit `04ae7ae`); checked by running the new command in the built cart, order, payment and catalog images.
+  The search load test also found a shopper-facing bug: the edge's firewall answered `403` to a search filtered by
+  `brand=Northwind` (one of the shop's own brands), because rule 942140 reads it as a sample database name; the staff
+  pages already had that exclusion, public search did not. Rule 1003 now turns off 942140 for the `q` and `brand`
+  arguments of `/search` and `/api/v1/search` only, and a new journey checks that the brand filter works while an
+  injection attempt in the same argument still gets `403`.
 
 * Hardening (design/12 gaps closed):
   * Service identity (ADR 0014): order-service and cart-service call inventory, payment, cart and catalog with
@@ -172,13 +185,12 @@ Current progress of the e-commerce platform. Updated with every change of state;
 
 ## Resuming on another machine
 
-State on 2026-11-24: every gap that can be closed in code is closed and committed on `system-design-e-commerce-draft-1`,
-and `main` is level with it. Work resumes on a machine with 16 GB of memory, in this order:
+State on 2026-12-06: everything is committed on `main`. Work continues on the 16 GB Windows laptop, in this order:
 
-1. **Checks that needed more Docker memory than 4 GB** (give Docker 8 GB or more):
-   * the search Gatling simulation and its first baseline: `tests/performance`, `run-compose.sh` with the search profile;
-   * the reviews end-to-end journey: `tests/e2e/run-compose.sh reviews`;
-   * every profile once more: `tests/e2e/run-compose.sh` (core search reviews async analytics);
+1. **Checks that needed more Docker memory than 4 GB** (give Docker 8 GB or more). Done: the reviews journey and every
+   end-to-end profile (all pass). Still to do:
+   * the search Gatling simulation and its first baseline: `tests/performance`, `run-compose.sh` with the search profile
+     (started on 2026-12-06; its numbers are not recorded yet);
    * a log line's `trace_id` in Loki opens its trace in Tempo, and a storefront page through the edge shows one trace
      from the edge (NGINX) through the storefront, the gateway and the services (`observability` profile).
    Fix what they find, update this file and the design documents, rebuild the docs (`tools/docs.sh`,
