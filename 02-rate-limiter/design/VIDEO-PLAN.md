@@ -11,6 +11,8 @@ How the rate limiter is taught on video. Same rules as the [e-commerce plan](../
 | 4 | When Redis fails: fail-open, fail-closed, local fallback | [ADR 0004](adr/0004-failure-policy.md), [15 runbooks](15-runbooks.md) | breaker states, per-rule policy |
 | 5 | Headers, observability and load | [09 API](09-api-catalogue.md), [13](13-observability-and-slos.md), [14](14-capacity-and-performance.md) | RateLimit headers, 429, p99 |
 
+**Scripts:** written in [video-scripts](video-scripts/README.md) and checked against the code.
+
 **Order of work:** scripts written and checked against the code and tests, then video 0 rendered and reviewed with the author, then the rest, then one upload sheet each. The long course video is assembled last from the final parts, as in the e-commerce plan.
 
 **Done when:** every script is checked against the code, every video renders with `.mp4`, `.srt`, thumbnail and sheet, and nothing is uploaded.

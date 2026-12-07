@@ -16,4 +16,4 @@
 | Test | `tests/e2e/smoke.sh` passes: node stopped, 20 pastes still written and read, node caught up through hinted handoff (14 of 20) | ✅ |
 | **Open** | **Durability**: the store is in memory. All replicas of a key restarting at once loses it ([ADR 0005](design/adr/0005-in-memory-first.md)). Next: write-ahead log + snapshot | ⏳ |
 | Open | Anti-entropy (Merkle trees), dynamic membership and rebalancing, tombstone garbage collection, load test | ⏳ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written; scripts and videos last | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [6 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |

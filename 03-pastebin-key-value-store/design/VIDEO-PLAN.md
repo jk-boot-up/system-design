@@ -11,6 +11,8 @@ How the pastebin and key-value store is taught on video. Same rules as the [e-co
 | 4 | Paste ids, delete tokens and expiry | [ADR 0004](adr/0004-paste-ids-and-tokens.md) | one paste created, read, expired |
 | 5 | What is not durable yet: in-memory first | [ADR 0005](adr/0005-in-memory-first.md), [15 runbooks](15-runbooks.md) | all replicas restarting, the write-ahead log plan |
 
+**Scripts:** written in [video-scripts](video-scripts/README.md) and checked against the code.
+
 **Order of work:** scripts written and checked against the code and tests, then video 0 rendered and reviewed with the author, then the rest, then one upload sheet each. The long course video is assembled last from the final parts, as in the e-commerce plan.
 
 **Done when:** every script is checked against the code, every video renders with `.mp4`, `.srt`, thumbnail and sheet, and nothing is uploaded.

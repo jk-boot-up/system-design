@@ -13,4 +13,4 @@ Legend: ✅ done · 🔄 in progress · ⏳ planned
 | Code | Redis Lua scripts; one 15-scenario conformance suite passes on both implementations, incl. 200 parallel callers | ✅ |
 | Code | Decision API (200/429, IETF RateLimit headers), rules with startup validation, Resilience4j breaker, local fallback, fail-open/closed, metrics | ✅ |
 | Deploy | Dockerfile and compose stack built and run here; load test run (see design/14). k8s manifests and the CI workflow are written but were not run here | ✅ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written (7 videos); scripts and rendering | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [6 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |
