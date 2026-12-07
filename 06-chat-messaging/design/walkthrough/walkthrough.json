@@ -46,7 +46,7 @@
    "id": "rd",
    "label": "Redis",
    "kind": "cache",
-   "tech": "pub/sub · presence",
+   "tech": "chat:user:id · presence",
    "x": 670,
    "y": 400
   }
@@ -129,7 +129,7 @@
      ]
     },
     {
-     "say": "chat-1 publishes on the conversation channel in Redis.",
+     "say": "chat-1 publishes to the Redis channel of each member (chat:user:id).",
      "active": [
       "n1",
       "rd"

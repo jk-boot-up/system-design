@@ -22,7 +22,7 @@
    "id": "pg",
    "label": "PostgreSQL",
    "kind": "db",
-   "tech": "notifications = queue",
+   "tech": "deliveries = queue",
    "x": 400,
    "y": 240
   },
@@ -119,7 +119,7 @@
      ]
     },
     {
-     "say": "The API checks preferences, quiet hours and the rate limit, renders the template and inserts a PENDING row in one transaction.",
+     "say": "The API checks preferences, quiet hours and the rate limit, renders the template and inserts the notification and one PENDING delivery row per channel in one transaction.",
      "active": [
       "api",
       "pg"

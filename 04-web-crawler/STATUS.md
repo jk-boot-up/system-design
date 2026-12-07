@@ -14,4 +14,4 @@
 | Test | `tests/e2e/smoke.sh` passes: 30 pages fetched exactly once, `/p13.html` excluded by robots.txt | ✅ |
 | **Open** | **Distribution**: one process. Frontier partitioned by host hash across crawlers, durable queue and page store, resume after restart ([ADR 0004](design/adr/0004-single-process-first.md)) | ⏳ |
 | Open | Near-duplicate detection (SimHash), recrawl scheduling, JavaScript rendering, sitemaps, priority (PageRank-like) ordering, throughput measurement | ⏳ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written; scripts and videos last | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [6 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |

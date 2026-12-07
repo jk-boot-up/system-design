@@ -14,4 +14,4 @@
 | Test | `tests/e2e/smoke.sh` passes against the compose stack | ✅ |
 | **Open** | **Ranking**: the feed is reverse-chronological only; no engagement ranking, no ML ([ADR 0005](design/adr/0005-chronological-first.md)) | ⏳ |
 | Open | Fan-out is in-process and best effort (a node crash mid-fan-out leaves some timelines without the post until rebuilt); a durable fan-out queue (Kafka) would close it. Node-id allocation on Kubernetes, media, likes/comments, notifications (project 05), load test | ⏳ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written; scripts and videos last | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [6 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |

@@ -14,4 +14,4 @@
 | Test | `tests/e2e/ChatSmoke.java` passes against the compose stack | ✅ |
 | **Open** | **Identity**: tokens are minted by a development endpoint with a shared secret; a real identity provider (OIDC/JWT) is not integrated ([ADR 0005](design/adr/0005-tokens-in-query-string.md)) | ⏳ |
 | Open | **Scale-out of one conversation**: fan-out on write is capped at 200 members; big channels, sharded message store, end-to-end encryption, media, push notifications for offline users (could call project 05), message edit/delete, search, connection-count load test | ⏳ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written; scripts and videos last | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [6 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |

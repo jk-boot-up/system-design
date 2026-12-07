@@ -14,4 +14,4 @@
 | Test | `tests/e2e/smoke.sh` passes against the compose stack | ✅ |
 | **Open** | **Routing**: distance and ETA are straight-line × 1.3 at 30 km/h; no road network, traffic or real route ([ADR 0005](design/adr/0005-straight-line-estimates.md)) | ⏳ |
 | Open | Push to drivers (they poll for offers), live trip tracking and payment, ratings, pooling, batched/optimal matching instead of greedy nearest, H3 instead of geohash, load test of location updates | ⏳ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written; scripts and videos last | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [6 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |

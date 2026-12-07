@@ -9,6 +9,6 @@ sequenceDiagram
   N1->>PG: lock conversation row, next sequence, insert
   PG-->>N1: seq 42
   N1-->>A: ack seq 42
-  N1->>R: PUBLISH conversation channel
+  N1->>R: PUBLISH chat:user:id for each member
   R-->>N2: message
   N2-->>B: deliver seq 42

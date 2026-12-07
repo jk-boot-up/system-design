@@ -14,4 +14,4 @@
 | Test | `tests/e2e/smoke.sh` passes: three channels delivered, idempotent replay, opt-out, restart | ✅ |
 | **Open** | **Real providers**: SES/Twilio/FCM are not integrated; shipped providers only log ([ADR 0005](design/adr/0005-simulated-providers.md)) | ⏳ |
 | Open | Template management API and versions, scheduled sends, digests/batching, delivery receipts (webhooks), per-provider circuit breaker, partitioned/Kafka queue at higher scale, load test | ⏳ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written; scripts and videos last | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [6 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |
