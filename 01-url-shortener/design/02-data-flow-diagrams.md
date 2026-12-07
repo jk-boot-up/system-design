@@ -18,5 +18,5 @@
 |---|---|---|---|
 | `links` | url-service | url-service, redirect-service (read-only role) | until deleted; 5-year retention target |
 | `link:{key}`, `neg:{key}`, `tomb:{key}` | redirect-service (fill), url-service (invalidate on delete) | redirect-service | 1 h with jitter / 60 s / 1 h |
-| click event `{key, ts, country, ua_class}` | redirect-service | click-analytics | Kafka retention; lossy by design (ADR 0005) |
+| click event `{key, ts, client}` (client is browser, bot or other; no country, no IP address) | redirect-service | click-analytics | Kafka retention; lossy by design (ADR 0005) |
 | `clicks_daily(key, day, clicks)` | click-analytics | stats API | long-lived aggregate |

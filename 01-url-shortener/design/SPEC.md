@@ -92,13 +92,13 @@ block, scramble, Base62, `INSERT` into `links`. On a unique violation (only poss
 Return `201` with the short URL. Durable commit happens before the response.
 
 **Redirect.** Edge → redirect-service: `GET /{key}`. Redis `GET link:{key}`. Hit → `302` with `Location`. Miss → read replica →
-fill Redis (TTL 24 h with jitter) → `302`. Not found → store a short negative entry (60 s) so a scan of random keys does not hit the
+fill Redis (TTL 1 h with ±10 % jitter, capped at the link's expiry) → `302`. Not found → store a short negative entry (60 s) so a scan of random keys does not hit the
 database → `404`. Deleted or expired → `410`.
 
 **Delete.** url-service marks the row `deleted_at`, deletes the Redis entry, and writes a tombstone entry (`410`) with a short TTL so
 replica lag cannot resurrect it.
 
-**Click.** After the response is written, the redirect-service publishes `{key, ts, country, ua_class}` to Kafka. If Kafka is
+**Click.** After the response is written, the redirect-service publishes `{key, ts, client}` (client is browser, bot or other; no country, no IP address) to Kafka. If Kafka is
 unavailable the event is dropped and counted in a metric (N6).
 
 ## 7. Data design

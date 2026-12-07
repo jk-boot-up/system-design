@@ -8,5 +8,5 @@
 | Creation floods | per-client token bucket at the edge (project 02 is the limiter) | distributed botnets |
 | Injection | parameterised SQL only; strict key and alias patterns | none known |
 | Cache poisoning / resurrecting deleted links | tombstones; only url-service writes invalidations; redirect-service has a read-only database role | Redis compromise |
-| Data exposure | no personal data in links; clicks keep country and UA class only, no IP | targets themselves may contain secrets in query strings: documented |
+| Data exposure | no personal data in links; clicks keep a coarse client class (browser, bot, other) only: no IP address, no country | targets themselves may contain secrets in query strings: documented |
 TLS terminates at the edge; errors are RFC 9457; pods run non-root with a read-only file system; secrets come from the platform.

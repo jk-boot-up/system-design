@@ -12,6 +12,8 @@ How the URL shortener is taught on video. Same rules as the [e-commerce plan](..
 | 5 | Sharding and growth | [ADR 0004](adr/0004-sharding-by-key.md), [04 database](04-database-design.md) | shard by key, replica role |
 | 6 | Security, observability and runbooks | [12](12-security-design.md), [13](13-observability-and-slos.md), [15](15-runbooks.md) | private-address check, SLO numbers |
 
+**Scripts:** written in [video-scripts](video-scripts/README.md) and checked against the code.
+
 **Order of work:** scripts written and checked against the code and tests, then video 0 rendered and reviewed with the author, then the rest, then one upload sheet each. The long course video is assembled last from the final parts, as in the e-commerce plan.
 
 **Done when:** every script is checked against the code, every video renders with `.mp4`, `.srt`, thumbnail and sheet, and nothing is uploaded.

@@ -15,6 +15,6 @@ Legend: ✅ done · 🔄 in progress · ⏳ planned
 | Deploy | Dockerfiles, compose stack (run here), k8s base + dev/prod overlays (rendered with kubectl), CI workflows (not run here) | ✅ |
 | Test | End-to-end smoke (`tests/e2e/smoke.sh`) passes on the compose stack; redirect load test within budget at 4 and 32 concurrent | ✅ |
 | Open | 20k redirects/s on Linux hardware; creation load test; CI run on GitHub; hot-reload of deny-list; abuse report endpoint | ⏳ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written; scripts and videos last | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [7 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |
 
 Known accepted behaviours: a deleted link may still redirect for up to 5 s (in-process cache); click counts are at-least-once.

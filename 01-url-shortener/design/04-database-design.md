@@ -27,9 +27,9 @@ CREATE INDEX links_expires_idx ON links (expires_at) WHERE expires_at IS NOT NUL
 ## Redis
 | Key | Value | TTL |
 |---|---|---|
-| `link:{key}` | `{"t":"…","c":302,"e":epochSecOrNull}` | 24 h ± 10 % jitter, capped at `expires_at` |
+| `link:{key}` | `{"t":"…","c":302,"e":epochSecOrNull}` | 1 h ± 10 % jitter, capped at `expires_at` |
 | `neg:{key}` | `1` | 60 s |
-| `tomb:{key}` | `1` | 10 min |
+| `tomb:{key}` | `1` | 10 min when url-service writes it on delete; 1 h when redirect-service writes it for a deleted or expired link |
 
 ## click-analytics (own PostgreSQL database `clicks`)
 ```sql
