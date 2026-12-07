@@ -1,0 +1,331 @@
+{
+ "title": "Video streaming",
+ "subtitle": "Upload, encode with ffmpeg, play through an edge cache",
+ "nodes": [
+  {
+   "id": "ow",
+   "label": "Owner",
+   "kind": "client",
+   "tech": "uploads",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "pl",
+   "label": "Player",
+   "kind": "client",
+   "tech": "HLS client",
+   "x": 670,
+   "y": 80
+  },
+  {
+   "id": "cdn",
+   "label": "CDN edge",
+   "kind": "edge",
+   "tech": "nginx proxy_cache",
+   "x": 670,
+   "y": 240
+  },
+  {
+   "id": "vs",
+   "label": "video-service",
+   "kind": "service",
+   "tech": "API · origin · worker",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "videos = job queue",
+   "x": 130,
+   "y": 400
+  },
+  {
+   "id": "s3",
+   "label": "Object storage",
+   "kind": "storage",
+   "tech": "src/ · hls/",
+   "x": 670,
+   "y": 400
+  },
+  {
+   "id": "ff",
+   "label": "ffmpeg",
+   "kind": "job",
+   "tech": "probe · encode",
+   "x": 400,
+   "y": 560
+  }
+ ],
+ "edges": [
+  {
+   "from": "ow",
+   "to": "vs"
+  },
+  {
+   "from": "pl",
+   "to": "cdn"
+  },
+  {
+   "from": "cdn",
+   "to": "vs"
+  },
+  {
+   "from": "vs",
+   "to": "pg"
+  },
+  {
+   "from": "vs",
+   "to": "s3"
+  },
+  {
+   "from": "vs",
+   "to": "ff"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "upload",
+   "title": "Upload and encode",
+   "summary": "UPLOADING to READY",
+   "steps": [
+    {
+     "say": "The owner creates a video; the row is UPLOADING.",
+     "active": [
+      "ow",
+      "vs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ow",
+       "to": "vs",
+       "label": "POST /videos",
+       "kind": "req"
+      },
+      {
+       "from": "vs",
+       "to": "pg",
+       "label": "INSERT UPLOADING",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The source is streamed to object storage with a size cap. The row becomes QUEUED.",
+     "active": [
+      "ow",
+      "vs",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "ow",
+       "to": "vs",
+       "label": "PUT source",
+       "kind": "req"
+      },
+      {
+       "from": "vs",
+       "to": "s3",
+       "label": "src/{id}",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "A worker claims the row with SKIP LOCKED and a lease; it is PROCESSING.",
+     "active": [
+      "vs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "vs",
+       "to": "pg",
+       "label": "claim + lease",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "ffprobe reads the source. The ladder is built without upscaling: a 480p source gets no 1080p rendition.",
+     "active": [
+      "vs",
+      "ff"
+     ],
+     "packets": [
+      {
+       "from": "vs",
+       "to": "ff",
+       "label": "ffprobe",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "ffmpeg writes each rendition in 6 s segments; every rendition is uploaded.",
+     "active": [
+      "ff",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "ff",
+       "to": "s3",
+       "label": "hls/{id}/…",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The master playlist is written last, then the row becomes READY. READY therefore always means the files exist.",
+     "active": [
+      "vs",
+      "s3",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "vs",
+       "to": "s3",
+       "label": "master.m3u8",
+       "kind": "req"
+      },
+      {
+       "from": "vs",
+       "to": "pg",
+       "label": "READY",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "play",
+   "title": "Play",
+   "summary": "Miss, then hit",
+   "steps": [
+    {
+     "say": "The player asks the edge for master.m3u8.",
+     "active": [
+      "pl",
+      "cdn"
+     ],
+     "packets": [
+      {
+       "from": "pl",
+       "to": "cdn",
+       "label": "GET master.m3u8",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "First time: a cache MISS. The edge asks an origin node, which reads object storage.",
+     "active": [
+      "cdn",
+      "vs",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "cdn",
+       "to": "vs",
+       "label": "MISS",
+       "kind": "req"
+      },
+      {
+       "from": "vs",
+       "to": "s3",
+       "label": "read",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The player picks a rendition by bandwidth and fetches segments the same way.",
+     "active": [
+      "pl",
+      "cdn"
+     ],
+     "packets": [
+      {
+       "from": "pl",
+       "to": "cdn",
+       "label": "index.m3u8 and .ts",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The next viewer gets the same files from the edge: a HIT, with no load on the nodes or storage.",
+     "active": [
+      "pl",
+      "cdn"
+     ],
+     "packets": [
+      {
+       "from": "cdn",
+       "to": "pl",
+       "label": "HIT",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "cdn"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crash",
+   "title": "A worker dies mid-encode",
+   "summary": "Lease and retries",
+   "steps": [
+    {
+     "say": "A worker claims a video and dies. The row stays PROCESSING.",
+     "active": [
+      "vs",
+      "pg"
+     ],
+     "packets": [],
+     "bad": [
+      "vs"
+     ]
+    },
+    {
+     "say": "When lease_until passes, another worker claims it and attempts goes up by one.",
+     "active": [
+      "vs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "vs",
+       "to": "pg",
+       "label": "claim expired",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "After three attempts, or at once for an unplayable file, the row ends FAILED with the error recorded.",
+     "active": [
+      "pg"
+     ],
+     "packets": [],
+     "bad": [
+      "pg"
+     ]
+    }
+   ]
+  }
+ ]
+}

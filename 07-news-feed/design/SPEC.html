@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>News feed: specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">News feed</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="news-feed-specification">News feed: specification</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Status</td>
+<td>Draft 1</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Posts, follows, a home feed of followed accounts' posts</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>Java 25, Spring Boot 4.2, PostgreSQL 19, Redis 8</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-requirements">1. Requirements <a class="headerlink" href="#1-requirements" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Publish and delete a text post (≤ 1,000 characters).</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Follow and unfollow accounts (≤ 2,000 followed).</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Home feed: posts of followed accounts, newest first, cursor-paginated, no duplicates or gaps across pages.</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>A new follow shows the followee's recent posts at once; an unfollow removes them.</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Profile timeline of one author.</td>
+</tr>
+<tr>
+<td>N1</td>
+<td>Feed read p99 under 100 ms: one Redis range query + one database lookup for the page's posts.</td>
+</tr>
+<tr>
+<td>N2</td>
+<td>Posting stays cheap for accounts with millions of followers.</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>Losing Redis loses no data: timelines rebuild from PostgreSQL.</td>
+</tr>
+<tr>
+<td>N4</td>
+<td>Inactive users cost nothing at write time.</td>
+</tr>
+<tr>
+<td>N5</td>
+<td>Ids are unique across nodes with no coordination and sort by time.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-the-central-decision-push-pull-or-both">2. The central decision: push, pull, or both <a class="headerlink" href="#2-the-central-decision-push-pull-or-both" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Fan-out on write (push)</th>
+<th>Fan-out on read (pull)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Write cost</td>
+<td>one cache write per follower</td>
+<td>one row</td>
+</tr>
+<tr>
+<td>Read cost</td>
+<td>one cache read</td>
+<td>one query per followee, merged</td>
+</tr>
+<tr>
+<td>Good for</td>
+<td>the 99 % of authors with few followers</td>
+<td>accounts with millions of followers</td>
+</tr>
+<tr>
+<td>Bad for</td>
+<td>celebrities: 10 M writes per post, most for users who never come back</td>
+<td>readers who follow many accounts</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Hybrid (implemented).</strong> An author with fewer than <code>celebrity-threshold</code> (10,000) followers is <em>pushed</em>: the post id is added to the cached timeline of each follower whose timeline is built. An author at or above the threshold is <em>pulled</em>: at read time the reader's followed celebrities' recent posts come from PostgreSQL (<code>posts_by_author</code> index) and are merged with the pushed ids. A user's followed-celebrity list is small (people follow few celebrities), so the pull stays cheap. A user whose timeline is not built (inactive, or Redis lost it) is skipped by fan-out and rebuilt on the next read.
+Crossing the threshold needs no migration: already-pushed ids stay and merge de-duplicates by id.</p>
+<h2 id="3-capacity-design-target">3. Capacity (design target) <a class="headerlink" href="#3-capacity-design-target" title="Permanent link">#</a></h2>
+<p>200 M users, 50 M daily active, each reads the feed 10×/day: 500 M reads/day = 5.8 k/s average, 25 k/s peak. Posts: 20 M/day = 230/s. Average followers 200 → push writes 46 k/s (fine). A single celebrity post to 20 M followers would be 20 M writes: avoided by pull. Timeline cache: 800 ids × 19 bytes + overhead ≈ 30 KB/user; for 50 M active users 1.5 TB RAM across a Redis cluster (shard by user). Post table: 20 M/day × 300 B = 6 GB/day.</p>
+<h2 id="4-architecture">4. Architecture <a class="headerlink" href="#4-architecture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Architecture diagram" src="diagrams/spec--architecture.light.svg" data-light="diagrams/spec--architecture.light.svg" data-dark="diagrams/spec--architecture.dark.svg" loading="lazy"></figure>
+**Write.** insert post (Snowflake id) → if author not a celebrity, async fan-out: followers in pages of 1,000 → Lua `if built then ZADD + trim`.
+**Read.** built? else rebuild → pushed ids from `ZREVRANGEBYSCORE` below the cursor → celebrity posts from PostgreSQL below the cursor → merge, de-duplicate → load post bodies for ids not already loaded (deleted ones are absent) → page + `nextCursor` (the last id returned).
+**Ids.** 41-bit ms | 10-bit node | 12-bit sequence. Sorts by time, so the cursor is just an id; JSON carries ids as strings (64-bit does not fit a JavaScript number). Redis scores are the millisecond (a 64-bit id does not fit a double), members are zero-padded ids.
+<h2 id="5-failure-modes">5. Failure modes <a class="headerlink" href="#5-failure-modes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Redis lost</td>
+<td>next read rebuilds from PostgreSQL (slower once)</td>
+</tr>
+<tr>
+<td>Node dies mid fan-out</td>
+<td>some followers miss the post in their cache until their timeline is rebuilt (open: durable fan-out queue)</td>
+</tr>
+<tr>
+<td>Deleted post</td>
+<td>skipped at hydration; never needs removal from timelines</td>
+</tr>
+<tr>
+<td>Hot celebrity</td>
+<td>pull cost bounded by the number of celebrities a user follows</td>
+</tr>
+<tr>
+<td>Clock steps back</td>
+<td>id generator waits ≤ 5 ms, otherwise refuses</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

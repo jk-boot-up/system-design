@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> RUNNING: POST /crawls
+  RUNNING --> COMPLETED: frontier empty and no request in flight, or maxPages reached
+  RUNNING --> STOPPED: DELETE /crawls/{id}
+  COMPLETED --> [*]
+  STOPPED --> [*]

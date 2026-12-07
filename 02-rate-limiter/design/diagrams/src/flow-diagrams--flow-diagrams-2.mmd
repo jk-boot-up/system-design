@@ -1,0 +1,6 @@
+flowchart TD
+  A["call with cost c"] --> B["window = floor(now ÷ period); roll counts if the window advanced"]
+  B --> C["estimate = previous × (1 − elapsed in window ÷ period) + current"]
+  C --> D{"estimate + c ≤ limit?"}
+  D -- yes --> E["current += c; allowed"]
+  D -- no --> F["denied; retryAfter = time until the estimate drops enough"]

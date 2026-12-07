@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ride sharing: specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Ride sharing</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="ride-sharing-specification">Ride sharing: specification</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Status</td>
+<td>Draft 1</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Request a ride, match a nearby driver, run the trip, price it</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>Java 25, Spring Boot 4.2, PostgreSQL 19, Redis 8</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-requirements">1. Requirements <a class="headerlink" href="#1-requirements" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Drivers report position every 3–5 s and whether they accept trips.</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>A rider requests a trip (pickup, dropoff); the system offers it to the nearest available driver within 5 km.</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>The driver accepts or declines within 15 s; a decline or silence moves the offer to the next nearest driver not yet asked; none left → <code>NO_DRIVERS</code>.</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>State machine: SEARCHING → OFFERED → ACCEPTED → IN_PROGRESS → COMPLETED; cancel before the pickup; only participants see a trip.</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>A driver is never on two active trips, a rider never in two, whatever the concurrency.</td>
+</tr>
+<tr>
+<td>F6</td>
+<td>Fare estimate with surge from local demand/supply, shown before dispatch.</td>
+</tr>
+<tr>
+<td>N1</td>
+<td>Nearest-driver query p99 under 50 ms at 1 M drivers (design target; not measured).</td>
+</tr>
+<tr>
+<td>N2</td>
+<td>Location writes are cheap: 1 M drivers × 1 update / 4 s = 250 k writes/s into the index.</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>A driver who stops reporting disappears from matching in 30 s and from storage in 2 minutes.</td>
+</tr>
+<tr>
+<td>N4</td>
+<td>Any node may serve any request; all state is in PostgreSQL and Redis.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-spatial-index">2. Spatial index <a class="headerlink" href="#2-spatial-index" title="Permanent link">#</a></h2>
+<p><strong>Problem.</strong> &quot;Drivers within R of this point&quot; over millions of moving points. A scan is O(fleet); a database <code>ST_DWithin</code> on rows updated every 4 s is a hot-spot of index churn.
+<strong>Geohash grid (implemented).</strong> Interleave latitude/longitude bisection bits into a base-32 string; a cell is a key. Precision 6 ≈ 1.2 km × 0.6 km. A driver is filed in the set of its cell (<code>cell:{hash}</code>) and its latest position in a hash <code>drv:{id}</code> (TTL 2 min). A query computes the query cell, the number of rings <code>k = ceil(R / smallest cell side at that latitude)</code>, reads the <code>(2k+1)²</code> cells in one pipeline, then measures exact distance and sorts. Cost depends on drivers near the query, not on the fleet. Moving between cells = remove + add. Verified equal to brute force over 3,000 drivers × 60 queries in a dense city, at 60° N, and across the date line.
+<strong>Alternatives.</strong> Quadtree (adaptive to density, but in-memory/tree-shaped, harder to share across nodes and to update at 250 k/s), S2/H3 (equal-area hexagons, better at poles and neighbour distance; the better production choice, see ADR 0001), Redis <code>GEOSEARCH</code> (fine to ~100 k drivers per key, single-shard hot key).
+<strong>Known limits.</strong> Cell shape changes with latitude (handled by sizing rings from the cell's real side); at most 12 rings (≈ 7 km at precision 6 near the equator) so the radius is capped; a pole-crossing query is not supported.</p>
+<h2 id="3-matching-and-concurrency">3. Matching and concurrency <a class="headerlink" href="#3-matching-and-concurrency" title="Permanent link">#</a></h2>
+<p>Greedy nearest-first. <code>offer</code> is a single <code>UPDATE trips SET status='OFFERED', driver_id=? WHERE id=? AND status='SEARCHING'</code>; two partial unique indexes make the database refuse a second active trip for a driver or a rider. A loser of the race simply tries the next candidate. Expired offers are found by a sweeper (<code>FOR UPDATE SKIP LOCKED</code>, safe on many nodes). A driver with an active trip is never advertised as available, whatever the app sends.
+Not optimal: batching requests over a few seconds and solving an assignment problem gives lower total wait times (ADR 0004).</p>
+<h2 id="4-pricing">4. Pricing <a class="headerlink" href="#4-pricing" title="Permanent link">#</a></h2>
+<p><code>surge = clamp(1 + 0.5 × (open requests / available drivers − 1), 1, 3)</code> rounded to 0.1, demand counted per geohash-5 cell over the last 5 minutes. Fare = (250 + 120 × km + 30 × min) × surge, minimum 500 cents, with road km = straight line × 1.3 at 30 km/h. Final fare = estimate in version 1.</p>
+<h2 id="5-capacity-design-target">5. Capacity (design target) <a class="headerlink" href="#5-capacity-design-target" title="Permanent link">#</a></h2>
+<p>1 M online drivers: index = 1 M hashes × ~150 B + sets ≈ 200 MB; writes 250 k/s: shard Redis by cell prefix (so a query touches few shards). Trips: 10 M/day = 115/s, trivial for PostgreSQL. Offer polling at 1 M drivers is wasteful: replace with push (open item).</p>
+<h2 id="6-failure-modes">6. Failure modes <a class="headerlink" href="#6-failure-modes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Redis down</td>
+<td>no matching (503-class errors), trips already accepted continue (state is in PostgreSQL)</td>
+</tr>
+<tr>
+<td>Node dies</td>
+<td>another node serves; its sweeper work is picked up by others</td>
+</tr>
+<tr>
+<td>Driver app dies mid-offer</td>
+<td>offer expires in 15 s, next driver</td>
+</tr>
+<tr>
+<td>Two riders pick the same driver</td>
+<td>unique index refuses one; it proceeds to the next candidate</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

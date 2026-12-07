@@ -1,0 +1,7 @@
+# Test profile: the production rules plus "slow" (refills one token an hour), so tests of denial never race a refill.
+ratelimit:
+  rules:
+    - { id: api,       algorithm: TOKEN_BUCKET,  limit: 100, period: 1s,  burst: 200, failure-policy: OPEN }
+    - { id: expensive, algorithm: TOKEN_BUCKET,  limit: 10,  period: 1s,  burst: 20,  failure-policy: OPEN }
+    - { id: login,     algorithm: SLIDING_WINDOW, limit: 5,  period: 1m,                failure-policy: CLOSED }
+    - { id: slow,      algorithm: TOKEN_BUCKET,  limit: 1,   period: 1h,  burst: 3,   failure-policy: OPEN }

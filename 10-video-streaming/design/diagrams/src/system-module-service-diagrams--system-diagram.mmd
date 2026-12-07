@@ -1,0 +1,9 @@
+flowchart LR
+  O([Owner]) -->|create, PUT source| V1[video-1 :20081]
+  P([Player]) -->|master.m3u8, segments| CDN[cdn: nginx proxy_cache :20080]
+  CDN -->|miss| V2[video-2 :20082]
+  V1 --> PG[(PostgreSQL :20032: videos = job queue)]
+  V2 --> PG
+  V1 --> S3[(object storage :20033: src/, hls/)]
+  V2 --> S3
+  V1 --> FF[ffmpeg / ffprobe in the image]

@@ -1,0 +1,11 @@
+stateDiagram-v2
+  [*] --> SEARCHING: POST /rides
+  SEARCHING --> OFFERED: driver chosen
+  SEARCHING --> NO_DRIVERS: no candidate left
+  OFFERED --> ACCEPTED: accepts within 15 s
+  OFFERED --> SEARCHING: declined or expired
+  ACCEPTED --> IN_PROGRESS
+  IN_PROGRESS --> COMPLETED
+  SEARCHING --> CANCELLED
+  OFFERED --> CANCELLED
+  ACCEPTED --> CANCELLED

@@ -1,0 +1,19 @@
+flowchart TB
+  subgraph edge[namespace url-shortener-edge]
+    ING[Ingress / CDN]
+  end
+  subgraph app[namespace url-shortener-prod]
+    R[redirect-service ×N, HPA on CPU]
+    U[url-service ×N]
+    A[click-analytics ×N, one per partition at most]
+  end
+  subgraph data[namespace url-shortener-data]
+    PG[(PostgreSQL primary + replicas)]
+    RD[(Redis)]
+    KF[[Kafka]]
+  end
+  ING -->|GET /key| R
+  ING -->|/api/v1/links| U
+  R --> RD & PG & KF
+  U --> PG & RD
+  A --> KF & PG

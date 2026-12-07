@@ -1,0 +1,34 @@
+spring:
+  application.name: sync-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:20232/filesync}
+    username: ${DB_USER:filesync}
+    password: ${DB_PASSWORD:filesync}
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+  servlet.multipart.enabled: false
+server:
+  port: 8080
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+sync:
+  token-secret: ${FILESYNC_TOKEN_SECRET:}
+  dev-tokens: ${FILESYNC_DEV_TOKENS:false}
+  token-ttl: 15m
+  storage: ${FILESYNC_STORAGE:fs}
+  fs-root: ${FILESYNC_FS_ROOT:./data}
+  s3-endpoint: ${S3_ENDPOINT:}
+  s3-bucket: ${S3_BUCKET:filesync}
+  s3-region: ${S3_REGION:us-east-1}
+  s3-access-key: ${S3_ACCESS_KEY:}
+  s3-secret-key: ${S3_SECRET_KEY:}
+  admin-users: ${FILESYNC_ADMIN_USERS:admin}
+  max-chunk-bytes: 8388608
+  max-file-bytes: 1073741824
+  max-chunks-per-file: 20000
+  keep-versions: 20
+  gc-enabled: true
+  gc-interval: 10m
+  gc-grace: 1h

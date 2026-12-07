@@ -1,0 +1,13 @@
+flowchart TD
+  A[link found] --> B[normalise: lower-case host, drop fragment and default port, resolve dot segments, sort query, drop tracking params, IDN → punycode]
+  B --> C{http or https?}
+  C -- no --> X[skip]
+  C -- yes --> D{depth + 1 ≤ maxDepth and queued + fetched < maxPages?}
+  D -- no --> X
+  D -- yes --> E{sameHostOnly and host differs?}
+  E -- yes --> X
+  E -- no --> F{Bloom filter says seen?}
+  F -- yes --> X
+  F -- no --> G{host queue below 5 000?}
+  G -- no --> X
+  G -- yes --> H[add to the host's queue]

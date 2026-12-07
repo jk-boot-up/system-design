@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant C as Client
+  participant API as CrawlController
+  participant E as CrawlEngine
+  C->>API: POST /api/v1/crawls {seeds, maxPages, maxDepth, sameHostOnly}
+  API->>E: start (validates seeds with the SSRF guard)
+  E-->>API: crawl id (429 if 4 crawls already run)
+  API-->>C: 202
+  C->>API: GET /crawls/{id}
+  API-->>C: RUNNING, pagesFetched, queued, skipped{...}
+  C->>API: DELETE /crawls/{id}
+  API->>E: stop
+  E-->>C: 202, workers finish the request in flight and exit → STOPPED

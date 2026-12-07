@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant V as Visitor
+  participant R as redirect-service
+  participant L1 as L1 cache
+  participant RD as Redis
+  participant DB as Replica
+  participant KF as Kafka
+  V->>R: GET /aZ3k9Qx
+  R->>L1: get
+  L1-->>R: miss
+  R->>RD: GET link:aZ3k9Qx
+  RD-->>R: miss
+  R->>DB: SELECT by key (coalesced per key)
+  DB-->>R: row
+  R->>RD: SET (TTL + jitter)
+  R-->>V: 302 Location
+  R--)KF: click event (after the response, drop if the queue is full)

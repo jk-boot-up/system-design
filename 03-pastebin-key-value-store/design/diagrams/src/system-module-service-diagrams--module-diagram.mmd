@@ -1,0 +1,15 @@
+flowchart TB
+  subgraph kv-node
+    node[node: HTTP client API, internal API with token, scheduled hint delivery and purge] --> core
+    subgraph core[core]
+      ring[hash ring] --- coord[quorum coordinator]
+      coord --- vc[vector clocks]
+      coord --- store[local store: TTL, tombstones]
+      coord --- hints[hinted handoff]
+      coord --- repair[read repair]
+    end
+  end
+  subgraph paste-service
+    api[paste API: create, get, raw, delete] --> ids[ids and delete tokens] --> fc[failover store client]
+  end
+  fc -->|HTTP| node

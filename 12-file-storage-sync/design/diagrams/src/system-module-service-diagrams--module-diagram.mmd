@@ -1,0 +1,5 @@
+flowchart TB
+  api[api: SyncController, TokenService] --> svc[service: SyncService: missing, upload, commit, changes, delete, move, restore, GC]
+  svc --> core[core: Chunker, Paths]
+  svc --> storage[storage: ChunkStore, FsChunkStore, S3ChunkStore]
+  svc --> store[store: SyncStore]

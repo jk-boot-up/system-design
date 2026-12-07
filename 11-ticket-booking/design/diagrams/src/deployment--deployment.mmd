@@ -1,0 +1,5 @@
+flowchart LR
+  B[Buyers] --> E[Edge: rate limit, bot defence] --> N[booking-service ×N, stateless]
+  N --> PG[(PostgreSQL primary)]
+  N --> R[(Redis: waiting room only)]
+  N --> P[Payment provider]

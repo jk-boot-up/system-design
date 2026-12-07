@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> Stored: target replica unreachable, stand-in accepts
+  Stored --> Delivered: target answers (retry every 2 s)
+  Stored --> Dropped: store is full (100 000), or the key expired
+  Delivered --> [*]
+  Dropped --> [*]: read repair may still fix it

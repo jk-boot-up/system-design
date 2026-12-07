@@ -1,0 +1,3 @@
+User-agent: *
+Crawl-delay: 0.1
+Disallow: /p13.html

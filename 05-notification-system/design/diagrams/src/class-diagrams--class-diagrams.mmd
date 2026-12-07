@@ -1,0 +1,21 @@
+classDiagram
+  class NotificationController
+  class NotificationService { +accept(request, key) +preferences(...) +retry(id) }
+  class TemplateRenderer { +render(template, params, htmlEscape) }
+  class QuietHours { +nextAllowed(Instant, start, end, zone) Instant }
+  class Store { +claim(now, leaseUntil, n) +markSent() +finish() +reschedule() +recentCount() }
+  class Dispatcher { +runOnce() int }
+  class ChannelProvider { <<interface>> +channel() +send(Message) String }
+  class FailoverProvider
+  class LoggingProviders
+  class Backoff { +delay(attempt, base, cap, rng) Duration }
+  NotificationController --> NotificationService
+  NotificationService --> TemplateRenderer
+  NotificationService --> QuietHours
+  NotificationService --> Store
+  Dispatcher --> Store
+  Dispatcher --> Backoff
+  Dispatcher --> ChannelProvider
+  ChannelProvider <|.. FailoverProvider
+  ChannelProvider <|.. LoggingProviders
+  FailoverProvider o-- ChannelProvider : ordered list

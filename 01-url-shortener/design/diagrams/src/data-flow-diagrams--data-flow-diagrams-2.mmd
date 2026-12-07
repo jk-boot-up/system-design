@@ -1,0 +1,7 @@
+flowchart LR
+  V[Visitor] --> R[redirect-service]
+  R -->|1 in-process L1, 5 s, loads coalesced per key| L1[(Caffeine)]
+  R -->|2 GET link:key| RD[(Redis)]
+  R -->|3 SELECT, read-only role| PGR[(PostgreSQL replica)]
+  R -->|302/301/404/410| V
+  R -.->|after the response| Q[bounded queue] -->|batch, acks=1| KF[[Kafka: clicks]]

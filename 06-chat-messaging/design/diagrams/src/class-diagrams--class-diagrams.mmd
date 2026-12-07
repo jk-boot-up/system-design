@@ -1,0 +1,22 @@
+classDiagram
+  class ChatSocketHandler
+  class ChatController
+  class ChatService { +send() +read() +createConversation() +messages() }
+  class ChatStore { +lockConversation() +insertMessage() +messagesAfter() +markRead() }
+  class Hub { +register(user, session) +deliver(user, frame) }
+  class Fanout { <<interface>> +publish(user, event) +subscribe(user) }
+  class RedisFanout
+  class Presence { +heartbeat(user, conn) +remove() +online(users) }
+  class FrameLimiter { +tryAcquire() boolean }
+  class TokenService { +issue() +verify() }
+  ChatSocketHandler --> ChatService
+  ChatSocketHandler --> Hub
+  ChatSocketHandler --> FrameLimiter
+  ChatSocketHandler --> Presence
+  ChatSocketHandler --> TokenService
+  ChatController --> ChatService
+  ChatController --> Presence
+  ChatService --> ChatStore
+  ChatService --> Fanout
+  Fanout <|.. RedisFanout
+  RedisFanout --> Hub : incoming events

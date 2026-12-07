@@ -1,0 +1,8 @@
+flowchart LR
+  C[Client] --> E[Edge]
+  E --> P[paste-service]
+  P -->|any node, fail over| K1[kv-node 0]
+  P --> K2[kv-node 1]
+  K1 <-->|replicate, hints, read repair| K2
+  K1 <--> K3[kv-node 2]
+  K2 <--> K3

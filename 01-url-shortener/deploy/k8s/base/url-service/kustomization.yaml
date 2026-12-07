@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: url-service, app.kubernetes.io/part-of: url-shortener }
+    includeSelectors: true
+resources: [deployment.yaml, service.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: url-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres-urlshortener.url-shortener-platform:5432/urlshortener
+      - REDIS_HOST=redis-urlshortener.url-shortener-platform
+      - REDIS_PORT=6379
+      - BASE_URL=https://sho.rt
+      - OWN_HOSTS=sho.rt
+# Secrets (DB_USER, DB_PASSWORD) come from the platform's secret store as the Secret "url-service-db"; see deployment.yaml envFrom.

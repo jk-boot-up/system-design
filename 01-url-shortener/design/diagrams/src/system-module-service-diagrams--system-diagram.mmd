@@ -1,0 +1,12 @@
+flowchart LR
+  Client([API client]) --> U[url-service :19080]
+  Visitor([Visitor]) --> R[redirect-service :19081]
+  U --> PG[(PostgreSQL :19432)]
+  U -->|invalidate on delete| RD[(Redis :19379)]
+  R --> L1[(in-process cache)]
+  R --> RD
+  R -->|miss, read-only role| PG
+  R -.->|url-shortener.clicks| K[[Kafka :19092]]
+  K -.-> CA[click-analytics :19082]
+  CA --> PG
+  Client --> CA

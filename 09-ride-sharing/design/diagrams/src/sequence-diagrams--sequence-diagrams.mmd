@@ -1,0 +1,25 @@
+sequenceDiagram
+  participant R as Rider
+  participant N as ride node
+  participant G as Redis geo index
+  participant DB as PostgreSQL
+  participant D as Driver
+  R->>N: POST /rides {pickup, dropoff}
+  N->>N: validate, estimate fare and surge
+  N->>DB: INSERT trip SEARCHING (unique index: one active trip per rider)
+  N->>G: nearest available drivers within 5 km
+  loop candidates, nearest first, skipping drivers already asked
+    N->>DB: UPDATE … SET OFFERED, driver_id WHERE status='SEARCHING'
+    alt driver already on another trip (unique index violation)
+      DB-->>N: refused → next candidate
+    else
+      DB-->>N: ok
+    end
+  end
+  N-->>R: 202 trip OFFERED (or NO_DRIVERS)
+  D->>N: GET /drivers/me/offer
+  N-->>D: trip
+  D->>N: POST /trips/{id}/accept
+  N->>DB: OFFERED → ACCEPTED (if the offer has not expired)
+  R->>N: GET /trips/{id}
+  N-->>R: ACCEPTED, driver

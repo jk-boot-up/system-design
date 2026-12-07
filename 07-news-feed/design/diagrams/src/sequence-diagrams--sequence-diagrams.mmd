@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant A as Author
+  participant N as feed node
+  participant DB as PostgreSQL
+  participant FO as fan-out (async)
+  participant R as Redis
+  A->>N: POST /posts {body}
+  N->>DB: INSERT post (Snowflake id)
+  N-->>A: 201 {id}
+  N--)FO: fan out(author, id)
+  loop followers in pages of 1 000
+    FO->>DB: SELECT follower WHERE followee = author AND follower > last LIMIT 1000
+    FO->>R: Lua per follower: if feed:built exists then ZADD, trim to 800
+  end

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notification system: specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Notification system</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="notification-system-specification">Notification system: specification</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Status</td>
+<td>Draft 1</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Multi-channel notifications with preferences, retries and failover</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>Java 25, Spring Boot 4.2, PostgreSQL 19</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-problem">1. Problem <a class="headerlink" href="#1-problem" title="Permanent link">#</a></h2>
+<p>Services across a company need to tell users things (order shipped, password reset) by email, SMS or push, without each one
+re-implementing templates, opt-outs, retries and provider quirks, and without ever sending the same message twice because a caller
+retried, nor losing one because a worker died.</p>
+<h2 id="2-requirements">2. Requirements <a class="headerlink" href="#2-requirements" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td><code>POST</code> a notification for a user and a template; it fans out to the template's channels.</td>
+</tr>
+<tr>
+<td>F2</td>
+<td><strong>Idempotent:</strong> the same <code>Idempotency-Key</code> returns the same notification; the same key with a different body is 422.</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Preferences per user: address per channel, channel on/off, opt-out per template, quiet hours with time zone.</td>
+</tr>
+<tr>
+<td>F4</td>
+<td><code>CRITICAL</code> priority (password reset) bypasses opt-out, quiet hours and the rate limit; <code>NORMAL</code> does not.</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Every suppressed delivery records <em>why</em> (<code>CHANNEL_DISABLED</code>, <code>NO_ADDRESS</code>, <code>OPTED_OUT</code>, <code>RATE_LIMITED</code>).</td>
+</tr>
+<tr>
+<td>F6</td>
+<td>Delivery is at least once with retries (exponential backoff, full jitter), a bounded attempt budget, then <code>DEAD</code>; an operator can re-queue.</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>Several providers per channel fail over; a permanent failure (bad address) is not retried or failed over.</td>
+</tr>
+<tr>
+<td>N1</td>
+<td>Accepting a notification and queueing its deliveries is atomic.</td>
+</tr>
+<tr>
+<td>N2</td>
+<td>Any number of dispatcher instances run concurrently without double sends; a crashed worker's work is taken over after a lease.</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>Templates escape HTML in email; a missing parameter rejects the request instead of sending a blank.</td>
+</tr>
+<tr>
+<td>N4</td>
+<td>Design target: 10 M notifications/day (116/s average, 1,000/s peak).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-capacity">3. Capacity <a class="headerlink" href="#3-capacity" title="Permanent link">#</a></h2>
+<p>10 M notifications/day × ~2.2 channels = 22 M deliveries/day; peak 2,500 deliveries/s. A delivery row is ~1 KB: 22 GB/day; keep 30 days hot (660 GB) then archive or partition by month. Queue claim is an indexed range scan on <code>(next_attempt_at)</code> over only <code>PENDING/SENDING</code> rows (partial index), so its cost does not grow with history. One PostgreSQL primary comfortably handles thousands of claims/s; beyond that, partition the queue by <code>hash(user_id)</code> or move the queue to Kafka (ADR 0001). Provider latency (100–500 ms) dominates: 2,500/s × 0.3 s ≈ 750 concurrent sends, cheap with virtual threads.</p>
+<h2 id="4-architecture">4. Architecture <a class="headerlink" href="#4-architecture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Architecture diagram" src="diagrams/spec--architecture.light.svg" data-light="diagrams/spec--architecture.light.svg" data-dark="diagrams/spec--architecture.dark.svg" loading="lazy"></figure>
+**Outbox.** The `deliveries` table is the queue. The API inserts the notification and its deliveries in one transaction, so there is no window where a notification is accepted but its deliveries are lost (the classic dual-write problem with a separate broker).
+**Claim.** `UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED LIMIT n) RETURNING *` moves rows to `SENDING` with a lease; concurrent dispatchers skip each other's rows. `CRITICAL` first, then oldest due.
+**Lease.** A `SENDING` row whose lease expired is claimable again: a dead worker's deliveries are re-sent (hence *at least once*; providers receive the delivery id to de-duplicate).
+**Retry.** `delay = uniform(0, min(cap, base·2^(attempt-1)))`; after `max-attempts` → `DEAD`.
+**Quiet hours.** Evaluated at accept time in the user's zone (DST-safe); `next_attempt_at` is set to the window's end.
+**Rate limit.** Counted from `deliveries` in the last hour per user and channel (`NORMAL` only).
+<h2 id="5-failure-modes">5. Failure modes <a class="headerlink" href="#5-failure-modes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Provider down</td>
+<td>retry with backoff, then next provider, then <code>DEAD</code> after 6 attempts</td>
+</tr>
+<tr>
+<td>Dispatcher crash mid-send</td>
+<td>lease expires (60 s), another instance re-sends; possible duplicate at the provider (needs provider-side idempotency)</td>
+</tr>
+<tr>
+<td>API retry by the caller</td>
+<td>same key → same notification, 200</td>
+</tr>
+<tr>
+<td>Database down</td>
+<td>API 5xx, nothing accepted silently; dispatchers idle</td>
+</tr>
+<tr>
+<td>Bad template parameters</td>
+<td>400 <code>MISSING_PARAM</code>, transaction rolled back, nothing stored</td>
+</tr>
+<tr>
+<td>Poison provider bug</td>
+<td>caught, treated as retryable, bounded by the attempt budget</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-security-and-privacy">6. Security and privacy <a class="headerlink" href="#6-security-and-privacy" title="Permanent link">#</a></h2>
+<p>Addresses live only in <code>preferences</code>/<code>deliveries</code> (rendered bodies may contain personal data: retention is a deployment decision, see 04). The API has no authentication in this repository: it is internal, behind the platform's mTLS and a network policy (open item: caller authentication and per-caller quotas).</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

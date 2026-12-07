@@ -1,0 +1,2 @@
+# 0002 A per-user row lock gives the change journal a gap-free order
+**Accepted.** With `bigserial` ids two transactions can commit out of order, and a device that read up to the larger id would never see the smaller. Taking `accounts` `FOR UPDATE` and incrementing `cursor` in the same transaction makes sequence order equal commit order. It limits one user to one commit at a time (milliseconds each), which is far above any human's rate; contention only exists inside one user's data. Same pattern as the chat project's per-conversation sequence.

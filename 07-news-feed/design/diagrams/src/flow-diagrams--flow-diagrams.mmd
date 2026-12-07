@@ -1,0 +1,5 @@
+flowchart TD
+  A[new post by author X] --> B{followers of X ≥ 10 000?}
+  B -- no --> C[PUSH: add the id to every follower's BUILT timeline]
+  B -- yes --> D[PULL: nothing is written to timelines]
+  D --> E[readers merge X's recent posts from PostgreSQL at read time]

@@ -1,0 +1,6 @@
+flowchart TD
+  A["pickup lat/lon, radius R ≤ 5 km"] --> B["geohash precision 6 → query cell"]
+  B --> C["k = ceil(R / smallest cell side at this latitude), at most 12 rings"]
+  C --> D["read (2k+1)² cell sets in one Redis pipeline"]
+  D --> E["fetch each driver's position, drop unavailable or stale"]
+  E --> F["exact distance, keep ≤ R, sort ascending"]

@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant A as User A
+  participant N1 as chat-1
+  participant PG as PostgreSQL
+  participant R as Redis
+  participant N2 as chat-2
+  participant B as User B
+  A->>N1: send(conversation, client message id)
+  N1->>PG: lock conversation row, next sequence, insert
+  PG-->>N1: seq 42
+  N1-->>A: ack seq 42
+  N1->>R: PUBLISH conversation channel
+  R-->>N2: message
+  N2-->>B: deliver seq 42

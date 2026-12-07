@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> Full: first call (state created, tokens = burst)
+  Full --> Partial: calls take tokens
+  Partial --> Empty: tokens < cost
+  Empty --> Partial: refill over time
+  Partial --> Full: refill reaches burst
+  Full --> [*]: TTL (idle for one refill period): key deleted

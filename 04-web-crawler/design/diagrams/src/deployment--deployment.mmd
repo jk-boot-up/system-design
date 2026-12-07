@@ -1,0 +1,4 @@
+flowchart LR
+  OP[Operator / API client] --> CS[crawler-service]
+  CS -->|egress only to the public internet; no cluster ranges| NET[(Internet)]
+  CS -. blocked by NetworkPolicy .-> INT[cluster internals, metadata service 169.254.169.254]

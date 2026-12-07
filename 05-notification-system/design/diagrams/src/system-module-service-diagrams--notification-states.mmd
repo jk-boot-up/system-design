@@ -1,0 +1,11 @@
+stateDiagram-v2
+  [*] --> PENDING: queued
+  [*] --> SUPPRESSED: decided at accept time
+  PENDING --> SENDING: claimed, lease 60 s
+  SENDING --> SENT: provider accepted
+  SENDING --> PENDING: retryable failure, backoff with jitter
+  SENDING --> SENDING: lease expired, claimed again
+  SENDING --> FAILED: permanent failure
+  SENDING --> DEAD: attempts exhausted
+  DEAD --> PENDING: operator retry
+  FAILED --> PENDING: operator retry

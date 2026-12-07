@@ -1,0 +1,27 @@
+classDiagram
+  class VideoController
+  class VideoService { +create() +upload() +get() +list() +delete() +open(id, file) }
+  class VideoStore { +insert() +markQueued() +claim() +ready() +failed() +requeue() }
+  class TranscodeWorker { +runOnce() }
+  class MediaTools { <<interface>> +probe() +encode() }
+  class FfmpegTools
+  class Ffmpeg { command builder }
+  class Ladder { +forSource(w, h) List~Rendition~ }
+  class MasterPlaylist { +render() }
+  class ProbeParser
+  class BlobStore { <<interface>> +put() +get() +delete() +list() }
+  class FsBlobStore
+  class S3BlobStore
+  VideoController --> VideoService
+  VideoService --> VideoStore
+  VideoService --> BlobStore
+  TranscodeWorker --> VideoStore
+  TranscodeWorker --> BlobStore
+  TranscodeWorker --> MediaTools
+  TranscodeWorker --> Ladder
+  TranscodeWorker --> MasterPlaylist
+  MediaTools <|.. FfmpegTools
+  FfmpegTools --> Ffmpeg
+  FfmpegTools --> ProbeParser
+  BlobStore <|.. FsBlobStore
+  BlobStore <|.. S3BlobStore

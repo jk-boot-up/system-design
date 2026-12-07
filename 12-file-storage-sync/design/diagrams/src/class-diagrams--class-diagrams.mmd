@@ -1,0 +1,17 @@
+classDiagram
+  class SyncController
+  class SyncService { +missing() +putChunk() +commit() +delete() +move() +restore() +changes() +gc() }
+  class SyncStore { +ownedChunks() +insertVersion() +appendChange() +lockAccount() +unreferenced() }
+  class Chunker { +cut(InputStream) List~Chunk~ }
+  class Paths { +normalise(String) String }
+  class ChunkStore { <<interface>> +put() +get() +delete() +exists() }
+  class FsChunkStore
+  class S3ChunkStore
+  class TokenService
+  SyncController --> SyncService
+  SyncController --> TokenService
+  SyncService --> SyncStore
+  SyncService --> ChunkStore
+  SyncService --> Paths
+  ChunkStore <|.. FsChunkStore
+  ChunkStore <|.. S3ChunkStore

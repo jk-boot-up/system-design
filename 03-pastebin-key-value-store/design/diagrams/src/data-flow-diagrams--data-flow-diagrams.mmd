@@ -1,0 +1,9 @@
+flowchart LR
+  C[Client] -->|"content, language, ttl"| P[paste-service]
+  P -->|"id (12 chars Base62) + delete token hash"| P
+  P -->|"PUT paste:id, ttl"| K0[any kv-node = coordinator]
+  K0 -->|"replicate to N=3 in parallel, 500 ms"| R1[replica A] & R2[replica B] & R3[replica C]
+  K0 -.->|"replica down: hint to a stand-in"| SI[stand-in node: HintStore]
+  SI -.->|"every 2 s until delivered"| R3
+  K0 -->|"200 when acks + hints ≥ W"| P
+  P -->|"id + delete token (shown once)"| C

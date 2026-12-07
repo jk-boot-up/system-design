@@ -1,0 +1,11 @@
+stateDiagram-v2
+  [*] --> Absent
+  Absent --> Live: write
+  Live --> Live: newer write (clock dominates)
+  Live --> Siblings: concurrent write (clocks incomparable)
+  Siblings --> Live: client writes with the returned context
+  Live --> Tombstone: delete
+  Siblings --> Tombstone: delete with context
+  Tombstone --> Live: newer write
+  Live --> Absent: TTL purge
+  Tombstone --> Absent: TTL purge

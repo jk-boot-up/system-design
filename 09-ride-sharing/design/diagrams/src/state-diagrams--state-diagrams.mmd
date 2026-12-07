@@ -1,0 +1,14 @@
+stateDiagram-v2
+  [*] --> SEARCHING: POST /rides
+  SEARCHING --> OFFERED: driver chosen (UPDATE guarded by status)
+  SEARCHING --> NO_DRIVERS: no candidate left
+  OFFERED --> ACCEPTED: driver accepts within 15 s
+  OFFERED --> SEARCHING: declined or expired (driver added to tried list)
+  ACCEPTED --> IN_PROGRESS: driver starts
+  IN_PROGRESS --> COMPLETED: driver completes
+  SEARCHING --> CANCELLED: rider cancels
+  OFFERED --> CANCELLED: rider cancels
+  ACCEPTED --> CANCELLED: rider or driver cancels before pickup
+  COMPLETED --> [*]
+  CANCELLED --> [*]
+  NO_DRIVERS --> [*]

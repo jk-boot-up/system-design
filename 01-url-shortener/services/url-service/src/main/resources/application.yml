@@ -1,0 +1,23 @@
+spring:
+  application.name: url-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:19432/urlshortener}
+    username: ${DB_USER:urlshortener}
+    password: ${DB_PASSWORD:urlshortener}
+  jackson.deserialization.fail-on-unknown-properties: true
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:19379}
+    timeout: 200ms
+    connect-timeout: 200ms
+server:
+  port: 19080
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  health.redis.enabled: false      # the cache is best-effort here; its outage must not fail readiness
+shortener:
+  base-url: ${BASE_URL:http://localhost:19081}
+  key-block-size: 10000
+  own-hosts: ${OWN_HOSTS:localhost}

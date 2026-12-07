@@ -1,0 +1,309 @@
+{
+ "title": "Pastebin and key-value store",
+ "subtitle": "A Dynamo-style ring under a paste service",
+ "nodes": [
+  {
+   "id": "cl",
+   "label": "Client",
+   "kind": "client",
+   "tech": "browser · curl",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "ps",
+   "label": "paste-service",
+   "kind": "service",
+   "tech": "ids · expiry · failover client",
+   "x": 400,
+   "y": 80
+  },
+  {
+   "id": "k1",
+   "label": "kv1",
+   "kind": "db",
+   "tech": "coordinator",
+   "x": 130,
+   "y": 240
+  },
+  {
+   "id": "k2",
+   "label": "kv2",
+   "kind": "db",
+   "tech": "replica",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "k3",
+   "label": "kv3",
+   "kind": "db",
+   "tech": "replica",
+   "x": 670,
+   "y": 240
+  },
+  {
+   "id": "k4",
+   "label": "kv4",
+   "kind": "db",
+   "tech": "next on the ring",
+   "x": 940,
+   "y": 240
+  }
+ ],
+ "edges": [
+  {
+   "from": "cl",
+   "to": "ps"
+  },
+  {
+   "from": "ps",
+   "to": "k1"
+  },
+  {
+   "from": "k1",
+   "to": "k2"
+  },
+  {
+   "from": "k1",
+   "to": "k3"
+  },
+  {
+   "from": "k1",
+   "to": "k4"
+  },
+  {
+   "from": "k2",
+   "to": "k3"
+  },
+  {
+   "from": "k3",
+   "to": "k4"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "write",
+   "title": "Create a paste",
+   "summary": "Any node coordinates, three replicas",
+   "steps": [
+    {
+     "say": "A client posts text. paste-service makes an unguessable id and a delete token.",
+     "active": [
+      "cl",
+      "ps"
+     ],
+     "packets": [
+      {
+       "from": "cl",
+       "to": "ps",
+       "label": "POST /pastes",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "It sends the write to any kv node through its failover client; this node becomes the coordinator.",
+     "active": [
+      "ps",
+      "k1"
+     ],
+     "packets": [
+      {
+       "from": "ps",
+       "to": "k1",
+       "label": "PUT key",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The coordinator hashes the key onto the ring and sends it to the three replicas.",
+     "active": [
+      "k1",
+      "k2",
+      "k3"
+     ],
+     "packets": [
+      {
+       "from": "k1",
+       "to": "k2",
+       "label": "replicate",
+       "kind": "req"
+      },
+      {
+       "from": "k1",
+       "to": "k3",
+       "label": "replicate",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Two acknowledgements are enough (W=2 of N=3). The client gets 201.",
+     "active": [
+      "k1",
+      "ps",
+      "cl"
+     ],
+     "packets": [
+      {
+       "from": "k2",
+       "to": "k1",
+       "label": "ack",
+       "kind": "res"
+      },
+      {
+       "from": "ps",
+       "to": "cl",
+       "label": "201",
+       "kind": "res"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "down",
+   "title": "A replica is down",
+   "summary": "Sloppy quorum and hinted handoff",
+   "steps": [
+    {
+     "say": "kv3 is stopped. The write for a key whose replicas include kv3 goes ahead.",
+     "active": [
+      "k1",
+      "k3"
+     ],
+     "packets": [
+      {
+       "from": "k1",
+       "to": "k3",
+       "label": "replicate",
+       "kind": "error"
+      }
+     ],
+     "bad": [
+      "k3"
+     ]
+    },
+    {
+     "say": "The coordinator hands the copy to the next node on the ring, kv4, with a hint saying whom it belongs to.",
+     "active": [
+      "k1",
+      "k4"
+     ],
+     "packets": [
+      {
+       "from": "k1",
+       "to": "k4",
+       "label": "replicate + hint",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Two acknowledgements arrive, so the paste is written and readable.",
+     "active": [
+      "k1",
+      "k2",
+      "k4"
+     ],
+     "packets": [
+      {
+       "from": "k2",
+       "to": "k1",
+       "label": "ack",
+       "kind": "res"
+      },
+      {
+       "from": "k4",
+       "to": "k1",
+       "label": "ack",
+       "kind": "res"
+      }
+     ]
+    },
+    {
+     "say": "kv3 returns. A scheduled job on kv4 delivers the hint, and kv3 catches up.",
+     "active": [
+      "k4",
+      "k3"
+     ],
+     "packets": [
+      {
+       "from": "k4",
+       "to": "k3",
+       "label": "hinted copy",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "k3"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "read",
+   "title": "Read with a stale replica",
+   "summary": "Vector clocks and read repair",
+   "steps": [
+    {
+     "say": "A read goes to the replicas and waits for R=2 answers.",
+     "active": [
+      "ps",
+      "k1",
+      "k2",
+      "k3"
+     ],
+     "packets": [
+      {
+       "from": "ps",
+       "to": "k1",
+       "label": "GET key",
+       "kind": "req"
+      },
+      {
+       "from": "k1",
+       "to": "k2",
+       "label": "read",
+       "kind": "req"
+      },
+      {
+       "from": "k1",
+       "to": "k3",
+       "label": "read",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Each value carries a vector clock. One replica holds an older version, which the others dominate.",
+     "active": [
+      "k2",
+      "k3"
+     ],
+     "packets": []
+    },
+    {
+     "say": "The coordinator returns the newest value and writes it back to the stale replica: read repair.",
+     "active": [
+      "k1",
+      "k3"
+     ],
+     "packets": [
+      {
+       "from": "k1",
+       "to": "k3",
+       "label": "repair",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "k3"
+     ]
+    }
+   ]
+  }
+ ]
+}

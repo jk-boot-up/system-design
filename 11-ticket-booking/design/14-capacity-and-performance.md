@@ -1,0 +1,5 @@
+# 14 Capacity and performance
+**Throughput is not measured.** Verified: 50 threads racing for one seat gave one winner; 60 buyers wanting random overlapping triples of 20 seats finished without deadlock or oversell; 300 buyers buying single seats from 100 never sold one twice (integration tests on real PostgreSQL); 20 buyers across two nodes in the smoke test.
+Arithmetic: a hold is one transaction of ~4 statements (≈ 1–2 ms on one primary) → 3–5 k holds/s per primary; 20 000 seats need 20 000 successful holds plus failures. A stampede of 50 000 buyers each trying ~3 times is 150 k attempts: ~30–50 s of database time, so without admission control the primary is the bottleneck and latency explodes. With the waiting room at 500 admissions/s the database sees ≤ 500 buyers/s × ~3 attempts ≈ 1.5 k tx/s: comfortable, and the queue drains in ~100 s.
+Seat map reads: 50 000 buyers refreshing every 2 s = 25 k reads/s; with a 1 s per-node cache that is one query per node per second per event.
+Redis: a join is `GET`+`INCR`+`SET`; admission is one Lua call per second; 50 k joins in a minute is ~1 k ops/s, trivial.

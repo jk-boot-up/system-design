@@ -1,0 +1,11 @@
+flowchart TD
+  A[q, limit ≤ 10] --> B[normalise: case, Unicode width, whitespace; trailing space kept]
+  B --> C{empty or longer than 100?}
+  C -- yes --> E[400 / empty list]
+  C -- no --> D[walk edges; stopping mid-edge is fine]
+  D --> F{prefix not in the trie?}
+  F -- yes --> G[empty list]
+  F -- no --> H{node subtree > k queries?}
+  H -- yes --> I[return the stored top-k ids]
+  H -- no --> J[enumerate the small subtree, best first, ≤ k]
+  I & J --> K[ids are ranks, so order is already best first; map to text]

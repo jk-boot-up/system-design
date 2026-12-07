@@ -1,0 +1,31 @@
+spring:
+  application.name: feed-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:19732/feed}
+    username: ${DB_USER:feed}
+    password: ${DB_PASSWORD:feed}
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:19779}
+    timeout: 500ms
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+server:
+  port: 8080
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  health.redis.enabled: false
+feed:
+  token-secret: ${FEED_TOKEN_SECRET:}
+  dev-tokens: false
+  token-ttl: 15m
+  node-id: ${FEED_NODE_ID:0}
+  celebrity-threshold: 10000
+  timeline-size: 800
+  timeline-ttl: 30d
+  max-post-chars: 1000
+  max-following: 2000
+  fanout-page-size: 1000
+  fanout-workers: 16

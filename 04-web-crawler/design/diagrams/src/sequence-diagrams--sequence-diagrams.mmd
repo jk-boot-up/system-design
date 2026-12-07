@@ -1,0 +1,23 @@
+sequenceDiagram
+  participant W as worker
+  participant F as Frontier
+  participant R as RobotsCache
+  participant X as Fetcher
+  participant H as host
+  W->>F: next()
+  F-->>W: url (host leased, no other worker may take this host)
+  W->>R: allowed(url)?
+  alt cache miss
+    R->>X: GET /robots.txt
+    X->>H: request
+    H-->>X: 200 / 404 / 5xx
+    X-->>R: rules (404 → allow all, 5xx or error → disallow all for 1 min)
+  end
+  R-->>W: yes / no
+  W->>X: fetch(url)
+  loop up to 5 redirects
+    X->>X: normalise hop, SSRF guard (resolve DNS, refuse private/loopback/link-local/metadata)
+    X->>H: GET (timeout 10 s, body cap 1 MiB, HTML only)
+  end
+  X-->>W: page or failure
+  W->>F: add new links, done(host) → readyAt = now + max(delay, Crawl-delay)

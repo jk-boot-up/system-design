@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: click-analytics, app.kubernetes.io/part-of: url-shortener }
+    includeSelectors: true
+resources: [deployment.yaml, service.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: click-analytics
+    literals:
+      - DB_URL=jdbc:postgresql://postgres-urlshortener.url-shortener-platform:5432/clicks
+      - KAFKA_BOOTSTRAP=kafka-bootstrap.url-shortener-platform:9092
+      - CLICKS_REPLICAS=3

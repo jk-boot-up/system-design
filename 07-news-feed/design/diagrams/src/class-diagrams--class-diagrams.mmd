@@ -1,0 +1,14 @@
+classDiagram
+  class FeedController
+  class FeedService { +post() +delete() +feed(user, cursor, limit) +follow() +unfollow() }
+  class FeedStore { +insertPost() +postsByAuthor() +followers() +follow() +hydrate() }
+  class TimelineCache { +isBuilt() +push() +range(user, below, n) +remove() }
+  class Merge { +merge(lists, limit) List~Long~ }
+  class SnowflakeId { +next() long }
+  class TokenService
+  FeedController --> FeedService
+  FeedController --> TokenService
+  FeedService --> FeedStore
+  FeedService --> TimelineCache
+  FeedService --> Merge
+  FeedService --> SnowflakeId

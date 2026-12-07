@@ -1,0 +1,28 @@
+spring:
+  application.name: ratelimit-service
+  threads.virtual.enabled: true
+  jackson.deserialization.fail-on-unknown-properties: true
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:19479}
+    timeout: ${REDIS_TIMEOUT:50ms}        # the decision budget: a slow store is a failed store (ADR 0004)
+    connect-timeout: 100ms
+server:
+  port: 19180
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  health.redis.enabled: false             # Redis loss degrades decisions (local fallback); it must not remove pods from rotation
+
+ratelimit:
+  fallback-instances: ${FALLBACK_INSTANCES:1}
+  breaker:
+    failure-rate-threshold: 50
+    sliding-window-size: 20
+    minimum-calls: 10
+    open-duration: 5s
+  rules:
+    - { id: api,       algorithm: TOKEN_BUCKET,  limit: 100, period: 1s,  burst: 200, failure-policy: OPEN }
+    - { id: expensive, algorithm: TOKEN_BUCKET,  limit: 10,  period: 1s,  burst: 20,  failure-policy: OPEN }
+    - { id: login,     algorithm: SLIDING_WINDOW, limit: 5,  period: 1m,                failure-policy: CLOSED }

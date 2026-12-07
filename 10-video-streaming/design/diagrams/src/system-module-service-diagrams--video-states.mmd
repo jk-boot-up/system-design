@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> UPLOADING: POST /videos
+  UPLOADING --> QUEUED: source stored
+  QUEUED --> PROCESSING: claimed with a lease
+  PROCESSING --> READY: master playlist written last
+  PROCESSING --> QUEUED: transient failure, attempts under 3
+  PROCESSING --> FAILED: unsupported file or attempts exhausted
+  PROCESSING --> PROCESSING: lease expired, another worker claims

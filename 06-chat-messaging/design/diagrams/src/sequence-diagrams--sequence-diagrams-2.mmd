@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant B as Bob (was offline)
+  participant N as any node
+  participant DB as PostgreSQL
+  B->>N: WS connect (token)
+  N->>N: presence heartbeat, subscribe to chat:user:bob
+  B->>N: GET /conversations (lastSeq, lastReadSeq, unread)
+  B->>N: GET /conversations/{id}/messages?afterSeq=17
+  N->>DB: SELECT … WHERE seq > 17 ORDER BY seq
+  N-->>B: messages 18…25
+  B->>N: POST /conversations/{id}/read {seq:25}
+  N-->>B: receipt to the other members

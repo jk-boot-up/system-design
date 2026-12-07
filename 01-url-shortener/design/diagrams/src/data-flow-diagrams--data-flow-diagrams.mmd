@@ -1,0 +1,8 @@
+flowchart LR
+  C[Client] -->|URL, alias?, expiry?| U[url-service]
+  U -->|normalise, private-address and own-domain check| U
+  U -->|next id from leased block| K[BlockAllocator]
+  K -.->|lease 10 000 ids| SEQ[(key_blocks sequence)]
+  U -->|id → scramble → Base62| U
+  U -->|INSERT link| PG[(PostgreSQL primary)]
+  U -->|201 short URL + delete token once| C

@@ -1,0 +1,9 @@
+flowchart LR
+  P([Producer service]) -->|POST send, idempotency key| API[notification-service :19580]
+  API -->|one transaction| PG[(PostgreSQL :19532: notifications = queue)]
+  D[Dispatcher in each pod] -->|claim with SKIP LOCKED + lease| PG
+  D --> T[TemplateRenderer]
+  D --> FP[FailoverProvider]
+  FP --> E[email provider]
+  FP --> S[sms provider]
+  FP --> PU[push provider]

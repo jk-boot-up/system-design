@@ -1,0 +1,16 @@
+stateDiagram-v2
+  state "Seat" as seat {
+    [*] --> AVAILABLE
+    AVAILABLE --> HELD: hold
+    HELD --> AVAILABLE: release or expiry
+    HELD --> SOLD: confirm
+  }
+  state "Hold" as hold {
+    [*] --> ACTIVE
+    ACTIVE --> PAYING: confirm begins
+    PAYING --> CONFIRMED: charge approved
+    PAYING --> ACTIVE: declined
+    PAYING --> EXPIRED: time ran out, refund if charged
+    ACTIVE --> RELEASED
+    ACTIVE --> EXPIRED
+  }

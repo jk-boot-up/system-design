@@ -1,0 +1,7 @@
+flowchart TD
+  A["send"] -->|"ok"| SENT
+  A -->|"PermanentException"| FAILED
+  A -->|"RetryableException"| B{"attempts ≥ 6?"}
+  B -- yes --> DEAD
+  B -- no --> R["reschedule: delay = uniform(0, min(5 min, 2 s × 2^(attempt-1)))"]
+  A -->|"unexpected exception"| B

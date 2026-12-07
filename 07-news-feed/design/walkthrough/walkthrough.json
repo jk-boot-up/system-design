@@ -1,0 +1,239 @@
+{
+ "title": "News feed",
+ "subtitle": "Hybrid fan-out: push for most authors, pull for celebrities",
+ "nodes": [
+  {
+   "id": "au",
+   "label": "Author",
+   "kind": "client",
+   "tech": "posts",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "rd",
+   "label": "Reader",
+   "kind": "client",
+   "tech": "opens feed",
+   "x": 670,
+   "y": 80
+  },
+  {
+   "id": "fs",
+   "label": "feed-service",
+   "kind": "service",
+   "tech": "two nodes",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "posts · follows",
+   "x": 130,
+   "y": 400
+  },
+  {
+   "id": "rc",
+   "label": "Redis",
+   "kind": "cache",
+   "tech": "timelines",
+   "x": 670,
+   "y": 400
+  }
+ ],
+ "edges": [
+  {
+   "from": "au",
+   "to": "fs"
+  },
+  {
+   "from": "rd",
+   "to": "fs"
+  },
+  {
+   "from": "fs",
+   "to": "pg"
+  },
+  {
+   "from": "fs",
+   "to": "rc"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "post",
+   "title": "A normal author posts",
+   "summary": "Push to built timelines",
+   "steps": [
+    {
+     "say": "An author with a few hundred followers posts. The post gets a Snowflake id and is written to PostgreSQL.",
+     "active": [
+      "au",
+      "fs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "au",
+       "to": "fs",
+       "label": "POST /posts",
+       "kind": "req"
+      },
+      {
+       "from": "fs",
+       "to": "pg",
+       "label": "INSERT",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The follower count is below the threshold, so the post is pushed.",
+     "active": [
+      "fs"
+     ],
+     "packets": []
+    },
+    {
+     "say": "A Lua script adds it to the timeline of each follower that already has one in Redis. Inactive followers have none and cost nothing.",
+     "active": [
+      "fs",
+      "rc"
+     ],
+     "packets": [
+      {
+       "from": "fs",
+       "to": "rc",
+       "label": "push to built timelines",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Fan-out runs inside the node and is best effort; a rebuild from the database repairs any gap.",
+     "active": [
+      "fs"
+     ],
+     "packets": []
+    }
+   ]
+  },
+  {
+   "id": "celebrity",
+   "title": "Reading with a celebrity",
+   "summary": "Pull and merge",
+   "steps": [
+    {
+     "say": "A reader opens the feed. The node reads the reader's timeline from Redis.",
+     "active": [
+      "rd",
+      "fs",
+      "rc"
+     ],
+     "packets": [
+      {
+       "from": "rd",
+       "to": "fs",
+       "label": "GET /feed",
+       "kind": "req"
+      },
+      {
+       "from": "fs",
+       "to": "rc",
+       "label": "timeline",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Celebrity posts were never pushed. The node fetches the recent posts of the celebrities this reader follows.",
+     "active": [
+      "fs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "fs",
+       "to": "pg",
+       "label": "recent posts of celebrities",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The two lists are merged by Snowflake id, newest first, and the page is cut at the cursor.",
+     "active": [
+      "fs"
+     ],
+     "packets": [
+      {
+       "from": "fs",
+       "to": "rd",
+       "label": "page + next cursor",
+       "kind": "res"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lost",
+   "title": "Redis is flushed",
+   "summary": "The cache is rebuilt from the database",
+   "steps": [
+    {
+     "say": "Redis loses its data. Every timeline is gone.",
+     "active": [
+      "rc"
+     ],
+     "packets": [],
+     "bad": [
+      "rc"
+     ]
+    },
+    {
+     "say": "A reader's request finds no timeline. The node rebuilds it from follows and posts in PostgreSQL.",
+     "active": [
+      "fs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "fs",
+       "to": "pg",
+       "label": "rebuild",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The rebuilt timeline is stored again and the reader sees the same feed as before.",
+     "active": [
+      "fs",
+      "rc",
+      "rd"
+     ],
+     "packets": [
+      {
+       "from": "fs",
+       "to": "rc",
+       "label": "store",
+       "kind": "req"
+      },
+      {
+       "from": "fs",
+       "to": "rd",
+       "label": "feed",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "rc"
+     ]
+    }
+   ]
+  }
+ ]
+}

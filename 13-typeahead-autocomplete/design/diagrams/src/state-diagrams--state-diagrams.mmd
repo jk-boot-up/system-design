@@ -1,0 +1,5 @@
+stateDiagram-v2
+  [*] --> Empty: process starts (not ready)
+  Empty --> Serving: first build succeeds (ready)
+  Serving --> Serving: rebuild swaps in a new immutable trie
+  Serving --> Serving: rebuild fails, the previous trie keeps serving

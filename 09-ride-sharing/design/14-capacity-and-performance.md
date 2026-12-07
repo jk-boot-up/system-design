@@ -1,0 +1,2 @@
+# 14 Capacity and performance
+Not load-tested; SPEC §5 is arithmetic. Measured: correctness — index results identical to a brute-force scan (3 regions, 180 queries); under 12 concurrent requests for 3 drivers exactly 3 offers were made and no driver held two active trips. Nearest-driver latency at scale and location write throughput need Linux hardware; a laptop with Docker Desktop cannot give a credible figure.

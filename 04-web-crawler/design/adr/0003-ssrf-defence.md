@@ -1,0 +1,2 @@
+# 0003 SSRF defence in two layers
+**Accepted.** Anyone who can start a crawl chooses the URLs. Layer 1 (application): resolve the host, refuse any loopback / private / link-local / unique-local / multicast address, on every redirect hop. Layer 2 (cluster): an egress network policy allowing only ports 80/443 to non-private ranges. Layer 1 alone has a DNS-rebinding gap between check and connect; layer 2 closes it. `crawler.allow-private-addresses` exists only for tests and the compose demo.

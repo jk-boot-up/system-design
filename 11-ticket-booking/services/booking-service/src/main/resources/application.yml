@@ -1,0 +1,33 @@
+spring:
+  application.name: booking-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:20132/tickets}
+    username: ${DB_USER:tickets}
+    password: ${DB_PASSWORD:tickets}
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:20179}
+    timeout: 500ms
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+server:
+  port: 8080
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  health.redis.enabled: false
+booking:
+  token-secret: ${TICKETS_TOKEN_SECRET:}
+  dev-tokens: ${TICKETS_DEV_TOKENS:false}
+  token-ttl: 15m
+  admin-users: ${TICKETS_ADMIN_USERS:admin}
+  max-seats-per-hold: 6
+  hold-ttl: 120s
+  pay-window: 30s
+  pass-ttl: 10m
+  max-seats-per-event: 50000
+  sweeper-enabled: true
+  sweep-interval: 5s
+  admit-interval: 1s
+  seat-map-cache: 1s

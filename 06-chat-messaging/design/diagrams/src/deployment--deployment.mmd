@@ -1,0 +1,5 @@
+flowchart LR
+  C[Clients] -->|wss, any node: sticky not required| LB[Ingress / L4-L7 load balancer, long idle timeout]
+  LB --> N[chat-service ×N]
+  N --> PG[(PostgreSQL primary + replicas)]
+  N --> R[(Redis)]

@@ -1,0 +1,325 @@
+{
+ "title": "URL shortener",
+ "subtitle": "Creating a link, redirecting at speed, counting clicks",
+ "nodes": [
+  {
+   "id": "cli",
+   "label": "API client",
+   "kind": "client",
+   "tech": "curl · app",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "vis",
+   "label": "Visitor",
+   "kind": "client",
+   "tech": "browser",
+   "x": 400,
+   "y": 80
+  },
+  {
+   "id": "us",
+   "label": "url-service",
+   "kind": "service",
+   "tech": "write path",
+   "x": 130,
+   "y": 240
+  },
+  {
+   "id": "rs",
+   "label": "redirect-service",
+   "kind": "service",
+   "tech": "read path",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "ca",
+   "label": "click-analytics",
+   "kind": "service",
+   "tech": "consumer + stats",
+   "x": 670,
+   "y": 240
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "links · clicks_daily",
+   "x": 130,
+   "y": 400
+  },
+  {
+   "id": "rd",
+   "label": "Redis",
+   "kind": "cache",
+   "tech": "link:{key}",
+   "x": 400,
+   "y": 400
+  },
+  {
+   "id": "kf",
+   "label": "Kafka",
+   "kind": "queue",
+   "tech": "url-shortener.clicks",
+   "x": 670,
+   "y": 400
+  }
+ ],
+ "edges": [
+  {
+   "from": "cli",
+   "to": "us"
+  },
+  {
+   "from": "vis",
+   "to": "rs"
+  },
+  {
+   "from": "us",
+   "to": "pg"
+  },
+  {
+   "from": "us",
+   "to": "rd"
+  },
+  {
+   "from": "rs",
+   "to": "rd"
+  },
+  {
+   "from": "rs",
+   "to": "pg"
+  },
+  {
+   "from": "rs",
+   "to": "kf"
+  },
+  {
+   "from": "kf",
+   "to": "ca"
+  },
+  {
+   "from": "ca",
+   "to": "pg"
+  },
+  {
+   "from": "cli",
+   "to": "ca"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "create",
+   "title": "Create a short link",
+   "summary": "Key allocation and the one write path",
+   "steps": [
+    {
+     "say": "A client posts a long URL. url-service normalises it and refuses private addresses and its own domain.",
+     "active": [
+      "cli",
+      "us"
+     ],
+     "packets": [
+      {
+       "from": "cli",
+       "to": "us",
+       "label": "POST /links",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The id comes from a leased block of 10 000 ids held in memory, so no database call is needed per link. It is scrambled and written in Base62.",
+     "active": [
+      "us"
+     ],
+     "packets": []
+    },
+    {
+     "say": "The row is inserted in PostgreSQL and committed before the answer, so a link that was returned is never lost.",
+     "active": [
+      "us",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "us",
+       "to": "pg",
+       "label": "INSERT link",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The client receives 201 with the short URL and a delete token, shown once.",
+     "active": [
+      "us",
+      "cli"
+     ],
+     "packets": [
+      {
+       "from": "us",
+       "to": "cli",
+       "label": "201 + token",
+       "kind": "res"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "redirect",
+   "title": "Redirect (cache miss)",
+   "summary": "Three cache levels, then the replica",
+   "steps": [
+    {
+     "say": "A visitor opens the short link. redirect-service looks in its in-process cache first; loads for one key are coalesced.",
+     "active": [
+      "vis",
+      "rs"
+     ],
+     "packets": [
+      {
+       "from": "vis",
+       "to": "rs",
+       "label": "GET /abc123",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Not there: it asks Redis for link:abc123.",
+     "active": [
+      "rs",
+      "rd"
+     ],
+     "packets": [
+      {
+       "from": "rs",
+       "to": "rd",
+       "label": "GET link:abc123",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Redis has nothing either, so it reads the replica with a read-only role and fills Redis for about an hour, with jitter.",
+     "active": [
+      "rs",
+      "pg",
+      "rd"
+     ],
+     "packets": [
+      {
+       "from": "rs",
+       "to": "pg",
+       "label": "SELECT",
+       "kind": "req"
+      },
+      {
+       "from": "rs",
+       "to": "rd",
+       "label": "SET link:abc123",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The visitor gets 302. The click is queued only after the response is sent.",
+     "active": [
+      "rs",
+      "vis"
+     ],
+     "packets": [
+      {
+       "from": "rs",
+       "to": "vis",
+       "label": "302 Location",
+       "kind": "res"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clicks",
+   "title": "Counting clicks",
+   "summary": "Asynchronous, at least once",
+   "steps": [
+    {
+     "say": "A bounded queue in redirect-service collects click events; when it is full events are dropped rather than slowing redirects.",
+     "active": [
+      "rs"
+     ],
+     "packets": []
+    },
+    {
+     "say": "Batches go to Kafka on url-shortener.clicks with acks=1: lossy by design.",
+     "active": [
+      "rs",
+      "kf"
+     ],
+     "packets": [
+      {
+       "from": "rs",
+       "to": "kf",
+       "label": "click batch",
+       "kind": "req"
+      },
+      {
+       "from": "rs",
+       "to": "kf",
+       "label": "click batch",
+       "kind": "event"
+      }
+     ]
+    },
+    {
+     "say": "click-analytics folds each batch by key and day and upserts clicks_daily.",
+     "active": [
+      "kf",
+      "ca",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "kf",
+       "to": "ca",
+       "label": "batch",
+       "kind": "event"
+      },
+      {
+       "from": "ca",
+       "to": "pg",
+       "label": "upsert",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The stats API reads the daily counts back.",
+     "active": [
+      "cli",
+      "ca"
+     ],
+     "packets": [
+      {
+       "from": "cli",
+       "to": "ca",
+       "label": "GET stats",
+       "kind": "req"
+      },
+      {
+       "from": "ca",
+       "to": "cli",
+       "label": "counts",
+       "kind": "res"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

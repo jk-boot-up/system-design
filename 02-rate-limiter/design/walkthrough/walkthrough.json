@@ -1,0 +1,244 @@
+{
+ "title": "Rate limiter",
+ "subtitle": "One decision, one Redis round trip, and what happens when Redis is gone",
+ "nodes": [
+  {
+   "id": "gw",
+   "label": "Gateway",
+   "kind": "edge",
+   "tech": "any caller",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "rl",
+   "label": "ratelimit-service",
+   "kind": "service",
+   "tech": "decision API",
+   "x": 400,
+   "y": 80
+  },
+  {
+   "id": "ru",
+   "label": "Rules",
+   "kind": "service",
+   "tech": "validated at startup",
+   "x": 670,
+   "y": 80
+  },
+  {
+   "id": "rd",
+   "label": "Redis",
+   "kind": "cache",
+   "tech": "Lua scripts · one clock",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "lf",
+   "label": "Local fallback",
+   "kind": "service",
+   "tech": "in-memory algorithms",
+   "x": 670,
+   "y": 240
+  }
+ ],
+ "edges": [
+  {
+   "from": "gw",
+   "to": "rl"
+  },
+  {
+   "from": "rl",
+   "to": "ru"
+  },
+  {
+   "from": "rl",
+   "to": "rd"
+  },
+  {
+   "from": "rl",
+   "to": "lf"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "allow",
+   "title": "Allowed request",
+   "summary": "The normal path",
+   "steps": [
+    {
+     "say": "The gateway asks the service whether a key may proceed for a rule, with a cost.",
+     "active": [
+      "gw",
+      "rl"
+     ],
+     "packets": [
+      {
+       "from": "gw",
+       "to": "rl",
+       "label": "check(rule, key)",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The rule is resolved and the Redis key built from rule and key.",
+     "active": [
+      "rl",
+      "ru"
+     ],
+     "packets": []
+    },
+    {
+     "say": "One Lua script runs in Redis. It reads the time itself, so callers with different clocks cannot disagree.",
+     "active": [
+      "rl",
+      "rd"
+     ],
+     "packets": [
+      {
+       "from": "rl",
+       "to": "rd",
+       "label": "EVALSHA",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Allowed: the answer carries the remaining quota in the IETF RateLimit headers.",
+     "active": [
+      "rl",
+      "gw"
+     ],
+     "packets": [
+      {
+       "from": "rl",
+       "to": "gw",
+       "label": "200 + RateLimit",
+       "kind": "res"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deny",
+   "title": "Over the limit",
+   "summary": "429 with a wait time",
+   "steps": [
+    {
+     "say": "The bucket is empty. The script answers denied together with the time until a token is available.",
+     "active": [
+      "rl",
+      "rd"
+     ],
+     "packets": [
+      {
+       "from": "rl",
+       "to": "rd",
+       "label": "EVALSHA",
+       "kind": "req"
+      },
+      {
+       "from": "rd",
+       "to": "rl",
+       "label": "denied, retry in 2 s",
+       "kind": "res"
+      }
+     ]
+    },
+    {
+     "say": "The service returns 429 with Retry-After and the RateLimit headers; the gateway passes them on.",
+     "active": [
+      "rl",
+      "gw"
+     ],
+     "packets": [
+      {
+       "from": "rl",
+       "to": "gw",
+       "label": "429 + Retry-After",
+       "kind": "error"
+      }
+     ],
+     "bad": [
+      "gw"
+     ]
+    },
+    {
+     "say": "Nothing was consumed by the denied request, so a well-behaved client that waits succeeds next time.",
+     "active": [
+      "gw"
+     ],
+     "packets": []
+    }
+   ]
+  },
+  {
+   "id": "redisdown",
+   "title": "Redis is down",
+   "summary": "Breaker, fallback, fail-open or fail-closed",
+   "steps": [
+    {
+     "say": "Calls to Redis fail. The Resilience4j breaker counts failures.",
+     "active": [
+      "rl",
+      "rd"
+     ],
+     "packets": [
+      {
+       "from": "rl",
+       "to": "rd",
+       "label": "EVALSHA",
+       "kind": "error"
+      }
+     ],
+     "bad": [
+      "rd"
+     ]
+    },
+    {
+     "say": "The breaker opens. Requests no longer wait for Redis timeouts.",
+     "active": [
+      "rl"
+     ],
+     "packets": [],
+     "bad": [
+      "rd"
+     ]
+    },
+    {
+     "say": "Rules with a local fallback are decided in memory: limits are now per instance, not global, but still enforced.",
+     "active": [
+      "rl",
+      "lf"
+     ],
+     "packets": [
+      {
+       "from": "rl",
+       "to": "lf",
+       "label": "decide locally",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Other rules follow their policy: fail-open lets the request through, fail-closed refuses it. The choice is made per rule.",
+     "active": [
+      "rl",
+      "gw"
+     ],
+     "packets": [
+      {
+       "from": "rl",
+       "to": "gw",
+       "label": "open or closed",
+       "kind": "res"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

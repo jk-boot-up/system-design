@@ -1,0 +1,2 @@
+# 0001 Frontier: one queue per host plus a ready-time heap
+**Accepted.** A single global FIFO cannot be polite: a run of URLs from one host would be fetched back to back. Per-host FIFOs with a heap keyed by next-allowed time give politeness, fairness and O(log n) dequeue (the Mercator "back queues" idea). Priority front queues (importance ordering) are deferred: breadth first is enough for bounded crawls.

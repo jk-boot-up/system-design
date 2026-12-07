@@ -1,0 +1,3 @@
+flowchart LR
+  GW[API gateways in other namespaces] -->|POST /api/v1/decisions| RS[ratelimit-service ×N]
+  RS --> RD[(Redis: 1 primary + replica per shard, client-side sharding by key hash tag)]

@@ -1,0 +1,11 @@
+flowchart TD
+  A["PUT key"] --> B["ring.preferenceList(key): first N distinct nodes clockwise"]
+  B --> C["send to all N in parallel, 500 ms timeout"]
+  C --> D{"acks ≥ W?"}
+  D -- yes --> OK["200"]
+  D -- no --> E{"sloppy quorum on?"}
+  E -- no --> F["503 QUORUM_NOT_REACHED"]
+  E -- yes --> G["for each failed replica pick a stand-in further round the ring, store a hint"]
+  G --> H{"acks + hints stored ≥ W?"}
+  H -- yes --> OK
+  H -- no --> F

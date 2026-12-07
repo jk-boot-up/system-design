@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typeahead: specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Typeahead / search autocomplete</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="typeahead-specification">Typeahead: specification</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Status</td>
+<td>Draft 1</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Query autocomplete for a search box: prefix → top suggestions; learning from completed searches</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>Java 25, Spring Boot 4.2, PostgreSQL 19, nginx edge</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-requirements">1. Requirements <a class="headerlink" href="#1-requirements" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td><code>GET /suggest?q=&lt;prefix&gt;&amp;limit=&lt;n≤10&gt;</code> returns the best completions, best first.</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Ranking is popularity: searches count, old searches fade (the score halves every 7 days). Ties: shorter, then alphabetical.</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>The prefix is normalised (case, Unicode width, whitespace); a trailing space is meaningful (&quot;new &quot; does not match &quot;newark&quot;).</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>A completed search is reported with <code>POST /searches</code>; it changes suggestions within about a minute (a rebuild interval), not instantly.</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>A query is suggested only after reaching a minimum score (a rare query may be one person's private text).</td>
+</tr>
+<tr>
+<td>F6</td>
+<td>Abuse: a user's searches are rate limited; repeating the same query within a minute counts once.</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>An administrator can block words; queries containing a blocked word are never suggested.</td>
+</tr>
+<tr>
+<td>N1</td>
+<td><strong>Latency:</strong> p99 under 10 ms at the node, because the box fires on every keystroke.</td>
+</tr>
+<tr>
+<td>N2</td>
+<td><strong>Read-heavy:</strong> reads outnumber writes by 1000:1 or more; reads never wait on writes or rebuilds.</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>Nodes are stateless; each rebuilds from the same table and converges within one rebuild interval; losing a node loses nothing.</td>
+</tr>
+<tr>
+<td>N4</td>
+<td>Design target: 100 k suggestion requests/s at the edge, 100 M distinct queries (see 14: arithmetic plus a measured trie micro-benchmark).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-the-structure">2. The structure <a class="headerlink" href="#2-the-structure" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The structure diagram" src="diagrams/spec--the-structure.light.svg" data-light="diagrams/spec--the-structure.light.svg" data-dark="diagrams/spec--the-structure.dark.svg" loading="lazy"></figure>
+A **radix trie**: edges carry strings, so a chain of single-child nodes costs one node. Every node whose subtree has more than `k` (10) queries stores the ids of its `k` best queries, sorted. A lookup walks the prefix (a mid-edge stop is fine: the whole child subtree matches) and returns the node's list; no scanning, no sorting. Small subtrees (≤ k queries) store nothing and are enumerated, at most k items. Query ids are their rank, so merging children's lists is merging sorted integers.
+**Cost:** time O(length of prefix + k); memory O(nodes × k) for big subtrees only. The structure is **immutable**: an update builds a new trie and swaps one reference.
+<h2 id="3-data-flow">3. Data flow <a class="headerlink" href="#3-data-flow" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Data flow diagram" src="diagrams/spec--data-flow.light.svg" data-light="diagrams/spec--data-flow.light.svg" data-dark="diagrams/spec--data-flow.dark.svg" loading="lazy"></figure>
+**Write side.** Searches are counted in a map and written once a second as one batched upsert: the database sees one statement per second per node however many searches arrive. The stored score is `old × 0.5^(Δt / half-life) + n`, so a single row is both history and current popularity; no timeline table.
+**Build.** Each node checks a cheap version (row count, last update, blocklist hash); if it changed, or the trie is 10 minutes old (decay must still apply), it streams all queries whose aged score ≥ minimum, drops blocked ones, builds a trie, swaps.
+**Read side caching.** The answer for a prefix is the same for everyone, so: browser/edge `Cache-Control: public, max-age=30, stale-while-revalidate=60`; `ETag` = data version, and a conditional request gets `304` with no lookup; nginx coalesces concurrent misses for the same prefix into one request to a node; clients should also debounce (wait ~100 ms after the last keystroke) and cancel superseded requests.
+<h2 id="4-failure-modes">4. Failure modes <a class="headerlink" href="#4-failure-modes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Database down</td>
+<td>suggestions continue from the trie in memory; searches are held (until the buffer fills) and written when it returns</td>
+</tr>
+<tr>
+<td>A rebuild fails</td>
+<td>the previous trie keeps serving</td>
+</tr>
+<tr>
+<td>Node restarts</td>
+<td>builds its trie from the table in seconds, and is ready after that (readiness)</td>
+</tr>
+<tr>
+<td>Node crashes with an unflushed buffer</td>
+<td>up to one second of counts lost: acceptable for popularity statistics</td>
+</tr>
+<tr>
+<td>Flood of searches</td>
+<td>per-user throttle; buffer cap (new distinct queries dropped, 503)</td>
+</tr>
+<tr>
+<td>Edge cache serves stale</td>
+<td>for at most max-age + stale-while-revalidate; a bad suggestion lives a minute or two (blocklist then needs a rebuild: ≤ 30 s)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-security-and-privacy">5. Security and privacy <a class="headerlink" href="#5-security-and-privacy" title="Permanent link">#</a></h2>
+<p>Suggest is public and read-only. Searches need a token (rate limit per user); only normalised query text and counts are stored, never who searched what; the minimum score and the blocklist keep private or offensive text out. Open: k-anonymity on distinct users (today: counts, deduped per user per minute), PII scrubbing (emails, card numbers) before counting, per-region and per-language tries.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

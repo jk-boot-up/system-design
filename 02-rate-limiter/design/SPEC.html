@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate limiter: system design specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Rate limiter</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="rate-limiter-system-design-specification">Rate limiter: system design specification</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Status</td>
+<td>Draft 1</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Per-key request limiting for APIs: decide, report, shed</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>Java 25, Spring Boot 4.2, Redis 8 (Lua), Kubernetes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-problem-statement">1. Problem statement <a class="headerlink" href="#1-problem-statement" title="Permanent link">#</a></h2>
+<p>Protect services from abuse and overload, and share capacity fairly: limit how often a caller (identified by a key) may do
+something. The limiter sits on the hot path of every request, so it must add almost no latency, must not become the reason the
+system is down, and must stay correct when many gateway instances check the same key at once.</p>
+<h2 id="2-requirements">2. Requirements <a class="headerlink" href="#2-requirements" title="Permanent link">#</a></h2>
+<h3 id="21-functional">2.1 Functional <a class="headerlink" href="#21-functional" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Check a key against a named rule and return allow or deny, with limit, remaining, and time to retry.</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Rules: algorithm, rate, period, burst; selectable per route, client tier, or key kind; changeable without a deploy.</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Algorithms: token bucket (bursts allowed) and sliding-window counter (smooth, memory-cheap).</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>Weighted requests: a call may cost more than one unit.</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Denied responses use HTTP 429 with <code>Retry-After</code> and the IETF <code>RateLimit</code> headers.</td>
+</tr>
+<tr>
+<td>F6</td>
+<td>Per-rule failure policy when the backing store is unreachable: fail-open (default) or fail-closed.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-non-functional">2.2 Non-functional <a class="headerlink" href="#22-non-functional" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>N1</td>
+<td>Decision latency p99 &lt; 5 ms end to end inside the cluster (one Redis round trip).</td>
+</tr>
+<tr>
+<td>N2</td>
+<td>Correct under concurrency: N parallel callers with one key never exceed the limit by more than the burst.</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>No clock trust in callers: all timing from one clock source per key (Redis <code>TIME</code>).</td>
+</tr>
+<tr>
+<td>N4</td>
+<td>Bounded memory: idle keys expire by themselves.</td>
+</tr>
+<tr>
+<td>N5</td>
+<td>Limiter outage never causes more than a degraded mode (local limits) for fail-open rules.</td>
+</tr>
+<tr>
+<td>N6</td>
+<td>Horizontal scale: shard keys across Redis nodes with no cross-key operation.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="23-out-of-scope-first-version">2.3 Out of scope (first version) <a class="headerlink" href="#23-out-of-scope-first-version" title="Permanent link">#</a></h3>
+<p>Global cross-region exact limits, billing-grade metering, adaptive/AIMD load shedding (listed as an extension).</p>
+<h2 id="3-capacity-estimates">3. Capacity estimates <a class="headerlink" href="#3-capacity-estimates" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Value</th>
+<th>Derivation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Protected API traffic</td>
+<td>200 k requests/s peak</td>
+<td>assumption (a large public API)</td>
+</tr>
+<tr>
+<td>Decisions</td>
+<td>200 k/s</td>
+<td>one per request</td>
+</tr>
+<tr>
+<td>Redis cost</td>
+<td>~1 Lua call per decision, ~100 k/s per core-bound shard</td>
+<td>measured range for small scripts</td>
+</tr>
+<tr>
+<td>Shards</td>
+<td>4 primaries at peak (2× headroom)</td>
+<td>200 k / 100 k, ×2</td>
+</tr>
+<tr>
+<td>Keys</td>
+<td>10 M active</td>
+<td>10 M users × 1–3 rules</td>
+</tr>
+<tr>
+<td>Memory per key</td>
+<td>~100 B (hash with 2 fields + overhead)</td>
+<td>token bucket state</td>
+</tr>
+<tr>
+<td>Total memory</td>
+<td>≈ 1–3 GB across shards</td>
+<td>10 M × 100–300 B</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-algorithms">4. Algorithms <a class="headerlink" href="#4-algorithms" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>State</th>
+<th>Bursts</th>
+<th>Accuracy</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Token bucket</strong></td>
+<td>tokens, last refill</td>
+<td>yes, up to capacity</td>
+<td>exact</td>
+<td>default; APIs with legitimate bursts</td>
+</tr>
+<tr>
+<td><strong>Sliding-window counter</strong></td>
+<td>current and previous window counts</td>
+<td>at most the limit per window</td>
+<td>approximate (weighted by window overlap, usually within a few percent)</td>
+<td>smooth limits, login attempts</td>
+</tr>
+<tr>
+<td>Fixed window</td>
+<td>one counter</td>
+<td>up to 2× at a boundary</td>
+<td>exact per window</td>
+<td>rejected: boundary burst</td>
+</tr>
+<tr>
+<td>Sliding-window log</td>
+<td>one entry per request</td>
+<td>no</td>
+<td>exact</td>
+<td>rejected: memory O(requests)</td>
+</tr>
+<tr>
+<td>Leaky bucket</td>
+<td>queue</td>
+<td>no</td>
+<td>exact</td>
+<td>rejected: needs queueing, adds latency</td>
+</tr>
+</tbody>
+</table>
+<p>Token bucket: tokens refill continuously at <code>limit / period</code>, capped at <code>burst</code>. A request costing <code>c</code> is allowed if
+<code>tokens ≥ c</code>. Retry-after = time until <code>c</code> tokens exist. Sliding-window counter: estimate =
+<code>previous × (1 − elapsed/window) + current</code>; allowed if <code>estimate + c ≤ limit</code>.</p>
+<h2 id="5-architecture">5. Architecture <a class="headerlink" href="#5-architecture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Architecture diagram" src="diagrams/spec--architecture.light.svg" data-light="diagrams/spec--architecture.light.svg" data-dark="diagrams/spec--architecture.dark.svg" loading="lazy"></figure>
+<p>Placement options and the choice are in <a href="01-high-level-design.html">01</a> and <a href="adr/0003-placement.html">ADR 0003</a>: the limiter is a
+separate decision service with a thin client in each gateway, so rules and algorithms change in one place.</p>
+<h2 id="6-key-flows">6. Key flows <a class="headerlink" href="#6-key-flows" title="Permanent link">#</a></h2>
+<p><strong>Check.</strong> Gateway → <code>POST /api/v1/decisions {rule, key, cost}</code>. The service resolves the rule, picks the Redis shard by hash of
+the key (client-side sharding over a cluster hash tag <code>{key}</code>), runs the algorithm script, answers. The script reads <code>TIME</code>,
+computes the new state, writes it with a TTL, and returns <code>[allowed, remaining, retry_after_ms, reset_after_ms]</code> atomically.</p>
+<p><strong>Deny.</strong> Gateway answers 429 with <code>Retry-After</code> (seconds, rounded up) and <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>,
+<code>RateLimit-Reset</code> headers.</p>
+<p><strong>Redis failure.</strong> Circuit breaker opens after repeated errors or timeouts (50 ms). Fail-open rules are answered by a
+per-instance in-memory limiter at <code>limit / instances</code> (a conservative local approximation); fail-closed rules answer 503.</p>
+<h2 id="7-data-design">7. Data design <a class="headerlink" href="#7-data-design" title="Permanent link">#</a></h2>
+<p>Redis hash per (rule, key): <code>rl:{&lt;key&gt;}:&lt;rule&gt;</code>; TTL = time to full refill (token bucket) or two windows (sliding). Details in
+<a href="04-database-design.html">04</a>. Rules live in a PostgreSQL table, cached in memory, refreshed every 10 s (planned); the first
+version reads them from configuration.</p>
+<h2 id="8-cross-cutting-concerns">8. Cross-cutting concerns <a class="headerlink" href="#8-cross-cutting-concerns" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Atomicity</td>
+<td>One Lua script per decision; no read-modify-write from the client</td>
+</tr>
+<tr>
+<td>Time</td>
+<td>Only Redis <code>TIME</code> inside the script (clock skew between callers is irrelevant)</td>
+</tr>
+<tr>
+<td>Hot keys</td>
+<td>One key is one shard; a single abusive key cannot overload a shard beyond its own limit because denials are cheap; extreme hot keys get a local pre-filter</td>
+</tr>
+<tr>
+<td>Observability</td>
+<td>decisions by rule and outcome, latency histogram, fallback activations, circuit state</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Rule names and keys are validated and length-limited; keys are hashed before they reach Redis if they contain PII</td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-failure-modes">9. Failure modes <a class="headerlink" href="#9-failure-modes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Effect</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Redis shard down</td>
+<td>Keys on it undecidable</td>
+<td>Circuit breaker; fail-open local limits or fail-closed per rule</td>
+</tr>
+<tr>
+<td>Redis failover</td>
+<td>Brief state loss: counters reset</td>
+<td>Accepted: limits become briefly lenient</td>
+</tr>
+<tr>
+<td>Clock jump on Redis</td>
+<td>Wrong refill</td>
+<td>Script clamps negative elapsed to 0</td>
+</tr>
+<tr>
+<td>Rule misconfiguration</td>
+<td>Everyone denied</td>
+<td>Rule validation on load; keep last good rules</td>
+</tr>
+<tr>
+<td>Thundering herd after outage</td>
+<td>Burst on recovery</td>
+<td>Token buckets start full only when the key is new</td>
+</tr>
+</tbody>
+</table>
+<h2 id="10-extensions">10. Extensions <a class="headerlink" href="#10-extensions" title="Permanent link">#</a></h2>
+<p>Adaptive limits driven by backend latency, per-region quotas with periodic reconciliation, billing-grade usage metering.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

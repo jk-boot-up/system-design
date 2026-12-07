@@ -1,0 +1,7 @@
+flowchart LR
+  DA([Device A: chunker + sync engine]) --> S1[sync-1 :20281]
+  DB([Device B]) --> S2[sync-2 :20282]
+  S1 --> PG[(PostgreSQL :20232: files, versions, journal, chunk index)]
+  S2 --> PG
+  S1 --> S3[(object storage :20233: chunks by hash)]
+  S2 --> S3

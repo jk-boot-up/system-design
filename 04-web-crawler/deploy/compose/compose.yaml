@@ -1,0 +1,18 @@
+# Local stack: the crawler and a small static site (30 pages, a robots.txt) to crawl. Project name keeps it apart from the other systems.
+name: crawler
+
+services:
+  site:
+    image: nginx:1.29-alpine
+    volumes: ["./site:/usr/share/nginx/html:ro"]
+    ports: ["19480:80"]
+
+  crawler-service:
+    build: ../../services/crawler-service
+    image: crawler/crawler-service:0.1.0
+    depends_on: [site]
+    environment:
+      # The test site lives on the private compose network, which the crawler refuses by default (SSRF guard): opt in for local runs only.
+      CRAWLER_ALLOW_PRIVATE_ADDRESSES: "true"
+      CRAWLER_POLITENESS_DELAY: 100ms
+    ports: ["19481:8080"]

@@ -1,0 +1,28 @@
+spring:
+  application.name: chat-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:19632/chat}
+    username: ${DB_USER:chat}
+    password: ${DB_PASSWORD:chat}
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:19679}
+    timeout: 500ms
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+server:
+  port: 8080
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  health.redis.enabled: false
+chat:
+  token-secret: ${CHAT_TOKEN_SECRET:}          # required, 32+ characters; no default on purpose
+  dev-tokens: false
+  token-ttl: 15m
+  presence-ttl: 40s
+  max-group-members: 200
+  max-message-chars: 4000
+  send-buffer-bytes: 524288
+  send-timeout: 5s

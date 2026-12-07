@@ -1,0 +1,4 @@
+flowchart TB
+  api[api: ChatController REST] --> core[core: ChatService]
+  rt[realtime: ChatSocketHandler, Hub, Fanout, RedisFanout, Presence, FrameLimiter, TokenService, WebSocketConfig] --> core
+  core --> store[store: ChatStore]

@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: video-service, app.kubernetes.io/part-of: video }
+    includeSelectors: true
+resources: [deployment.yaml, service.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: video-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.video-data:5432/video
+      - VIDEO_STORAGE=s3
+      - S3_ENDPOINT=http://s3.video-data:8333
+# Secret "video-service-secrets" (db-username, db-password, token-secret, s3-access-key, s3-secret-key) is created by the platform, never committed.
+# Production: put a CDN in front of /api/v1/play/*; the service is the origin. Encoding is CPU-heavy: run workers as a separate Deployment
+# (same image, VIDEO_WORKER_ENABLED=true, API pods false) and scale them on queue depth, not request rate.

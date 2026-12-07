@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: crawler-service, app.kubernetes.io/part-of: crawler }
+    includeSelectors: true
+resources: [deployment.yaml, service.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: crawler-service
+    literals:
+      - CRAWLER_WORKERS=16
+      - CRAWLER_POLITENESS_DELAY=1s

@@ -1,0 +1,2 @@
+# 0003 Snowflake ids
+**Accepted.** Auto-increment ids need one database to hand them out; random UUIDs do not sort by time. 41|10|12 bits: time-ordered, 4,096/ms/node, no coordination. The cursor is an id, no timestamp index is needed. Constraint: node ids must be unique per running instance (1,024 max); on Kubernetes use a StatefulSet ordinal or a small lease allocator (open). Clock regression is handled by waiting ≤ 5 ms, else refusing.

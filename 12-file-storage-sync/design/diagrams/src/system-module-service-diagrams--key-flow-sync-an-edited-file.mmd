@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant A as Device A
+  participant S as sync-service
+  participant O as object storage
+  participant B as Device B
+  A->>A: chunk the file, hash every chunk
+  A->>S: missing(hashes)
+  S-->>A: the few chunks not stored
+  A->>S: upload chunks (proof of possession)
+  S->>O: put chunk
+  A->>S: commit(base version, manifest)
+  S-->>A: new version, journal number N
+  B->>S: changes(cursor, wait 25 s)
+  S-->>B: change N
+  B->>S: fetch only the chunks it lacks

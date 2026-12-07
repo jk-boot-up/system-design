@@ -1,0 +1,12 @@
+flowchart TD
+  A["frame received"] --> B{"larger than 32 KiB or not JSON?"}
+  B -- yes --> E1["error frame / close"]
+  B -- no --> C{"token bucket for this connection (20/s, burst 40)?"}
+  C -- empty --> E2["error RATE_LIMITED"]
+  C -- ok --> D["refresh presence: any frame is a heartbeat"]
+  D --> F{"type"}
+  F -- send --> S["ChatService.send → ack, fan-out"]
+  F -- read --> RD["advance cursor (never backwards), receipt to members"]
+  F -- typing --> T["publish ephemeral typing event, nothing stored"]
+  F -- ping --> P["pong"]
+  F -- other --> E3["error UNKNOWN_TYPE"]

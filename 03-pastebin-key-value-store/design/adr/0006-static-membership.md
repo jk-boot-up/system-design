@@ -1,0 +1,2 @@
+# 0006 Static membership
+**Status:** accepted. Every node reads the full peer list from configuration (StatefulSet pod names). No gossip or failure detector: simple, deterministic, and enough for a cluster whose size changes rarely. Changing the size is a rolling restart with the new list; keys then move to new owners and are found again by read repair. Dynamic membership with a gossip protocol is a later item.

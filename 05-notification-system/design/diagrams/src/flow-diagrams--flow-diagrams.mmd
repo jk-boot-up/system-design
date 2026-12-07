@@ -1,0 +1,12 @@
+flowchart TD
+  A[channel of the template] --> B{address present?}
+  B -- no --> S1[SUPPRESSED NO_ADDRESS]
+  B -- yes --> C{channel enabled?}
+  C -- no, and not CRITICAL --> S2[SUPPRESSED CHANNEL_DISABLED]
+  C -- yes or CRITICAL --> D{user opted out of this template?}
+  D -- yes, not CRITICAL --> S3[SUPPRESSED OPTED_OUT]
+  D -- no --> E{NORMAL and ≥ 20 in the last hour on this channel?}
+  E -- yes --> S4[SUPPRESSED RATE_LIMITED]
+  E -- no --> F{NORMAL and inside quiet hours in the user's zone?}
+  F -- yes --> G[PENDING, next_attempt_at = end of the window]
+  F -- no --> H[PENDING, next_attempt_at = now]

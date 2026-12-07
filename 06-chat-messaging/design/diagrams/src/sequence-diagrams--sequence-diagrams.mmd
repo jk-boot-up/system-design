@@ -1,0 +1,20 @@
+sequenceDiagram
+  participant A as Alice
+  participant N1 as node 1
+  participant DB as PostgreSQL
+  participant R as Redis
+  participant N2 as node 2
+  participant B as Bob
+  A->>N1: send {conversationId, clientMsgId, body}
+  N1->>N1: frame limiter (20/s, burst 40), size checks
+  N1->>DB: BEGIN, SELECT conversation FOR UPDATE, check membership, look up clientMsgId
+  alt clientMsgId seen
+    DB-->>N1: existing message
+    N1-->>A: ack {seq, duplicate:true} (not redelivered)
+  else new
+    N1->>DB: seq = last_seq + 1, INSERT, UPDATE last_seq, COMMIT
+    N1-->>A: ack {seq, messageId, createdAt, duplicate:false}
+    N1->>R: PUBLISH chat:user:bob, chat:user:alice (every member)
+    R-->>N2: message
+    N2-->>B: message {seq, senderId, body}
+  end

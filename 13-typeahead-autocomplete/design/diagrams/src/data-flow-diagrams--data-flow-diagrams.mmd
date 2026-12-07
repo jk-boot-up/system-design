@@ -1,0 +1,11 @@
+flowchart LR
+  U[User completes a search] -->|"POST /searches (token)"| N[node: IngestService]
+  N -->|"normalise; per-user 30/min; same query within 60 s counts once"| N
+  N -->|"in-memory counts, cap 100 000 distinct"| N
+  N -->|"batch upsert every 1 s: score = old × 0.5^(Δt/7d) + n"| PG[(query_counts, blocked_terms)]
+  PG -->|"every 30 s: version changed, or snapshot older than 10 min"| SS[SnapshotService: stream rows with aged score ≥ 3, drop blocked]
+  SS -->|"build radix trie off to the side"| T[new Trie]
+  T -->|"atomic reference swap"| S[serving Trie]
+  K[Keystroke] --> E[nginx edge cache] -->|"miss, one per prefix (lock)"| S
+  S -->|"top-k list, ETag = data version"| E
+  E -->|"Cache-Control: max-age 30, stale-while-revalidate 60"| K

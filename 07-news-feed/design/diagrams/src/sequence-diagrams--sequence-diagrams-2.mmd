@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant U as Reader
+  participant N as feed node
+  participant R as Redis
+  participant DB as PostgreSQL
+  U->>N: GET /feed
+  N->>R: feed:built:{u}?
+  R-->>N: absent
+  N->>DB: followed non-celebrity authors → latest posts (800)
+  N->>R: ZADD ids, set built marker (TTL 30 d)
+  N->>R: ZREVRANGEBYSCORE feed:{u}
+  N->>DB: celebrity posts + hydrate bodies
+  N-->>U: page + nextCursor

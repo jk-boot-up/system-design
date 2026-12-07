@@ -1,0 +1,7 @@
+flowchart TB
+  api[api: TypeaheadController, TokenService] --> snap[service: SnapshotService: build, swap]
+  api --> ing[service: IngestService: throttle, dedupe, count, flush]
+  snap --> core[core: QueryText, Trie]
+  ing --> core
+  snap --> store[store: QueryStore]
+  ing --> store

@@ -1,0 +1,6 @@
+flowchart LR
+  C[Author] -->|"POST /posts"| N[feed node]
+  N -->|"Snowflake id, INSERT post"| PG[(PostgreSQL)]
+  N -->|"201"| C
+  N -.->|"asynchronously, if the author is below the celebrity threshold"| FO[fan-out: followers in pages of 1 000]
+  FO -->|"Lua: only if feed:built:{follower} exists → ZADD + trim to 800"| R[(Redis ZSET per user)]

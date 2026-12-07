@@ -1,0 +1,2 @@
+# 0002 Vector clocks and siblings
+**Status:** accepted. Last-write-wins with timestamps silently loses one of two concurrent writes and depends on synchronised clocks. Vector clocks detect concurrency exactly; the store returns siblings and a context, and the client merges. Cost: clocks grow with the number of coordinating nodes (bounded by cluster size) and clients must handle siblings (paste-service takes the newest, since pastes are write-once).

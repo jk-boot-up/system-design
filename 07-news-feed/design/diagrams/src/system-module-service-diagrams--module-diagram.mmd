@@ -1,0 +1,6 @@
+flowchart TB
+  api[api: FeedController] --> svc[service: FeedService]
+  svc --> core[core: SnowflakeId, Merge]
+  svc --> cache[cache: TimelineCache]
+  svc --> store[store: FeedStore]
+  auth[TokenService] -.-> api

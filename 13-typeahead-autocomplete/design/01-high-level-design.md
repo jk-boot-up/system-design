@@ -1,0 +1,7 @@
+# 01 High-level design
+**Components.** `typeahead-service` (stateless nodes: suggest API, ingest, snapshot service), PostgreSQL (query counts, blocklist), the edge (nginx cache here, a CDN in production).
+**Read path.** keystroke → (client debounce) → edge cache → node → trie lookup → JSON. At a 95 % edge hit ratio the nodes see 5 % of requests; at the node the work is a pointer walk.
+**Write path.** `POST /searches` → normalise → throttle → dedupe → in-memory count → batch upsert each second → next rebuild picks it up.
+**Consistency.** Eventual and bounded: a search appears in suggestions after one flush (1 s) plus one rebuild interval (30 s) plus cache lifetime (30–90 s). Nodes disagree for at most one rebuild interval; the ETag (data version) is identical across nodes for the same data, so a client revalidating on a different node still gets 304.
+**Scaling.** Reads: add nodes, and the edge. Memory: one trie per node holds all queries; at ~100 M queries shard by first character(s) behind the edge (routing by prefix) or switch to an array-encoded trie (open). Writes: the batch upsert is one statement per node per second; shard `query_counts` by hash if the table gets hot.
+**What is deliberately not here.** No per-request database access, no per-prefix cache inside the node (the lookup is cheaper than a cache probe would save; caching belongs at the client and the edge, ADR 0003), no search-as-you-type over the full document index (a different product).

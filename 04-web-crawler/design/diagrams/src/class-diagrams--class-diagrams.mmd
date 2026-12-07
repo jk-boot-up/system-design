@@ -1,0 +1,21 @@
+classDiagram
+  class CrawlController
+  class CrawlEngine { +start(seeds, limits) Crawl +stop(id) +view(id) }
+  class Frontier { +add(url, depth) +next() Task +done(host, delay) }
+  class BloomFilter { +mightContain(s) +add(s) }
+  class UrlNormalizer { +normalize(String) Optional~URI~ }
+  class LinkExtractor { +links(html, base) }
+  class RobotsRules { +allowed(path) +crawlDelay() }
+  class RobotsCache { +rulesFor(origin) }
+  class Fetcher { +fetch(url) FetchResult }
+  class UrlGuard { +check(host) }
+  CrawlController --> CrawlEngine
+  CrawlEngine --> Frontier
+  CrawlEngine --> RobotsCache
+  CrawlEngine --> Fetcher
+  CrawlEngine --> LinkExtractor
+  CrawlEngine --> UrlNormalizer
+  Frontier --> BloomFilter
+  RobotsCache --> RobotsRules
+  RobotsCache --> Fetcher
+  Fetcher --> UrlGuard

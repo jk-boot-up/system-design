@@ -1,0 +1,16 @@
+classDiagram
+  class TypeaheadController
+  class SnapshotService { +current() Snapshot +rebuild() }
+  class IngestService { +record(user, query) +flush() }
+  class QueryStore { +upsertBatch() +streamAged() +blocked() +version() }
+  class QueryText { +normalise(String) String }
+  class Trie { +suggest(prefix, k) List~String~ +build(entries) Trie }
+  class TokenService
+  TypeaheadController --> SnapshotService
+  TypeaheadController --> IngestService
+  TypeaheadController --> TokenService
+  TypeaheadController --> QueryText
+  SnapshotService --> QueryStore
+  SnapshotService --> Trie
+  IngestService --> QueryStore
+  IngestService --> QueryText

@@ -1,0 +1,13 @@
+stateDiagram-v2
+  [*] --> SUPPRESSED: decided at accept time (reason recorded)
+  [*] --> PENDING: queued
+  PENDING --> SENDING: claimed, lease 60 s
+  SENDING --> SENT: provider accepted
+  SENDING --> PENDING: retryable failure, next_attempt_at = now + backoff
+  SENDING --> SENDING: lease expired (worker died): claimed again
+  SENDING --> FAILED: permanent failure
+  SENDING --> DEAD: attempts exhausted
+  DEAD --> PENDING: operator POST /deliveries/{id}/retry
+  FAILED --> PENDING: operator retry
+  SENT --> [*]
+  SUPPRESSED --> [*]

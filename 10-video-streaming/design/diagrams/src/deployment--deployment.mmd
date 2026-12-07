@@ -1,0 +1,5 @@
+flowchart LR
+  P[Players] --> CDN[CDN / edge cache] --> N[video-service ×N: API + transcode workers]
+  U[Uploaders] --> N
+  N --> PG[(PostgreSQL)]
+  N --> S3[(S3 / object storage)]

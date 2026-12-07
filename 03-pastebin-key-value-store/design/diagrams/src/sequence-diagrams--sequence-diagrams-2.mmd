@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant P as paste-service
+  participant C as coordinator
+  participant A as replica A
+  participant B as replica B
+  participant D as replica C (stale)
+  P->>C: GET /api/v1/kv/paste:x
+  C->>A: read
+  C->>B: read
+  C->>D: read
+  A-->>C: v2
+  B-->>C: v2
+  D-->>C: v1 (superseded)
+  C-->>P: 200 v2 (after R=2 answers)
+  C->>D: write v2 (read repair)

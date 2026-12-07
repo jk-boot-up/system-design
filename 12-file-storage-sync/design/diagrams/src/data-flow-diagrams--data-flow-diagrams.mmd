@@ -1,0 +1,13 @@
+flowchart LR
+  A[Device A] -->|"1 cut into content-defined chunks, SHA-256 each"| A
+  A -->|"2 POST /chunks/missing hashes"| N[sync node]
+  N -->|"owner_chunks: which has this user already uploaded?"| PG[(PostgreSQL)]
+  A -->|"3 PUT /chunks/hash for the missing ones"| N
+  N -->|"re-hash the bytes; store once"| S3[(object storage chunks/ab/abcd…)]
+  N -->|"chunks, owner_chunks rows (shared advisory lock)"| PG
+  A -->|"4 POST /files/commit path, baseVersion, deviceId, chunks"| N
+  N -->|"ONE transaction: lock account row; verify chunks; version; change journal entry"| PG
+  B[Device B] -->|"5 GET /changes?cursor=N&wait=25 (long poll)"| N
+  B -->|"GET /files/meta, then GET /chunks/hash not in its cache"| N
+  GC[GC every 10 min] -->|"exclusive advisory lock; unreferenced and idle > 1 h"| PG
+  GC -->|"delete bytes after the rows"| S3

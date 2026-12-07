@@ -1,0 +1,7 @@
+# 15 Runbooks
+**One node down** (nothing visible): confirm with `kv_hints_pending` rising on the others; restart the pod; watch hints drain and reads repair. Do not restart a second node until `kv_hints_pending` is 0 and `kv_keys` on the returned node is back near its peers.
+**Two nodes down / 503 QUORUM_NOT_REACHED**: keys whose replicas include both are unavailable for reads (honest 503). Bring a node back first; do not change R/W to hide the problem. If hints were dropped (store full) a returned node may be missing data nobody reads yet: run a read sweep (GET each key you care about) so read repair fixes it; there is no anti-entropy job.
+**All replicas of a key lost together** (e.g. a full-cluster restart): data is gone, because the store is memory only (ADR 0005). Roll nodes one at a time; never restart all at once; persistence is the first open item.
+**Siblings appearing** (`context` returned with several values): a partition or two writers; for pastes the service takes the newest and rewrites with the context. If a client sees them, merge and write back with the context.
+**Adding a node**: add to the membership list in every node's configuration, rolling restart; about 1/N of keys move, read repair and later writes fill the new node. **Removing**: reverse, one at a time, after checking `kv_hints_pending` is 0.
+**Memory pressure**: lower the default expiry, cap paste size, or add nodes (keys rebalance by the ring).

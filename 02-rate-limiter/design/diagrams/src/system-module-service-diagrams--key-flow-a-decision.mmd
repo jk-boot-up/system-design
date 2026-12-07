@@ -1,0 +1,9 @@
+sequenceDiagram
+  participant G as Gateway
+  participant S as ratelimit-service
+  participant R as Redis
+  G->>S: check(rule, key, cost)
+  S->>S: resolve rule, build Redis key
+  S->>R: EVALSHA script (time read inside Redis)
+  R-->>S: allowed, remaining, reset
+  S-->>G: 200 or 429 with RateLimit headers and Retry-After

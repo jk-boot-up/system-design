@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: feed-service, app.kubernetes.io/part-of: newsfeed }
+    includeSelectors: true
+resources: [deployment.yaml, service.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: feed-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.newsfeed-data:5432/feed
+      - REDIS_HOST=redis.newsfeed-data
+# FEED_NODE_ID must be unique per running pod because it is part of every post id. With a Deployment that needs an allocator
+# (e.g. a small lease table or an init container); a StatefulSet would give it for free from the pod ordinal. See ADR 0003.
+# Secret "feed-service-secrets" (db-username, db-password, token-secret) is created by the platform, never committed.

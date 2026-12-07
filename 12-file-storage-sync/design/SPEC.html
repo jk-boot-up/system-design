@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File storage and sync: specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Dropbox / Google Drive</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="file-storage-and-sync-specification">File storage and sync: specification</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Status</td>
+<td>Draft 1</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>A user's file tree, synchronised across devices, with history and conflict handling</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>Java 25, Spring Boot 4.2, PostgreSQL 19, S3-compatible storage</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-requirements">1. Requirements <a class="headerlink" href="#1-requirements" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>A user stores files at absolute paths (<code>/docs/a.txt</code>), up to 1 GiB each.</td>
+</tr>
+<tr>
+<td>F2</td>
+<td><strong>Delta upload:</strong> a client sends only the chunks the server does not yet hold for that user; editing one part of a big file uploads about one chunk. An insertion at the start of a file does not re-upload the rest.</td>
+</tr>
+<tr>
+<td>F3</td>
+<td><strong>Deduplication:</strong> the same bytes are stored once, across files, versions and users.</td>
+</tr>
+<tr>
+<td>F4</td>
+<td><strong>Versions:</strong> every commit is a new version; the last 20 are kept per file and can be read or restored.</td>
+</tr>
+<tr>
+<td>F5</td>
+<td><strong>Change journal:</strong> each user has a gap-free sequence of changes (create, edit, delete, rename). A device keeps a cursor, asks for changes after it, and can long-poll.</td>
+</tr>
+<tr>
+<td>F6</td>
+<td><strong>Conflicts:</strong> a commit names the version it was based on. If the file moved on, the first commit wins and the later content is saved as <code>name (conflicted copy from DEVICE DATE).ext</code>; nothing is overwritten or lost.</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>Retrying a commit (lost response) has no effect beyond the first success.</td>
+</tr>
+<tr>
+<td>F8</td>
+<td>Delete and rename: delete of a stale version is refused (an edit wins over a delete); rename moves no data; a deleted path can be created again.</td>
+</tr>
+<tr>
+<td>N1</td>
+<td><strong>Confidentiality across users:</strong> knowing a chunk's hash must not let anyone read or reference it; a user must have uploaded the bytes themselves.</td>
+</tr>
+<tr>
+<td>N2</td>
+<td>Garbage collection never removes a chunk that is, or is about to be, referenced.</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>Nodes are stateless; all coordination is in PostgreSQL.</td>
+</tr>
+<tr>
+<td>N4</td>
+<td>Design target: 10 M users, 100 PB stored, 50 k commits/s peak (see 14: arithmetic, not measured).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-data-model-in-one-picture">2. Data model in one picture <a class="headerlink" href="#2-data-model-in-one-picture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Data model in one picture diagram" src="diagrams/spec--data-model-in-one-picture.light.svg" data-light="diagrams/spec--data-model-in-one-picture.light.svg" data-dark="diagrams/spec--data-model-in-one-picture.dark.svg" loading="lazy"></figure>
+A file is a path, a current version number, and a list of versions; a version is an ordered list of chunk hashes (a manifest). Chunks are immutable and shared.
+<h2 id="3-protocol-client">3. Protocol (client) <a class="headerlink" href="#3-protocol-client" title="Permanent link">#</a></h2>
+<ol>
+<li>Cut the file into content-defined chunks; hash each with SHA-256.</li>
+<li><code>POST /chunks/missing</code> with the hashes → those the <em>user</em> has not yet uploaded.</li>
+<li><code>PUT /chunks/{hash}</code> for each missing one (server re-hashes the bytes).</li>
+<li><code>POST /files/commit {path, baseVersion, deviceId, chunks:[{hash,size}]}</code> → 201 new version, 200 unchanged (a retry), 202 conflicted copy.</li>
+<li>Other devices: <code>GET /changes?cursor=N&amp;wait=25</code> → <code>GET /files/meta?path=</code> → <code>GET /chunks/{hash}</code> for chunks not in their local cache → reassemble.</li>
+</ol>
+<h2 id="4-why-content-defined-chunking">4. Why content-defined chunking <a class="headerlink" href="#4-why-content-defined-chunking" title="Permanent link">#</a></h2>
+<p>Fixed 1 MiB blocks: inserting one byte at the front shifts every later block, so the whole file re-uploads. Content-defined: a boundary is where a rolling hash of the last 64 bytes matches a pattern, so boundaries move with the content; after an edit the cutter re-synchronises at the next old boundary and everything after is the same chunks. <code>ChunkerTest</code> shows this: an insertion of 100 bytes in 2 MB changes ≤ 4 chunks; fixed-size chunks share ≤ 1. Sizes are normalised between 256 KiB and 4 MiB around a 1 MiB average (small chunks cost metadata, big ones cost re-upload).</p>
+<h2 id="5-conflict-rules">5. Conflict rules <a class="headerlink" href="#5-conflict-rules" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Commit base vs current</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>equals current</td>
+<td>new version</td>
+</tr>
+<tr>
+<td>differs, content identical to current</td>
+<td>success, <code>unchanged</code> (retry)</td>
+</tr>
+<tr>
+<td>differs</td>
+<td>conflicted copy at a new path (a retry of it is recognised)</td>
+</tr>
+<tr>
+<td>no base, path free or deleted</td>
+<td>create</td>
+</tr>
+<tr>
+<td>no base, path exists</td>
+<td>conflicted copy</td>
+</tr>
+<tr>
+<td>base given, path never existed</td>
+<td>404</td>
+</tr>
+<tr>
+<td>delete with a stale base</td>
+<td>409, the edit wins</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-garbage-collection">6. Garbage collection <a class="headerlink" href="#6-garbage-collection" title="Permanent link">#</a></h2>
+<p>A chunk is garbage when no stored version lists it and nobody has used it for an hour (the grace period protects chunks that were just uploaded and not yet committed). GC takes an exclusive advisory lock; every upload and commit holds the shared lock for its transaction, so GC and a writer never interleave: a commit that verified its chunks cannot lose them. GC deletes database rows first, then the bytes; a failed byte delete leaves a harmless orphan.</p>
+<h2 id="7-failure-modes">7. Failure modes <a class="headerlink" href="#7-failure-modes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Client dies mid-upload</td>
+<td>uploaded chunks stay (and count as uploaded for the user); the next attempt sends only the rest</td>
+</tr>
+<tr>
+<td>Commit response lost</td>
+<td>retry returns <code>unchanged</code> (or the same conflicted copy)</td>
+</tr>
+<tr>
+<td>Node dies</td>
+<td>any node serves any request; commits are one transaction</td>
+</tr>
+<tr>
+<td>Object storage down</td>
+<td>uploads and downloads fail (5xx); metadata reads still work</td>
+</tr>
+<tr>
+<td>Chunk bytes lost</td>
+<td>download 500 <code>CHUNK_LOST</code>; the client re-uploads and a new commit repairs it (open: background scrubbing)</td>
+</tr>
+<tr>
+<td>Two devices commit at once</td>
+<td>the account row lock orders them; one wins, one conflicts</td>
+</tr>
+</tbody>
+</table>
+<h2 id="8-security">8. Security <a class="headerlink" href="#8-security" title="Permanent link">#</a></h2>
+<p>Bearer token; every query is scoped to the owner; proof of possession for chunks (N1) closes the &quot;hash guessing&quot; leak of cross-user dedup, at the price of still uploading bytes the server already has (a known trade-off: ADR 0003); paths normalised to Unicode NFC, no <code>..</code>; chunk size and file size limits; the server re-hashes every uploaded chunk. Open: client-side encryption (breaks cross-user dedup), sharing and ACLs, quotas, rate limits, malware scanning.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

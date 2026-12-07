@@ -1,0 +1,30 @@
+spring:
+  application.name: ride-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:19932/rides}
+    username: ${DB_USER:rides}
+    password: ${DB_PASSWORD:rides}
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:19979}
+    timeout: 500ms
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+server:
+  port: 8080
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  health.redis.enabled: false
+ride:
+  token-secret: ${RIDE_TOKEN_SECRET:}
+  dev-tokens: false
+  token-ttl: 15m
+  search-radius-m: 5000
+  candidates-per-round: 10
+  offer-ttl: 15s
+  location-max-age: 30s
+  max-trip-km: 200
+  sweeper-enabled: true
+  sweep-interval: 1s

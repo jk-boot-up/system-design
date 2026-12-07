@@ -1,0 +1,19 @@
+# The crawler must reach the public internet and nothing else: private ranges, the cluster and the cloud metadata endpoint are denied
+# at the network layer too, which closes the DNS-rebinding gap left by the application-level UrlGuard (ADR 0005).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: crawler-service
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: crawler-edge } } } ]
+      ports: [ { port: 8080 } ]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 127.0.0.0/8, 100.64.0.0/10]
+      ports: [ { port: 80 }, { port: 443 } ]
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]

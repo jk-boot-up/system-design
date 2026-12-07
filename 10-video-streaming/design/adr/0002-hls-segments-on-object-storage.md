@@ -1,0 +1,2 @@
+# 0002 HLS segments as immutable blobs, served through a CDN
+**Accepted.** HLS over plain HTTP works with any CDN and every player; DASH is equivalent but HLS also covers Apple devices. Segments never change after being written, so they are cached for a year and a viewer burst is absorbed by the edge. The origin node proxies the blob; with a real CDN the bucket could be the origin directly, but keeping the node in the path preserves the READY check and path whitelist.

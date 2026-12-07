@@ -1,0 +1,18 @@
+classDiagram
+  class RideController
+  class DispatchService { +request() +accept() +decline() +start() +complete() +cancel() +sweep() }
+  class TripStore { +insert() +offer() +transition() +expiredOffers() }
+  class GeoIndex { +update(driver, pos, available) +nearest(pos, radius) }
+  class RedisDirectory
+  class Geohash { +encode() +neighbours() }
+  class GeoMath { +distance() +cellSize() }
+  class Pricing { +estimate() +surge() }
+  class TokenService
+  RideController --> DispatchService
+  RideController --> TokenService
+  DispatchService --> TripStore
+  DispatchService --> GeoIndex
+  DispatchService --> Pricing
+  GeoIndex --> Geohash
+  GeoIndex --> GeoMath
+  GeoIndex --> RedisDirectory

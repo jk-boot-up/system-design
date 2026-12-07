@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> AVAILABLE
+  AVAILABLE --> HELD: hold (conditional update of the seat row)
+  HELD --> AVAILABLE: release / expiry (lazy or sweeper)
+  HELD --> HELD: another buyer takes an expired hold over
+  HELD --> SOLD: confirm (payment approved)
+  SOLD --> [*]

@@ -1,0 +1,8 @@
+flowchart TB
+  api[api: BookingController, TokenService] --> svc
+  subgraph svc[service]
+    bs[BookingService: hold, release, confirm, sweeper, seat-map cache]
+    wr[WaitingRoom]
+  end
+  bs --> store[store: BookingStore]
+  bs --> core[core: PaymentGateway, SimulatedPayments, SeatLabels]

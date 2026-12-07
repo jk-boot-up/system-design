@@ -1,0 +1,17 @@
+# Callers: kv-node peers and paste-service only (the internal API is never reachable from anywhere else).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kv-node
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: kv-node } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: paste-service } }
+      ports: [ { port: 8080 } ]
+  egress:
+    - to: [ { podSelector: { matchLabels: { app.kubernetes.io/name: kv-node } } } ]
+      ports: [ { port: 8080 } ]
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]

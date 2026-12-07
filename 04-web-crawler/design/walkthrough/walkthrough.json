@@ -1,0 +1,266 @@
+{
+ "title": "Web crawler",
+ "subtitle": "Frontier, politeness and safety on one page fetch",
+ "nodes": [
+  {
+   "id": "op",
+   "label": "Operator",
+   "kind": "client",
+   "tech": "REST",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "api",
+   "label": "crawler-service",
+   "kind": "service",
+   "tech": "API + engine",
+   "x": 400,
+   "y": 80
+  },
+  {
+   "id": "fr",
+   "label": "Frontier",
+   "kind": "queue",
+   "tech": "per-host queues · heap",
+   "x": 670,
+   "y": 80
+  },
+  {
+   "id": "bl",
+   "label": "Bloom filter",
+   "kind": "cache",
+   "tech": "seen URLs",
+   "x": 670,
+   "y": 240
+  },
+  {
+   "id": "gd",
+   "label": "UrlGuard",
+   "kind": "edge",
+   "tech": "SSRF check",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "fe",
+   "label": "Fetcher",
+   "kind": "service",
+   "tech": "caps · robots",
+   "x": 400,
+   "y": 400
+  },
+  {
+   "id": "site",
+   "label": "Web site",
+   "kind": "external",
+   "tech": "test site on 19480",
+   "x": 670,
+   "y": 400
+  }
+ ],
+ "edges": [
+  {
+   "from": "op",
+   "to": "api"
+  },
+  {
+   "from": "api",
+   "to": "fr"
+  },
+  {
+   "from": "api",
+   "to": "bl"
+  },
+  {
+   "from": "api",
+   "to": "gd"
+  },
+  {
+   "from": "gd",
+   "to": "fe"
+  },
+  {
+   "from": "fe",
+   "to": "site"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "page",
+   "title": "One page",
+   "summary": "From frontier to new links",
+   "steps": [
+    {
+     "say": "An operator starts a crawl with seed URLs; the engine puts them in the frontier.",
+     "active": [
+      "op",
+      "api",
+      "fr"
+     ],
+     "packets": [
+      {
+       "from": "op",
+       "to": "api",
+       "label": "start crawl",
+       "kind": "req"
+      },
+      {
+       "from": "api",
+       "to": "fr",
+       "label": "seeds",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "A worker takes the next URL whose host is not within its delay. Each host has its own queue and a ready time.",
+     "active": [
+      "api",
+      "fr"
+     ],
+     "packets": [
+      {
+       "from": "fr",
+       "to": "api",
+       "label": "next ready URL",
+       "kind": "res"
+      }
+     ]
+    },
+    {
+     "say": "robots.txt for the host is checked first, from a cache.",
+     "active": [
+      "api",
+      "fe"
+     ],
+     "packets": []
+    },
+    {
+     "say": "UrlGuard resolves the host and refuses private or internal addresses; each redirect is checked again.",
+     "active": [
+      "gd",
+      "fe"
+     ],
+     "packets": [
+      {
+       "from": "api",
+       "to": "gd",
+       "label": "check host",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The fetch is capped in size and time and accepts only HTML.",
+     "active": [
+      "fe",
+      "site"
+     ],
+     "packets": [
+      {
+       "from": "fe",
+       "to": "site",
+       "label": "GET",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Links are extracted and normalised. The Bloom filter drops the ones seen before; new ones go to the frontier and the host gets its next ready time.",
+     "active": [
+      "api",
+      "bl",
+      "fr"
+     ],
+     "packets": [
+      {
+       "from": "api",
+       "to": "bl",
+       "label": "seen?",
+       "kind": "req"
+      },
+      {
+       "from": "api",
+       "to": "fr",
+       "label": "new links",
+       "kind": "req"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "robots",
+   "title": "Blocked by robots.txt",
+   "summary": "A path that is never fetched",
+   "steps": [
+    {
+     "say": "The test site disallows /p13.html in robots.txt.",
+     "active": [
+      "site"
+     ],
+     "packets": []
+    },
+    {
+     "say": "The worker reads the rule and skips the URL without fetching it.",
+     "active": [
+      "api",
+      "fe"
+     ],
+     "packets": [],
+     "dim": [
+      "site"
+     ]
+    },
+    {
+     "say": "At the end of the smoke test 30 pages were fetched exactly once and /p13.html is among those excluded.",
+     "active": [
+      "api"
+     ],
+     "packets": []
+    }
+   ]
+  },
+  {
+   "id": "ssrf",
+   "title": "A link to a private address",
+   "summary": "SSRF defence",
+   "steps": [
+    {
+     "say": "A page links to an internal address such as a metadata endpoint.",
+     "active": [
+      "fe",
+      "site"
+     ],
+     "packets": []
+    },
+    {
+     "say": "UrlGuard resolves the name, sees a private address and refuses it before any connection is made.",
+     "active": [
+      "gd"
+     ],
+     "packets": [
+      {
+       "from": "fe",
+       "to": "gd",
+       "label": "resolve + check",
+       "kind": "error"
+      }
+     ],
+     "bad": [
+      "gd"
+     ]
+    },
+    {
+     "say": "The same check runs on every redirect target, because a public URL can redirect to a private one.",
+     "active": [
+      "gd",
+      "fe"
+     ],
+     "packets": []
+    }
+   ]
+  }
+ ]
+}

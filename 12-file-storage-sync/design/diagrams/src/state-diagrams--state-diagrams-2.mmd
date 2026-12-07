@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> Uploaded: PUT (owner_chunks row, bytes stored)
+  Uploaded --> Referenced: a commit lists it
+  Referenced --> Unreferenced: versions beyond the last 20 pruned, or file deleted
+  Uploaded --> Unreferenced: never committed
+  Unreferenced --> Collected: idle for 1 h and GC takes the exclusive lock
+  Unreferenced --> Referenced: a new commit lists it before GC

@@ -1,0 +1,5 @@
+flowchart TB
+  api[api: controller, headers, errors] --> decision[decision: resolve rule, run algorithm, breaker, fallback]
+  decision --> rules[rules: rule model, startup validation]
+  decision --> algo[algo: token bucket, sliding-window counter, in-memory and Redis implementations]
+  config[config: properties, wiring] -.-> decision

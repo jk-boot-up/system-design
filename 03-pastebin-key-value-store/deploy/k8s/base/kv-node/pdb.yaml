@@ -1,0 +1,7 @@
+# With N=3, R=2, W=2 a key stays readable and writable while at most one of its replicas is down: allow one voluntary disruption.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kv-node
+spec:
+  maxUnavailable: 1

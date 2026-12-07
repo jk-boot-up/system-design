@@ -1,0 +1,35 @@
+spring:
+  application.name: typeahead-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:20332/typeahead}
+    username: ${DB_USER:typeahead}
+    password: ${DB_PASSWORD:typeahead}
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+server:
+  port: 8080
+  shutdown: graceful
+  compression:
+    enabled: true
+    mime-types: application/json
+    min-response-size: 256
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+typeahead:
+  token-secret: ${TYPEAHEAD_TOKEN_SECRET:}
+  dev-tokens: ${TYPEAHEAD_DEV_TOKENS:false}
+  token-ttl: 15m
+  admin-users: ${TYPEAHEAD_ADMIN_USERS:admin}
+  max-k: 10
+  half-life: 7d
+  min-score: 3.0
+  rebuild-interval: ${TYPEAHEAD_REBUILD_INTERVAL:30s}
+  max-snapshot-age: 10m
+  max-query-length: 100
+  user-searches-per-minute: 30
+  dedupe-window: 60s
+  buffer-max: 100000
+  flush-interval: 1s
+  cache-max-age: 30s
+  jobs-enabled: true

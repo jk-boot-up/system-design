@@ -1,0 +1,12 @@
+flowchart TD
+  A[commit path, base] --> B{base given?}
+  B -- no --> C{path exists and not deleted?}
+  C -- no --> NEW[create version 1]
+  C -- yes --> CF[conflicted copy]
+  B -- yes --> D{file ever existed?}
+  D -- no --> NF[404]
+  D -- yes --> E{base = current version?}
+  E -- yes --> NEWV[new version]
+  E -- no --> F{content equals current?}
+  F -- yes --> UN[200 unchanged]
+  F -- no --> CF

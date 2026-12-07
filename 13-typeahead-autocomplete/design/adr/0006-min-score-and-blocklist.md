@@ -1,0 +1,2 @@
+# 0006 Minimum popularity and a blocklist before anything is suggested
+**Accepted.** Autocomplete shows one person's typing to others, so rare queries (names, addresses, medical terms) must not appear: a query is eligible only above a minimum decayed score, built from per-user-deduped counts. Offensive or legally problematic phrases are removed by a word/phrase blocklist applied at build time (effective on all nodes within a rebuild interval, as the blocklist is part of the data version). A classifier and human review are the next layer (open).

@@ -1,0 +1,6 @@
+flowchart LR
+  A[Alice] <-->|WebSocket| N1[chat node 1]
+  B[Bob] <-->|WebSocket| N2[chat node 2]
+  N1 & N2 -->|store, sequence| PG[(PostgreSQL)]
+  N1 & N2 <-->|publish / subscribe per user| R[(Redis)]
+  N1 & N2 -->|presence| R

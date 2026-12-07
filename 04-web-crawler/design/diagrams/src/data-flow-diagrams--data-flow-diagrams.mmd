@@ -1,0 +1,15 @@
+flowchart LR
+  API["POST /crawls (seeds, limits)"] --> E["CrawlEngine"]
+  E -->|"normalise, SSRF check"| F["Frontier"]
+  F -->|"next(): host whose delay has passed"| W["worker (virtual thread)"]
+  W -->|"origin"| RC["RobotsCache, 1 h per origin"]
+  RC -->|"rules"| W
+  W -->|"allowed"| X["Fetcher: manual redirects, each hop re-checked, 1 MiB cap"]
+  X <--> NET[("web")]
+  X -->|"HTML"| LE["LinkExtractor: jsoup"]
+  X -->|"SHA-256 of body"| D{"seen hash?"}
+  D -- yes --> P[("page record: duplicateOf")]
+  D -- no --> P2[("page record: title, links, hash")]
+  LE -->|"links"| N["normalise"] --> B{"Bloom filter: seen? within depth and page limits?"}
+  B -- new --> F
+  W -->|"done(host): readyAt = now + delay"| F

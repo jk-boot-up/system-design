@@ -1,0 +1,8 @@
+flowchart LR
+  G["Gateway or service"] -->|"rule, key, cost"| D["DecisionController"]
+  D --> RR["RuleRegistry: rules from configuration, validated at start-up"]
+  D --> RL["ResilientLimiter"]
+  RL -->|"EVALSHA: one round trip"| R[("Redis: rl:{key}:rule")]
+  RL -.->|"breaker open or timeout, fail-open rule"| LM["InMemoryRateLimiter at limit ÷ instances"]
+  RL -.->|"fail-closed rule"| E["503 STORE_UNAVAILABLE"]
+  RL --> D -->|"200 or 429 + RateLimit headers"| G

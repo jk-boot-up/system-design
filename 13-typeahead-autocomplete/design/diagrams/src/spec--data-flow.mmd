@@ -1,0 +1,6 @@
+flowchart LR
+  U[User submits a search] --> N1[node: count in memory, rate limit, dedupe]
+  N1 -->|batch upsert, 1 s| PG[(query_counts: decayed score)]
+  PG -->|every 30 s per node, if changed| B[build trie off to the side]
+  B -->|atomic swap| S[serving trie]
+  K[Keystroke] --> E[edge cache] -->|miss| S

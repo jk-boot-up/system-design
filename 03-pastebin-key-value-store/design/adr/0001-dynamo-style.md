@@ -1,0 +1,2 @@
+# 0001 Leaderless, Dynamo-style replication
+**Status:** accepted. Alternatives: leader-based (Raft/primary-replica: strong consistency, but a failed leader pauses writes until election, and cross-zone latency hits every write); sharded RDBMS. Pastes are write-once and tolerate eventual consistency, so availability and simplicity of failure handling win. Cost: conflicts are possible and must be surfaced (ADR 0002).

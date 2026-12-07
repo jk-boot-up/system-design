@@ -1,0 +1,2 @@
+# 0002 Redis pub/sub for fan-out; delivery is best effort, truth is the database
+**Accepted.** Pub/sub is simple and fast but drops messages if a subscriber is briefly disconnected. That is acceptable because every message is stored first and carries a `seq`: a client that sees a gap (or reconnects) calls the sync API. Redis Streams or Kafka would add replay at the cost of consumer-group management per user; not needed while the database is the replay log.

@@ -1,0 +1,9 @@
+flowchart LR
+  C[Calling service] -->|"POST /notifications + Idempotency-Key"| API[NotificationService]
+  API -->|"preferences, template"| DB[(PostgreSQL)]
+  API -->|"render per channel, decide: send / SUPPRESSED(reason) / delay for quiet hours"| API
+  API -->|"ONE transaction: notification + one delivery row per channel"| DB
+  D[Dispatcher ×N: poll 500 ms] -->|"claim FOR UPDATE SKIP LOCKED, lease 60 s"| DB
+  D --> FP[FailoverProvider per channel] --> PR[(provider 1, provider 2, …)]
+  D -->|"SENT / retry later / FAILED / DEAD"| DB
+  OP[Operator] -->|"GET /deliveries?status=DEAD, POST retry"| DB

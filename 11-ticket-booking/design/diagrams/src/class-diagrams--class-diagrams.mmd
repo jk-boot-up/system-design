@@ -1,0 +1,16 @@
+classDiagram
+  class BookingController
+  class BookingService { +createEvent() +hold() +release() +confirm() +sweep() }
+  class BookingStore { +lockSeats() +insertHold() +beginPayment() +sell() +insertBooking() }
+  class WaitingRoom { +join() +status() +hasPass() +advance() }
+  class PaymentGateway { <<interface>> +charge(key, token, amount) +refund(key) }
+  class SimulatedPayments
+  class SeatLabels { +parse() +label() }
+  class TokenService
+  BookingController --> BookingService
+  BookingController --> TokenService
+  BookingService --> BookingStore
+  BookingService --> WaitingRoom
+  BookingService --> PaymentGateway
+  BookingService --> SeatLabels
+  PaymentGateway <|.. SimulatedPayments

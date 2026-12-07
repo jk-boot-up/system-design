@@ -1,0 +1,12 @@
+flowchart LR
+  U[Visitor] --> E[Edge / CDN]
+  C[Client of the API] --> E
+  E --> R[redirect-service]
+  E --> W[url-service]
+  R -->|cache-aside| Redis[(Redis)]
+  R -->|miss| PGr[(PostgreSQL read replica)]
+  W --> PG[(PostgreSQL primary)]
+  PG --> PGr
+  R -->|click event| K[[Kafka: clicks]]
+  K --> A[click-analytics] --> PGc[(PostgreSQL: clicks_daily)]
+  W -->|invalidate on delete| Redis

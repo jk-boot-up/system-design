@@ -1,0 +1,23 @@
+classDiagram
+  class LinkController
+  class LinkService {
+    +create(CreateCommand) CreateResult
+    +lookup(key) StoredLink
+    +delete(key, token)
+  }
+  class UrlNormalizer
+  class AliasPolicy
+  class BlockAllocator { +next() long }
+  class KeyScrambler { +scramble(long) long }
+  class Base62 { +encode(long) String }
+  class LinkRepository { <<interface>> }
+  class CacheInvalidator { <<interface>> }
+  LinkController --> LinkService
+  LinkService --> UrlNormalizer
+  LinkService --> AliasPolicy
+  LinkService --> BlockAllocator
+  LinkService --> KeyScrambler
+  LinkService --> Base62
+  LinkService --> LinkRepository
+  LinkService --> CacheInvalidator
+  CacheInvalidator <|.. RedisCacheInvalidator

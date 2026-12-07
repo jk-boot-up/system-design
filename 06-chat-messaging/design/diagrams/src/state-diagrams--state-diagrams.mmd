@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> Authenticating: GET /ws?token
+  Authenticating --> Open: token valid
+  Authenticating --> [*]: 401
+  Open --> Open: frames (each refreshes presence)
+  Open --> Closed: client closes, error, flood, oversize frame
+  Open --> Dropped: send buffer over 512 KiB or send slower than 5 s
+  Closed --> [*]: presence entry removed
+  Dropped --> [*]: client reconnects and syncs

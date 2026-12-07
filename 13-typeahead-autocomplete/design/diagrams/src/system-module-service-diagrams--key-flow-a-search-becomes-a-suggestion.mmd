@@ -1,0 +1,7 @@
+flowchart LR
+  P[POST /searches] --> N[normalise] --> T{throttle, dedupe}
+  T --> C[in-memory count]
+  C -->|every 1 s| F[batch upsert, decayed counters]
+  F --> R[rebuild every 30 s]
+  R --> W[new immutable trie swapped in atomically]
+  W --> A[suggest answers, ETag = data version]

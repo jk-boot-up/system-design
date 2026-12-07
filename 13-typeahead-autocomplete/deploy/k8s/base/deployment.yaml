@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: typeahead-service
+spec:
+  replicas: 3
+  strategy:
+    rollingUpdate: { maxSurge: 25%, maxUnavailable: 0 }
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8080"
+    spec:
+      terminationGracePeriodSeconds: 40
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: typeahead-service } }
+      containers:
+        - name: app
+          image: typeahead/typeahead-service:0.1.0
+          ports: [ { name: http, containerPort: 8080 } ]
+          envFrom: [ { configMapRef: { name: typeahead-service } } ]
+          env:
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: typeahead-service-secrets, key: db-username } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: typeahead-service-secrets, key: db-password } } }
+            - { name: TYPEAHEAD_TOKEN_SECRET, valueFrom: { secretKeyRef: { name: typeahead-service-secrets, key: token-secret } } }
+          resources:
+            requests: { cpu: 500m, memory: 512Mi }
+            limits: { memory: 512Mi }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+            failureThreshold: 6
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          lifecycle:
+            preStop: { sleep: { seconds: 10 } }
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: {} } ]

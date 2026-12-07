@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant B as Browser
+  participant E as edge cache
+  participant N as node
+  B->>E: GET /suggest?q=ne (If-None-Match: "v42")
+  alt fresh in cache
+    E-->>B: 200 or 304
+  else miss (concurrent misses wait: one request goes through)
+    E->>N: GET /suggest?q=ne
+    N->>N: normalise, walk the trie, top-k list (no database)
+    N-->>E: 200 + ETag "v42" + Cache-Control
+    E-->>B: 200
+  end

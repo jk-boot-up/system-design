@@ -1,0 +1,5 @@
+stateDiagram-v2
+  [*] --> NotBuilt
+  NotBuilt --> Built: first read (rebuild from PostgreSQL)
+  Built --> Built: fan-out adds ids; follow adds the followee's posts; unfollow removes them
+  Built --> NotBuilt: Redis loses it, or 30 days without a read

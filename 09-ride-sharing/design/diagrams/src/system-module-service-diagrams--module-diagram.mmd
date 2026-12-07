@@ -1,0 +1,5 @@
+flowchart TB
+  api[api: RideController, TokenService] --> svc[service: DispatchService: match, offers, expiry sweeper, Pricing]
+  svc --> geo[geo: Geohash, GeoMath, GeoIndex, RedisDirectory]
+  svc --> core[core: trip state machine]
+  svc --> store[store: TripStore]

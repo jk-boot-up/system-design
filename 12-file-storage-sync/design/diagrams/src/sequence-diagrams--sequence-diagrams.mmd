@@ -1,0 +1,24 @@
+sequenceDiagram
+  participant A as Device A
+  participant N as node
+  participant DB as PostgreSQL
+  participant S as object storage
+  A->>A: chunk the new content (≈ 1 MiB average, content-defined)
+  A->>N: POST /chunks/missing [h1 h2' h3]
+  N->>DB: which of these does this user already own?
+  N-->>A: [h2']
+  A->>N: PUT /chunks/h2'
+  N->>N: re-hash, compare
+  N->>S: store if new
+  N->>DB: chunk row + owner_chunks (shared advisory lock)
+  A->>N: POST /files/commit {path, baseVersion 3, deviceId, [h1 h2' h3]}
+  N->>DB: BEGIN, shared advisory lock, lock account row, verify every chunk is owned
+  alt base = current
+    N->>DB: version 4, journal entry, COMMIT
+    N-->>A: 201 version 4
+  else same content as current (a retry)
+    N-->>A: 200 unchanged
+  else file moved on
+    N->>DB: new path "name (conflicted copy from DEVICE DATE).ext", COMMIT
+    N-->>A: 202 conflicted copy
+  end

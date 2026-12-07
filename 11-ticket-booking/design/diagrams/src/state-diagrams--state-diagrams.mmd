@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> AVAILABLE
+  AVAILABLE --> HELD: hold
+  HELD --> AVAILABLE: release or expiry
+  HELD --> HELD: another buyer takes an expired hold
+  HELD --> SOLD: confirm
+  SOLD --> [*]

@@ -1,0 +1,9 @@
+flowchart TD
+  A["probe: width, height, duration"] --> B["short side = min(width, height)"]
+  B --> C["rungs 240 / 360 / 480 / 720 / 1080 with video kbit/s 400–5000"]
+  C --> D{"rung ≤ short side?"}
+  D -- yes --> E["include"]
+  D -- no --> F["skip"]
+  E & F --> G{"any rung included?"}
+  G -- no --> H["use the lowest rung"]
+  G -- yes --> I["encode each; master lists BANDWIDTH and RESOLUTION"]

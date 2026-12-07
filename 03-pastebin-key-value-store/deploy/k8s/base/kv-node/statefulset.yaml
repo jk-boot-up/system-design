@@ -1,0 +1,44 @@
+# A StatefulSet, not a Deployment: peers address each other by stable names (kv-node-0, kv-node-1, ...) and the cluster is a
+# fixed membership (design/SPEC §7). Scale by changing replicas AND KV_PEERS_* together, then restart one node at a time.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kv-node
+spec:
+  serviceName: kv-node
+  replicas: 5
+  podManagementPolicy: Parallel
+  updateStrategy: { type: RollingUpdate }
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8080"
+    spec:
+      terminationGracePeriodSeconds: 40
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: kv-node } }
+      containers:
+        - name: app
+          image: pastebin/kv-node:0.1.0
+          ports: [ { name: http, containerPort: 8080 } ]
+          env:
+            - name: KV_NODE_ID
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: KV_INTERNAL_TOKEN
+              valueFrom: { secretKeyRef: { name: kv-node-internal, key: token } }
+          envFrom: [ { configMapRef: { name: kv-node } } ]
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { memory: 1Gi }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 10, failureThreshold: 6 }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 2, failureThreshold: 60 }
+          lifecycle: { preStop: { sleep: { seconds: 10 } } }
+          securityContext: { runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: {} } ]

@@ -1,0 +1,39 @@
+# Local stack for filesync: PostgreSQL (metadata, versions, change journal), SeaweedFS (S3-compatible chunk storage) and TWO sync nodes sharing them.
+name: filesync
+
+x-sync: &sync
+  build: ../../services/sync-service
+  image: filesync/sync-service:0.1.0
+  depends_on:
+    postgres: { condition: service_healthy }
+    s3: { condition: service_started }
+  environment:
+    DB_URL: jdbc:postgresql://postgres:5432/filesync
+    DB_USER: filesync
+    DB_PASSWORD: filesync
+    FILESYNC_STORAGE: s3
+    S3_ENDPOINT: http://s3:8333
+    S3_ACCESS_KEY: local
+    S3_SECRET_KEY: local-secret
+    FILESYNC_TOKEN_SECRET: local-development-secret-local-development-secret
+    FILESYNC_DEV_TOKENS: "true"          # local only
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    environment: { POSTGRES_DB: filesync, POSTGRES_USER: filesync, POSTGRES_PASSWORD: filesync }
+    ports: ["20232:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U filesync"], interval: 3s, timeout: 3s, retries: 20 }
+
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-s3", "-dir=/data", "-volume.max=20"]
+    ports: ["20233:8333"]
+
+  sync-1:
+    <<: *sync
+    ports: ["20281:8080"]
+
+  sync-2:
+    <<: *sync
+    ports: ["20282:8080"]

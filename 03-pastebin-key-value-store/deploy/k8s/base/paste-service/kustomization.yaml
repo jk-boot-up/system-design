@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: paste-service, app.kubernetes.io/part-of: pastebin }
+    includeSelectors: true
+resources: [deployment.yaml, service.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: paste-service
+    literals:
+      - PASTE_KV_NODES=http://kv-node-0.kv-node:8080,http://kv-node-1.kv-node:8080,http://kv-node-2.kv-node:8080,http://kv-node-3.kv-node:8080,http://kv-node-4.kv-node:8080
+      - BASE_URL=https://paste.example

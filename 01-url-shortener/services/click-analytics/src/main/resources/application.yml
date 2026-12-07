@@ -1,0 +1,29 @@
+spring:
+  application.name: click-analytics
+  threads.virtual.enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:19432/clicks}
+    username: ${DB_USER:clicks}
+    password: ${DB_PASSWORD:clicks}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:19092}
+    consumer:
+      group-id: click-analytics
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      max-poll-records: 1000
+    listener:
+      type: batch
+      ack-mode: batch               # offsets are committed only after the batch is stored
+server:
+  port: 19082
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+clicks:
+  topic: url-shortener.clicks
+  partitions: 6
+  replicas: ${CLICKS_REPLICAS:1}

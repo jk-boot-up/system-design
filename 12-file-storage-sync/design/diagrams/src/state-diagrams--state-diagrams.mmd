@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> Live: commit (no base)
+  Live --> Live: commit with base = current (new version)
+  Live --> Deleted: delete with current base (journal entry)
+  Live --> Live: restore an old version (becomes a new version)
+  Deleted --> Live: commit (no base)
+  Live --> [*]: rename moves it to another path

@@ -1,0 +1,7 @@
+flowchart LR
+  D([Driver app]) -->|heartbeat position, poll offer| R1[ride-1 :19981]
+  Rd([Rider app]) -->|request, status, cancel| R2[ride-2 :19982]
+  R1 --> PG[(PostgreSQL :19932: trips, offers)]
+  R2 --> PG
+  R1 <-->|driver positions by geohash cell| RD[(Redis :19979)]
+  R2 <--> RD

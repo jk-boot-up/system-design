@@ -1,0 +1,288 @@
+{
+ "title": "Chat messaging",
+ "subtitle": "Two nodes, one database, Redis in between",
+ "nodes": [
+  {
+   "id": "ua",
+   "label": "User A",
+   "kind": "client",
+   "tech": "WebSocket",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "ub",
+   "label": "User B",
+   "kind": "client",
+   "tech": "WebSocket",
+   "x": 670,
+   "y": 80
+  },
+  {
+   "id": "n1",
+   "label": "chat-1",
+   "kind": "service",
+   "tech": "hub · presence",
+   "x": 130,
+   "y": 240
+  },
+  {
+   "id": "n2",
+   "label": "chat-2",
+   "kind": "service",
+   "tech": "hub · presence",
+   "x": 670,
+   "y": 240
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "messages · cursors",
+   "x": 130,
+   "y": 400
+  },
+  {
+   "id": "rd",
+   "label": "Redis",
+   "kind": "cache",
+   "tech": "pub/sub · presence",
+   "x": 670,
+   "y": 400
+  }
+ ],
+ "edges": [
+  {
+   "from": "ua",
+   "to": "n1"
+  },
+  {
+   "from": "ub",
+   "to": "n2"
+  },
+  {
+   "from": "n1",
+   "to": "pg"
+  },
+  {
+   "from": "n2",
+   "to": "pg"
+  },
+  {
+   "from": "n1",
+   "to": "rd"
+  },
+  {
+   "from": "n2",
+   "to": "rd"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "send",
+   "title": "A message across nodes",
+   "summary": "Sequence, fan-out, delivery",
+   "steps": [
+    {
+     "say": "A sends a message with a client message id over its WebSocket to chat-1.",
+     "active": [
+      "ua",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "ua",
+       "to": "n1",
+       "label": "send",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "chat-1 locks the conversation row, takes the next sequence number and inserts the message in one transaction. Sequences have no gaps.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "seq 42",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "A gets an acknowledgement with sequence 42. A retry with the same client id returns the same message.",
+     "active": [
+      "n1",
+      "ua"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "ua",
+       "label": "ack 42",
+       "kind": "res"
+      }
+     ]
+    },
+    {
+     "say": "chat-1 publishes on the conversation channel in Redis.",
+     "active": [
+      "n1",
+      "rd"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "rd",
+       "label": "PUBLISH",
+       "kind": "req"
+      },
+      {
+       "from": "rd",
+       "to": "n2",
+       "label": "message",
+       "kind": "event"
+      }
+     ]
+    },
+    {
+     "say": "chat-2 holds B's connection and delivers sequence 42.",
+     "active": [
+      "n2",
+      "ub"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "ub",
+       "label": "deliver 42",
+       "kind": "req"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "offline",
+   "title": "B was offline",
+   "summary": "Catch-up from the read cursor",
+   "steps": [
+    {
+     "say": "B is not connected. Redis delivery reaches nobody, which is fine: it is best effort.",
+     "active": [
+      "rd",
+      "n2"
+     ],
+     "packets": [],
+     "dim": [
+      "ub"
+     ]
+    },
+    {
+     "say": "B reconnects and tells the node the last sequence it has.",
+     "active": [
+      "ub",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "ub",
+       "to": "n2",
+       "label": "connect, after 41",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The node reads the missing messages from PostgreSQL by sequence and sends them in order.",
+     "active": [
+      "n2",
+      "pg",
+      "ub"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "seq > 41",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "ub",
+       "label": "42, 43, 44",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "B's read cursor advances and A sees the receipt.",
+     "active": [
+      "ub",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ub",
+       "to": "n2",
+       "label": "read 44",
+       "kind": "req"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "slow",
+   "title": "A slow consumer",
+   "summary": "Protecting the node",
+   "steps": [
+    {
+     "say": "A client stops reading its socket. Its outbound buffer in the hub fills.",
+     "active": [
+      "n2",
+      "ub"
+     ],
+     "packets": [],
+     "bad": [
+      "ub"
+     ]
+    },
+    {
+     "say": "The hub disconnects it instead of letting memory grow or the other connections wait.",
+     "active": [
+      "n2"
+     ],
+     "packets": [],
+     "bad": [
+      "ub"
+     ]
+    },
+    {
+     "say": "The client reconnects and catches up from its cursor; nothing was lost, because the database has every message.",
+     "active": [
+      "ub",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ub",
+       "to": "n2",
+       "label": "reconnect",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "ub"
+     ]
+    }
+   ]
+  }
+ ]
+}

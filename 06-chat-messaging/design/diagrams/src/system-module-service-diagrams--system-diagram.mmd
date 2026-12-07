@@ -1,0 +1,7 @@
+flowchart LR
+  A([User A]) <-->|WebSocket + REST| N1[chat-1 :19681]
+  B([User B]) <-->|WebSocket + REST| N2[chat-2 :19682]
+  N1 --> PG[(PostgreSQL :19632)]
+  N2 --> PG
+  N1 <-->|pub/sub per conversation, presence keys| RD[(Redis :19679)]
+  N2 <--> RD

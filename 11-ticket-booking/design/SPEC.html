@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket booking: specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Ticket booking</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="ticket-booking-specification">Ticket booking: specification</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Status</td>
+<td>Draft 1</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Reserved-seat events: browse, hold, pay, book; flash-sale admission control</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>Java 25, Spring Boot 4.2, PostgreSQL 19, Redis 8</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-requirements">1. Requirements <a class="headerlink" href="#1-requirements" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>An administrator creates an event with a seat grid (rows × seats, one price), hold time and optional waiting room.</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Anyone sees counts and the seat map (available / held / sold).</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>A buyer <strong>holds</strong> 1–6 seats at once, all or none, for the event's hold time (default 120 s).</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>A buyer has at most one live hold per event. A buyer may release a hold.</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>The buyer <strong>confirms</strong> a hold with a payment token; the seats become SOLD and a booking exists. Confirming again returns the same booking and charges once.</td>
+</tr>
+<tr>
+<td>F6</td>
+<td>A hold that is not confirmed in time expires; its seats are available again immediately. A late confirm fails with 410.</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>A declined payment keeps the hold so the buyer can try another card until it expires.</td>
+</tr>
+<tr>
+<td>F8</td>
+<td>Events with a waiting room admit buyers in arrival order at <code>admitPerSecond</code>; holding needs a pass.</td>
+</tr>
+<tr>
+<td>N1</td>
+<td><strong>Never sell a seat twice, never hold a seat for two buyers</strong>, under any interleaving, on any number of nodes.</td>
+</tr>
+<tr>
+<td>N2</td>
+<td>No deadlock between buyers wanting overlapping seat sets.</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>A buyer who paid is never left without seats unless the payment is refunded.</td>
+</tr>
+<tr>
+<td>N4</td>
+<td>Nodes are stateless; the database decides every race; Redis loss affects only waiting-room events.</td>
+</tr>
+<tr>
+<td>N5</td>
+<td>Design target: 50 000 buyers arriving in the first minute for 20 000 seats (see 14: arithmetic, not measured).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-seat-state-machine">2. Seat state machine <a class="headerlink" href="#2-seat-state-machine" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Seat state machine diagram" src="diagrams/spec--seat-state-machine.light.svg" data-light="diagrams/spec--seat-state-machine.light.svg" data-dark="diagrams/spec--seat-state-machine.dark.svg" loading="lazy"></figure>
+A hold row moves ACTIVE → PAYING → CONFIRMED, or ACTIVE → RELEASED / EXPIRED; a declined payment returns PAYING → ACTIVE.
+<h2 id="3-architecture">3. Architecture <a class="headerlink" href="#3-architecture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Architecture diagram" src="diagrams/spec--architecture.light.svg" data-light="diagrams/spec--architecture.light.svg" data-dark="diagrams/spec--architecture.dark.svg" loading="lazy"></figure>
+**Hold.** One transaction: lock the buyer's old hold, lock the requested seat rows `ORDER BY seat_id FOR UPDATE`, check each is AVAILABLE or HELD-but-expired, mark all HELD, insert the hold. The unique partial index on `(event, user)` for live holds is the second line of defence. Ordered locking means two transactions can never wait for each other in a cycle.
+**Why the seat row, not a Redis lock.** The seat's owner and its sale must change atomically with the booking and payment record. A separate lock service adds a second place to be wrong (lock expires while the transaction is still running). The row lock is held for milliseconds, not for the hold time; the hold time is *data* (`hold_expires_at`).
+**Expiry.** A HELD seat whose `hold_expires_at` has passed counts as free everywhere (queries and the hold check), so correctness never depends on a background job; the sweeper only tidies.
+**Confirm.** (1) `ACTIVE → PAYING` and extend the seats' expiry to at least now + 30 s: seats cannot be taken while the card is being charged. (2) charge, outside any transaction, idempotency key = hold + token. (3) one transaction: lock the hold, sell the seats (count must equal the hold's size), insert the booking (unique per hold), `CONFIRMED`. If (3) finds the hold lost, refund.
+**Waiting room.** `INCR` gives ticket numbers; one node per second advances the `admitted` counter by `admitPerSecond` (Lua, atomic); buyers whose ticket ≤ admitted get a pass (TTL 10 min).
+<h2 id="4-failure-modes">4. Failure modes <a class="headerlink" href="#4-failure-modes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Node dies mid-hold</td>
+<td>transaction rolls back; nothing held</td>
+</tr>
+<tr>
+<td>Node dies while paying</td>
+<td>hold is PAYING until its (extended) expiry, then expires; seats free. A charge that succeeded is reconciled by the provider's idempotent key (open: automatic reconciliation)</td>
+</tr>
+<tr>
+<td>Payment slower than the hold</td>
+<td>seats protected 30 s from PAYING; if still lost, payment refunded and 410</td>
+</tr>
+<tr>
+<td>Two confirms at once</td>
+<td>second gets 409 <code>PAYMENT_IN_PROGRESS</code>, or 200 with the same booking once the first finished</td>
+</tr>
+<tr>
+<td>Redis down</td>
+<td>holds on waiting-room events fail with a server error (fail closed); others unaffected</td>
+</tr>
+<tr>
+<td>Clock skew between nodes</td>
+<td>expiry compares app clocks; skew of seconds shifts a hold by seconds, never double-sells (the row lock decides)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-security">5. Security <a class="headerlink" href="#5-security" title="Permanent link">#</a></h2>
+<p>Bearer token; ownership checked on holds and bookings; admin list for event creation; at most 6 seats per hold and one hold per buyer limit hoarding; seat names validated; open: bot defence, per-IP rate limit at the edge, real identity provider.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

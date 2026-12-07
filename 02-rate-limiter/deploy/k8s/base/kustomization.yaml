@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/name: ratelimit-service
+      app.kubernetes.io/part-of: rate-limiter
+    includeSelectors: true
+resources: [deployment.yaml, service.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: ratelimit-service
+    literals:
+      - REDIS_HOST=redis-ratelimit.rate-limiter-platform
+      - REDIS_PORT=6379
+      - FALLBACK_INSTANCES=3          # keep equal to the Deployment's replicas; the local fallback enforces limit / this

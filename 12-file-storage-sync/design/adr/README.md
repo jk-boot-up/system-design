@@ -1,0 +1,2 @@
+# ADRs
+[0001](0001-content-defined-chunking.md) content-defined chunking · [0002](0002-account-lock-journal.md) per-user lock gives a gap-free journal · [0003](0003-proof-of-possession.md) cross-user dedup with proof of possession · [0004](0004-conflicted-copies.md) first commit wins, the other becomes a copy · [0005](0005-gc-advisory-lock.md) garbage collection under an advisory lock · [0006](0006-manifest-in-row.md) manifests in the version row

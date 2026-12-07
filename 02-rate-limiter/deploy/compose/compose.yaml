@@ -1,0 +1,27 @@
+# Local stack. Project name keeps containers, networks and volumes separate from every other system in this repository.
+name: rate-limiter
+
+services:
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-ttl"]
+    ports: ["19479:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  ratelimit-service:
+    build: ../../services/ratelimit-service
+    image: rate-limiter/ratelimit-service:0.1.0
+    depends_on:
+      redis: { condition: service_healthy }
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      FALLBACK_INSTANCES: "1"
+    ports: ["19180:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 5s
+      retries: 30

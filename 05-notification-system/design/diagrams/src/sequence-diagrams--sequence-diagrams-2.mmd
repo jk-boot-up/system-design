@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant D as Dispatcher
+  participant DB as PostgreSQL
+  participant P1 as provider 1
+  participant P2 as provider 2
+  D->>DB: claim due rows (SKIP LOCKED), lease 60 s, attempts + 1
+  D->>P1: send(delivery id, address, body)
+  P1--xD: retryable error
+  D->>P2: send (FailoverProvider tries the next provider at once)
+  P2-->>D: message id
+  D->>DB: SENT, provider, message id
+  Note over D,DB: all providers failed (retryable) → rescheduled with backoff, permanent error (bad address) → FAILED, no retry, attempts exhausted → DEAD

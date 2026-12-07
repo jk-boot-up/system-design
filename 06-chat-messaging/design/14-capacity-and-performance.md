@@ -1,0 +1,2 @@
+# 14 Capacity and performance
+**Connection scale and throughput not measured**; SPEC §3 is arithmetic. Measured: correctness on two real nodes — 40 concurrent sends from 4 users across both nodes yielded sequence 1..40 with no gap or duplicate; 150 rapid frames from one connection triggered `RATE_LIMITED`. A realistic test needs many client machines and Linux tuning (file descriptors, ephemeral ports); a laptop with Docker Desktop cannot give a credible number.

@@ -1,0 +1,10 @@
+flowchart LR
+  D[Driver app] -->|"PUT /drivers/me/location every 3–5 s"| N[ride node]
+  N -->|"HSET drv:{id} (TTL 2 min); move between cell:{geohash6} sets"| R[(Redis)]
+  Rd[Rider app] -->|"POST /rides"| N
+  N -->|"nearest drivers: (2k+1)² cell sets in one pipeline, exact distance, sort"| R
+  N -->|"offer: UPDATE trips … WHERE status='SEARCHING'"| PG[(PostgreSQL trips)]
+  D -->|"GET /drivers/me/offer (polling), accept / decline"| N
+  S[sweeper, every 1 s, SKIP LOCKED] -->|"expired offers → next candidate or NO_DRIVERS"| PG
+  N -->|"demand: open requests per geohash-5 cell"| PG
+  N -->|"supply: available drivers per cell"| R

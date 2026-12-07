@@ -1,0 +1,15 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: notification-service
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: notifications-edge } } } ]
+      ports: [ { port: 8080 } ]
+  egress:
+    - to: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: notifications-data } } } ]
+      ports: [ { port: 5432 } ]
+    - ports: [ { port: 443 } ]            # the real providers (SES, Twilio, FCM) once configured
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]

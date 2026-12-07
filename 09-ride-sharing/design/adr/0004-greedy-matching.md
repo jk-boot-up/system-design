@@ -1,0 +1,2 @@
+# 0004 Greedy nearest-driver matching
+**Accepted for version 1.** Each request takes the nearest free driver immediately: simple, low latency, predictable. It is not globally optimal (a request can take the driver a nearby later request needed more). Production dispatchers batch requests for a few seconds and solve a bipartite assignment minimising total pickup time; the offer/expiry machinery here is reused unchanged.

@@ -1,0 +1,5 @@
+flowchart LR
+  EDGE[Ingress] --> PS[paste-service ×N, Deployment]
+  PS --> HS[(headless Service kv)]
+  HS --> K0[kv-0] & K1[kv-1] & K2[kv-2]
+  K0 <--> K1 <--> K2 <--> K0

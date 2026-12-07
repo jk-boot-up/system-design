@@ -1,0 +1,17 @@
+# Callers: any workload labelled rate-limiter/client=true (gateways). Egress: Redis in the platform namespace and DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ratelimit-service
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { rate-limiter/client: "true" } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: rate-limiter-platform } }
+      ports: [ { port: 8080 } ]
+  egress:
+    - to: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: rate-limiter-platform } } } ]
+      ports: [ { port: 6379 } ]
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]

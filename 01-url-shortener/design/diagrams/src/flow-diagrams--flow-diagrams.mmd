@@ -1,0 +1,14 @@
+flowchart TD
+  A[GET /key] --> B{key shape valid?}
+  B -- no --> N404[404]
+  B -- yes --> C{L1 / Redis hit?}
+  C -- tombstone --> G410[410]
+  C -- negative --> N404
+  C -- link --> D{expired?}
+  C -- miss --> E[replica lookup, coalesced per key]
+  E -- none --> NEG[store negative 60 s] --> N404
+  E -- row --> F{deleted or expired?}
+  F -- yes --> TOMB[store tombstone] --> G410
+  F -- no --> FILL[fill Redis] --> D
+  D -- yes --> G410
+  D -- no --> R[301 or 302 by link setting] --> CLK[enqueue click]

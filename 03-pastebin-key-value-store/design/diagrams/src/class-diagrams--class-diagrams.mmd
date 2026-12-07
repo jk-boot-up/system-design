@@ -1,0 +1,19 @@
+classDiagram
+  class Node { +put(key, value, ttl) +get(key) +delete(key) }
+  class Coordinator { +write() +read() }
+  class HashRing { +preferenceList(key, n) List~String~ +standIns(...) }
+  class VectorClock { +increment(node) +compare(other) Order +merge(other) }
+  class Versioned { value; VectorClock clock; expiresAt; tombstone }
+  class LocalStore { +put(Versioned) +get(key) +purgeExpired() }
+  class HintStore { +add(target, key, Versioned) +due() }
+  class Peer { <<interface>> +store() +read() }
+  class HttpPeer
+  Node --> Coordinator
+  Node --> LocalStore
+  Node --> HintStore
+  Coordinator --> HashRing
+  Coordinator --> Peer
+  Peer <|.. HttpPeer
+  Peer <|.. Node : self
+  Versioned --> VectorClock
+  LocalStore --> Versioned

@@ -1,0 +1,25 @@
+spring:
+  application.name: crawler-service
+  threads.virtual.enabled: true
+  jackson.deserialization.fail-on-unknown-properties: true
+server:
+  port: 8080
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+crawler:
+  user-agent: "JKBootUpCrawler/0.1 (+https://example.com/crawler-info)"
+  agent-token: jkbootupcrawler
+  politeness-delay: 1s
+  workers: 8
+  max-pages-limit: 10000
+  max-depth-limit: 10
+  max-body-bytes: 1048576
+  connect-timeout: 3s
+  request-timeout: 10s
+  robots-ttl: 1h
+  max-redirects: 5
+  max-queued-per-host: 5000
+  allow-private-addresses: false
+  max-concurrent-crawls: 4

@@ -1,0 +1,2 @@
+# 0003 Sloppy quorum with hinted handoff
+**Status:** accepted, switchable per cluster. Strict quorums refuse writes when fewer than W real replicas are up; sloppy ones accept them on stand-in nodes and deliver later. Default sloppy: for a paste service, accepting the paste matters more than reading it back instantly. Reads still require R real replicas, so an unlucky read during a double failure answers 503 rather than a stale value.

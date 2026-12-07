@@ -1,0 +1,4 @@
+flowchart LR
+  C[Clients] --> LB[Ingress] --> N[feed-service ×N]
+  N --> PG[(PostgreSQL primary + replicas)]
+  N --> R[(Redis cluster, sharded by user)]

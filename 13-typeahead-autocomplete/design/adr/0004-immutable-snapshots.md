@@ -1,0 +1,2 @@
+# 0004 Immutable trie snapshots swapped by reference
+**Accepted.** A mutable trie updated by every search needs locks or lock-free structures and recomputes top-k up the path on each write; reads would contend with writes. An immutable trie needs no locks, can be built off to the side, and swapping is one atomic write; the old one is garbage collected when the last reader finishes. Cost: updates appear after the next rebuild, bounded by the rebuild interval, and each node holds a second trie in memory during a rebuild.

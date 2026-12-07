@@ -1,0 +1,2 @@
+# 0001 Hybrid fan-out: push for ordinary authors, pull for celebrities
+**Accepted.** Pure push makes a celebrity post cost millions of writes; pure pull makes every read cost one query per followee. The hybrid pays push where followers are few and pull where followees-that-are-celebrities are few. Threshold 10,000 (configurable). Cost: two read paths and a merge. Crossing the threshold needs no migration.

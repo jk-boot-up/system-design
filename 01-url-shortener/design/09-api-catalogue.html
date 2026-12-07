@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 API catalogue</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">URL shortener</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="09-api-catalogue">09 API catalogue</h1>
+<h2 id="conventions">Conventions <a class="headerlink" href="#conventions" title="Permanent link">#</a></h2>
+<ul>
+<li>JSON, UTF-8, times ISO-8601 UTC. Versioned path <code>/api/v1</code>.</li>
+<li><strong>Errors are RFC 9457 problem documents</strong> (<code>application/problem+json</code>): <code>type</code>, <code>title</code>, <code>status</code>, <code>detail</code>, plus a stable
+machine-readable <code>code</code>. Clients switch on <code>code</code>, never on <code>detail</code>.</li>
+<li><code>POST</code> is <strong>idempotent</strong> through the optional <code>Idempotency-Key</code> header (16–64 characters of <code>A-Za-z0-9_-</code>). A replay with the same
+key and target returns <code>200</code> with the original link (without the delete token); the same key with another target is <code>422</code>.</li>
+<li>No accounts: creating a link returns a <strong>delete token</strong> once. Only its SHA-256 is stored. Deleting needs <code>Authorization: Bearer &lt;token&gt;</code>.</li>
+<li>Unknown JSON properties are rejected (<code>INVALID_REQUEST</code>).</li>
+</ul>
+<h2 id="url-service-19080">url-service (<code>:19080</code>) <a class="headerlink" href="#url-service-19080" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>Request → response</th>
+<th>Status and codes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POST</td>
+<td><code>/api/v1/links</code></td>
+<td><code>{&quot;target&quot;,&quot;alias&quot;?,&quot;expiresAt&quot;?,&quot;redirectCode&quot;?}</code> → <code>{&quot;key&quot;,&quot;shortUrl&quot;,&quot;target&quot;,&quot;redirectCode&quot;,&quot;createdAt&quot;,&quot;expiresAt&quot;?,&quot;deleteToken&quot;}</code> with <code>Location</code> and <code>Cache-Control: no-store</code></td>
+<td>201 · 200 replay · 400 <code>INVALID_URL</code> <code>INVALID_ALIAS</code> <code>INVALID_REDIRECT_CODE</code> <code>INVALID_EXPIRY</code> <code>INVALID_IDEMPOTENCY_KEY</code> <code>INVALID_REQUEST</code> · 409 <code>ALIAS_TAKEN</code> · 422 <code>TARGET_REFUSED</code> <code>IDEMPOTENCY_KEY_REUSED</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/v1/links/{key}</code></td>
+<td>link metadata (no token)</td>
+<td>200 · 404 <code>LINK_NOT_FOUND</code> · 410 <code>LINK_GONE</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/api/v1/links/{key}</code></td>
+<td><code>Authorization: Bearer &lt;deleteToken&gt;</code></td>
+<td>204 (also when already deleted) · 401 <code>TOKEN_REQUIRED</code> · 403 <code>TOKEN_INVALID</code> · 404</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/actuator/health</code>, <code>/actuator/prometheus</code></td>
+<td>operations</td>
+<td>200</td>
+</tr>
+</tbody>
+</table>
+<p>Rules: <code>redirectCode</code> is 301 or 302 (default 302). <code>expiresAt</code> must be in the future and at most 10 years ahead. A target must be
+<code>http</code> or <code>https</code>, at most 2048 characters, without credentials, and not a private, loopback, link-local or own-service address.
+Aliases are 3–32 characters of <code>A-Za-z0-9_-</code>, not reserved (<code>api</code>, <code>admin</code>, …), and a 7-character alias must contain <code>-</code> or <code>_</code>
+(generated keys are 7 characters of <code>A-Za-z0-9</code>, so the two spaces never overlap; ADR 0006).</p>
+<h2 id="redirect-service-19081">redirect-service (<code>:19081</code>) <a class="headerlink" href="#redirect-service-19081" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET</td>
+<td><code>/{key}</code></td>
+<td>301/302 with <code>Location</code> · 404 · 410</td>
+</tr>
+</tbody>
+</table>
+<h2 id="click-analytics-19082">click-analytics (<code>:19082</code>) <a class="headerlink" href="#click-analytics-19082" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET</td>
+<td><code>/api/v1/links/{key}/stats</code></td>
+<td><code>{&quot;total&quot;:n,&quot;daily&quot;:[{&quot;day&quot;,&quot;clicks&quot;}]}</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>days</code> (1–366, default 30) limits the daily list; <code>total</code> counts every day. A link with no recorded clicks answers zeros (this service does not know which links exist). Errors are problem+json (<code>LINK_NOT_FOUND</code>, <code>INVALID_DAYS</code>). Statistics belong to the service that owns click data, not to url-service.</p>
+<p>Redirect responses: <code>302</code> is never cached by clients (every visit can be counted); <code>301</code> carries <code>Cache-Control: public, max-age=86400</code>;
+<code>410</code> carries <code>max-age=300</code>; <code>404</code> is <code>no-store</code>. Every redirect has <code>Referrer-Policy: no-referrer</code>. Only <code>http</code> and <code>https</code>
+targets are ever emitted.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

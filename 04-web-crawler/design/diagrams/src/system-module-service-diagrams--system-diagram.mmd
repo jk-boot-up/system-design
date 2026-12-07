@@ -1,0 +1,8 @@
+flowchart LR
+  Op([Operator]) -->|start crawl, read status| API[crawler-service :19481]
+  API --> E[CrawlEngine: virtual-thread workers]
+  E --> F[(Frontier: per-host queues + ready-time heap)]
+  E --> B[(Bloom filter: seen URLs)]
+  E --> G{UrlGuard: SSRF check}
+  G --> H[Fetcher]
+  H -->|robots.txt first| W[(test site :19480 or the web)]

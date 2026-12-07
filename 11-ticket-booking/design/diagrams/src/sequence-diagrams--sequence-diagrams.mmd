@@ -1,0 +1,27 @@
+sequenceDiagram
+  participant B as Buyer
+  participant N as node
+  participant DB as PostgreSQL
+  participant P as payment provider
+  B->>N: POST /events/{id}/holds {seats: [A1, A2]}
+  N->>DB: BEGIN, lock buyer's old hold, SELECT seats ORDER BY id FOR UPDATE
+  alt a seat is SOLD or held and not expired
+    N->>DB: ROLLBACK
+    N-->>B: 409 SEAT_UNAVAILABLE (nothing held: all or none)
+  else
+    N->>DB: seats HELD until now + 120 s, INSERT hold ACTIVE, COMMIT
+    N-->>B: 201 hold {id, expiresAt}
+  end
+  B->>N: POST /holds/{id}/confirm {paymentToken}
+  N->>DB: ACTIVE → PAYING (from ACTIVE only), extend seat expiry ≥ now + 30 s
+  N->>P: charge (key = holdId:token)
+  alt approved
+    N->>DB: BEGIN, lock hold, seats SOLD (count = hold size), INSERT booking, CONFIRMED, COMMIT
+    N-->>B: 201 booking
+  else declined
+    N->>DB: PAYING → ACTIVE
+    N-->>B: 402 PAYMENT_DECLINED (hold kept until it expires)
+  else hold lost while paying
+    N->>P: refund
+    N-->>B: 410 HOLD_EXPIRED
+  end

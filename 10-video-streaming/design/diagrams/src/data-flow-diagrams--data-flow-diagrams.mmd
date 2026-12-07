@@ -1,0 +1,13 @@
+flowchart LR
+  U[Uploader] -->|"1 POST /videos {title}"| N[video node]
+  N -->|"row UPLOADING"| PG[(PostgreSQL videos)]
+  U -->|"2 PUT /videos/{id}/source (streamed, ≤ 500 MB, video/*)"| N
+  N -->|"source/{id}"| S3[(object storage)]
+  N -->|"row QUEUED"| PG
+  W[TranscodeWorker, every node] -->|"3 claim: FOR UPDATE SKIP LOCKED, lease"| PG
+  W -->|"download source; ffprobe"| S3
+  W -->|"ffmpeg per rendition → HLS segments + playlists; master playlist LAST"| S3
+  W -->|"row READY, renditions, duration"| PG
+  V[Player] -->|"GET /play/{id}/master.m3u8, rendition playlists, segments"| E[edge cache nginx]
+  E -->|"miss; proxy_cache_lock: one origin request per object"| N
+  N -->|"whitelisted name, READY only"| S3

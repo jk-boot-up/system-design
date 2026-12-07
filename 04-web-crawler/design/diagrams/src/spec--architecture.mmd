@@ -1,0 +1,7 @@
+flowchart LR
+  API[REST API] --> E[CrawlEngine]
+  E --> F[Frontier: host queues + ready heap + Bloom]
+  F --> W[Workers]
+  W --> R[RobotsCache] --> X[Fetcher]
+  W --> X --> I[(Internet)]
+  W --> L[LinkExtractor] --> F

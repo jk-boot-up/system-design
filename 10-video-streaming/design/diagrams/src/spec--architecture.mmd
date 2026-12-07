@@ -1,0 +1,9 @@
+flowchart LR
+  U[Uploader] -->|PUT source| N[video node]
+  N -->|source blob| S3[(Object storage)]
+  N -->|row: QUEUED| PG[(PostgreSQL)]
+  W[Worker thread, any node] -->|claim SKIP LOCKED| PG
+  W -->|download source, ffmpeg, upload HLS| S3
+  V[Viewer / player] --> E[CDN edge cache]
+  E -->|miss| N
+  N -->|read blob| S3

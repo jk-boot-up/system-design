@@ -1,0 +1,8 @@
+flowchart LR
+  C[Reader] -->|"GET /feed?cursor"| N[feed node]
+  N -->|"built? no → rebuild from follows + posts"| PG[(PostgreSQL)]
+  N -->|"ZREVRANGEBYSCORE below the cursor: pushed ids"| R[(Redis)]
+  N -->|"celebrities the reader follows: posts below the cursor, (author, id DESC)"| PG
+  N -->|"merge, de-duplicate, take limit"| N
+  N -->|"hydrate: bodies of ids not already loaded; deleted ones absent"| PG
+  N -->|"posts + nextCursor"| C

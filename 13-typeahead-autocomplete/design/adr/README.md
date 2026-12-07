@@ -1,0 +1,2 @@
+# ADRs
+[0001](0001-trie-with-topk-at-nodes.md) radix trie with top-k at nodes · [0002](0002-decayed-counter.md) decayed counter in one row · [0003](0003-cache-at-the-edge-not-in-the-node.md) cache at the client and edge, not in the node · [0004](0004-immutable-snapshots.md) immutable snapshots, swapped · [0005](0005-batch-counting-and-abuse.md) batch counting, dedupe and throttle · [0006](0006-min-score-and-blocklist.md) minimum score and blocklist

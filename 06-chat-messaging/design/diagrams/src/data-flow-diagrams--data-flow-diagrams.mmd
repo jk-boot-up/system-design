@@ -1,0 +1,10 @@
+flowchart LR
+  A[Alice's device] <-->|"WebSocket /ws?token"| N1[chat node 1]
+  B[Bob's device] <-->|"WebSocket"| N2[chat node 2]
+  N1 -->|"1 frame limiter, 2 ChatService.send"| TX[transaction]
+  TX -->|"lock conversation row, seq = last_seq + 1, insert message"| PG[(PostgreSQL)]
+  N1 -->|"3 ack to the sender"| A
+  N1 -->|"4 publish message to chat:user:{member} for each member"| R[(Redis pub/sub)]
+  R -->|"only nodes that hold a connection of that member are subscribed"| N2
+  N2 -->|"deliver to every device of the member"| B
+  N1 & N2 <-->|"presence:{user} sorted set, expiry per connection"| R

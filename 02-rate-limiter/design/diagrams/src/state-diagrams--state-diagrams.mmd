@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> Closed
+  Closed --> Open: failure rate ≥ 50 % over ≥ 10 calls
+  Open --> HalfOpen: after 5 s
+  HalfOpen --> Closed: probe calls succeed
+  HalfOpen --> Open: a probe fails

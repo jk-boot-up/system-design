@@ -1,0 +1,2 @@
+# 14 Capacity and performance
+**Throughput not measured.** SPEC §3 is arithmetic. Measured: functional behaviour only. In the synthetic-site test the gap between consecutive requests to one host was at least the politeness delay (≥ 140 ms of 150 ms), and in the compose smoke test 30 pages were fetched exactly once and the robots-excluded page never. A real throughput test needs many independent hosts, which a laptop cannot offer honestly.

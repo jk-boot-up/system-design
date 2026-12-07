@@ -1,0 +1,261 @@
+{
+ "title": "File storage and sync",
+ "subtitle": "Delta upload, versions and the change journal",
+ "nodes": [
+  {
+   "id": "da",
+   "label": "Device A",
+   "kind": "client",
+   "tech": "chunker + engine",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "db",
+   "label": "Device B",
+   "kind": "client",
+   "tech": "another node",
+   "x": 670,
+   "y": 80
+  },
+  {
+   "id": "sy",
+   "label": "sync-service",
+   "kind": "service",
+   "tech": "two nodes",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "versions · journal · chunk index",
+   "x": 130,
+   "y": 400
+  },
+  {
+   "id": "s3",
+   "label": "Object storage",
+   "kind": "storage",
+   "tech": "chunks by hash",
+   "x": 670,
+   "y": 400
+  }
+ ],
+ "edges": [
+  {
+   "from": "da",
+   "to": "sy"
+  },
+  {
+   "from": "db",
+   "to": "sy"
+  },
+  {
+   "from": "sy",
+   "to": "pg"
+  },
+  {
+   "from": "sy",
+   "to": "s3"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "edit",
+   "title": "Edit a file and sync",
+   "summary": "Only the changed chunk travels",
+   "steps": [
+    {
+     "say": "Device A splits the file into content-defined chunks and hashes each one.",
+     "active": [
+      "da"
+     ],
+     "packets": []
+    },
+    {
+     "say": "It asks which hashes the server lacks. Inserting 200 bytes changes one chunk of 23.",
+     "active": [
+      "da",
+      "sy",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "da",
+       "to": "sy",
+       "label": "missing(hashes)",
+       "kind": "req"
+      },
+      {
+       "from": "sy",
+       "to": "da",
+       "label": "1 chunk",
+       "kind": "res"
+      }
+     ]
+    },
+    {
+     "say": "It uploads that chunk. The server checks the hash and that the device really holds the bytes.",
+     "active": [
+      "da",
+      "sy",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "da",
+       "to": "sy",
+       "label": "chunk",
+       "kind": "req"
+      },
+      {
+       "from": "sy",
+       "to": "s3",
+       "label": "put by hash",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Commit: one transaction locks the account, checks the base version, stores the new version and takes the next journal number.",
+     "active": [
+      "da",
+      "sy",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "da",
+       "to": "sy",
+       "label": "commit(base, manifest)",
+       "kind": "req"
+      },
+      {
+       "from": "sy",
+       "to": "pg",
+       "label": "version + journal N",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Device B long-polls the journal, sees change N and fetches only the chunk it lacks.",
+     "active": [
+      "db",
+      "sy",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "db",
+       "to": "sy",
+       "label": "changes after N-1",
+       "kind": "req"
+      },
+      {
+       "from": "sy",
+       "to": "db",
+       "label": "change N",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "db"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "conflict",
+   "title": "Two devices edit the same file",
+   "summary": "A conflicted copy, nothing lost",
+   "steps": [
+    {
+     "say": "Both devices edit version 5 and commit.",
+     "active": [
+      "da",
+      "db",
+      "sy"
+     ],
+     "packets": []
+    },
+    {
+     "say": "The first commit becomes version 6.",
+     "active": [
+      "da",
+      "sy",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "da",
+       "to": "sy",
+       "label": "commit base 5",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "The second names base 5, but the file is at 6. The server stores it as a conflicted copy beside the file, so both edits survive.",
+     "active": [
+      "db",
+      "sy",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "db",
+       "to": "sy",
+       "label": "commit base 5",
+       "kind": "req"
+      },
+      {
+       "from": "sy",
+       "to": "db",
+       "label": "conflicted copy",
+       "kind": "res"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dedup",
+   "title": "Another user uploads the same bytes",
+   "summary": "Dedup without a leak",
+   "steps": [
+    {
+     "say": "User 2 holds a file whose chunks already exist for user 1.",
+     "active": [
+      "db"
+     ],
+     "packets": []
+    },
+    {
+     "say": "Asking missing(hashes) alone must not reveal that another user has them, so the server also needs proof of possession.",
+     "active": [
+      "db",
+      "sy"
+     ],
+     "packets": []
+    },
+    {
+     "say": "Proved: the chunk is linked to user 2 without re-uploading. Unproved: the chunk is reported missing and must be sent.",
+     "active": [
+      "sy",
+      "pg"
+     ],
+     "packets": [],
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  }
+ ]
+}

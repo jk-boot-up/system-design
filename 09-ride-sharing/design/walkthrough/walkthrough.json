@@ -1,0 +1,268 @@
+{
+ "title": "Ride sharing",
+ "subtitle": "From a ride request to a completed trip",
+ "nodes": [
+  {
+   "id": "ri",
+   "label": "Rider",
+   "kind": "client",
+   "tech": "app",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "dr",
+   "label": "Driver",
+   "kind": "client",
+   "tech": "app",
+   "x": 670,
+   "y": 80
+  },
+  {
+   "id": "rs",
+   "label": "ride-service",
+   "kind": "service",
+   "tech": "two nodes",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "rd",
+   "label": "Redis",
+   "kind": "cache",
+   "tech": "positions by geohash",
+   "x": 670,
+   "y": 400
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "trips · offers",
+   "x": 130,
+   "y": 400
+  }
+ ],
+ "edges": [
+  {
+   "from": "ri",
+   "to": "rs"
+  },
+  {
+   "from": "dr",
+   "to": "rs"
+  },
+  {
+   "from": "rs",
+   "to": "rd"
+  },
+  {
+   "from": "rs",
+   "to": "pg"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "trip",
+   "title": "A trip",
+   "summary": "Request, match, accept, ride",
+   "steps": [
+    {
+     "say": "Drivers send heartbeats with their position; Redis stores each in its geohash cell with a short expiry.",
+     "active": [
+      "dr",
+      "rs",
+      "rd"
+     ],
+     "packets": [
+      {
+       "from": "dr",
+       "to": "rs",
+       "label": "heartbeat",
+       "kind": "req"
+      },
+      {
+       "from": "rs",
+       "to": "rd",
+       "label": "GEOADD cell",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "A rider requests a ride. The trip is created in state SEARCHING.",
+     "active": [
+      "ri",
+      "rs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ri",
+       "to": "rs",
+       "label": "POST /rides",
+       "kind": "req"
+      },
+      {
+       "from": "rs",
+       "to": "pg",
+       "label": "INSERT SEARCHING",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The service looks at the rider's cell and its neighbours, drops stale and busy drivers, and picks the nearest.",
+     "active": [
+      "rs",
+      "rd"
+     ],
+     "packets": [
+      {
+       "from": "rs",
+       "to": "rd",
+       "label": "cells around rider",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "An offer is written, valid for 15 s. The trip becomes OFFERED. The database allows a driver only one live trip.",
+     "active": [
+      "rs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "rs",
+       "to": "pg",
+       "label": "UPDATE ... OFFERED",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The driver polls, sees the offer and accepts.",
+     "active": [
+      "dr",
+      "rs"
+     ],
+     "packets": [
+      {
+       "from": "dr",
+       "to": "rs",
+       "label": "accept",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The trip goes ACCEPTED, then IN_PROGRESS and COMPLETED; the fare uses distance, time and surge.",
+     "active": [
+      "rs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "rs",
+       "to": "pg",
+       "label": "state changes",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "decline",
+   "title": "Declined or expired",
+   "summary": "Next driver",
+   "steps": [
+    {
+     "say": "The first driver declines, or does nothing for 15 s and the sweeper expires the offer.",
+     "active": [
+      "dr",
+      "rs"
+     ],
+     "packets": [],
+     "bad": [
+      "dr"
+     ]
+    },
+    {
+     "say": "The trip returns to SEARCHING and that driver is added to the tried list.",
+     "active": [
+      "rs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "rs",
+       "to": "pg",
+       "label": "back to SEARCHING",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The next nearest driver is offered the trip.",
+     "active": [
+      "rs",
+      "rd"
+     ],
+     "packets": [
+      {
+       "from": "rs",
+       "to": "rd",
+       "label": "cells around rider",
+       "kind": "req"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "race",
+   "title": "Twelve riders, three drivers",
+   "summary": "The database decides",
+   "steps": [
+    {
+     "say": "Many riders request at once and several matches pick the same driver.",
+     "active": [
+      "ri",
+      "rs"
+     ],
+     "packets": []
+    },
+    {
+     "say": "Each assignment is an UPDATE guarded by the driver's state. Only one wins; the others see zero rows.",
+     "active": [
+      "rs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "rs",
+       "to": "pg",
+       "label": "guarded UPDATE",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Losers pick the next candidate. No driver ever has two live trips; the integration test checks it.",
+     "active": [
+      "rs"
+     ],
+     "packets": [],
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,4 @@
+flowchart LR
+  A[Driver and rider apps] --> LB[Ingress] --> N[ride-service ×N, stateless]
+  N --> PG[(PostgreSQL)]
+  N --> R[(Redis; shard by geohash prefix at scale)]

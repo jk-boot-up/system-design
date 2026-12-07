@@ -1,0 +1,4 @@
+flowchart LR
+  KF[[Kafka: url-shortener.clicks]] --> CA[click-analytics consumer]
+  CA -->|batch fold: key,day → n| PGC[(PostgreSQL clicks_daily)]
+  PGC --> ST[stats API]

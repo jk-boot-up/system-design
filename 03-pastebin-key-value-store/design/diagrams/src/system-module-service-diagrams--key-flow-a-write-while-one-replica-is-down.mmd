@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant P as paste-service
+  participant A as kv node (coordinator)
+  participant B as replica 1
+  participant C as replica 2 (down)
+  participant D as next node on ring
+  P->>A: PUT key
+  A->>B: replicate
+  A->>C: replicate (fails)
+  A->>D: replicate with a hint for C
+  B-->>A: ack
+  D-->>A: ack
+  A-->>P: 201 (quorum W reached, sloppy)
+  Note over D,C: when C returns, D hands the hint over

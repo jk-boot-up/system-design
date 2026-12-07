@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> Absent
+  Absent --> Positive: row found (TTL 1 h + jitter)
+  Absent --> Negative: no such key (60 s)
+  Absent --> Tombstone: row deleted/expired (1 h)
+  Positive --> Absent: TTL, or url-service deletes it
+  Negative --> Absent: TTL
+  Tombstone --> Absent: TTL
+  Positive --> Tombstone: delete

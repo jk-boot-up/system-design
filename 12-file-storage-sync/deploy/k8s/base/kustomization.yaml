@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: sync-service, app.kubernetes.io/part-of: filesync }
+    includeSelectors: true
+resources: [deployment.yaml, service.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: sync-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.filesync-data:5432/filesync
+      - FILESYNC_STORAGE=s3
+      - S3_ENDPOINT=http://s3.filesync-data:8333
+# Secret "sync-service-secrets" (db-username, db-password, token-secret, s3-access-key, s3-secret-key) is created by the platform, never committed.

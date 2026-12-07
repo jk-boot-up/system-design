@@ -1,0 +1,2 @@
+# 0004 Unguessable ids, hashed delete tokens, inert raw output
+**Status:** accepted. A paste link is the only access control, so ids are 12 random Base62 characters from `SecureRandom` (about 1 in 6,000 chance of any collision among a billion live pastes; sequential ids would make every paste enumerable). Delete uses a random 256-bit token returned once and stored only as SHA-256, compared in constant time. Raw content is `text/plain` with `nosniff` and `Content-Security-Policy: sandbox` so a stored `<script>` can never run in the service's origin.

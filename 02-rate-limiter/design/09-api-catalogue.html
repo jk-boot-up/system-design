@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 API catalogue</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Rate limiter</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="09-api-catalogue">09 API catalogue</h1>
+<h2 id="conventions">Conventions <a class="headerlink" href="#conventions" title="Permanent link">#</a></h2>
+<ul>
+<li>JSON over HTTP, versioned path <code>/api/v1</code>. Errors are <strong>RFC 9457 <code>application/problem+json</code></strong> with a stable <code>code</code>.</li>
+<li><strong>The HTTP status carries the decision</strong>: <code>200</code> allowed, <code>429</code> denied. Gateways and plain HTTP clients need no body parsing.</li>
+<li>Unknown JSON properties are rejected (<code>INVALID_REQUEST</code>).</li>
+</ul>
+<h2 id="ratelimit-service-19180-locally-80-in-the-cluster">ratelimit-service (<code>:19180</code> locally, <code>:80</code> in the cluster) <a class="headerlink" href="#ratelimit-service-19180-locally-80-in-the-cluster" title="Permanent link">#</a></h2>
+<h3 id="post-apiv1decisions"><code>POST /api/v1/decisions</code> <a class="headerlink" href="#post-apiv1decisions" title="Permanent link">#</a></h3>
+<p>Request: <code>{&quot;rule&quot;:&quot;api&quot;,&quot;key&quot;:&quot;203.0.113.9&quot;,&quot;cost&quot;:1}</code> — <code>cost</code> optional (default 1).</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>200</td>
+<td>Allowed; the units were taken</td>
+<td><code>{&quot;allowed&quot;:true,&quot;limit&quot;:100,&quot;remaining&quot;:199,&quot;retryAfterMs&quot;:0,&quot;resetAfterMs&quot;:5,&quot;degraded&quot;:false}</code></td>
+</tr>
+<tr>
+<td>429</td>
+<td>Denied; nothing was taken</td>
+<td>problem+json <code>code: RATE_LIMITED</code> + <code>retryAfterMs</code>, <code>limit</code>, <code>remaining</code>, <code>degraded</code></td>
+</tr>
+<tr>
+<td>400</td>
+<td><code>INVALID_REQUEST</code>, <code>UNKNOWN_RULE</code>, <code>INVALID_KEY</code>, <code>INVALID_COST</code></td>
+<td>problem+json</td>
+</tr>
+<tr>
+<td>503</td>
+<td><code>STORE_UNAVAILABLE</code>: the store is down and the rule is fail-closed</td>
+<td>problem+json, <code>Retry-After: 5</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>degraded: true</code> means the answer came from the per-instance local fallback (the shared store could not answer in time).</p>
+<p><strong>Keys</strong>: 1–256 printable ASCII characters except <code>{</code> and <code>}</code> (braces are Redis hash-tag syntax). Hash identifiers that are personal
+data or not ASCII before sending. <strong>Cost</strong>: 1 to the rule's maximum (burst for a token bucket, limit for a sliding window).</p>
+<h3 id="response-headers-on-200-and-429">Response headers (on 200 and 429) <a class="headerlink" href="#response-headers-on-200-and-429" title="Permanent link">#</a></h3>
+<p>Both families are sent. The structured fields follow the IETF HTTPAPI <code>RateLimit</code> header drafts; the three plain headers are what
+most clients and gateways read today.</p>
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>Example</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RateLimit-Policy</code></td>
+<td><code>&quot;api&quot;;q=100;w=1</code></td>
+<td>rule, quota, window in seconds</td>
+</tr>
+<tr>
+<td><code>RateLimit</code></td>
+<td><code>&quot;api&quot;;r=199;t=1</code></td>
+<td>remaining units, seconds until fully restored</td>
+</tr>
+<tr>
+<td><code>RateLimit-Limit</code> / <code>-Remaining</code> / <code>-Reset</code></td>
+<td><code>100</code> / <code>199</code> / <code>1</code></td>
+<td>the same, as plain integers</td>
+</tr>
+<tr>
+<td><code>Retry-After</code> (429 only)</td>
+<td><code>1</code></td>
+<td>seconds to wait, rounded up, at least 1</td>
+</tr>
+<tr>
+<td><code>Cache-Control</code></td>
+<td><code>no-store</code></td>
+<td>decisions are never cached</td>
+</tr>
+</tbody>
+</table>
+<h3 id="operations">Operations <a class="headerlink" href="#operations" title="Permanent link">#</a></h3>
+<p><code>GET /actuator/health</code> (readiness ignores Redis on purpose: a store outage degrades decisions, it does not remove pods),
+<code>GET /actuator/prometheus</code>: <code>ratelimit_decisions_total{rule,outcome}</code> with outcomes <code>allowed</code>, <code>denied</code>, <code>fallback_allowed</code>,
+<code>fallback_denied</code>, <code>refused</code>; <code>ratelimit_breaker_open</code>.</p>
+<h2 id="rules-configuration">Rules (configuration) <a class="headerlink" href="#rules-configuration" title="Permanent link">#</a></h2>
+<p><code>ratelimit.rules[]</code>: <code>id</code> (<code>[a-z0-9][a-z0-9._-]{0,63}</code>), <code>algorithm</code> (<code>TOKEN_BUCKET</code>|<code>SLIDING_WINDOW</code>), <code>limit</code>, <code>period</code>, <code>burst</code>
+(token bucket, default = limit), <code>failure-policy</code> (<code>OPEN</code> default | <code>CLOSED</code>). An invalid or duplicate rule stops the service from
+starting; a half-applied rule set never runs.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

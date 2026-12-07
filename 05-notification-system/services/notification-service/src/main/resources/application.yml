@@ -1,0 +1,23 @@
+spring:
+  application.name: notification-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:19532/notifications}
+    username: ${DB_USER:notifications}
+    password: ${DB_PASSWORD:notifications}
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+server:
+  port: 8080
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+notify:
+  dispatcher-enabled: true
+  poll-interval: 500ms
+  batch-size: 50
+  max-attempts: 6
+  backoff-base: 2s
+  backoff-cap: 5m
+  lease: 60s
+  rate-per-user-per-hour: 20

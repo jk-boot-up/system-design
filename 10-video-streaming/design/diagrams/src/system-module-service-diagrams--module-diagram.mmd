@@ -1,0 +1,9 @@
+flowchart TB
+  api[api: VideoController, TokenService] --> svc
+  subgraph svc[service]
+    vs[VideoService] --> store[VideoStore]
+    worker[TranscodeWorker] --> store
+    worker --> tools[MediaTools, FfmpegTools]
+  end
+  svc --> core[core: Ladder, ProbeParser, MasterPlaylist, Ffmpeg]
+  svc --> storage[storage: BlobStore, FsBlobStore, S3BlobStore]

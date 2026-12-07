@@ -1,0 +1,13 @@
+classDiagram
+  class RedirectController
+  class LinkResolver { +resolve(key) Resolution }
+  class LinkCache { <<interface>> }
+  class LinkSource { <<interface>> }
+  class ClickSink { <<interface>> }
+  RedirectController --> LinkResolver
+  RedirectController --> ClickSink
+  LinkResolver --> LinkCache
+  LinkResolver --> LinkSource
+  LinkCache <|.. RedisLinkCache
+  LinkSource <|.. JdbcLinkSource
+  ClickSink <|.. AsyncClickSink

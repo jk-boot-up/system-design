@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant W as worker
+  participant F as Frontier
+  participant R as RobotsCache
+  participant U as UrlGuard
+  participant S as site
+  W->>F: next ready URL (host not in its delay)
+  W->>R: allowed by robots.txt?
+  W->>U: resolve host, reject private addresses
+  W->>S: GET (redirects followed manually, each re-checked)
+  S-->>W: HTML (size capped)
+  W->>W: extract links, normalise, Bloom check
+  W->>F: enqueue unseen links, set host's next ready time

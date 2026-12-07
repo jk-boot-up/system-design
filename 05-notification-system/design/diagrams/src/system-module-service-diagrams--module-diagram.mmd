@@ -1,0 +1,6 @@
+flowchart TB
+  api[api: NotificationController] --> svc[NotificationService: idempotency, preferences, suppression]
+  svc --> core[core: Channel, QuietHours, Backoff, TemplateRenderer, Records]
+  svc --> store[Store: SQL]
+  delivery[delivery: Dispatcher, ChannelProvider, FailoverProvider, LoggingProviders] --> core
+  delivery --> store

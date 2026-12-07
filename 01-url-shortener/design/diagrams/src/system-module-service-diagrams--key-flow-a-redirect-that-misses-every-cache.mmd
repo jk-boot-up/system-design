@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant V as Visitor
+  participant R as redirect-service
+  participant C as Redis
+  participant D as PostgreSQL replica
+  V->>R: GET /abc123
+  R->>R: L1 miss
+  R->>C: GET link:abc123
+  C-->>R: nil
+  R->>D: SELECT by key
+  D-->>R: row
+  R->>C: SET link:abc123 (1 h with jitter)
+  R-->>V: 302 Location
+  R--)R: enqueue click (after the response)

@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant U as User's search
+  participant N as node
+  participant DB as PostgreSQL
+  U->>N: POST /searches {query}
+  N->>N: rate limit, dedupe, count in memory
+  loop every second
+    N->>DB: one batched upsert (decayed add)
+  end
+  loop every 30 s
+    N->>DB: version check (rows, last update, blocklist hash)
+    opt changed or snapshot > 10 min old
+      N->>DB: stream rows with aged score ≥ 3
+      N->>N: build trie, swap
+    end
+  end

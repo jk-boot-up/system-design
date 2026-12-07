@@ -1,0 +1,6 @@
+flowchart TD
+  A[cursor = last id of the previous page, or none] --> B[pushed = ids below cursor from the ZSET, limit + 1]
+  B --> C[celebrity posts below cursor, limit + 1, for each followed celebrity]
+  C --> D[merge by id descending, drop duplicates]
+  D --> E[take limit; nextCursor = last id taken, or null if nothing left]
+  E --> F[hydrate bodies; a deleted post is skipped without shrinking the page order]

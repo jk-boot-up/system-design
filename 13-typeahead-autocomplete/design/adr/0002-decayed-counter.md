@@ -1,0 +1,2 @@
+# 0002 Popularity as a decayed counter in one row
+**Accepted.** `score ← score × 0.5^(Δt/halfLife) + n` keeps recency without a table of daily buckets: constant-size state, constant-time update, and "popularity now" is computable from (score, updated_at) at any time. Same-half-life scores compare correctly because decay is multiplicative. Half-life 7 days: tune per product (news: hours; shopping: weeks). Clock skew cannot create negative time (clamped to 0).

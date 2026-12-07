@@ -1,0 +1,13 @@
+flowchart TB
+  subgraph url-service
+    api[api: controllers, error mapping] --> link[link: LinkService, validation, store]
+    link --> key[key: block allocator, scrambler, Base62]
+    config[config] -.-> api
+  end
+  subgraph redirect-service
+    web[web: redirect controller] --> resolve[resolve: L1, Redis, database loaders, single-flight]
+    web --> clicks[clicks: bounded queue, batch producer]
+  end
+  subgraph click-analytics
+    consumer[Kafka batch consumer] --> fold[fold by key and day] --> stats[stats API]
+  end

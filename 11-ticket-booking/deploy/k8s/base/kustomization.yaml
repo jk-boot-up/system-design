@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: booking-service, app.kubernetes.io/part-of: tickets }
+    includeSelectors: true
+resources: [deployment.yaml, service.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: booking-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.tickets-data:5432/tickets
+      - REDIS_HOST=redis.tickets-data
+# Secret "booking-service-secrets" (db-username, db-password, token-secret) is created by the platform, never committed.
+# Every pod runs the expiry sweeper; FOR UPDATE SKIP LOCKED makes that safe.

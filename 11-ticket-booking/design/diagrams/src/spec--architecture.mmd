@@ -1,0 +1,6 @@
+flowchart LR
+  B[Buyers] --> LB[Load balancer]
+  LB --> N1[booking node 1] & N2[booking node 2]
+  N1 & N2 -->|seat rows = locks, holds, bookings| PG[(PostgreSQL)]
+  N1 & N2 -->|tickets, admitted counter, passes| R[(Redis waiting room)]
+  N1 & N2 -->|charge, keyed by hold| PAY[Payment provider]

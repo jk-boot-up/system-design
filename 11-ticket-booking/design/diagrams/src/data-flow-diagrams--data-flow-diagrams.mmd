@@ -1,0 +1,10 @@
+flowchart LR
+  B[Buyer] -->|"1 optional: POST waiting-room → ticket; poll until admitted → pass"| N[booking node]
+  N <-->|"INCR tickets, admitted counter, passes (TTL 10 min)"| R[(Redis)]
+  B -->|"2 POST holds {seats}"| N
+  N -->|"ONE transaction: lock old hold, lock seat rows ORDER BY seat_id FOR UPDATE, mark HELD, insert hold"| PG[(PostgreSQL)]
+  B -->|"3 POST holds/{id}/confirm {paymentToken}"| N
+  N -->|"ACTIVE → PAYING; seats protected ≥ 30 s"| PG
+  N -->|"charge, key = holdId:token (no transaction open)"| PAY[Payment provider]
+  N -->|"ONE transaction: seats SOLD, booking INSERT, hold CONFIRMED"| PG
+  SW[sweeper, 5 s] -->|"tidy expired holds"| PG

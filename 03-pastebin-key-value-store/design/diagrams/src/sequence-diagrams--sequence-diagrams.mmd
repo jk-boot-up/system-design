@@ -1,0 +1,22 @@
+sequenceDiagram
+  participant P as paste-service
+  participant C as coordinator (any node)
+  participant A as replica A
+  participant B as replica B
+  participant D as replica C (down)
+  participant S as stand-in S
+  P->>C: PUT /api/v1/kv/paste:x (ttl)
+  par to the replicas
+    C->>A: store(version, clock+1)
+    C->>B: store
+    C-xD: timeout 500 ms
+  end
+  A-->>C: ack
+  B-->>C: ack
+  C->>S: hint(for C)
+  S-->>C: stored
+  C-->>P: 200 (2 acks ≥ W=2)
+  loop every 2 s
+    S->>D: deliver hint
+  end
+  D-->>S: ack once it is back

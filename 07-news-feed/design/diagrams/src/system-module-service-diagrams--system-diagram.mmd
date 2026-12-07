@@ -1,0 +1,7 @@
+flowchart LR
+  U([User]) --> F1[feed-1 :19781]
+  U --> F2[feed-2 :19782]
+  F1 --> PG[(PostgreSQL :19732: posts, follows)]
+  F2 --> PG
+  F1 <-->|timeline lists, Lua push| RD[(Redis :19779)]
+  F2 <--> RD

@@ -1,0 +1,15 @@
+# Callers: the edge (public redirects). Egress: PostgreSQL read replica, Redis and Kafka in the platform namespace, and DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redirect-service
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: url-shortener-edge } } } ]
+      ports: [ { port: 8080 } ]
+  egress:
+    - to: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: url-shortener-platform } } } ]
+      ports: [ { port: 5432 }, { port: 6379 }, { port: 9092 } ]
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]

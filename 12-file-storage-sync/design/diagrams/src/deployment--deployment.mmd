@@ -1,0 +1,4 @@
+flowchart LR
+  D[Devices] --> LB[Ingress: long-poll timeout > 25 s, body size ≥ chunk max 8 MiB] --> N[sync-service ×N]
+  N --> PG[(PostgreSQL)]
+  N --> S3[(S3 object storage)]

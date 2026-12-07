@@ -1,0 +1,14 @@
+flowchart TB
+  api[api: CrawlController] --> core
+  subgraph core[core]
+    engine[CrawlEngine] --> frontier[Frontier]
+    engine --> bloom[BloomFilter]
+    engine --> norm[UrlNormalizer]
+    engine --> links[LinkExtractor]
+    engine --> robots[RobotsRules]
+  end
+  engine --> fetch
+  subgraph fetch[fetch]
+    fetcher[Fetcher: manual redirects, size cap, HTML only] --> cache[RobotsCache]
+    fetcher --> guard[UrlGuard]
+  end

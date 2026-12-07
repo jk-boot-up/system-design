@@ -1,0 +1,6 @@
+flowchart LR
+  F["file /docs/a.txt"] --> V1["version 1: manifest [h1 h2 h3]"]
+  F --> V2["version 2: manifest [h1 h2' h3]"]
+  V1 --> C1(("chunk h1")) & C2(("chunk h2")) & C3(("chunk h3"))
+  V2 --> C1 & C2b(("chunk h2'")) & C3
+  C1 & C2 & C2b & C3 --> S3[("object storage: chunks/ab/abcd…")]

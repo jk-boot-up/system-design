@@ -1,0 +1,276 @@
+{
+ "title": "Typeahead autocomplete",
+ "subtitle": "Suggestions from an in-memory trie behind an edge cache",
+ "nodes": [
+  {
+   "id": "br",
+   "label": "Browser",
+   "kind": "client",
+   "tech": "debounced input",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "ed",
+   "label": "Edge cache",
+   "kind": "edge",
+   "tech": "nginx · coalescing",
+   "x": 400,
+   "y": 80
+  },
+  {
+   "id": "n1",
+   "label": "suggest-1",
+   "kind": "service",
+   "tech": "trie · ingest",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "n2",
+   "label": "suggest-2",
+   "kind": "service",
+   "tech": "trie · ingest",
+   "x": 670,
+   "y": 240
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "query_counts · blocklist",
+   "x": 400,
+   "y": 400
+  }
+ ],
+ "edges": [
+  {
+   "from": "br",
+   "to": "ed"
+  },
+  {
+   "from": "ed",
+   "to": "n1"
+  },
+  {
+   "from": "ed",
+   "to": "n2"
+  },
+  {
+   "from": "br",
+   "to": "n1"
+  },
+  {
+   "from": "n1",
+   "to": "pg"
+  },
+  {
+   "from": "n2",
+   "to": "pg"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "suggest",
+   "title": "Typing a prefix",
+   "summary": "Edge miss, then hit",
+   "steps": [
+    {
+     "say": "The user types \"ipho\"; after a short pause the browser asks for suggestions.",
+     "active": [
+      "br",
+      "ed"
+     ],
+     "packets": [
+      {
+       "from": "br",
+       "to": "ed",
+       "label": "GET suggest?q=ipho",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "First request: an edge MISS. The edge asks one node; identical requests at the same moment are coalesced into one.",
+     "active": [
+      "ed",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "ed",
+       "to": "n1",
+       "label": "MISS",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The node walks the trie to the prefix and returns the precomputed top-k list. No database access.",
+     "active": [
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "ed",
+       "label": "top 5",
+       "kind": "res"
+      }
+     ]
+    },
+    {
+     "say": "The response is cached for 30 to 90 s. The next user typing the same prefix gets a HIT.",
+     "active": [
+      "ed",
+      "br"
+     ],
+     "packets": [
+      {
+       "from": "ed",
+       "to": "br",
+       "label": "HIT",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "ed"
+     ]
+    },
+    {
+     "say": "A client revalidating with the ETag gets 304, even from the other node: the ETag is the data version, identical on both.",
+     "active": [
+      "br",
+      "ed",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "br",
+       "to": "ed",
+       "label": "If-None-Match",
+       "kind": "req"
+      },
+      {
+       "from": "ed",
+       "to": "br",
+       "label": "304",
+       "kind": "res"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "learn",
+   "title": "A search becomes a suggestion",
+   "summary": "Count, flush, rebuild, swap",
+   "steps": [
+    {
+     "say": "The browser reports the search. The node normalises it, throttles and dedupes the user, and counts it in memory.",
+     "active": [
+      "br",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "br",
+       "to": "n1",
+       "label": "POST /searches",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Each second the counts are written in one batch into decayed counters in PostgreSQL.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "batch upsert",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Every 30 s each node builds a new immutable trie from the table and swaps it in atomically.",
+     "active": [
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "n1",
+       "label": "rows",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "n2",
+       "label": "rows",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The new query now ranks in suggestions, within about a minute and a half of being searched.",
+     "active": [
+      "n1",
+      "n2"
+     ],
+     "packets": [],
+     "ok": [
+      "n1",
+      "n2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "blocked",
+   "title": "A blocked word",
+   "summary": "Safety rules",
+   "steps": [
+    {
+     "say": "An operator adds a word to the blocklist.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "blocklist",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "At the next rebuild the word and its extensions are left out of the trie.",
+     "active": [
+      "n1",
+      "n2"
+     ],
+     "packets": []
+    },
+    {
+     "say": "Rarely searched queries are also left out, by a minimum-score rule, so one odd search never shows to everyone.",
+     "active": [
+      "n1"
+     ],
+     "packets": [],
+     "ok": [
+      "n1"
+     ]
+    }
+   ]
+  }
+ ]
+}

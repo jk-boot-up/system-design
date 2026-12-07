@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web crawler: specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Web crawler</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="web-crawler-specification">Web crawler: specification</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Status</td>
+<td>Draft 1</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Crawl a bounded part of the web politely and report what was found</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>Java 25, Spring Boot 4.2, jsoup</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-problem">1. Problem <a class="headerlink" href="#1-problem" title="Permanent link">#</a></h2>
+<p>Starting from seed URLs, fetch pages, extract links, and repeat, without hammering any site, without fetching the same page twice, without
+being tricked into fetching internal resources, and without running forever on infinite sites.</p>
+<h2 id="2-requirements">2. Requirements <a class="headerlink" href="#2-requirements" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Start a crawl from 1–100 seeds with a page limit and depth limit; query progress; stop it.</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Breadth first. Each page is fetched at most once per crawl (URL normalisation + Bloom filter); identical content under another URL is detected and its links are not followed again.</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Obey robots.txt (RFC 9309) including <code>Allow</code>, wildcards, <code>$</code>, and <code>Crawl-delay</code>; identify with a User-Agent.</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>Politeness: never more than one request at a time to a host, and at least the delay (default 1 s, or the host's Crawl-delay) between requests.</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Only HTML, only http(s), at most 1 MiB per page, at most 5 redirects.</td>
+</tr>
+<tr>
+<td>N1</td>
+<td>Safety: refuse loopback, private, link-local and metadata addresses, on every redirect hop (SSRF).</td>
+</tr>
+<tr>
+<td>N2</td>
+<td>Robustness: crawler traps are bounded by the depth limit, the page limit, and a per-host queue cap.</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>A slow or dead host must not stall others.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-capacity-design-target-for-a-distributed-version-the-shipped-service-is-one-process">3. Capacity (design target for a distributed version; the shipped service is one process) <a class="headerlink" href="#3-capacity-design-target-for-a-distributed-version-the-shipped-service-is-one-process" title="Permanent link">#</a></h2>
+<p>1 billion pages/month ≈ 385 pages/s. At 100 KB average that is 38 MB/s ≈ 100 TB/month raw. Bloom filter for 1 B URLs at 1 % false
+positives: 9.6 bits each ≈ 1.2 GB. With a 1 s per-host delay one crawler thread can serve at most 1 request/s <em>per host</em>, so throughput
+comes from many hosts in parallel: 385 pages/s needs ≥ 385 hosts in flight, hence ~400 concurrent fetches (virtual threads make this cheap).
+Measured here: functional only; throughput is bounded by politeness, not CPU (see 14).</p>
+<h2 id="4-architecture">4. Architecture <a class="headerlink" href="#4-architecture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Architecture diagram" src="diagrams/spec--architecture.light.svg" data-light="diagrams/spec--architecture.light.svg" data-dark="diagrams/spec--architecture.dark.svg" loading="lazy"></figure>
+**Frontier.** One FIFO per host (breadth first within a host) plus a min-heap of hosts ordered by the instant they may next be contacted.
+`next()` pops the heap if the head is ready; the host is *leased* until `done()` so only one request per host is in flight; `done()` sets
+`readyAt = now + max(default delay, Crawl-delay)`. O(log hosts), no scanning, fair across hosts.
+**Dedup.** URLs are normalised (lower-case host, default ports, fragments, dot segments, sorted query, tracking parameters removed, IDN →
+punycode), then tested against a Bloom filter (no false negatives; a few pages are wrongly skipped at the false-positive rate). Page content is
+SHA-256 hashed; a second URL with the same hash is recorded as a duplicate and its links are not expanded.
+**Robots.** Cached per origin for an hour. 2xx: parse; 4xx: no rules; 5xx or unreachable: disallow all and retry in a minute (RFC 9309 §2.3.1).
+**Fetcher.** Redirects are followed by hand so each hop is normalised and checked by the SSRF guard; bodies are read with a hard cap.
+<h2 id="5-failure-modes">5. Failure modes <a class="headerlink" href="#5-failure-modes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Host slow / down</td>
+<td>request timeout (10 s), counted under <code>failed</code>; the host's next URL waits its delay; other hosts continue</td>
+</tr>
+<tr>
+<td>robots.txt 5xx</td>
+<td>host treated as disallowed until the next minute</td>
+</tr>
+<tr>
+<td>Infinite site</td>
+<td>stops at depth/page limits; per-host queue cap 5,000</td>
+</tr>
+<tr>
+<td>Redirect to <code>http://169.254.169.254/</code></td>
+<td><code>blocked</code></td>
+</tr>
+<tr>
+<td>Process restart</td>
+<td><strong>crawl state is lost</strong> (ADR 0004)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-security">6. Security <a class="headerlink" href="#6-security" title="Permanent link">#</a></h2>
+<p>SSRF guard (application) + egress network policy (cluster); no cookies, no credentials, no JavaScript execution; the crawler never
+stores page bodies, only url/title/hash/link count; User-Agent identifies the crawler with a contact URL.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

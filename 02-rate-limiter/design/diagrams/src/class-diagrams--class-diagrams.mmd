@@ -1,0 +1,21 @@
+classDiagram
+  class DecisionController { +decide(DecisionRequest) ResponseEntity }
+  class RuleRegistry { +get(id) ConfiguredRule }
+  class ConfiguredRule { Rule rule; FailurePolicy failurePolicy }
+  class Rule { id; Algorithm algorithm; limit; period; burst; maxCost() }
+  class RateLimiter { <<interface>> +tryAcquire(Rule, key, cost) Decision }
+  class RedisRateLimiter
+  class InMemoryRateLimiter
+  class ResilientLimiter { +decide(ConfiguredRule, key, cost) Outcome }
+  class Decision { allowed; limit; remaining; retryAfterMs; resetAfterMs }
+  class Outcome { Decision decision; boolean degraded }
+  DecisionController --> RuleRegistry
+  DecisionController --> ResilientLimiter
+  RuleRegistry --> ConfiguredRule
+  ConfiguredRule --> Rule
+  RateLimiter <|.. RedisRateLimiter
+  RateLimiter <|.. InMemoryRateLimiter
+  ResilientLimiter --> RateLimiter : shared (Redis)
+  ResilientLimiter --> InMemoryRateLimiter : fallback
+  ResilientLimiter --> Outcome
+  Outcome --> Decision

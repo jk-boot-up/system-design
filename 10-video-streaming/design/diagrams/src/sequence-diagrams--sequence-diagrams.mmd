@@ -1,0 +1,22 @@
+sequenceDiagram
+  participant U as Uploader
+  participant N as node
+  participant DB as PostgreSQL
+  participant S as object storage
+  participant W as worker
+  U->>N: POST /videos {title}
+  N->>DB: INSERT UPLOADING
+  N-->>U: 201 {id}
+  U->>N: PUT /videos/{id}/source
+  N->>S: stream to source/{id} (size limit enforced while streaming)
+  N->>DB: UPDATE → QUEUED
+  W->>DB: claim (SKIP LOCKED), PROCESSING, lease 30 min, attempts + 1
+  W->>S: download source
+  W->>W: ffprobe → ladder (never above source height)
+  W->>S: delete hls/{id}/ (idempotent rerun)
+  loop each rendition
+    W->>W: ffmpeg → playlist + segments
+    W->>S: upload
+  end
+  W->>S: upload master.m3u8 (last)
+  W->>DB: READY

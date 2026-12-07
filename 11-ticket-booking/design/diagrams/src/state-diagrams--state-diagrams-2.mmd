@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> ACTIVE: hold created
+  ACTIVE --> PAYING: confirm begins (seats protected ≥ 30 s)
+  PAYING --> CONFIRMED: charge approved and seats sold
+  PAYING --> ACTIVE: card declined
+  PAYING --> EXPIRED: time ran out (refund if a charge succeeded)
+  ACTIVE --> RELEASED: buyer releases
+  ACTIVE --> EXPIRED: time ran out
+  CONFIRMED --> [*]

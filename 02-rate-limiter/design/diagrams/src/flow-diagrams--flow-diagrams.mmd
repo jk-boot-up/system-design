@@ -1,0 +1,9 @@
+flowchart TD
+  A["call with cost c"] --> B["now = Redis TIME"]
+  B --> C{"state exists?"}
+  C -- no --> D["tokens = burst"]
+  C -- yes --> E["elapsed = max(0, now − last); tokens = min(burst, tokens + elapsed × limit ÷ period)"]
+  D --> F{"tokens ≥ c?"}
+  E --> F
+  F -- yes --> G["tokens −= c; store; allowed"]
+  F -- no --> H["store refill state; denied; retryAfter = (c − tokens) ÷ rate"]

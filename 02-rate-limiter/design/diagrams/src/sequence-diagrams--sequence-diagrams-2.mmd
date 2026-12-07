@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant G as Gateway
+  participant S as ResilientLimiter
+  participant B as Circuit breaker
+  participant R as Redis
+  participant L as Local limiter
+  G->>S: decision (rule api, fail-open)
+  S->>B: call Redis
+  B->>R: EVALSHA (50 ms budget)
+  R--xB: timeout
+  B-->>S: failure (counted, opens at 50 % of 20 calls)
+  S->>L: tryAcquire at limit ÷ instances
+  L-->>S: allowed or denied
+  S-->>G: 200/429 with degraded:true
+  Note over S,R: login (fail-closed) would answer 503 STORE_UNAVAILABLE instead

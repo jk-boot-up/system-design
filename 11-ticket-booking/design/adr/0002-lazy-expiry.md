@@ -1,0 +1,2 @@
+# 0002 A hold expires by data, not by a job
+**Accepted.** `hold_expires_at` is compared at read and at hold time, so an expired seat is available the instant the time passes, even if every sweeper is down. The sweeper (every 5 s, `SKIP LOCKED` batches) only flips hold rows and frees seats so counts and the table stay tidy. Redis key expiry or timers would add a component whose failure leaves seats stuck.

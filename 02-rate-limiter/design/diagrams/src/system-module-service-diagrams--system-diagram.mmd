@@ -1,0 +1,6 @@
+flowchart LR
+  GW([Gateway or any caller]) -->|decision request| RL[ratelimit-service :19180]
+  RL -->|atomic Lua script| RD[(Redis :19479)]
+  RL -.->|Redis down| LF[local in-memory fallback]
+  RL --> RU[rules from configuration]
+  RL -->|200 or 429 + RateLimit headers| GW

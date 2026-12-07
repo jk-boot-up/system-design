@@ -1,0 +1,2 @@
+# 0004 Waiting room in Redis
+**Accepted.** A stampede must not reach PostgreSQL. Tickets (`INCR`), an `admitted` counter advanced by an atomic script once a second, and passes with a TTL give an ordered, rate-limited line with O(1) work per request on any node. Losing Redis loses the line (buyers rejoin), not any sale. Virtual-queue SaaS or CDN workers do the same at the edge for larger scale; open.

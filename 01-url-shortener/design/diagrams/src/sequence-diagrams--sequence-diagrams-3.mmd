@@ -1,0 +1,10 @@
+sequenceDiagram
+  participant C as Client
+  participant U as url-service
+  participant DB as PostgreSQL
+  participant RD as Redis
+  C->>U: DELETE /api/v1/links/{key} (delete token)
+  U->>DB: UPDATE deleted_at WHERE token hash matches
+  U->>RD: DEL link:key, SET tomb:key (short TTL)
+  U-->>C: 204
+  Note over RD: a replica that has not yet seen the delete cannot resurrect the link: the tombstone answers 410 first

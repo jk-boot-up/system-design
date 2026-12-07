@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant C as Caller
+  participant A as NotificationService
+  participant DB as PostgreSQL
+  C->>A: POST /notifications {userId, template, params} + Idempotency-Key
+  A->>DB: find by key
+  alt key seen, same request hash
+    A-->>C: 200 replayed:true (same notification)
+  else key seen, different body
+    A-->>C: 422 IDEMPOTENCY_KEY_REUSED
+  else new
+    A->>DB: load preferences and template rows
+    A->>A: per channel: render (HTML-escaped, missing param → 400 and nothing stored), decide
+    A->>DB: BEGIN, insert notification, insert deliveries, COMMIT
+    A-->>C: 202 with the deliveries and their initial status
+  end

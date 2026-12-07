@@ -1,0 +1,51 @@
+# Local stack: a 4-node key-value cluster (N=3, R=2, W=2: one node may be down and one spare node holds hinted writes) and the
+# paste service. Project name keeps containers, networks and volumes separate from every other system in this repository.
+name: pastebin
+
+x-kv: &kv
+  build: ../../services/kv-node
+  image: pastebin/kv-node:0.1.0
+  environment: &kv-env
+    KV_PEERS_KV1: http://kv1:8080
+    KV_PEERS_KV2: http://kv2:8080
+    KV_PEERS_KV3: http://kv3:8080
+    KV_PEERS_KV4: http://kv4:8080
+    KV_INTERNAL_TOKEN: local-dev-internal-token
+
+services:
+  kv1:
+    <<: *kv
+    environment:
+      <<: *kv-env
+      KV_NODE_ID: kv1
+    ports: ["19201:8080"]
+
+  kv2:
+    <<: *kv
+    environment:
+      <<: *kv-env
+      KV_NODE_ID: kv2
+    ports: ["19202:8080"]
+
+  kv3:
+    <<: *kv
+    environment:
+      <<: *kv-env
+      KV_NODE_ID: kv3
+    ports: ["19203:8080"]
+
+  kv4:
+    <<: *kv
+    environment:
+      <<: *kv-env
+      KV_NODE_ID: kv4
+    ports: ["19204:8080"]
+
+  paste-service:
+    build: ../../services/paste-service
+    image: pastebin/paste-service:0.1.0
+    depends_on: [kv1, kv2, kv3, kv4]
+    environment:
+      PASTE_KV_NODES: http://kv1:8080,http://kv2:8080,http://kv3:8080,http://kv4:8080
+      BASE_URL: http://localhost:19280
+    ports: ["19280:8080"]

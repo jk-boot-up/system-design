@@ -1,0 +1,2 @@
+# 0001 PostgreSQL for links
+**Status:** accepted. **Context:** 6 B rows, point lookups by key, uniqueness needed for aliases. **Decision:** PostgreSQL with the key as primary key. **Alternatives:** Cassandra/DynamoDB scale horizontally by default but give weak uniqueness for aliases (needs lightweight transactions). **Consequences:** sharding is manual (ADR 0004); simple operations until one primary is not enough (~1–2 TB hot).

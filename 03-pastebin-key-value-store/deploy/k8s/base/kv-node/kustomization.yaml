@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: kv-node, app.kubernetes.io/part-of: pastebin }
+    includeSelectors: true
+resources: [statefulset.yaml, service.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: kv-node
+    literals:
+      - KV_PEERS_KV_NODE_0=http://kv-node-0.kv-node:8080
+      - KV_PEERS_KV_NODE_1=http://kv-node-1.kv-node:8080
+      - KV_PEERS_KV_NODE_2=http://kv-node-2.kv-node:8080
+      - KV_PEERS_KV_NODE_3=http://kv-node-3.kv-node:8080
+      - KV_PEERS_KV_NODE_4=http://kv-node-4.kv-node:8080

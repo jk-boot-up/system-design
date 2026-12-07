@@ -1,0 +1,9 @@
+flowchart TD
+  A[seat row locked] --> B{state}
+  B -- SOLD --> X[fail the whole hold: 409]
+  B -- AVAILABLE --> OK[take it]
+  B -- HELD --> C{hold_expires_at < now?}
+  C -- yes --> OK
+  C -- no --> D{held by this same buyer's old hold?}
+  D -- yes --> OK
+  D -- no --> X

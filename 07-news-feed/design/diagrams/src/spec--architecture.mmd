@@ -1,0 +1,5 @@
+flowchart LR
+  C[Client] --> N[feed node]
+  N -->|post, follow graph| PG[(PostgreSQL)]
+  N -->|timelines: ZSET per user| R[(Redis)]
+  N -. fan-out worker .-> R

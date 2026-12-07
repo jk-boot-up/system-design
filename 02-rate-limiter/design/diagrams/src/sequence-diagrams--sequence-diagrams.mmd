@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant G as Gateway
+  participant S as ratelimit-service
+  participant R as Redis
+  G->>S: POST /decisions {rule:"api", key:"203.0.113.9", cost:1}
+  S->>S: validate key, cost, rule
+  S->>R: EVALSHA token_bucket(key, limit, period, burst, cost)
+  R->>R: TIME → refill → take cost if available → write with TTL
+  R-->>S: [allowed, remaining, retryAfterMs, resetAfterMs]
+  alt allowed
+    S-->>G: 200 {allowed:true,...} + RateLimit headers
+  else denied
+    S-->>G: 429 problem+json RATE_LIMITED + Retry-After
+  end

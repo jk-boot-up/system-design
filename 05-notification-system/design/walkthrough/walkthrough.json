@@ -1,0 +1,308 @@
+{
+ "title": "Notification system",
+ "subtitle": "A database queue, idempotent sends and retries",
+ "nodes": [
+  {
+   "id": "pr",
+   "label": "Producer service",
+   "kind": "client",
+   "tech": "any service",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "api",
+   "label": "notification-service",
+   "kind": "service",
+   "tech": "API",
+   "x": 400,
+   "y": 80
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "notifications = queue",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "dp",
+   "label": "Dispatcher",
+   "kind": "job",
+   "tech": "SKIP LOCKED · leases",
+   "x": 670,
+   "y": 240
+  },
+  {
+   "id": "fp",
+   "label": "FailoverProvider",
+   "kind": "service",
+   "tech": "per channel",
+   "x": 670,
+   "y": 400
+  },
+  {
+   "id": "em",
+   "label": "Email",
+   "kind": "external",
+   "tech": "simulated",
+   "x": 400,
+   "y": 560
+  },
+  {
+   "id": "sm",
+   "label": "SMS",
+   "kind": "external",
+   "tech": "simulated",
+   "x": 670,
+   "y": 560
+  },
+  {
+   "id": "pu",
+   "label": "Push",
+   "kind": "external",
+   "tech": "simulated",
+   "x": 940,
+   "y": 560
+  }
+ ],
+ "edges": [
+  {
+   "from": "pr",
+   "to": "api"
+  },
+  {
+   "from": "api",
+   "to": "pg"
+  },
+  {
+   "from": "dp",
+   "to": "pg"
+  },
+  {
+   "from": "dp",
+   "to": "fp"
+  },
+  {
+   "from": "fp",
+   "to": "em"
+  },
+  {
+   "from": "fp",
+   "to": "sm"
+  },
+  {
+   "from": "fp",
+   "to": "pu"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "send",
+   "title": "Send once",
+   "summary": "Idempotent accept and delivery",
+   "steps": [
+    {
+     "say": "A producer sends a notification with an idempotency key.",
+     "active": [
+      "pr",
+      "api"
+     ],
+     "packets": [
+      {
+       "from": "pr",
+       "to": "api",
+       "label": "POST send + key",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The API checks preferences, quiet hours and the rate limit, renders the template and inserts a PENDING row in one transaction.",
+     "active": [
+      "api",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "api",
+       "to": "pg",
+       "label": "INSERT PENDING",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "A dispatcher claims the row with FOR UPDATE SKIP LOCKED and a 60 s lease: the state becomes SENDING.",
+     "active": [
+      "dp",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "dp",
+       "to": "pg",
+       "label": "claim",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The provider accepts it and the row becomes SENT.",
+     "active": [
+      "dp",
+      "fp",
+      "em"
+     ],
+     "packets": [
+      {
+       "from": "dp",
+       "to": "fp",
+       "label": "deliver",
+       "kind": "req"
+      },
+      {
+       "from": "fp",
+       "to": "em",
+       "label": "email",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "If the producer sends the same key again, the existing notification is returned and nothing is sent twice.",
+     "active": [
+      "pr",
+      "api"
+     ],
+     "packets": [
+      {
+       "from": "pr",
+       "to": "api",
+       "label": "same key",
+       "kind": "req"
+      },
+      {
+       "from": "api",
+       "to": "pr",
+       "label": "existing id",
+       "kind": "res"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "retry",
+   "title": "Provider fails",
+   "summary": "Backoff, jitter, dead letter",
+   "steps": [
+    {
+     "say": "The provider returns a retryable error.",
+     "active": [
+      "fp",
+      "em"
+     ],
+     "packets": [
+      {
+       "from": "fp",
+       "to": "em",
+       "label": "email",
+       "kind": "error"
+      }
+     ],
+     "bad": [
+      "em"
+     ]
+    },
+    {
+     "say": "The row goes back to PENDING with next_attempt_at set by exponential backoff with jitter.",
+     "active": [
+      "dp",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "dp",
+       "to": "pg",
+       "label": "retry later",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "After the last attempt it becomes DEAD, and it shows in the dead-letter list.",
+     "active": [
+      "pg"
+     ],
+     "packets": [],
+     "bad": [
+      "pg"
+     ]
+    },
+    {
+     "say": "An operator fixes the cause and retries it: DEAD becomes PENDING again.",
+     "active": [
+      "api",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "api",
+       "to": "pg",
+       "label": "retry",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crash",
+   "title": "A worker crashes",
+   "summary": "Lease takeover, no double send",
+   "steps": [
+    {
+     "say": "A dispatcher claims a row and dies before finishing. The row stays SENDING.",
+     "active": [
+      "dp",
+      "pg"
+     ],
+     "packets": [],
+     "bad": [
+      "dp"
+     ]
+    },
+    {
+     "say": "After 60 s the lease has expired. Another dispatcher claims the same row.",
+     "active": [
+      "dp",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "dp",
+       "to": "pg",
+       "label": "claim expired lease",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Six dispatchers running together never send the same row twice; the test proves it.",
+     "active": [
+      "dp"
+     ],
+     "packets": [],
+     "ok": [
+      "dp"
+     ]
+    }
+   ]
+  }
+ ]
+}

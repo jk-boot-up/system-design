@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: video-service
+spec:
+  replicas: 3
+  strategy:
+    rollingUpdate: { maxSurge: 25%, maxUnavailable: 0 }
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8080"
+    spec:
+      terminationGracePeriodSeconds: 40
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: video-service } }
+      containers:
+        - name: app
+          image: rides/video-service:0.1.0
+          ports: [ { name: http, containerPort: 8080 } ]
+          envFrom: [ { configMapRef: { name: video-service } } ]
+          env:
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: video-service-secrets, key: db-username } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: video-service-secrets, key: db-password } } }
+            - { name: VIDEO_TOKEN_SECRET, valueFrom: { secretKeyRef: { name: video-service-secrets, key: token-secret } } }
+            - { name: S3_ACCESS_KEY, valueFrom: { secretKeyRef: { name: video-service-secrets, key: s3-access-key } } }
+            - { name: S3_SECRET_KEY, valueFrom: { secretKeyRef: { name: video-service-secrets, key: s3-secret-key } } }
+          resources:
+            requests: { cpu: "2", memory: 2Gi }
+            limits: { memory: 2Gi }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+            failureThreshold: 6
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          lifecycle:
+            preStop: { sleep: { seconds: 10 } }
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: { sizeLimit: 20Gi } } ]

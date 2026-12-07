@@ -1,0 +1,9 @@
+flowchart LR
+  C([Client]) --> P[paste-service :19280]
+  P -->|failover client: any node| K1
+  subgraph ring[kv-node ring, no leader]
+    K1[kv1 :19201] <--> K2[kv2 :19202]
+    K2 <--> K3[kv3 :19203]
+    K3 <--> K4[kv4 :19204]
+    K4 <--> K1
+  end

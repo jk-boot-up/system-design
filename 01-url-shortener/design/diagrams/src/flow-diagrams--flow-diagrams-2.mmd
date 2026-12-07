@@ -1,0 +1,11 @@
+flowchart TD
+  A[URL] --> B{http or https, ≤ 2048?}
+  B -- no --> X[400]
+  B -- yes --> C[normalise: lower-case scheme and host, drop fragment]
+  C --> D{host private, loopback, link-local or this service's own domain?}
+  D -- yes --> Y[422 target refused]
+  D -- no --> E{alias given?}
+  E -- yes --> F{3-32 of A-Za-z0-9_-, not reserved?}
+  F -- no --> X
+  F -- yes --> G[insert; 409 if taken]
+  E -- no --> H[allocate id → key → insert]

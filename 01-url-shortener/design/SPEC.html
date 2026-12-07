@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>URL shortener: system design specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">URL shortener</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="url-shortener-system-design-specification">URL shortener: system design specification</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Status</td>
+<td>Draft 1</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Create short links, redirect, expire, delete, count clicks</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>Java 25, Spring Boot 4.2, PostgreSQL 19, Redis 8, Kafka 4.1; Kubernetes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-problem-statement">1. Problem statement <a class="headerlink" href="#1-problem-statement" title="Permanent link">#</a></h2>
+<p>Turn a long URL into a short one (<code>https://sho.rt/aZ3k9Qx</code>) and redirect visitors to the long URL. Reads (redirects) outnumber writes
+(creations) by about 100 to 1, so the design optimises the read path: it must stay fast and available even if the write path or the
+primary database is down.</p>
+<h2 id="2-requirements">2. Requirements <a class="headerlink" href="#2-requirements" title="Permanent link">#</a></h2>
+<h3 id="21-functional">2.1 Functional <a class="headerlink" href="#21-functional" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Create a short link for a valid <code>http</code> or <code>https</code> URL. The same request twice may return two different links.</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Optional custom alias (3–32 characters, <code>[A-Za-z0-9_-]</code>), rejected if taken.</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Optional expiry time. An expired link answers <code>410 Gone</code>.</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>Visiting a short link answers a redirect to the target (<code>302</code> by default so clicks are counted; <code>301</code> per link on request).</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Anyone can look up a link; deleting needs the delete token returned once at creation. A deleted link answers <code>410 Gone</code>, never another link's target.</td>
+</tr>
+<tr>
+<td>F6</td>
+<td>Click counts per link (total and per day).</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>Unknown key answers <code>404</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-non-functional">2.2 Non-functional <a class="headerlink" href="#22-non-functional" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>N1</td>
+<td>Redirect latency p99 under 50 ms server side; availability 99.99 %.</td>
+</tr>
+<tr>
+<td>N2</td>
+<td>Creation latency p99 under 200 ms; availability 99.9 %.</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>Short keys are not guessable in sequence and never collide.</td>
+</tr>
+<tr>
+<td>N4</td>
+<td>A link, once created, is never lost (durable before the 201 is returned).</td>
+</tr>
+<tr>
+<td>N5</td>
+<td>Abuse resistance: rate limit creation, reject private-network and own-domain targets, deny-list for known bad hosts.</td>
+</tr>
+<tr>
+<td>N6</td>
+<td>Click counting may lag by minutes and may lose a bounded few events under failure; redirects never wait for it.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="23-out-of-scope-first-version">2.3 Out of scope (first version) <a class="headerlink" href="#23-out-of-scope-first-version" title="Permanent link">#</a></h3>
+<p>Accounts and billing, QR codes, link previews, custom domains, A/B routing.</p>
+<h2 id="3-capacity-estimates">3. Capacity estimates <a class="headerlink" href="#3-capacity-estimates" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Value</th>
+<th>Derivation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New links</td>
+<td>100 M / month</td>
+<td>assumption</td>
+</tr>
+<tr>
+<td>Write rate</td>
+<td>~40 / s average, 200 / s peak</td>
+<td>100 M / 2.6 M s, ×5 peak</td>
+</tr>
+<tr>
+<td>Read:write</td>
+<td>100:1</td>
+<td>assumption</td>
+</tr>
+<tr>
+<td>Redirect rate</td>
+<td>~4,000 / s average, 20,000 / s peak</td>
+<td></td>
+</tr>
+<tr>
+<td>Retention</td>
+<td>5 years, ≈ 6 B links</td>
+<td>100 M × 60</td>
+</tr>
+<tr>
+<td>Row size</td>
+<td>≈ 500 B</td>
+<td>key, target (up to 2 KB, average 150), metadata, indexes</td>
+</tr>
+<tr>
+<td>Storage</td>
+<td>≈ 3 TB links</td>
+<td>6 B × 500 B</td>
+</tr>
+<tr>
+<td>Key space</td>
+<td>7 Base62 chars = 62⁷ ≈ 3.5 T keys</td>
+<td>covers 6 B links 580 times over</td>
+</tr>
+<tr>
+<td>Cache</td>
+<td>20 % of daily links serve 80 % of reads; ~10 GB Redis</td>
+<td></td>
+</tr>
+<tr>
+<td>Click events</td>
+<td>~4,000 / s, ~100 B each, ≈ 35 GB / day raw</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-architecture">4. Architecture <a class="headerlink" href="#4-architecture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Architecture diagram" src="diagrams/spec--architecture.light.svg" data-light="diagrams/spec--architecture.light.svg" data-dark="diagrams/spec--architecture.dark.svg" loading="lazy"></figure>
+<ul>
+<li><strong>url-service</strong> (write path): validates and normalises the URL, allocates a key, stores the link, answers lookups and deletes.</li>
+<li><strong>redirect-service</strong> (read path): resolves key → target from Redis, falls back to a PostgreSQL read replica, fills the cache.
+Emits a click event after answering, fire-and-forget.</li>
+<li><strong>click-analytics</strong>: consumes the <code>clicks</code> topic, folds batches into per-link daily counts in PostgreSQL, serves counts.</li>
+</ul>
+<p>Services share no code and no database tables across the write/read split except the <code>links</code> table, which <code>redirect-service</code> reads
+through a read-only role (ADR 0003).</p>
+<h2 id="5-key-generation">5. Key generation <a class="headerlink" href="#5-key-generation" title="Permanent link">#</a></h2>
+<p>Decision in <a href="adr/0002-key-allocation.html">ADR 0002</a>: range allocation plus a bijective scrambler.</p>
+<ol>
+<li>A PostgreSQL sequence hands each url-service instance a <strong>block</strong> of 10,000 ids per lease.</li>
+<li>An instance hands out ids from its block in memory (no database call per link). A crashed instance loses the unused rest of its
+block; this only leaves gaps.</li>
+<li>The id is passed through a fixed bijective <strong>scrambler</strong> (multiply by an odd constant modulo 62⁷, then add a constant) so
+consecutive ids give unrelated keys, then encoded in Base62, padded to 7 characters.</li>
+<li>Custom aliases live in the same unique key column and are checked by the unique constraint.</li>
+</ol>
+<p>Because the scrambler is a bijection on [0, 62⁷), two different ids can never produce the same key, so there is no collision
+handling and no retry loop. Custom aliases share the key column; a 7-character alias must contain <code>-</code> or <code>_</code>, which generated keys never do, so the two spaces are disjoint (<a href="adr/0006-api-conventions.html">ADR 0006</a>).</p>
+<h2 id="6-key-flows">6. Key flows <a class="headerlink" href="#6-key-flows" title="Permanent link">#</a></h2>
+<p><strong>Create.</strong> Client → url-service: validate, normalise (scheme and host lowercase, strip fragment), check deny-list, next id from
+block, scramble, Base62, <code>INSERT</code> into <code>links</code>. On a unique violation (only possible for aliases) answer <code>409</code>.
+Return <code>201</code> with the short URL. Durable commit happens before the response.</p>
+<p><strong>Redirect.</strong> Edge → redirect-service: <code>GET /{key}</code>. Redis <code>GET link:{key}</code>. Hit → <code>302</code> with <code>Location</code>. Miss → read replica →
+fill Redis (TTL 24 h with jitter) → <code>302</code>. Not found → store a short negative entry (60 s) so a scan of random keys does not hit the
+database → <code>404</code>. Deleted or expired → <code>410</code>.</p>
+<p><strong>Delete.</strong> url-service marks the row <code>deleted_at</code>, deletes the Redis entry, and writes a tombstone entry (<code>410</code>) with a short TTL so
+replica lag cannot resurrect it.</p>
+<p><strong>Click.</strong> After the response is written, the redirect-service publishes <code>{key, ts, country, ua_class}</code> to Kafka. If Kafka is
+unavailable the event is dropped and counted in a metric (N6).</p>
+<h2 id="7-data-design">7. Data design <a class="headerlink" href="#7-data-design" title="Permanent link">#</a></h2>
+<p>Summary; full DDL in <a href="04-database-design.html">04</a>.</p>
+<ul>
+<li><code>links(key PK, target, redirect_code, delete_token_hash, idempotency_key, created_at, expires_at, deleted_at)</code>.</li>
+<li><code>key_blocks</code> sequence for range leases.</li>
+<li>Redis <code>link:{key}</code> → JSON; <code>neg:{key}</code>; <code>tomb:{key}</code>.</li>
+<li><code>clicks_daily(key, day, clicks)</code> in click-analytics's own PostgreSQL database, folded from Kafka batches (<a href="adr/0007-click-aggregates-in-postgresql.html">ADR 0007</a>). ClickHouse is the scale-out path.</li>
+<li>Sharding when one PostgreSQL primary is too small: hash(key) over N shards; the key is the shard key, so every operation touches
+one shard (see ADR 0004).</li>
+</ul>
+<h2 id="8-cross-cutting-concerns">8. Cross-cutting concerns <a class="headerlink" href="#8-cross-cutting-concerns" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rate limiting</td>
+<td>Token bucket per client in Redis at the edge for creation; separate generous limit for redirects per IP.</td>
+</tr>
+<tr>
+<td>Abuse</td>
+<td>URL validation, private-address and loop refusal, deny-list, report endpoint (later).</td>
+</tr>
+<tr>
+<td>Caching</td>
+<td>Cache-aside, negative and tombstone entries, jittered TTL, request coalescing per key in-process to stop stampedes.</td>
+</tr>
+<tr>
+<td>Observability</td>
+<td>RED metrics per endpoint, cache hit ratio, click-event drop counter, trace ids. SLOs: redirect availability 99.99 %, latency p99 50 ms.</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>TLS, no open redirect to private ranges, delete token (stored hashed) on delete, RFC 9457 errors, Idempotency-Key on create, parameterised SQL only.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-failure-modes">9. Failure modes <a class="headerlink" href="#9-failure-modes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Effect</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Redis down</td>
+<td>Reads hit the replica</td>
+<td>Replica sized for 10 % of reads; circuit breaker, then serve from replica with in-process LRU</td>
+</tr>
+<tr>
+<td>Replica down</td>
+<td>Cache misses fail</td>
+<td>Fall back to primary at reduced rate; cache hit path unaffected</td>
+</tr>
+<tr>
+<td>Primary down</td>
+<td>No creations</td>
+<td>Redirects continue; creations answer <code>503</code> with <code>Retry-After</code></td>
+</tr>
+<tr>
+<td>Kafka down</td>
+<td>Clicks lost</td>
+<td>Drop and count; alert on drop rate</td>
+</tr>
+<tr>
+<td>url-service instance crash</td>
+<td>Gap in ids</td>
+<td>Accepted</td>
+</tr>
+<tr>
+<td>Hot key (viral link)</td>
+<td>One Redis shard hot</td>
+<td>In-process cache with 5 s TTL on redirect-service instances</td>
+</tr>
+</tbody>
+</table>
+<h2 id="10-extensions">10. Extensions <a class="headerlink" href="#10-extensions" title="Permanent link">#</a></h2>
+<p>Custom domains, QR codes, per-link analytics dashboards, multi-region active-active with region-prefixed key ranges.</p>
+<h2 id="11-technology-choices">11. Technology choices <a class="headerlink" href="#11-technology-choices" title="Permanent link">#</a></h2>
+<p>PostgreSQL (strong uniqueness, simple, scales to sharding by key; also holds click aggregates at this size), Redis (low-latency cache), Kafka (durable click stream).
+A key-value store such as Cassandra was considered for links; see <a href="adr/0001-links-store.html">ADR 0001</a>. ClickHouse: <a href="adr/0007-click-aggregates-in-postgresql.html">ADR 0007</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

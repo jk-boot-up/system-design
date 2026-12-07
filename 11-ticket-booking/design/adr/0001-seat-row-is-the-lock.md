@@ -1,0 +1,2 @@
+# 0001 The seat row is the lock; lock in seat order
+**Accepted.** Alternatives: a Redis lock per seat (a second system that can disagree with the sale record; a lock that expires mid-transaction), optimistic updates with retries (fine for one seat, wasteful for sets), serialising a whole event through one queue (limits throughput). `SELECT … ORDER BY seat_id FOR UPDATE` on only the requested rows gives all-or-nothing holds, no deadlocks (a global lock order), and no contention between different seats. Tested with 50 racers on one seat and 60 on overlapping sets.

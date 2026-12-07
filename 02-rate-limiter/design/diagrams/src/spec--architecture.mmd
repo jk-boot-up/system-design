@@ -1,0 +1,8 @@
+flowchart LR
+  C[Client] --> G[API gateway / service]
+  G -->|check key, rule, cost| L[ratelimit-service]
+  L -->|EVALSHA, one round trip| R[(Redis shards)]
+  L -.->|Redis down: local limiter| M[(in-process)]
+  L --> G
+  G -->|allowed| B[Backend]
+  G -->|denied| C

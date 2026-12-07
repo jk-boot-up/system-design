@@ -1,0 +1,4 @@
+flowchart LR
+  SV[Internal services] --> N[notification-service ×N: API + dispatcher]
+  N --> PG[(PostgreSQL)]
+  N -->|egress allow-list| EXT[(SES / Twilio / FCM)]

@@ -1,0 +1,6 @@
+flowchart LR
+  C[Caller] -->|POST + Idempotency-Key| A[API]
+  A -->|one transaction| DB[(PostgreSQL: notifications + deliveries = queue)]
+  D[Dispatcher x N] -->|claim FOR UPDATE SKIP LOCKED| DB
+  D --> P[Providers per channel, failover] --> X[(SES / Twilio / FCM)]
+  D -->|SENT / retry / DEAD| DB

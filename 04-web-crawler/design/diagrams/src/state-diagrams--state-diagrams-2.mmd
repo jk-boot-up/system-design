@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> Queued: passes the checks and the Bloom filter
+  Queued --> InFlight: next() leases the host
+  InFlight --> Fetched: 2xx HTML
+  InFlight --> SkippedRobots: robots disallow (skipped.robots)
+  InFlight --> NotHtml: other content type (not_html)
+  InFlight --> Blocked: SSRF guard on any hop (blocked)
+  InFlight --> Failed: too_large, http_error, too_many_redirects, failed (timeout, I/O), error
+  Fetched --> Duplicate: same content hash as an earlier page

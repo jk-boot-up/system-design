@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> Active: create (201)
+  Active --> Expired: expires_at passes
+  Active --> Deleted: DELETE with the delete token
+  Expired --> Deleted: DELETE
+  Active --> Active: redirects
+  Expired --> [*]: answers 410
+  Deleted --> [*]: answers 410

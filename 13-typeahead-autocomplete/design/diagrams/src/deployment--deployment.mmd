@@ -1,0 +1,3 @@
+flowchart LR
+  B[Browsers] --> CDN[CDN / edge cache] --> N[typeahead-service ×N, in-memory trie]
+  N --> PG[(PostgreSQL: counts and blocklist)]

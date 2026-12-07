@@ -1,0 +1,8 @@
+flowchart LR
+  P[post] --> W[(posts)]
+  P --> Q{author has few followers?}
+  Q -->|yes: push| T[(timelines of followers with a built timeline)]
+  Q -->|no: celebrity| N[nothing pushed]
+  R[read feed] --> T
+  R --> M[merge with recent posts of followed celebrities, newest first]
+  T --> M

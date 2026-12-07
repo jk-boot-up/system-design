@@ -1,0 +1,7 @@
+flowchart LR
+  U([Browser]) -->|GET suggest, debounced| E[edge: nginx cache :20380]
+  E -->|miss, coalesced| S1[suggest-1 :20381]
+  E --> S2[suggest-2 :20382]
+  U -->|POST searches| S1
+  S1 --> PG[(PostgreSQL :20332: query_counts, blocklist)]
+  S2 --> PG

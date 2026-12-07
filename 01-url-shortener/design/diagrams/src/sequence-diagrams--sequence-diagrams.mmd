@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant C as Client
+  participant U as url-service
+  participant K as BlockAllocator
+  participant DB as PostgreSQL
+  C->>U: POST /api/v1/links {url, alias?, Idempotency-Key}
+  U->>U: normalise, refuse private, loopback and own-domain targets
+  alt alias given
+    U->>DB: INSERT (key = alias)
+    DB-->>U: unique violation → 409
+  else generated
+    U->>K: next id (block of 10 000, leased from the sequence when empty)
+    U->>U: scramble (bijection mod 62^7) → Base62 → 7 chars
+    U->>DB: INSERT link
+  end
+  U-->>C: 201 {shortUrl, deleteToken} (token shown once, stored hashed)

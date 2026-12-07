@@ -1,0 +1,15 @@
+# Callers: the edge (public paste API). Egress: the key-value nodes and DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: paste-service
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: pastebin-edge } } } ]
+      ports: [ { port: 8080 } ]
+  egress:
+    - to: [ { podSelector: { matchLabels: { app.kubernetes.io/name: kv-node } } } ]
+      ports: [ { port: 8080 } ]
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]

@@ -1,0 +1,2 @@
+# 0002 Redis Lua scripts and Redis TIME
+**Status:** accepted. A read-modify-write from the client races under concurrency; `WATCH` retries cost round trips. A Lua script is atomic and one round trip. Time is read inside the script with `TIME`, so skew between gateway hosts cannot create or destroy tokens. Scripts take an optional `now` argument used only by tests (for deterministic conformance against the in-memory implementation); the service never sets it.

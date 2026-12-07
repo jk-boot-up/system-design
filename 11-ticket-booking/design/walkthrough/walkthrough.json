@@ -1,0 +1,257 @@
+{
+ "title": "Ticket booking",
+ "subtitle": "Holds, payment and what happens when many buyers want the same seat",
+ "nodes": [
+  {
+   "id": "by",
+   "label": "Buyer",
+   "kind": "client",
+   "tech": "browser",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "wr",
+   "label": "Waiting room",
+   "kind": "cache",
+   "tech": "Redis queue",
+   "x": 400,
+   "y": 80
+  },
+  {
+   "id": "bs",
+   "label": "booking-service",
+   "kind": "service",
+   "tech": "two nodes",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "seats · holds · bookings",
+   "x": 130,
+   "y": 400
+  },
+  {
+   "id": "py",
+   "label": "Payment gateway",
+   "kind": "external",
+   "tech": "simulated",
+   "x": 670,
+   "y": 400
+  }
+ ],
+ "edges": [
+  {
+   "from": "by",
+   "to": "wr"
+  },
+  {
+   "from": "by",
+   "to": "bs"
+  },
+  {
+   "from": "wr",
+   "to": "bs"
+  },
+  {
+   "from": "bs",
+   "to": "pg"
+  },
+  {
+   "from": "bs",
+   "to": "py"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "book",
+   "title": "Hold and pay",
+   "summary": "The seat row is the lock",
+   "steps": [
+    {
+     "say": "The buyer enters the waiting room; the controller admits a limited number at a time.",
+     "active": [
+      "by",
+      "wr"
+     ],
+     "packets": [
+      {
+       "from": "by",
+       "to": "wr",
+       "label": "join queue",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "The buyer asks to hold seats. Rows are locked in a fixed order, so overlapping requests cannot deadlock.",
+     "active": [
+      "by",
+      "bs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "by",
+       "to": "bs",
+       "label": "POST hold",
+       "kind": "req"
+      },
+      {
+       "from": "bs",
+       "to": "pg",
+       "label": "lock seats in order",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "All seats are free, so all become HELD for a few minutes. If any is taken, none is held.",
+     "active": [
+      "bs",
+      "pg"
+     ],
+     "packets": [],
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "The buyer confirms. The hold becomes PAYING, protected for at least 30 s. The charge happens outside the transaction.",
+     "active": [
+      "bs",
+      "py"
+     ],
+     "packets": [
+      {
+       "from": "bs",
+       "to": "py",
+       "label": "charge",
+       "kind": "req"
+      }
+     ]
+    },
+    {
+     "say": "Approved: the seats become SOLD and the hold CONFIRMED in one short transaction.",
+     "active": [
+      "bs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "bs",
+       "to": "pg",
+       "label": "SOLD",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "race",
+   "title": "Fifty buyers, one seat",
+   "summary": "Exactly one wins",
+   "steps": [
+    {
+     "say": "Fifty buyers press hold on the same seat.",
+     "active": [
+      "by",
+      "bs"
+     ],
+     "packets": []
+    },
+    {
+     "say": "The row lock serialises them, a few microseconds each. The first gets it.",
+     "active": [
+      "bs",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "bs",
+       "to": "pg",
+       "label": "lock seat",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "The other 49 get 409 right after their turn and pick another seat. 300 buyers on 100 seats never sold a seat twice.",
+     "active": [
+      "bs",
+      "by"
+     ],
+     "packets": [
+      {
+       "from": "bs",
+       "to": "by",
+       "label": "409",
+       "kind": "error"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "slow",
+   "title": "Payment finishes too late",
+   "summary": "Refund on a lost race",
+   "steps": [
+    {
+     "say": "The card is charged, but the response takes so long that the hold expired and another buyer took the seats.",
+     "active": [
+      "bs",
+      "py"
+     ],
+     "packets": [
+      {
+       "from": "py",
+       "to": "bs",
+       "label": "approved, late",
+       "kind": "res"
+      }
+     ],
+     "bad": [
+      "bs"
+     ]
+    },
+    {
+     "say": "The service sees the seats are no longer the buyer's.",
+     "active": [
+      "bs",
+      "pg"
+     ],
+     "packets": []
+    },
+    {
+     "say": "It refunds the charge, so the buyer is not charged for seats they did not get.",
+     "active": [
+      "bs",
+      "py"
+     ],
+     "packets": [
+      {
+       "from": "bs",
+       "to": "py",
+       "label": "refund",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "py"
+     ]
+    }
+   ]
+  }
+ ]
+}

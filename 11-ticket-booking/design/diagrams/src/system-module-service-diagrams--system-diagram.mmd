@@ -1,0 +1,8 @@
+flowchart LR
+  B([Buyer]) --> N1[booking-1 :20181]
+  B --> N2[booking-2 :20182]
+  N1 --> PG[(PostgreSQL :20132: events, seats, holds, bookings)]
+  N2 --> PG
+  N1 <-->|waiting room queue| RD[(Redis :20179)]
+  N2 <--> RD
+  N1 -->|charge, refund| PAY[simulated payment gateway]
