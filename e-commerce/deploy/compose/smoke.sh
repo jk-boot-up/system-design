@@ -39,7 +39,7 @@ echo "$ORDER" | jq -c '{id, status, total}'
 STATUS=$(echo "$ORDER" | jq -r .status)
 
 step "stock after the order"
-STOCK=$(curl -s "http://localhost:8084/internal/stock/$SKU")
+STOCK=$(curl -s "http://localhost:8084/internal/stock/$SKU" -H "authorization: Bearer $STAFF")
 echo "$STOCK" | jq -c .
 
 [ "$STATUS" = CONFIRMED ] && [ "$CACHE" = HIT ] && [ "$(echo "$STOCK" | jq .available)" = 3 ] && printf '\n✅ smoke test passed\n' || { printf '\n❌ smoke test failed\n'; exit 1; }

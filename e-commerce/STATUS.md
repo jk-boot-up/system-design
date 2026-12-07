@@ -16,7 +16,7 @@ Current progress of the e-commerce platform. Updated with every change of state;
 | Walkthroughs | ██████████ 100% | every service and the whole system | — |
 | Local stack and Kubernetes overlays | ██████████ 100% | Compose stack with profiles and smoke test; dev, staging and prod overlays with operator-managed stores, checked against the operators' CRDs | — |
 | Storefront (web UI) | ██████████ 100% | React Router 8 server rendering + backend-for-frontend (`web/storefront`): every page, sign-in, checkout, staff; compose, edge and k8s wiring; CI | Component tests when pages gain client logic |
-| End-to-end and performance tests | █████████░ 90% | End-to-end journeys (`tests/e2e`): 22 across core, the storefront in a browser and every profile; ZAP and Lighthouse; Gatling for browse, cart, checkout and search; nightly CI | Search simulation's first baseline; the Loki → Tempo trace check |
+| End-to-end and performance tests | ██████████ 100% | End-to-end journeys (`tests/e2e`): 22 across core, the storefront in a browser and every profile; ZAP and Lighthouse; Gatling for browse, cart, checkout and search; nightly CI | — |
 | Observability | ██████████ 100% | Traces from the edge through every service, the outbox, Kafka and RabbitMQ (Java, Node, Go, Python); exemplars on latency panels; logs in Loki; SLOs and burn-rate alerts; platform and backup alerts with tests; runbook; dashboards; k8s stack with tail sampling | — |
 
 ## Services
@@ -197,7 +197,12 @@ State on 2026-12-06: everything is committed on `main`. Work continues on the 16
      client lines the services write at start-up inside a scheduled span; Tempo has none of those traces (404), and handled
      requests write no log line at INFO, so there is nothing to click through from. Fix to consider: log one line per
      request (or per checkout step) inside its span. Tempo at 256 MB was OOM-killed under the search run; it now has 512 MB.
-     `smoke.sh` needs `jq`, which is installed on this laptop (winget); its last step ("stock after the order") answers 401.
+     Done on 2026-12-07 (verified): each of the seven servlet services now writes
+     one INFO line per handled request (`RequestLogFilter`, logger `http.request`, inside the server span, `/actuator`
+     skipped). Checked in the running stack: the line `POST /api/v1/orders -> 201` in Loki carries a `traceId` that opens the
+     whole checkout in Tempo (edge, gateway, order, cart, inventory, payment). Alloy must be restarted after Tempo or Loki
+     restarts, or its tailers and exports go stale. `smoke.sh` needs `jq` (winget); its last step now sends a staff token
+     (inventory's stock endpoints need one, which was the 401) and passes.
    Fix what they find, update this file and the design documents, rebuild the docs (`tools/docs.sh`,
    `tools/check_links.py`), commit.
 2. **Then the video pipeline,** as set out in the [video plan](design/VIDEO-PLAN.md): 25 short videos (an overview, the
