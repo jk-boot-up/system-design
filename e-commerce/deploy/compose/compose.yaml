@@ -176,7 +176,7 @@ services:
     command: [-config.file=/etc/tempo.yaml]
     volumes: [ "../observability/tempo/compose.yaml:/etc/tempo.yaml:ro" ]
     ports: ["127.0.0.1:3200:3200"]
-    mem_limit: 256m
+    mem_limit: 512m
     profiles: [observability, all]
 
   loki:

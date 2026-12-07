@@ -189,10 +189,15 @@ State on 2026-12-06: everything is committed on `main`. Work continues on the 16
 
 1. **Checks that needed more Docker memory than 4 GB** (give Docker 8 GB or more). Done: the reviews journey and every
    end-to-end profile (all pass). Still to do:
-   * the search Gatling simulation and its first baseline: `tests/performance`, `run-compose.sh` with the search profile
-     (started on 2026-12-06; its numbers are not recorded yet);
-   * a log line's `trace_id` in Loki opens its trace in Tempo, and a storefront page through the edge shows one trace
-     from the edge (NGINX) through the storefront, the gateway and the services (`observability` profile).
+   * the search Gatling simulation: done on 2026-12-07 with a 15 GB Docker VM, 600 searches, none failed, p99 95 ms
+     (budget 300 ms), recorded in `tests/performance/baseline/local/searchsimulation.json`;
+   * the `observability` profile: seen on 2026-12-07 that a storefront page is one trace edge → storefront, and an API call
+     one trace edge → gateway → catalog-service (Tempo), and that Loki lines carry `trace_id`. Still to check: a
+     request-scoped log line whose `trace_id` opens in Tempo. The only log lines carrying a `trace_id` today are the Kafka
+     client lines the services write at start-up inside a scheduled span; Tempo has none of those traces (404), and handled
+     requests write no log line at INFO, so there is nothing to click through from. Fix to consider: log one line per
+     request (or per checkout step) inside its span. Tempo at 256 MB was OOM-killed under the search run; it now has 512 MB.
+     `smoke.sh` needs `jq`, which is installed on this laptop (winget); its last step ("stock after the order") answers 401.
    Fix what they find, update this file and the design documents, rebuild the docs (`tools/docs.sh`,
    `tools/check_links.py`), commit.
 2. **Then the video pipeline,** as set out in the [video plan](design/VIDEO-PLAN.md): 25 short videos (an overview, the

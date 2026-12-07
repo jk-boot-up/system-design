@@ -64,13 +64,12 @@ Apple silicon, the whole system in a 4 GB Docker VM, local rates, after warm-up 
 | product page | 9 ms | 150 ms |
 | add to cart | 54 ms | 100 ms |
 | place order | 320 ms | 1,500 ms |
-| search | not measurable in a 4 GB Docker VM (below) | 300 ms |
+| search | 95 ms (Windows laptop, 15 GB Docker VM, 2026-12-07; 600 requests, none failed) | 300 ms |
 
 **Search needs more than 4 GB.** Seeding and indexing work (50 products searchable within the wait), and a warm search
-answers in about 20 ms. Under the simulation, though, the VM runs out of memory and CPU: the kernel OOM-kills OpenSearch
-(the largest process), or OpenSearch slows until search-service gives up (`TaskCancelledException: channel closed`, disk
-health checks of 21 s), and searches return 503. Run it with 6 GB or more, or on the staging cluster; until then there is
-no local search baseline and the nightly job reports search as failed.
+answers in about 20 ms. In a 4 GB Docker VM the simulation runs out of memory and CPU: the kernel OOM-kills OpenSearch,
+or OpenSearch slows until search-service gives up, and searches return 503. With a 15 GB VM it passes (p99 95 ms), and that
+run is the baseline. Use 6 GB or more for this simulation.
 
 These numbers show the budgets are reachable and catch regressions on one machine; they say nothing about capacity. The
 target rates belong on a production-like cluster (`PERF_LOAD=target`, the k8s staging overlay, several load generators).
