@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Making short keys: id blocks, scrambling, Base62</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">URL shortener</a>
+  <span class="src">02-short-keys.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="2-making-short-keys-id-blocks-scrambling-base62">2. Making short keys: id blocks, scrambling, Base62</h1>
+<p>Length: about 8 minutes (about 1,000 words). Checked against: <a href="../adr/0002-key-allocation.html">ADR 0002</a>, <a href="../adr/0006-api-conventions.html">ADR 0006</a>, code <code>url/key/BlockAllocator.java</code>, <code>KeyScrambler.java</code>, <code>Base62.java</code>. The example keys below were computed with the code's constants.
+Acronyms spelled out: Base62 (base sixty-two), SQL, ID (I D).</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> title &quot;Making short keys&quot;.
+<strong>Narration:</strong> This video is presented by Jayasekhar Konduru. Every short link needs a key, like zero one L Y seven V L. It must be short, it must never repeat, and it must not be guessable. Let us see how the code does that.</p>
+<h2 id="scene-2-three-ideas-that-fail-90-s">Scene 2: Three ideas that fail (90 s) <a class="headerlink" href="#scene-2-three-ideas-that-fail-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> three crossed-out options. RANDOM 7 CHARACTERS: collisions, retry loop. HASH OF THE URL: collisions, same URL gives same key. COUNTER PER LINK: a database round trip on every create.
+<strong>Narration:</strong> First idea: choose seven random characters. It works at first. But as the table fills, collisions become likely, and you need a retry loop. [pause] Second idea: hash the web address. Two different addresses can collide, and the same address always gets the same key, which may not be wanted. [pause] Third idea: one central counter, asked for on every create. That is a database round trip for every link. [pause] The chosen design takes the good part of the counter, and removes its cost.</p>
+<h2 id="scene-3-step-one-leased-blocks-of-ids-100-s">Scene 3: Step one, leased blocks of ids (100 s) <a class="headerlink" href="#scene-3-step-one-leased-blocks-of-ids-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> left box INPUT: a database sequence <code>key_block_seq</code>, step 10,000. Middle: url-service instance A holds ids 0 to 9,999; instance B holds 10,000 to 19,999. Right box RESULT: <code>nextId()</code> returns 10000, 10001, 10002 with no database call.
+<strong>Narration:</strong> Each url-service instance asks the database for a block of ten thousand ids, in one call to a sequence. Instance A gets zero to nine thousand nine hundred ninety nine. Instance B gets ten thousand to nineteen thousand nine hundred ninety nine. [pause] Then the instance hands out ids from memory. No database call for each link. When the block is used up, it asks for the next one. [pause] If an instance crashes, the rest of its block is lost. That only leaves gaps in the ids. Gaps do no harm.</p>
+<h2 id="scene-4-step-two-scrambling-130-s">Scene 4: Step two, scrambling (130 s) <a class="headerlink" href="#scene-4-step-two-scrambling-130-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT column: ids 0, 1, 2, 3. Formula box: <code>key number = (id × 1,999,999,973 + 1,234,567,891) mod 62⁷</code>. RESULT column: the numbers, then the keys: <code>01LY7VL</code>, <code>03WturQ</code>, <code>05iFiDV</code>, <code>07tbVZa</code>.
+<strong>Narration:</strong> Ids from a counter are in order. If we used them directly, anyone could guess the next link. So each id is scrambled. [pause] Here is the input. The ids zero, one, two and three. [pause] The formula is simple. Multiply the id by one billion nine hundred ninety nine million nine hundred ninety nine thousand nine hundred seventy three. Add one billion two hundred thirty four million five hundred sixty seven thousand eight hundred ninety one. Then take the remainder after dividing by sixty two to the seventh power. [pause] Here is the result. The keys are zero one L Y seven V L, zero three W t u r Q, zero five i F i D V, and zero seven t b V Z a. Consecutive ids give keys that look unrelated, at least to a casual eye.</p>
+<h2 id="scene-5-why-it-never-collides-90-s">Scene 5: Why it never collides (90 s) <a class="headerlink" href="#scene-5-why-it-never-collides-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> a picture of 62⁷ slots on a ring; each id lands on a different slot. Text: &quot;the multiplier is odd and has no factor of 31, so it shares no factor with 62⁷ = 2⁷ × 31⁷: the map is one-to-one&quot;.
+<strong>Narration:</strong> Why can two ids never give the same key? The multiplier shares no factor with sixty two to the seventh power. Sixty two is two times thirty one. The multiplier is odd and is not a multiple of thirty one. [pause] That makes the map one to one, on all three and a half trillion slots. Two different ids always land on different keys. So there is no collision to handle, and no retry loop. [pause] An honest note: the multiplier is a constant in the source code. This hides the order. It is not a secret, and it is not cryptography.</p>
+<h2 id="scene-6-step-three-base62-70-s">Scene 6: Step three, Base62 (70 s) <a class="headerlink" href="#scene-6-step-three-base62-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: scrambled number for id 10,000. RESULT: <code>g8F2mtn</code>. Alphabet strip: <code>0-9</code>, <code>A-Z</code>, <code>a-z</code>.
+<strong>Narration:</strong> The last step turns the number into text. Base sixty two uses the digits, then the capital letters, then the small letters. The number is written with exactly seven characters, padded with zeros on the left, so every generated key has the same length. For id ten thousand, the first id of the second block, the key is g eight F two m t n.</p>
+<h2 id="scene-7-custom-aliases-cannot-clash-80-s">Scene 7: Custom aliases cannot clash (80 s) <a class="headerlink" href="#scene-7-custom-aliases-cannot-clash-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two boxes. GENERATED KEYS: letters and digits only. CUSTOM ALIASES: 3 to 32 characters from <code>A-Za-z0-9_-</code>; if exactly seven long, must contain <code>-</code> or <code>_</code>.
+<strong>Narration:</strong> Users may choose their own alias, from three to thirty two characters. How do we stop an alias from matching a generated key? A rule: a seven character alias must contain a dash or an underscore. Generated keys never contain them. So the two spaces are separate, and nothing needs to be cross checked. [pause] Aliases and generated keys share one column, and the primary key rejects a taken alias with a four zero nine.</p>
+<h2 id="scene-8-closing-20-s">Scene 8: Closing (20 s) <a class="headerlink" href="#scene-8-closing-20-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> the three steps in a row: block, scramble, Base62.
+<strong>Narration:</strong> Blocks keep the database cheap. The scrambler hides the order and prevents collisions. Base sixty two keeps the key short. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

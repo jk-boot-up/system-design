@@ -45,7 +45,6 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </header>
 <main>
 <h1 id="video-scripts">Video scripts</h1>
-<p>Scripts for the videos in the <a href="../VIDEO-PLAN.html">video plan</a>. Rules: see the <a href="../../../01-url-shortener/design/video-scripts/README.html">URL shortener scripts</a>.</p>
 <table>
 <thead>
 <tr>
@@ -80,6 +79,14 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </tr>
 </tbody>
 </table>
+<h2 id="rules-for-every-script">Rules for every script <a class="headerlink" href="#rules-for-every-script" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Pipeline:</strong> videokit narration with Piper <code>en_US-amy-medium</code> at speed 0.8, −16 LUFS; slides laid out at 1920×1080 and encoded at 3840×2160. Files are prepared, never uploaded.</li>
+<li><strong>Scenes:</strong> each has <em>On screen</em> (what is shown, with real values) and <em>Narration</em> (what is said). A step shows its input and its result in separate labelled boxes, input first.</li>
+<li><strong>Narration:</strong> third-person credit in the opening (&quot;This video is presented by Jayasekhar Konduru&quot;); acronyms spoken letter by letter (&quot;U R L&quot;, &quot;H T T P&quot;); numbers written as words; short sentences; <code>[pause]</code> marks a pause; &quot;ID&quot; is spoken &quot;I D&quot;; the closing never names another video.</li>
+<li><strong>Length:</strong> about 130 spoken words a minute at speed 0.8, so 650 words is about 5 minutes.</li>
+<li><strong>Accuracy:</strong> every number and name was taken from the code, the tests or the configuration, not from the design text alone; what was checked is listed in each script's header.</li>
+</ul>
 <p>Checked against <code>notification-service</code> (<code>api/NotificationService</code>, <code>delivery/Dispatcher</code>, <code>Store.claim</code>, <code>core/Backoff</code>, <code>QuietHours</code>, <code>TemplateRenderer</code>, <code>application.yml</code>),
 the ADRs and <a href="../09-api-catalogue.html">09 API</a>. Worked backoff numbers are computed from the code's formula. Said plainly: providers only log; no throughput was measured
 (the one concurrency measurement is six dispatchers, ten rounds, 150 deliveries, zero double sends).</p>

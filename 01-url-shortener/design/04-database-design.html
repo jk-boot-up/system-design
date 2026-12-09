@@ -80,7 +80,7 @@ CREATE INDEX links_expires_idx ON links (expires_at) WHERE expires_at IS NOT NUL
 <tr>
 <td><code>link:{key}</code></td>
 <td><code>{&quot;t&quot;:&quot;…&quot;,&quot;c&quot;:302,&quot;e&quot;:epochSecOrNull}</code></td>
-<td>24 h ± 10 % jitter, capped at <code>expires_at</code></td>
+<td>1 h ± 10 % jitter, capped at <code>expires_at</code></td>
 </tr>
 <tr>
 <td><code>neg:{key}</code></td>
@@ -90,7 +90,7 @@ CREATE INDEX links_expires_idx ON links (expires_at) WHERE expires_at IS NOT NUL
 <tr>
 <td><code>tomb:{key}</code></td>
 <td><code>1</code></td>
-<td>10 min</td>
+<td>10 min when url-service writes it on delete; 1 h when redirect-service writes it for a deleted or expired link</td>
 </tr>
 </tbody>
 </table>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0. The Dynamo-style store and the pastebin on top</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Pastebin and key-value store</a>
+  <span class="src">00-overview.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0-the-dynamo-style-store-and-the-pastebin-on-top">0. The Dynamo-style store and the pastebin on top</h1>
+<p>Length: about 7 minutes (about 900 words). Checked against: <a href="../01-high-level-design.html">HLD</a>, <a href="../11-system-module-service-diagrams.html">11 diagrams</a>, <a href="../09-api-catalogue.html">09 API</a>, <code>tests/e2e/smoke.sh</code>.
+Acronyms spelled out: API, HTTP, TTL (time to live), RAM (random access memory), REST not used.</p>
+<h2 id="scene-1-opening-20-s">Scene 1: Opening (20 s) <a class="headerlink" href="#scene-1-opening-20-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> title; a pastebin page and, behind it, four small nodes in a ring.
+<strong>Narration:</strong> This video is presented by Jayasekhar Konduru. A pastebin lets you save some text and share a link. Here, the text is stored in a database we built ourselves, a small copy of the ideas behind Amazon's Dynamo. In this video we see both, and why they fit together.</p>
+<h2 id="scene-2-the-pastebin-in-two-requests-90-s">Scene 2: The pastebin in two requests (90 s) <a class="headerlink" href="#scene-2-the-pastebin-in-two-requests-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> left box THE REQUEST: <code>POST /api/v1/pastes</code> <code>{&quot;content&quot;:&quot;hello&quot;}</code> to port 19280. Right box THE RESULT: <code>201</code> with <code>id</code> (twelve characters), <code>url</code>, <code>expiresAt</code> seven days ahead, <code>deleteToken</code> shown once. Below: <code>GET /api/v1/pastes/{id}</code> → <code>200</code>.
+<strong>Narration:</strong> Here is the request. A client posts some text. [pause] Here is the result. The service answers two zero one, with a twelve character id, a link, an expiry seven days away by default, and a delete token, shown only once. Reading it back is a get request with the id.</p>
+<h2 id="scene-3-why-not-a-normal-database-60-s">Scene 3: Why not a normal database (60 s) <a class="headerlink" href="#scene-3-why-not-a-normal-database-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two columns. NORMAL: one primary; failure → pause while a new leader is elected. THIS STORE: no leader; any node takes any request.
+<strong>Narration:</strong> A normal database has a leader. If it fails, writes pause until a new leader is chosen. A paste is written once and never changed. It can live with a short delay before every copy agrees. What it cannot live with is refusing a paste. So this store has no leader. Every node is equal, and any node can take any request.</p>
+<h2 id="scene-4-the-cluster-80-s">Scene 4: The cluster (80 s) <a class="headerlink" href="#scene-4-the-cluster-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> four nodes <code>kv1</code> to <code>kv4</code> on ports 19201 to 19204 around a ring; paste-service on 19280 with an arrow to any one of them.
+<strong>Narration:</strong> The compose cluster has four nodes. Each knows the whole ring from its configuration. There is no metadata service and no proxy. The paste service sends a request to any node. That node becomes the coordinator for that request. It finds the three nodes that own the key, and talks to them. If the first node it tries is down, the paste service tries another.</p>
+<h2 id="scene-5-three-settings-that-matter-70-s">Scene 5: Three settings that matter (70 s) <a class="headerlink" href="#scene-5-three-settings-that-matter-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>n: 3</code>, <code>r: 2</code>, <code>w: 2</code>, <code>virtual-nodes: 128</code>, <code>sloppy-quorum: true</code>.
+<strong>Narration:</strong> Three numbers define the behaviour. N is three: every key is kept on three nodes. W is two: a write succeeds when two nodes confirm. R is two: a read succeeds when two nodes answer. Because two plus two is more than three, any read overlaps any write. [pause] And the cluster is set to sloppy, which we explain later.</p>
+<h2 id="scene-6-the-failure-test-90-s">Scene 6: The failure test (90 s) <a class="headerlink" href="#scene-6-the-failure-test-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> smoke test output: node stopped; <code>20 of 20 pastes written and read</code>; node restarted empty; <code>14 of 20 delivered by hinted handoff within 30 s</code>.
+<strong>Narration:</strong> The end to end test stops one node. Twenty pastes are written and read back. Then the node starts again, with empty memory. Within thirty seconds it has received fourteen of the twenty pastes. Those are the ones it is supposed to hold. The other six belong to other nodes. [pause] That is the whole promise in one test: one node down, and nobody notices.</p>
+<h2 id="scene-7-the-honest-gap-40-s">Scene 7: The honest gap (40 s) <a class="headerlink" href="#scene-7-the-honest-gap-40-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> red banner &quot;in memory only&quot;.
+<strong>Narration:</strong> One gap is large. The store keeps data in memory. One node can be lost, and restarted, without losing anything. But if all three copies of a key restart together, the key is gone. A write ahead log is the next step. We say it in the project status, and we say it here.</p>
+<h2 id="scene-8-closing-20-s">Scene 8: Closing (20 s) <a class="headerlink" href="#scene-8-closing-20-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> No leader, three copies, two to agree, and an honest list of what is missing. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

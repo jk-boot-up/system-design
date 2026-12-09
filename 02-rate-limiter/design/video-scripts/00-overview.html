@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0. The rate limiter: where it sits and what a decision costs</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Rate limiter</a>
+  <span class="src">00-overview.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0-the-rate-limiter-where-it-sits-and-what-a-decision-costs">0. The rate limiter: where it sits and what a decision costs</h1>
+<p>Length: about 7 minutes (about 900 words). Checked against: <a href="../01-high-level-design.html">HLD</a>, <a href="../11-system-module-service-diagrams.html">11 diagrams</a>, <a href="../09-api-catalogue.html">09 API</a>, <code>application.yml</code>.
+Acronyms spelled out: API, HTTP, IETF (Internet Engineering Task Force), Redis (not an acronym), Lua (not an acronym), JSON.</p>
+<h2 id="scene-1-opening-20-s">Scene 1: Opening (20 s) <a class="headerlink" href="#scene-1-opening-20-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> title &quot;The rate limiter&quot;; a gate with a counter.
+<strong>Narration:</strong> This video is presented by Jayasekhar Konduru. A rate limiter answers one question, very quickly: may this caller do this thing now? If yes, the request goes on. If not, the caller is told to wait. Let us see how the system answers, and what it costs.</p>
+<h2 id="scene-2-why-limits-exist-50-s">Scene 2: Why limits exist (50 s) <a class="headerlink" href="#scene-2-why-limits-exist-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> three cases: a login form being guessed, one client using all the capacity, an expensive report being requested in a loop.
+<strong>Narration:</strong> Limits protect three things. Passwords, from guessing. Fairness, so one greedy client cannot use the capacity of all the others. And expensive work, like a report, from being requested in a loop. [pause] A limit must be exact enough to trust, cheap enough to ask on every request, and it must never be the reason the product is down.</p>
+<h2 id="scene-3-the-pieces-70-s">Scene 3: The pieces (70 s) <a class="headerlink" href="#scene-3-the-pieces-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> system diagram: Gateway → ratelimit-service :19180 → Redis :19479; rules box; local fallback box.
+<strong>Narration:</strong> There is one service, ratelimit-service, and one store, Redis. A gateway, or any caller, sends a decision request. The service finds the rule, runs one small script in Redis, and answers. [pause] The rules come from configuration, and are checked when the service starts. A bad rule stops the start. A half applied rule set never runs. [pause] If Redis cannot answer in time, a local copy of the algorithms in memory takes over.</p>
+<h2 id="scene-4-one-decision-110-s">Scene 4: One decision (110 s) <a class="headerlink" href="#scene-4-one-decision-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> left box THE REQUEST: <code>POST /api/v1/decisions</code> <code>{&quot;rule&quot;:&quot;api&quot;,&quot;key&quot;:&quot;203.0.113.9&quot;,&quot;cost&quot;:1}</code>. Right box THE RESULT, allowed: status <code>200</code>, <code>{&quot;allowed&quot;:true,&quot;limit&quot;:100,&quot;remaining&quot;:199,&quot;retryAfterMs&quot;:0,&quot;resetAfterMs&quot;:5,&quot;degraded&quot;:false}</code>. Below, denied: status <code>429</code>, <code>code: RATE_LIMITED</code>, <code>Retry-After: 1</code>.
+<strong>Narration:</strong> Here is the request. The rule is api, the key is a client address, and the cost is one unit. [pause] Here is the result when allowed. The status is two hundred. The body says the limit is one hundred a second, and one hundred ninety nine units remain. [pause] When denied, the status is four twenty nine, and nothing is taken from the caller. The status itself carries the decision, so a gateway needs no parsing to act on it. And a header says how many seconds to wait.</p>
+<h2 id="scene-5-the-three-rules-shipped-60-s">Scene 5: The three rules shipped (60 s) <a class="headerlink" href="#scene-5-the-three-rules-shipped-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> table. <code>api</code>: token bucket, 100 per second, burst 200, fail open. <code>expensive</code>: token bucket, 10 per second, burst 20, fail open. <code>login</code>: sliding window, 5 per minute, fail closed.
+<strong>Narration:</strong> Three rules ship with the service. The api rule allows one hundred requests a second, with bursts up to two hundred. The expensive rule allows ten a second, with bursts of twenty. And the login rule allows five attempts a minute. If the store is down, the first two let traffic through. The login rule does not. We come back to why.</p>
+<h2 id="scene-6-what-it-costs-80-s">Scene 6: What it costs (80 s) <a class="headerlink" href="#scene-6-what-it-costs-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> table from document 14. Concurrency 4: 1,496 per second, p99 4.65 ms. 16: 3,865, p99 8.46 ms. 64: 3,489, p99 48.6 ms. Note: &quot;service CPU 3.6 %, Redis 0.4 %&quot;.
+<strong>Narration:</strong> The goal is a decision in under five milliseconds at the ninety ninth percentile. On a laptop, with four callers, we measured four point six five milliseconds. With sixteen and sixty four callers the latency grew. But look at the machines. The service used under four percent of a processor, and Redis under one percent. The queueing is in the load generator and in Docker on Windows. So these numbers guard the code against regressions. They are not a capacity claim. The target of two hundred thousand decisions a second has not been measured.</p>
+<h2 id="scene-7-closing-20-s">Scene 7: Closing (20 s) <a class="headerlink" href="#scene-7-closing-20-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> One hop, one script, one answer, and a plan for when the store is gone. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

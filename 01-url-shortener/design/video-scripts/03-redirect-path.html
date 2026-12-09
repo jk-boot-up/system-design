@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. The redirect path: three cache levels, 301 against 302, 404 and 410</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">URL shortener</a>
+  <span class="src">03-redirect-path.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="3-the-redirect-path-three-cache-levels-301-against-302-404-and-410">3. The redirect path: three cache levels, 301 against 302, 404 and 410</h1>
+<p>Length: about 8 minutes (about 1,000 words). Checked against: <a href="../adr/0003-read-write-split.html">ADR 0003</a>, <a href="../SPEC.html">SPEC</a> section 6, code <code>redirect/resolve/LinkResolver.java</code>, <code>RedisLinkCache.java</code>, <code>application.yml</code> (<code>l1-ttl</code> 5 s, <code>link-ttl</code> 1 h, <code>negative-ttl</code> 60 s, <code>gone-ttl</code> 1 h), url-service <code>RedisCacheInvalidator</code> (tombstone 10 min), <code>tests/e2e/smoke.sh</code>.
+Acronyms spelled out: HTTP, URL, TTL (time to live), L1, L2 (level one, level two), SQL.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> title &quot;The redirect path&quot;.
+<strong>Narration:</strong> This video is presented by Jayasekhar Konduru. This is the path that carries almost all the traffic, so it is the path to make fast. Let us follow one request.</p>
+<h2 id="scene-2-the-request-and-the-answer-60-s">Scene 2: The request and the answer (60 s) <a class="headerlink" href="#scene-2-the-request-and-the-answer-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> left box THE REQUEST: <code>GET /g8F2mtn</code> to port 19081. Right box THE RESULT: <code>302 Found</code>, <code>Location: https://example.com/a/very/long/path?with=query</code>.
+<strong>Narration:</strong> Here is the request. A visitor opens the short link. [pause] Here is the result. The service answers three zero two, and the Location header carries the long address. The browser follows it. The service never fetches the target itself.</p>
+<h2 id="scene-3-level-one-memory-70-s">Scene 3: Level one, memory (70 s) <a class="headerlink" href="#scene-3-level-one-memory-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> Caffeine cache in the process; &quot;5 seconds&quot;; &quot;one load per key at a time&quot;.
+<strong>Narration:</strong> The first place to look is the memory of the service itself. Entries stay for five seconds. If a link goes viral, ten thousand requests for one key are answered from memory, and Redis never sees them. [pause] If the key is missing, only one request goes on to load it. The others wait for that one answer. This stops a stampede on a cold key.</p>
+<h2 id="scene-4-level-two-redis-90-s">Scene 4: Level two, Redis (90 s) <a class="headerlink" href="#scene-4-level-two-redis-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> one Redis round trip reading three keys: <code>tomb:{key}</code>, <code>link:{key}</code>, <code>neg:{key}</code>; table of TTLs: link one hour plus or minus ten percent, neg 60 s, tomb written by the redirect service one hour.
+<strong>Narration:</strong> The second place is Redis. One round trip reads three entries: a tombstone, the link, and a negative entry. [pause] A link entry lives about one hour. The time has ten percent of random jitter, so a thousand links cached together do not all expire together. It never outlives the link's own expiry. [pause] A negative entry says this key does not exist. It lives sixty seconds. A tombstone says this link was deleted or has expired.</p>
+<h2 id="scene-5-level-three-postgresql-80-s">Scene 5: Level three, PostgreSQL (80 s) <a class="headerlink" href="#scene-5-level-three-postgresql-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> SQL <code>SELECT … FROM links WHERE key = ?</code> using role <code>redirect_ro</code>; result decision tree: no row → NotFound; <code>deleted_at</code> set or expired → Gone; else Found.
+<strong>Narration:</strong> If Redis has nothing, the service reads PostgreSQL by primary key, through a read only role. No row means not found. A row that is deleted, or past its expiry, means gone. Otherwise the link is found. [pause] Whatever the answer, it is written back to Redis, with the time to live that fits it. If Redis itself is down, the read and the write both fail quietly, and the request still succeeds from the database. A cache failure is never a request failure.</p>
+<h2 id="scene-6-four-answers-80-s">Scene 6: Four answers (80 s) <a class="headerlink" href="#scene-6-four-answers-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> four rows: FOUND → 302 or 301; NOT FOUND → 404, negative entry 60 s; DELETED or EXPIRED → 410, tombstone; unknown key <code>unknownkey1</code> → 404.
+<strong>Narration:</strong> There are four answers. Found: a three zero two, or a three zero one if the owner chose it. [pause] Not found: four zero four, and a negative entry, so a scan of random keys is stopped by the cache. [pause] Deleted or expired: four ten, Gone. Never the target of some other link. [pause] The end to end test checks that a made up key, unknown key one, answers four zero four.</p>
+<h2 id="scene-7-deleting-and-the-five-second-window-90-s">Scene 7: Deleting, and the five second window (90 s) <a class="headerlink" href="#scene-7-deleting-and-the-five-second-window-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> timeline. t = 0: <code>DELETE /api/v1/links/{key}</code> with the token → 204. url-service sets <code>deleted_at</code>, deletes <code>link:{key}</code>, writes <code>tomb:{key}</code> for 10 minutes. t &lt; 5 s: some nodes may still answer 302 from memory. After 5 s: 410.
+<strong>Narration:</strong> A delete must reach the cache. url-service sets the deleted time in PostgreSQL, deletes the cached link, and writes a tombstone for ten minutes. The tombstone matters. Without it, a lagging replica could put the deleted link back into Redis. [pause] But the memory level has no way to hear about it. So a deleted link may still redirect for up to five seconds. The design accepts that, and says so. The test waits for the four ten, and passes within that bound.</p>
+<h2 id="scene-8-why-302-not-301-50-s">Scene 8: Why 302, not 301 (50 s) <a class="headerlink" href="#scene-8-why-302-not-301-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two browsers. 301: browser remembers, next visit never reaches us, clicks lost. 302: every visit reaches us.
+<strong>Narration:</strong> A three zero one tells the browser to remember the answer. The next visit never reaches our service, so it is never counted, and a later delete cannot take effect for that browser. A three zero two asks the browser to come back every time. That is the safe default.</p>
+<h2 id="scene-9-closing-20-s">Scene 9: Closing (20 s) <a class="headerlink" href="#scene-9-closing-20-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Memory, then Redis, then the database. Each level protects the next. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Security, observability and runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">URL shortener</a>
+  <span class="src">06-operating-it.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="6-security-observability-and-runbooks">6. Security, observability and runbooks</h1>
+<p>Length: about 8 minutes (about 1,000 words). Checked against: <a href="../12-security-design.html">12 security</a>, <a href="../13-observability-and-slos.html">13 observability and SLOs</a>, <a href="../15-runbooks.html">15 runbooks</a>, <a href="../adr/0006-api-conventions.html">ADR 0006</a>, code <code>RedisLinkCache</code>, <code>AsyncClickSink</code>, <code>RedisCacheInvalidator</code>.
+Acronyms spelled out: SSRF (server-side request forgery), DNS (Domain Name System), TLS (Transport Layer Security), SHA (Secure Hash Algorithm), RFC (Request for Comments), SLO (service level objective), SLI (service level indicator), p99, RED (rate, errors, duration).</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> title &quot;Operating it&quot;.
+<strong>Narration:</strong> This video is presented by Jayasekhar Konduru. A system is not finished when it works. It is finished when you can defend it, watch it, and fix it at three in the morning.</p>
+<h2 id="scene-2-threats-and-controls-110-s">Scene 2: Threats and controls (110 s) <a class="headerlink" href="#scene-2-threats-and-controls-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> table from document 12, three rows at a time. THREAT: guessing keys → scrambled ids, negative cache. THREAT: redirect to internal targets → only http and https, private and loopback addresses refused. THREAT: unauthorised delete → token returned once, stored as a SHA-256 hash, constant time compare. THREAT: resurrecting a deleted link → tombstones, only url-service invalidates, read only database role.
+<strong>Narration:</strong> Start with the threats. Guessing keys: the ids are scrambled, and a negative cache stops random scans reaching the database. [pause] Redirecting to internal targets, a kind of S S R F: only H T T P and H T T P S are accepted, and loopback, private and own domain addresses are refused when the link is created. [pause] Unauthorised delete: the delete token is two hundred fifty six random bits, shown once. Only its S H A two fifty six hash is stored, and it is compared in constant time. [pause] Resurrecting a deleted link: tombstones in the cache, and a redirect service that has a read only role, so it cannot undo a delete.</p>
+<h2 id="scene-3-what-is-not-covered-70-s">Scene 3: What is not covered (70 s) <a class="headerlink" href="#scene-3-what-is-not-covered-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> a red list. NOT BUILT: host deny-list, report endpoint. OPEN: D N S rebinding, a host that resolves to a public address when checked and a private one later; re-check at redirect time.
+<strong>Narration:</strong> And what is not covered. A deny list of known bad hosts is planned, but not built. So a link to a phishing site is accepted today. [pause] A host can also be checked at creation, and later point to an internal address. That is called D N S rebinding. Checking again at redirect time is an open item. [pause] Saying this plainly is part of a security design.</p>
+<h2 id="scene-4-errors-and-retries-50-s">Scene 4: Errors and retries (50 s) <a class="headerlink" href="#scene-4-errors-and-retries-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> THE REQUEST: second <code>POST</code> with the same <code>Idempotency-Key</code> and the same target → same link. Same key, different target → rejected. Error body shape: <code>application/problem+json</code> with a stable <code>code</code>.
+<strong>Narration:</strong> Two small API rules help clients. A retry with the same idempotency key returns the same link, and the same key with a different target is refused. Errors use the R F C nine four five seven problem format, with one shape and a stable code for every error.</p>
+<h2 id="scene-5-what-we-promise-80-s">Scene 5: What we promise (80 s) <a class="headerlink" href="#scene-5-what-we-promise-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> SLO table. Redirect correct answers 99.99 % per month; redirect p99 under 50 ms; create 99.9 % and 200 ms; clicks stored over clicks redirected at least 99 %; oldest unconsumed click under five minutes.
+<strong>Narration:</strong> Now what we promise. Redirects answer correctly ninety nine point nine nine percent of the time each month. A correct answer includes a four zero four or a four ten. Only a five hundred counts as a failure. [pause] The ninety ninth percentile stays under fifty milliseconds. Creation is ninety nine point nine percent and two hundred milliseconds. [pause] For clicks, at least ninety nine percent of redirected clicks must be stored, and the oldest waiting click must be under five minutes old.</p>
+<h2 id="scene-6-what-we-can-see-90-s">Scene 6: What we can see (90 s) <a class="headerlink" href="#scene-6-what-we-can-see-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> metric names on a dashboard sketch: <code>http_server_requests_seconds</code>; <code>redirect.resolve{source=redis|db|db_miss|redis_error}</code>; <code>redirect.clicks{outcome=sent|dropped_queue_full|dropped_error|dropped_send_failed}</code>; <code>clicks.stored</code>, <code>clicks.skipped</code>. Formula: cache hit ratio = 1 − (db + db_miss) ÷ requests.
+<strong>Narration:</strong> The services publish metrics for Prometheus. The standard request metrics give rate, errors and duration for every route. [pause] A counter called redirect resolve says where each answer came from: Redis, the database, a database miss, or a Redis error. The in memory level is not counted, so the cache hit ratio is one minus the database answers over all requests. [pause] A counter called redirect clicks says whether each click was sent, or dropped, and why. Logs carry the trace identifier. The key is logged, but the target address is not, at the normal level.</p>
+<h2 id="scene-7-alerts-60-s">Scene 7: Alerts (60 s) <a class="headerlink" href="#scene-7-alerts-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> alert table. PAGE: error budget burn, fast 14.4 × for 5 min, slow 6 × for 30 min; PAGE: p99 over 50 ms for 10 min. TICKET: cache hit ratio under 90 % for 15 min; click drop over 1 % for 10 min; click lag over 5 min.
+<strong>Narration:</strong> Alerts follow the promises. Burning the error budget fast, or slowly, pages a person. So does a slow ninety ninth percentile. [pause] A falling cache hit ratio, a high click drop rate, or a click lag opens a ticket, because none of them hurts a visitor yet.</p>
+<h2 id="scene-8-runbooks-110-s">Scene 8: Runbooks (110 s) <a class="headerlink" href="#scene-8-runbooks-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> four runbook cards. REDIRECTS SLOW: many <code>db</code> answers → cache problem; few → CPU or memory, scale out. REDIS DOWN: misses go to the database, restart, refills in minutes. CREATIONS FAIL WITH 503: primary down, fail over, redirects continue. A BAD LINK MUST GO NOW: set <code>deleted_at</code> in SQL, then delete <code>link:{key}</code> and set <code>tomb:{key}</code> in Redis.
+<strong>Narration:</strong> Each alert has a runbook. Redirects slow? Look at where answers come from. Many database answers mean a cache problem. Few, and the pods themselves are busy, so add copies. [pause] Redis down? Every miss goes to the database. Watch its load, restart Redis, and the cache refills in minutes. [pause] Creations failing with five zero three? The primary is down. Fail over. Redirects carry on. [pause] A bad link must go now? Today there is no admin interface. An operator sets the deleted time in S Q L, then deletes the cached link in Redis and sets a tombstone by hand. The runbook says so, and it is on the open list.</p>
+<h2 id="scene-9-closing-20-s">Scene 9: Closing (20 s) <a class="headerlink" href="#scene-9-closing-20-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Know the threats, say what is not covered, measure what you promise, and write down what to do when it breaks. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

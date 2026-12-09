@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Headers, observability and load</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Rate limiter</a>
+  <span class="src">05-headers-and-load.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="5-headers-observability-and-load">5. Headers, observability and load</h1>
+<p>Length: about 5 minutes (about 650 words). Checked against: <a href="../09-api-catalogue.html">09 API</a> (response headers), <a href="../13-observability-and-slos.html">13 observability</a>, <a href="../14-capacity-and-performance.html">14 capacity</a>.
+Acronyms spelled out: IETF, HTTP, API, SLO, p99.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. A limit is only fair if the caller can see it. Here is how the service tells callers where they stand, and how we watch the service itself.</p>
+<h2 id="scene-2-what-the-caller-sees-110-s">Scene 2: What the caller sees (110 s) <a class="headerlink" href="#scene-2-what-the-caller-sees-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> THE RESPONSE headers on 200: <code>RateLimit-Policy: &quot;api&quot;;q=100;w=1</code>, <code>RateLimit: &quot;api&quot;;r=199;t=1</code>, <code>RateLimit-Limit: 100</code>, <code>RateLimit-Remaining: 199</code>, <code>RateLimit-Reset: 1</code>, <code>Cache-Control: no-store</code>. On 429 also <code>Retry-After: 1</code>.
+<strong>Narration:</strong> Every answer carries headers, allowed or denied. Two families are sent. One follows the I E T F drafts for structured rate limit headers: the policy, with the quota and the window, and the current state with the remaining units and the seconds to reset. The other is three plain headers, limit, remaining and reset, which most clients read today. [pause] A denied answer adds a retry after header, in seconds, rounded up, never less than one. [pause] And decisions are never cached, so the cache control header says no store.</p>
+<h2 id="scene-3-reading-the-numbers-right-50-s">Scene 3: Reading the numbers right (50 s) <a class="headerlink" href="#scene-3-reading-the-numbers-right-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>degraded: true</code> badge; &quot;429 takes nothing from the caller&quot;.
+<strong>Narration:</strong> Two details. A denied request takes nothing from the caller, so waiting is enough. And the body has a degraded flag. If it is true, the answer came from the local fallback, and the limit is per instance, not global.</p>
+<h2 id="scene-4-what-the-service-tells-us-60-s">Scene 4: What the service tells us (60 s) <a class="headerlink" href="#scene-4-what-the-service-tells-us-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> dashboard sketch: decisions by rule and outcome; breaker gauge; request latency.
+<strong>Narration:</strong> The service publishes metrics for Prometheus. Decisions by rule and outcome show who is being limited, and how often. The breaker gauge shows when Redis is out. Together with request latency, these answer the questions an operator asks first.</p>
+<h2 id="scene-5-the-load-test-90-s">Scene 5: The load test (90 s) <a class="headerlink" href="#scene-5-the-load-test-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> table: 4 callers 1,496 per second p99 4.65 ms (within 5 ms); 16 callers 3,865 p99 8.46 ms; 64 callers 3,489 p99 48.6 ms. CPU: service 3.6 %, Redis 0.4 %.
+<strong>Narration:</strong> The load test is a small Java program that sends decisions to the running stack. At four callers the ninety ninth percentile is four point six five milliseconds, inside the budget. At sixteen and sixty four it is over. [pause] But the servers were nearly idle. The ceiling, about thirty eight hundred requests a second, is the load generator and Docker on Windows. So this is a guard for regressions. It does not show capacity. The target of two hundred thousand decisions a second needs a Linux load generator on separate hardware. That run does not exist yet, and the capacity numbers in the specification remain estimates.</p>
+<h2 id="scene-6-closing-15-s">Scene 6: Closing (15 s) <a class="headerlink" href="#scene-6-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Tell the caller, watch the service, and be honest about what was measured. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

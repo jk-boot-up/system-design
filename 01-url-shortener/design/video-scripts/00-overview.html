@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0. The URL shortener: architecture and the three request paths</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">URL shortener</a>
+  <span class="src">00-overview.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0-the-url-shortener-architecture-and-the-three-request-paths">0. The URL shortener: architecture and the three request paths</h1>
+<p>Length: about 8 minutes (about 1,000 words). Checked against: <a href="../01-high-level-design.html">HLD</a>, <a href="../11-system-module-service-diagrams.html">11 diagrams</a>, <code>deploy/compose/compose.yaml</code>, <code>tests/e2e/smoke.sh</code>.
+Acronyms spelled out: URL (Uniform Resource Locator), HTTP (Hypertext Transfer Protocol), API (Application Programming Interface), SQL, TTL (time to live).</p>
+<h2 id="scene-1-opening-20-s">Scene 1: Opening (20 s) <a class="headerlink" href="#scene-1-opening-20-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> title card &quot;The URL shortener&quot;; below it <code>https://example.com/a/very/long/path?with=query</code> becoming <code>https://sho.rt/01LY7VL</code>.
+<strong>Narration:</strong> This video is presented by Jayasekhar Konduru. A U R L shortener turns a long web address into a short one, and sends every visitor who opens the short one to the long one. It sounds small. It is a very good way to learn caching, key design and failure handling. [pause] In this video we look at the whole system, and the three paths a request can take through it.</p>
+<h2 id="scene-2-the-problem-in-one-number-45-s">Scene 2: The problem in one number (45 s) <a class="headerlink" href="#scene-2-the-problem-in-one-number-45-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two boxes, &quot;WRITES: create a link&quot; with a thin arrow, &quot;READS: open a link&quot; with a thick arrow labelled &quot;100 : 1&quot;.
+<strong>Narration:</strong> Links are created rarely and opened constantly. We assume one hundred opens for every link created. So the design makes opening a link fast and always available, even if creating links is broken. [pause] That one decision explains why there are three services and not one.</p>
+<h2 id="scene-3-the-three-services-80-s">Scene 3: The three services (80 s) <a class="headerlink" href="#scene-3-the-three-services-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> the system diagram from document 11, services highlighted one at a time with their compose ports: url-service 19080, redirect-service 19081, click-analytics 19082; PostgreSQL 19432, Redis 19379, Kafka 19092.
+<strong>Narration:</strong> The first service is url-service. It is the write path. It checks a web address, makes a short key, and stores the link in PostgreSQL. [pause] The second is redirect-service. It is the read path. It looks up a key and answers with a redirect. It uses Redis as a cache, and it can read PostgreSQL, but only through a read only role, so it cannot change a link. [pause] The third is click-analytics. It reads click events from Kafka and keeps a count per link per day. [pause] None of these services calls another over H T T P. They meet only in the database, the cache and the Kafka topic. So if url-service is down, links still open.</p>
+<h2 id="scene-4-path-one-creating-a-link-70-s">Scene 4: Path one, creating a link (70 s) <a class="headerlink" href="#scene-4-path-one-creating-a-link-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> left box THE REQUEST: <code>POST /api/v1/links</code> with body <code>{&quot;target&quot;:&quot;https://example.com/a/very/long/path?with=query&quot;}</code> and header <code>Idempotency-Key</code>. Right box THE RESULT: <code>201</code> with <code>&quot;key&quot;:&quot;…&quot;</code> and a <code>deleteToken</code>, shown once.
+<strong>Narration:</strong> Here is the request. A client posts the long address, with an idempotency key, so a retry cannot create a second link. [pause] Now the result. The service answers two zero one, with the short key and a delete token. The token is shown once, and only its hash is stored. [pause] Before it answers, the row is committed in PostgreSQL. A link that was returned is never lost.</p>
+<h2 id="scene-5-path-two-opening-a-link-100-s">Scene 5: Path two, opening a link (100 s) <a class="headerlink" href="#scene-5-path-two-opening-a-link-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> the redirect pipeline: Visitor → in-process cache (5 s) → Redis <code>link:{key}</code> → PostgreSQL → <code>302 Location</code>. Each level lights up on a miss.
+<strong>Narration:</strong> Now the hot path. A visitor opens a short link. redirect-service first looks in its own memory, which keeps an entry for five seconds. If it is not there, it asks Redis. If Redis has nothing, it reads PostgreSQL, and then fills Redis for about one hour. [pause] The answer is a three zero two, with the long address in the Location header. [pause] Two other answers matter. A key that never existed gets four zero four. A link that was deleted or has expired gets four ten, Gone. Both are remembered in Redis too, so a scan of random keys does not reach the database.</p>
+<h2 id="scene-6-path-three-counting-clicks-70-s">Scene 6: Path three, counting clicks (70 s) <a class="headerlink" href="#scene-6-path-three-counting-clicks-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> the redirect response leaves first; then a small bounded queue appears behind it, feeding Kafka topic <code>url-shortener.clicks</code>, then click-analytics, then the table <code>clicks_daily(key, day, clicks)</code>.
+<strong>Narration:</strong> Counting clicks must never slow a redirect. So the click is recorded after the answer has been sent. It goes into a bounded queue in memory. A background thread sends it to Kafka. If the queue is full, or Kafka is down, the click is dropped and counted. [pause] click-analytics reads batches from Kafka, adds them up per link and day, and writes the totals to its own PostgreSQL database. Counts can lag by a few minutes, and may miss a few clicks. Redirects never wait.</p>
+<h2 id="scene-7-one-journey-end-to-end-80-s">Scene 7: One journey, end to end (80 s) <a class="headerlink" href="#scene-7-one-journey-end-to-end-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> the terminal output of <code>tests/e2e/smoke.sh</code>, one line per step: <code>created …</code>, <code>redirect ok</code>, <code>clicks counted: 4</code>, <code>gone after delete</code>, <code>SMOKE OK</code>.
+<strong>Narration:</strong> The repository has one test that does everything against the running stack. It creates a link and checks the redirect goes to the right place. It opens the link three more times and waits until four clicks are counted. It deletes the link with the token, and checks the next open answers four ten. It also checks that an unknown key answers four zero four. [pause] The test passes on the compose stack. It is the proof that the three paths work together.</p>
+<h2 id="scene-8-what-is-honest-what-is-open-40-s">Scene 8: What is honest, what is open (40 s) <a class="headerlink" href="#scene-8-what-is-honest-what-is-open-40-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two lists. DONE: services, tests, compose, Kubernetes manifests. NOT YET: 20,000 redirects a second measured, creation load test, deny-list, sharding.
+<strong>Narration:</strong> Some things are not done, and we should say so. The target of twenty thousand redirects a second was not measured. A laptop reached about six and a half thousand, with the services mostly idle. Creation was not load tested. A deny-list for bad hosts is planned, not built. And sharding is a design, not code.</p>
+<h2 id="scene-9-closing-20-s">Scene 9: Closing (20 s) <a class="headerlink" href="#scene-9-closing-20-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> the three paths as one diagram; credit line.
+<strong>Narration:</strong> One service writes, one reads, one counts, and the read path stands on its own. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

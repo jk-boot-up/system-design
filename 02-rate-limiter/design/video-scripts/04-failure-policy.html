@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. When Redis fails: fail-open, fail-closed, local fallback</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Rate limiter</a>
+  <span class="src">04-failure-policy.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="4-when-redis-fails-fail-open-fail-closed-local-fallback">4. When Redis fails: fail-open, fail-closed, local fallback</h1>
+<p>Length: about 8 minutes (about 1,000 words). Checked against: <a href="../adr/0004-failure-policy.html">ADR 0004</a>, <code>decision/ResilientLimiter.java</code>, <code>rules/FailurePolicy.java</code>, <code>application.yml</code> (timeout 50 ms, breaker 50 % of 20 calls, minimum 10, open 5 s), <a href="../09-api-catalogue.html">09 API</a>, <a href="../15-runbooks.html">15 runbooks</a>, <a href="../14-capacity-and-performance.html">14 capacity</a>.
+Acronyms spelled out: HTTP, ms, OTP not used.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. A rate limiter sits in front of everything. So if the limiter breaks, everything can break. The first rule of its design: the limiter must not be the reason the product is down.</p>
+<h2 id="scene-2-a-slow-store-is-a-failed-store-60-s">Scene 2: A slow store is a failed store (60 s) <a class="headerlink" href="#scene-2-a-slow-store-is-a-failed-store-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> timeout <code>50 ms</code>; a Redis call taking 400 ms marked as failed.
+<strong>Narration:</strong> The decision has a budget of a few milliseconds. So the call to Redis has a timeout of fifty milliseconds. A slow store is treated as a failed store. We do not wait.</p>
+<h2 id="scene-3-the-circuit-breaker-100-s">Scene 3: The circuit breaker (100 s) <a class="headerlink" href="#scene-3-the-circuit-breaker-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> states CLOSED → OPEN → HALF-OPEN. Settings: window 20 calls, opens at 50 % failures, minimum 10 calls, stays open 5 seconds.
+<strong>Narration:</strong> A circuit breaker watches the last twenty calls. If half of them fail, after at least ten calls, it opens. While it is open, no call goes to Redis at all. The answer comes at once from the fallback. [pause] After five seconds, the breaker lets a few calls through to test. If they work, it closes again.</p>
+<h2 id="scene-4-two-policies-130-s">Scene 4: Two policies (130 s) <a class="headerlink" href="#scene-4-two-policies-130-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two columns, same event: &quot;Redis unreachable&quot;. FAIL OPEN, rule <code>api</code>: answered by the local limiter, limit ÷ instances; response has <code>degraded: true</code>. FAIL CLOSED, rule <code>login</code>: refused, <code>503 STORE_UNAVAILABLE</code>, <code>Retry-After: 5</code>.
+<strong>Narration:</strong> What does a rule do when the shared store is gone? Each rule chooses. [pause] A fail open rule keeps going. The api rule is one of them. The local limiter answers, enforcing this instance's share, the limit divided by the number of instances. Limits are now per instance, not global. But they are still enforced. The answer is marked degraded. [pause] A fail closed rule refuses. The login rule is one. Five attempts a minute protect passwords. If we let everything through while the store is down, an attacker only has to wait for an outage. So the service answers five zero three, with a retry after header of five seconds. [pause] The default is open. A security rule must ask for closed.</p>
+<h2 id="scene-5-a-bug-found-by-measuring-80-s">Scene 5: A bug found by measuring (80 s) <a class="headerlink" href="#scene-5-a-bug-found-by-measuring-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> timeline: first request after start → <code>degraded: true</code>. Cause: connecting and loading both scripts took more than 50 ms. Fix: warm-up before the pod reports ready.
+<strong>Narration:</strong> The measurements found a real bug. The first decision after start up was answered by the local fallback, marked degraded. Connecting to Redis, and loading the two scripts, took longer than the fifty millisecond timeout. [pause] The fix is a warm up. The service connects, and loads both scripts, before the pod says it is ready.</p>
+<h2 id="scene-6-health-and-metrics-70-s">Scene 6: Health and metrics (70 s) <a class="headerlink" href="#scene-6-health-and-metrics-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>health.redis.enabled: false</code>; counters <code>ratelimit_decisions_total{rule,outcome}</code> with outcomes <code>allowed</code>, <code>denied</code>, <code>fallback_allowed</code>, <code>fallback_denied</code>, <code>refused</code>; gauge <code>ratelimit_breaker_open</code>.
+<strong>Narration:</strong> A pod does not become unready when Redis is down. That is on purpose. If every pod left rotation, the limiter would be down, which is the very thing we want to avoid. [pause] Instead, the metrics tell the story. Counters show allowed, denied, fallback allowed, fallback denied, and refused decisions for every rule. And a gauge shows whether the breaker is open. [pause] A runbook says what to do. If fallback counts rise, check Redis first.</p>
+<h2 id="scene-7-closing-20-s">Scene 7: Closing (20 s) <a class="headerlink" href="#scene-7-closing-20-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Time out fast, break the circuit, then choose per rule: keep going, or refuse. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

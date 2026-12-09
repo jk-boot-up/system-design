@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. Token bucket against sliding window</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Rate limiter</a>
+  <span class="src">01-algorithms.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="1-token-bucket-against-sliding-window">1. Token bucket against sliding window</h1>
+<p>Length: about 8 minutes (about 1,000 words). Checked against: <a href="../adr/0001-algorithms.html">ADR 0001</a>, <code>lua/token_bucket.lua</code>, <code>lua/sliding_window.lua</code>, <code>algo/InMemoryRateLimiter.java</code>, <code>application.yml</code>. All worked numbers below are computed from the script formulas.
+Acronyms spelled out: Redis, Lua, ms (millisecond).</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> title &quot;Two algorithms&quot;.
+<strong>Narration:</strong> This video is presented by Jayasekhar Konduru. There are many ways to count requests. This service uses two. Each one is right for a different job. Let us see how they work, with real numbers.</p>
+<h2 id="scene-2-four-that-were-rejected-60-s">Scene 2: Four that were rejected (60 s) <a class="headerlink" href="#scene-2-four-that-were-rejected-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> FIXED WINDOW: two bursts at the boundary, double the limit. SLIDING LOG: one entry per request, memory grows with traffic. LEAKY BUCKET: requests wait in a queue, delays. Each crossed out.
+<strong>Narration:</strong> A fixed window counts per minute. But a client can send a full limit at the end of one minute, and a full limit at the start of the next, twice the limit in a moment. A sliding log keeps every request, so memory grows with traffic. A leaky bucket queues requests, which adds delay. We want none of these.</p>
+<h2 id="scene-3-token-bucket-the-idea-70-s">Scene 3: Token bucket, the idea (70 s) <a class="headerlink" href="#scene-3-token-bucket-the-idea-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> a bucket holding up to 200 tokens; a tap adding 100 per second; each request takes one.
+<strong>Narration:</strong> A token bucket is a bucket that fills at a steady rate. The api rule adds one hundred tokens each second, and the bucket holds at most two hundred. Each request takes tokens. If there are enough, the request goes through. If not, it is denied. [pause] That gives two behaviours. A long term rate of one hundred a second. And a burst of up to two hundred after a quiet time. The state is only two numbers, so memory is tiny.</p>
+<h2 id="scene-4-token-bucket-exact-numbers-120-s">Scene 4: Token bucket, exact numbers (120 s) <a class="headerlink" href="#scene-4-token-bucket-exact-numbers-120-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: limit 100, period 1000 ms, burst 200, cost 1. Box SCALED UNITS: capacity = burst × period = 200,000; one millisecond adds <code>limit</code> = 100 units; one request costs cost × period = 1,000 units. RESULT: an empty bucket needs <code>ceil(1000 / 100)</code> = 10 ms for the next token.
+<strong>Narration:</strong> Floating point numbers can disagree between two implementations. So the script uses whole numbers only. Here is the input: a limit of one hundred, a period of one thousand milliseconds, a burst of two hundred, and a cost of one. [pause] Tokens are stored multiplied by the period. So the bucket holds two hundred thousand units when full. One millisecond adds one hundred units. One request costs one thousand units. [pause] Here is the result. If the bucket is empty, the next request needs one thousand units. At one hundred units a millisecond, that is ten milliseconds. The service tells the caller to retry in ten milliseconds. [pause] A new key starts with a full bucket. And if the clock moves backwards, no tokens are destroyed.</p>
+<h2 id="scene-5-sliding-window-counter-120-s">Scene 5: Sliding window counter (120 s) <a class="headerlink" href="#scene-5-sliding-window-counter-120-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: login rule, limit 5, window 60 s; previous window had 4 requests; now 15 s into the new window; current count 0. Formula: <code>estimate = previous × (1 − into/window) + current</code>. RESULT: 4 × 0.75 + 0 = 3.0; request 1 → estimate 4; request 2 → estimate 5; request 3 → 6 &gt; 5, denied; wait <code>window − into</code> = 45 s.
+<strong>Narration:</strong> The sliding window counter fixes the boundary problem with two counters, not a list. It keeps the count of the current window and of the previous one. [pause] Here is the input. The login rule allows five a minute. The last window saw four attempts. We are fifteen seconds into the new window, a quarter of it. [pause] The estimate counts the previous window by how much of it still overlaps. Three quarters of four is three. So the estimate is three. [pause] Here is the result. One more attempt makes four, another makes five, and the next would make six, so it is denied. The caller must wait forty five seconds, the rest of this window. The answer is an estimate, not exact. That is the price of two counters.</p>
+<h2 id="scene-6-which-one-when-70-s">Scene 6: Which one when (70 s) <a class="headerlink" href="#scene-6-which-one-when-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two columns. TOKEN BUCKET: APIs, controlled bursts, exact. SLIDING WINDOW: logins, quotas, smooth, no boundary burst, small error.
+<strong>Narration:</strong> Use the token bucket for normal API traffic, where a short burst is fine and the average matters. Use the sliding window for rules like login attempts, where a burst at a boundary would be a problem. The first is exact. The second is smooth but approximate.</p>
+<h2 id="scene-7-one-test-for-both-60-s">Scene 7: One test for both (60 s) <a class="headerlink" href="#scene-7-one-test-for-both-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> &quot;15 scenarios&quot; running against <code>InMemoryRateLimiter</code> and the Redis scripts; &quot;200 parallel callers&quot;.
+<strong>Narration:</strong> Both algorithms exist twice. Once in memory, in Java, and once as scripts in Redis. One suite of fifteen scenarios runs against both, and both must give the same answers. It includes two hundred callers at the same time. That is how we know the fallback behaves like the real thing.</p>
+<h2 id="scene-8-closing-15-s">Scene 8: Closing (15 s) <a class="headerlink" href="#scene-8-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Two counters or two numbers, whole number arithmetic, one set of tests. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

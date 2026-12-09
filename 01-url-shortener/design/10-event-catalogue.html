@@ -60,7 +60,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <td><code>url-shortener.clicks</code></td>
 <td>Kafka topic, 6 partitions, keyed by link key</td>
 <td>redirect-service → click-analytics</td>
-<td><code>{key, ts, country, uaClass}</code> JSON</td>
+<td><code>{key, ts, client}</code> JSON, client = browser, bot or other</td>
 <td>at most once at the producer (<code>acks=1</code>, queue dropped when full: counted by <code>redirect.clicks</code>); at least once at the consumer (offset committed after the batch is stored): counts may rarely double, never block a redirect</td>
 </tr>
 <tr>

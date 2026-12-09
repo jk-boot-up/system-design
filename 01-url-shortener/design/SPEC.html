@@ -237,11 +237,11 @@ handling and no retry loop. Custom aliases share the key column; a 7-character a
 block, scramble, Base62, <code>INSERT</code> into <code>links</code>. On a unique violation (only possible for aliases) answer <code>409</code>.
 Return <code>201</code> with the short URL. Durable commit happens before the response.</p>
 <p><strong>Redirect.</strong> Edge → redirect-service: <code>GET /{key}</code>. Redis <code>GET link:{key}</code>. Hit → <code>302</code> with <code>Location</code>. Miss → read replica →
-fill Redis (TTL 24 h with jitter) → <code>302</code>. Not found → store a short negative entry (60 s) so a scan of random keys does not hit the
+fill Redis (TTL 1 h with ±10 % jitter, capped at the link's expiry) → <code>302</code>. Not found → store a short negative entry (60 s) so a scan of random keys does not hit the
 database → <code>404</code>. Deleted or expired → <code>410</code>.</p>
 <p><strong>Delete.</strong> url-service marks the row <code>deleted_at</code>, deletes the Redis entry, and writes a tombstone entry (<code>410</code>) with a short TTL so
 replica lag cannot resurrect it.</p>
-<p><strong>Click.</strong> After the response is written, the redirect-service publishes <code>{key, ts, country, ua_class}</code> to Kafka. If Kafka is
+<p><strong>Click.</strong> After the response is written, the redirect-service publishes <code>{key, ts, client}</code> (client is browser, bot or other; no country, no IP address) to Kafka. If Kafka is
 unavailable the event is dropped and counted in a metric (N6).</p>
 <h2 id="7-data-design">7. Data design <a class="headerlink" href="#7-data-design" title="Permanent link">#</a></h2>
 <p>Summary; full DDL in <a href="04-database-design.html">04</a>.</p>

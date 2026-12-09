@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. The frontier: per-host queues and a ready-time heap</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Web crawler</a>
+  <span class="src">01-frontier.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="1-the-frontier-per-host-queues-and-a-ready-time-heap">1. The frontier: per-host queues and a ready-time heap</h1>
+<p>Length: about 7 minutes (about 850 words). Checked against: <a href="../adr/0001-frontier-per-host-queues.html">ADR 0001</a>, <code>core/Frontier.java</code>, <code>application.yml</code> (politeness-delay 1 s, max-queued-per-host 5,000), <a href="../14-capacity-and-performance.html">14 capacity</a>.
+Acronyms spelled out: FIFO (first in, first out), URL.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. The frontier decides which page comes next. A good frontier keeps the crawler fast and keeps websites happy.</p>
+<h2 id="scene-2-why-a-plain-queue-fails-70-s">Scene 2: Why a plain queue fails (70 s) <a class="headerlink" href="#scene-2-why-a-plain-queue-fails-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> one FIFO queue with <code>a.com/1 a.com/2 a.com/3 a.com/4 b.com/1</code>; arrows show four requests to a.com in a row.
+<strong>Narration:</strong> Use one first in, first out queue, and see what happens. A page of links on one site adds fifty links to the same host. The workers take them one after another, and hit that site fifty times in a second. That is rude, and it gets crawlers blocked.</p>
+<h2 id="scene-3-a-queue-for-every-host-90-s">Scene 3: A queue for every host (90 s) <a class="headerlink" href="#scene-3-a-queue-for-every-host-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: URLs <code>a.com/1</code>, <code>a.com/2</code>, <code>b.com/1</code>, <code>c.com/1</code>. RESULT: three queues, <code>a.com: [1, 2]</code>, <code>b.com: [1]</code>, <code>c.com: [1]</code>. Rule: &quot;one request at a time per host&quot;.
+<strong>Narration:</strong> The first idea: one queue for each host. Here is the input, four addresses on three hosts. [pause] Here is the result. Three queues. Inside a host, pages go in order. And a host is leased to one worker at a time, so nobody ever makes two requests to the same site together.</p>
+<h2 id="scene-4-the-ready-time-100-s">Scene 4: The ready time (100 s) <a class="headerlink" href="#scene-4-the-ready-time-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> a heap of hosts ordered by <code>readyAt</code>. INPUT: delay 1 s; a.com fetched at t = 0 → <code>readyAt = 1.0 s</code>. RESULT: at t = 0.3 s, <code>next()</code> skips a.com and serves b.com.
+<strong>Narration:</strong> The second idea: each host has a ready time, the earliest moment it may be contacted again. After a fetch, the ready time is now plus the delay. The default delay is one second. [pause] The hosts sit in a heap, ordered by ready time. Asking for the next page looks at the top of the heap. If its time has not come, nothing is ready. If it has, that host is taken. No scanning. The cost grows with the logarithm of the number of hosts.</p>
+<h2 id="scene-5-the-delay-is-respected-60-s">Scene 5: The delay is respected (60 s) <a class="headerlink" href="#scene-5-the-delay-is-respected-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> test result: delay 150 ms; smallest gap between requests to one host: at least 140 ms.
+<strong>Narration:</strong> The test uses a synthetic site with a delay of one hundred fifty milliseconds. The gap between two requests to the same host was never less than one hundred forty milliseconds. A little jitter in the test, but the delay holds, however many workers there are.</p>
+<h2 id="scene-6-guard-against-traps-70-s">Scene 6: Guard against traps (70 s) <a class="headerlink" href="#scene-6-guard-against-traps-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> a page generating endless links <code>/calendar?day=1</code>, <code>/calendar?day=2</code>…; cap: 5,000 queued per host; depth limit; page limit.
+<strong>Narration:</strong> Some sites generate endless links, like a calendar with a next day link forever. Three limits stop a crawl getting lost. At most five thousand waiting pages for one host. A maximum depth. And a maximum number of pages.</p>
+<h2 id="scene-7-what-is-not-here-50-s">Scene 7: What is not here (50 s) <a class="headerlink" href="#scene-7-what-is-not-here-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> greyed box &quot;priority front queues&quot;.
+<strong>Narration:</strong> This is breadth first. Real search engines add priority queues in front, so important pages are fetched first. That is left out. A bounded crawl does not need it.</p>
+<h2 id="scene-8-closing-15-s">Scene 8: Closing (15 s) <a class="headerlink" href="#scene-8-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> A queue per host, and a clock per host. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>
