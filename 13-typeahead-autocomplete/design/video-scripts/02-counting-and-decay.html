@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Counting searches with decay</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Typeahead / search autocomplete</a>
+  <span class="src">02-counting-and-decay.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="2-counting-searches-with-decay">2. Counting searches with decay</h1>
+<p>Length: about 7 minutes (about 850 words). Checked against: <a href="../adr/0002-decayed-counter.html">ADR 0002</a>, <a href="../adr/0005-batch-counting-and-abuse.html">ADR 0005</a>, <code>store/QueryStore.java</code> (upsert), <code>service/IngestService.java</code>, <code>application.yml</code> (<code>half-life: 7d</code>, <code>user-searches-per-minute: 30</code>, <code>dedupe-window: 60s</code>, <code>flush-interval: 1s</code>, <code>buffer-max: 100000</code>), tests <code>popularityFadesWithTimeAndNewTrendsOvertakeOldOnes</code>, <code>oneUserCannotPushAQueryUpByRepeatingIt</code>, <code>countsAreNeverLostWhileFlushingRunsConcurrently</code>. The numbers are computed from the stored formula.
+Acronyms spelled out: SQL, API, HTTP.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. What is popular? Not what was searched a million times last year. What people search for now. So a count must fade.</p>
+<h2 id="scene-2-one-row-one-formula-110-s">Scene 2: One row, one formula (110 s) <a class="headerlink" href="#scene-2-one-row-one-formula-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>score ← score × 0.5^(Δt / half-life) + n</code>. Half-life 7 days. INPUT: score 100 at day 0. RESULT: day 7 → 50; day 14 → 25; day 28 → 6.25. State per query: <code>(score, total, updated_at)</code>.
+<strong>Narration:</strong> Each query has one row. It holds a score, and the time of the last update. When new searches arrive, the old score is first faded by how much time has passed, then the new count is added. [pause] The fading has a half life of seven days. Here is the input. A score of a hundred. After seven days it is fifty. After fourteen, twenty five. After twenty eight days, six and a quarter. [pause] No table of daily buckets is needed. The state has a constant size, and an update takes constant time.</p>
+<h2 id="scene-3-a-trend-overtakes-110-s">Scene 3: A trend overtakes (110 s) <a class="headerlink" href="#scene-3-a-trend-overtakes-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: query A &quot;old favourite&quot;: score 100 four weeks ago, nothing since. Query B &quot;new trend&quot;: 20 searches today. RESULT today: A = 100 × 0.5⁴ = 6.25; B = 20 → B ranks first.
+<strong>Narration:</strong> Here is the input. An old favourite had a score of a hundred four weeks ago, and nobody searched it since. A new trend got twenty searches today. [pause] Four weeks is four half lives. The favourite is now a hundred times one sixteenth, six and a quarter. The trend is twenty. The trend ranks first. [pause] The scores of two queries compare correctly, because fading is multiplicative, and the half life is the same for both. The test does this with a clock that it moves forward.</p>
+<h2 id="scene-4-counting-in-memory-110-s">Scene 4: Counting in memory (110 s) <a class="headerlink" href="#scene-4-counting-in-memory-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>buffer.merge(query, 1, sum)</code>; every 1 s: for each key <code>buffer.remove(key)</code> → one batched <code>INSERT … ON CONFLICT DO UPDATE</code>. A search arriving during a flush starts a new count. A flush failure puts the counts back.
+<strong>Narration:</strong> One database write for every search would make the hottest queries the hottest rows. Instead the node counts in memory. Once a second, it drains the counts, and writes them in one batch. [pause] A key is removed from the map before it is read. So a search that arrives at that moment begins a new count. Nothing is lost. If a write fails, the batch is put back. The test runs thirty two hundred searches while flushing, and none are lost. [pause] If a node crashes, it loses at most a second of counts.</p>
+<h2 id="scene-5-protection-at-the-door-100-s">Scene 5: Protection at the door (100 s) <a class="headerlink" href="#scene-5-protection-at-the-door-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> per user: 30 searches a minute → <code>429 RATE_LIMITED</code>. Same user, same query within 60 s → <code>202 {status:&quot;ignored&quot;}</code>. Buffer over 100,000 keys → <code>503 BUSY</code>.
+<strong>Narration:</strong> Counts can be gamed. A person, or a script, could repeat a query to push it up. So there are two defences. Each user may send thirty searches a minute. Over that, four twenty nine. And the same user searching the same query within a minute is counted once. The answer says, ignored. [pause] A third protection is for the node itself. If the buffer has a hundred thousand different queries, new queries are refused with five zero three. [pause] The limits are per node. A user who spreads over nodes is still bounded. A shared rate limiter, like the second project, would be the next step.</p>
+<h2 id="scene-6-closing-15-s">Scene 6: Closing (15 s) <a class="headerlink" href="#scene-6-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Count in batches, and let old counts fade. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

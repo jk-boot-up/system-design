@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. The encoding ladder and no upscaling</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Video streaming</a>
+  <span class="src">01-ladder.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="1-the-encoding-ladder-and-no-upscaling">1. The encoding ladder and no upscaling</h1>
+<p>Length: about 6 minutes (about 780 words). Checked against: <a href="../adr/0003-fixed-ladder-no-upscale.html">ADR 0003</a>, <code>core/Ladder.java</code>, <code>core/Ffmpeg.java</code>. Sizes and bandwidths are computed with the code's formulas.
+Acronyms spelled out: kbps (kilobits per second), H.264 (H dot two six four), AAC (A A C).</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. One video file cannot suit every viewer. A phone on a weak signal and a television on fibre need different files. The answer is a ladder of qualities.</p>
+<h2 id="scene-2-the-five-rungs-90-s">Scene 2: The five rungs (90 s) <a class="headerlink" href="#scene-2-the-five-rungs-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> table. 240p: video 400, audio 64 kbps. 360p: 800, 96. 480p: 1,400, 128. 720p: 2,800, 128. 1080p: 5,000, 192. Note: named by the short side of the picture.
+<strong>Narration:</strong> There are five rungs. Each has a name, a video rate and an audio rate. Two forty p uses four hundred kilobits a second of video, and sixty four of audio. Up to ten eighty p, with five thousand of video and a hundred ninety two of audio. [pause] The name is the length of the short side of the picture. So a phone video held upright gets the same ladder as a landscape one.</p>
+<h2 id="scene-3-never-upscale-110-s">Scene 3: Never upscale (110 s) <a class="headerlink" href="#scene-3-never-upscale-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: three sources. 1920×1080 → 240p, 360p, 480p, 720p, 1080p. 854×480 → 240p, 360p, 480p. 320×200 → 240p only (384×240).
+<strong>Narration:</strong> Here is the input. Three sources. [pause] A full H D source, nineteen twenty by ten eighty, gets all five rungs. [pause] A source of eight fifty four by four eighty gets three. Making a seven twenty p copy of it would cost storage and bandwidth, and look no better. [pause] A tiny source, three twenty by two hundred, is smaller than every rung. The lowest rung is always kept, so every video can play on a bad connection. Here, that rung is made at three eighty four by two forty, which is a small upscale, and the one exception.</p>
+<h2 id="scene-4-sizes-and-even-numbers-80-s">Scene 4: Sizes and even numbers (80 s) <a class="headerlink" href="#scene-4-sizes-and-even-numbers-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: portrait 1080×1920. RESULT: 240p → 240×426 (426.67 rounded, made even). Rule: H.264 needs even width and height.
+<strong>Narration:</strong> The size of each rendition keeps the shape of the source. Take an upright video, ten eighty by nineteen twenty. The two forty p rung is two forty wide, and four twenty six high. The exact value is four twenty six point six seven, which is rounded, and then made even, because the video format needs even sizes.</p>
+<h2 id="scene-5-bandwidth-in-the-master-playlist-90-s">Scene 5: Bandwidth in the master playlist (90 s) <a class="headerlink" href="#scene-5-bandwidth-in-the-master-playlist-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: 720p rung. AVERAGE-BANDWIDTH = (2,800 + 128) × 1,000 = 2,928,000. BANDWIDTH (peak) = average × 1.1 = 3,220,800. RESULT: the player compares these with its measured speed.
+<strong>Narration:</strong> The player needs to know how fast each rung is. Here is the input. The seven twenty p rung. The average is the video plus the audio rate, two thousand nine hundred twenty eight kilobits, which is two million nine hundred twenty eight thousand bits a second. [pause] The peak is ten percent higher, three million two hundred twenty thousand eight hundred. That is the bandwidth the player is told to expect. [pause] The encoder is also told to keep to that peak, so the file honours what the playlist promises.</p>
+<h2 id="scene-6-storage-cost-60-s">Scene 6: Storage cost (60 s) <a class="headerlink" href="#scene-6-storage-cost-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> all five rungs: video 10,400 + audio 608 = 11,008 kbit/s ≈ 4.95 GB per hour of video. 10,000 hours uploaded a day ≈ 49 TB a day.
+<strong>Narration:</strong> The cost of a ladder is storage. All five rungs together are about eleven megabits a second. That is about five gigabytes for each hour of a full H D source. Ten thousand hours uploaded in a day is about forty nine terabytes. That needs tiering and retention rules, which are listed as open items.</p>
+<h2 id="scene-7-what-a-better-ladder-would-be-30-s">Scene 7: What a better ladder would be (30 s) <a class="headerlink" href="#scene-7-what-a-better-ladder-would-be-30-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> per-title encoding saves 20 to 40 %: open item.
+<strong>Narration:</strong> A better ladder is chosen for each video, since a cartoon needs fewer bits than a football match. That saves a fifth to two fifths of the bits, but needs analysis passes. It is an open item.</p>
+<h2 id="scene-8-closing-15-s">Scene 8: Closing (15 s) <a class="headerlink" href="#scene-8-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> A fixed ladder, never bigger than the source. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

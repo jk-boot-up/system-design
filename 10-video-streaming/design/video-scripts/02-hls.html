@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. HLS: segments, playlists, master playlist last</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Video streaming</a>
+  <span class="src">02-hls.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="2-hls-segments-playlists-master-playlist-last">2. HLS: segments, playlists, master playlist last</h1>
+<p>Length: about 8 minutes (about 1,000 words). Checked against: <a href="../adr/0002-hls-segments-on-object-storage.html">ADR 0002</a>, <a href="../adr/0004-master-playlist-last.html">ADR 0004</a>, <code>core/MasterPlaylist.java</code>, <code>core/Ffmpeg.java</code>, <code>service/TranscodeWorker.java</code>, <code>api/VideoController.java</code>. The master playlist below is what <code>MasterPlaylist.build</code> produces for a 1280×720 source.
+Acronyms spelled out: HLS, HTTP, DASH (dynamic adaptive streaming over H T T P), CDN, GOP (group of pictures).</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. Streaming sounds special. In H L S, it is ordinary files, fetched with ordinary requests. That is why it scales.</p>
+<h2 id="scene-2-why-h-l-s-70-s">Scene 2: Why H L S (70 s) <a class="headerlink" href="#scene-2-why-h-l-s-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> HLS: plain HTTP, works with any CDN, every player, Apple devices. DASH: equivalent, but not Apple.
+<strong>Narration:</strong> H L S sends a video as many small files over H T T P. Any web cache can hold them. Any player understands them. D A S H is similar, but H L S also covers Apple devices, so this system uses it.</p>
+<h2 id="scene-3-segments-100-s">Scene 3: Segments (100 s) <a class="headerlink" href="#scene-3-segments-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: a 90 second video. Segment length 4 s → 23 segments <code>seg_00000.ts</code> … <code>seg_00022.ts</code> (22 full, the last 2 s) per rendition. A keyframe every 2 s, the same instant in every rendition.
+<strong>Narration:</strong> Here is the input. A video ninety seconds long. [pause] Each rendition is cut into segments of four seconds. Ninety divided by four is twenty two and a half, so twenty three segments, the last one half length. [pause] There is one detail that matters. A keyframe is placed exactly every two seconds, in every rendition, with no extra keyframes. So the cuts fall at the same instants in all renditions. That is what lets a player move from one quality to another at a segment boundary, with no glitch.</p>
+<h2 id="scene-4-two-kinds-of-playlist-100-s">Scene 4: Two kinds of playlist (100 s) <a class="headerlink" href="#scene-4-two-kinds-of-playlist-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> MASTER <code>master.m3u8</code> for a 720p source:
+<code>#EXT-X-STREAM-INF:BANDWIDTH=510400,AVERAGE-BANDWIDTH=464000,RESOLUTION=426x240,…,NAME=&quot;240p&quot;</code> → <code>240p/index.m3u8</code>; 360p: 985,600; 480p: 1,677,600; 720p: 3,220,800. MEDIA <code>720p/index.m3u8</code>: lists <code>seg_00000.ts</code> … in order.
+<strong>Narration:</strong> There are two kinds of playlist. The master playlist lists the renditions. Each entry has the peak bandwidth, the average, the picture size, and the address of the media playlist. The entries are sorted from the lowest bandwidth up. For a seven twenty p source: five hundred ten thousand for two forty p, then nine hundred eighty five thousand, then one million six hundred seventy seven thousand, then three million two hundred twenty thousand. [pause] The media playlist belongs to one rendition. It lists its segments in order. It is a video on demand playlist, complete, with an end marker.</p>
+<h2 id="scene-5-the-master-goes-last-120-s">Scene 5: The master goes last (120 s) <a class="headerlink" href="#scene-5-the-master-goes-last-120-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> upload order: 240p files → 360p files → 480p files → 720p files → poster → <code>master.m3u8</code> → row set to READY. Without this order: a player fetches the master, then a rendition that is not uploaded yet → error.
+<strong>Narration:</strong> Object storage shows a file the instant it is written. So the order of writing matters. Here is the problem. If the master playlist were written first, a player could fetch it, choose seven twenty p, and ask for a playlist that is not uploaded yet. It would fail. [pause] So the worker writes every rendition first, then the poster. The master playlist is the very last file. Its existence means everything else is complete. Only after that does the video row change to ready. [pause] Playback checks the ready state too. So there are two gates, and both must be open.</p>
+<h2 id="scene-6-safe-replays-60-s">Scene 6: Safe replays (60 s) <a class="headerlink" href="#scene-6-safe-replays-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> at the start of a job: delete everything under <code>hls/{id}/</code>.
+<strong>Narration:</strong> One more rule. At the start of every attempt, the worker deletes everything under that video's folder. A failed earlier attempt may have left half the files. The output of two attempts is never mixed.</p>
+<h2 id="scene-7-serving-80-s">Scene 7: Serving (80 s) <a class="headerlink" href="#scene-7-serving-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>GET /api/v1/play/{id}/master.m3u8</code> → <code>application/vnd.apple.mpegurl</code>, <code>Cache-Control: public, max-age=300</code>. Segment → <code>video/mp2t</code>, <code>Cache-Control: public, max-age=31536000, immutable</code>. Not READY → 404. A path outside the allowed names → 404.
+<strong>Narration:</strong> The node serves these files, and sets the headers. Playlists are cached for five minutes. Segments are cached for a year, and marked immutable, since they never change. If the video is not ready, the answer is four zero four. Only the known file names are served. A request cannot wander through the bucket. [pause] The node stays in the path, even though a real C D N could read the bucket directly, to keep these two checks.</p>
+<h2 id="scene-8-closing-15-s">Scene 8: Closing (15 s) <a class="headerlink" href="#scene-8-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Small files, written in the right order. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

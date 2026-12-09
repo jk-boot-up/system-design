@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. A trie with top-k at every node</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Typeahead / search autocomplete</a>
+  <span class="src">01-trie.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="1-a-trie-with-top-k-at-every-node">1. A trie with top-k at every node</h1>
+<p>Length: about 8 minutes (about 1,000 words). Checked against: <a href="../adr/0001-trie-with-topk-at-nodes.html">ADR 0001</a>, <code>core/Trie.java</code>, <code>core/QueryText.java</code>, <a href="../14-capacity-and-performance.html">14 capacity</a>, tests <code>everyPrefixAnswersExactlyLikeABruteForceScan</code>, <code>realisticWordsRankByScoreThenLengthThenAlphabet</code>, <code>threeHundredThousandQueriesBuildAndAnswerQuickly</code>, <code>textIsNormalisedToOneSpelling</code>.
+Acronyms spelled out: SQL, LIKE (said as written), JVM (J V M), kB.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. With every key press, the system must find the ten best completions of a prefix. Let us look at three ways, and why the third wins.</p>
+<h2 id="scene-2-three-options-110-s">Scene 2: Three options (110 s) <a class="headerlink" href="#scene-2-three-options-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> (a) SQL <code>WHERE query LIKE 'new y%' ORDER BY score DESC LIMIT 10</code>: a range scan and a sort for every key press. (b) Sorted array and range maximum: compact, but top ten from a range needs a heap walk. (c) Trie with the top k stored at every node: walk the prefix, read the list.
+<strong>Narration:</strong> Option A: ask the database. A like query with a sort, for every key press. On a large table that takes milliseconds, or seconds. Too slow, and too much load. [pause] Option B: keep a sorted array, and find the best in a range. It is compact. But getting the top ten of a range needs more work each time. [pause] Option C: a trie, where every node stores the best ten completions below it. The work happens when it is built. A lookup is a walk and a read.</p>
+<h2 id="scene-3-how-the-lookup-works-100-s">Scene 3: How the lookup works (100 s) <a class="headerlink" href="#scene-3-how-the-lookup-works-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: prefix <code>new y</code>. Walk: n → e → w → ␣ → y. At that node: <code>[new york 920.5, new york times 410.2, new yorker 300.0, …]</code>. RESULT: up to <code>limit</code> suggestions, best first.
+<strong>Narration:</strong> Here is the input. The prefix, new y. The walk follows one character at a time. At the end, the node already holds its best completions, sorted by score. [pause] The result is that list, cut to the limit asked, at most ten. The work is the length of the prefix, plus ten. It does not depend on how many queries exist.</p>
+<h2 id="scene-4-making-it-smaller-110-s">Scene 4: Making it smaller (110 s) <a class="headerlink" href="#scene-4-making-it-smaller-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two savings. RADIX: a chain of single-child nodes becomes one edge <code>york</code>. LISTS ONLY WHERE NEEDED: a node whose subtree has k or fewer queries stores no list. Ids are ranks, so building = merging sorted lists.
+<strong>Narration:</strong> The trap is memory. A list at every node costs a lot. Two savings help. First, chains of nodes with one child become a single edge, holding several letters. That is a radix trie. Second, a list is stored only where the subtree holds more than ten queries. Below that, the answer is just the queries themselves. [pause] Building is cheap too. Queries are ranked once, so each node's list is a merge of its children's sorted lists.</p>
+<h2 id="scene-5-same-spelling-for-all-60-s">Scene 5: Same spelling for all (60 s) <a class="headerlink" href="#scene-5-same-spelling-for-all-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>New  YORK</code> → <code>new york</code>. NFKC, lower case, runs of spaces become one. A query with no letter or digit, or longer than 100 characters → not usable.
+<strong>Narration:</strong> The trie only works if one query has one spelling. So text is normalised. Unicode compatibility form, lower case, and single spaces. New, two spaces, capital York, becomes new york. Empty queries, queries with no letter or digit, and queries longer than a hundred characters are not usable.</p>
+<h2 id="scene-6-ranking-ties-40-s">Scene 6: Ranking ties (40 s) <a class="headerlink" href="#scene-6-ranking-ties-40-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> order: higher score first; then shorter text; then alphabetical.
+<strong>Narration:</strong> Ties have a rule. Higher score first. Then the shorter text. Then alphabetical order. So the same data always gives the same list.</p>
+<h2 id="scene-7-proof-70-s">Scene 7: Proof (70 s) <a class="headerlink" href="#scene-7-proof-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> test: three random collections; every prefix; k = 1, 3, 10 → equals a brute-force scan. Build 300,000 queries ≈ 0.5 s; lookups well under a microsecond (the test only asserts under 50 µs).
+<strong>Narration:</strong> How do we know it is right? A test builds three random collections. For every prefix, and for three values of k, it compares the trie with a plain scan of all queries. They are identical. [pause] A speed test builds a trie of three hundred thousand queries in about half a second on a laptop. A lookup of a short prefix takes well under a microsecond. The test itself checks only fifty microseconds, because a real request is dominated by the network.</p>
+<h2 id="scene-8-the-limit-and-the-cost-40-s">Scene 8: The limit and the cost (40 s) <a class="headerlink" href="#scene-8-the-limit-and-the-cost-40-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> matches the start of the whole query only; memory ≈ 100 bytes per node; 10 M queries ≈ 2–3 GB per node.
+<strong>Narration:</strong> Two limits are stated. It matches the start of the whole query. A word in the middle is not found. And memory: about a hundred bytes per node. Ten million queries need two to three gigabytes on each node. Beyond that, split the trie by prefix.</p>
+<h2 id="scene-9-closing-15-s">Scene 9: Closing (15 s) <a class="headerlink" href="#scene-9-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Do the hard work once, and every key press is cheap. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

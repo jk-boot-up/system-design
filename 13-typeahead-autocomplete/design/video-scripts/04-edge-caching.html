@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Caching at the edge: max-age, stale-while-revalidate, 304</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Typeahead / search autocomplete</a>
+  <span class="src">04-edge-caching.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="4-caching-at-the-edge-max-age-stale-while-revalidate-304">4. Caching at the edge: max-age, stale-while-revalidate, 304</h1>
+<p>Length: about 7 minutes (about 850 words). Checked against: <a href="../adr/0003-cache-at-the-edge-not-in-the-node.html">ADR 0003</a>, <code>api/TypeaheadController.java</code> (<code>suggest</code>), <code>deploy/compose/nginx.conf</code>, <code>application.yml</code> (<code>cache-max-age: 30s</code>), test <code>theSuggestEndpointIsCacheableAndRevalidatesWithAnEtag</code>, <a href="../14-capacity-and-performance.html">14 capacity</a>.
+Acronyms spelled out: CDN, HTTP, ETag (E tag), RTT (round trip time), gzip (said as written).</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. The lookup takes under a microsecond. The request around it takes much longer. So the biggest saving is not making the lookup faster. It is making fewer requests reach it.</p>
+<h2 id="scene-2-why-not-cache-in-the-node-60-s">Scene 2: Why not cache in the node (60 s) <a class="headerlink" href="#scene-2-why-not-cache-in-the-node-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> trie lookup: a walk, under 1 µs. A node-side cache: a hash lookup + invalidation: costs about the same.
+<strong>Narration:</strong> A cache inside the node would not help. The lookup is a walk of a few pointers. A cache would cost about the same, and add the problem of keeping it fresh. The cost is the round trip and the request. So the answer must be cacheable by everyone.</p>
+<h2 id="scene-3-the-response-headers-100-s">Scene 3: The response headers (100 s) <a class="headerlink" href="#scene-3-the-response-headers-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> THE REQUEST: <code>GET /api/v1/suggest?q=new%20y&amp;limit=10</code>. THE RESULT: <code>200</code>, <code>Cache-Control: public, max-age=30, stale-while-revalidate=60</code>, <code>ETag: W/&quot;&lt;version&gt;&quot;</code>, <code>Vary: Accept-Encoding</code>; body about 600 bytes, compressed below 300.
+<strong>Narration:</strong> Here is the request, and here is the answer. It is public, the same for everybody. The browser and any cache may keep it for thirty seconds. After that, for sixty seconds more, a browser that supports it may show the old answer, while fetching a new one in the background. [pause] It carries an E tag, the version of the data. And the body is small, about six hundred bytes, under three hundred when compressed.</p>
+<h2 id="scene-4-revalidating-with-304-100-s">Scene 4: Revalidating with 304 (100 s) <a class="headerlink" href="#scene-4-revalidating-with-304-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: after 30 s the edge asks the node: <code>GET … If-None-Match: W/&quot;v42&quot;</code>. If the data version is still v42 → <code>304 Not Modified</code>, no body, no lookup; the cached entry is renewed. If changed → <code>200</code> with the new body.
+<strong>Narration:</strong> Here is the input. The cached answer is thirty seconds old. The edge asks the node again, and sends the E tag it has. [pause] If the data has not changed, the node answers three zero four, not modified. There is no body, and no lookup. The cached entry is good for another thirty seconds. [pause] If the data changed, the node sends the new answer. The test checks both: the headers, and the three zero four.</p>
+<h2 id="scene-5-the-edge-in-miniature-100-s">Scene 5: The edge in miniature (100 s) <a class="headerlink" href="#scene-5-the-edge-in-miniature-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> nginx :20380: <code>proxy_cache</code>, key = URL (prefix and limit), <code>proxy_cache_valid 200 30s</code>, <code>proxy_cache_lock on</code>, <code>proxy_cache_revalidate on</code>, header <code>X-Cache</code>. RESULT: first request MISS, second HIT, after expiry a revalidation.
+<strong>Narration:</strong> The compose stack has a small edge, an nginx cache in front of both nodes. The cache key is the whole address, so the prefix and the limit are part of it. [pause] The first request for a prefix is a miss. A node answers. The second is a hit, and no node is involved. After thirty seconds, the edge revalidates with the E tag. [pause] A setting called cache lock turns a burst of requests for one new prefix into one request to a node. The answer says miss or hit, in the X Cache header.</p>
+<h2 id="scene-6-the-arithmetic-70-s">Scene 6: The arithmetic (70 s) <a class="headerlink" href="#scene-6-the-arithmetic-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> 100,000 requests/s at the edge; 95 % hits → 5,000/s at the nodes; a node: tens of thousands of lookups/s → 2 or 3 nodes. Staleness ≈ 90 s.
+<strong>Narration:</strong> Here are the numbers, from the design, not measured. A hundred thousand requests a second at the edge. With ninety five percent hits, nodes see five thousand a second. One node can do tens of thousands of lookups. So two or three nodes are enough, and more for safety. [pause] The price is staleness. Thirty seconds for the rebuild, thirty in the edge, thirty in the browser. About ninety seconds. For suggestions, that is fine.</p>
+<h2 id="scene-7-the-clients-part-40-s">Scene 7: The client's part (40 s) <a class="headerlink" href="#scene-7-the-clients-part-40-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> clients: wait a moment after the last key (debounce); cancel the previous request.
+<strong>Narration:</strong> Clients help too. They wait a moment after the last key press, and cancel the request that is no longer needed. The server cannot do that for them.</p>
+<h2 id="scene-8-closing-15-s">Scene 8: Closing (15 s) <a class="headerlink" href="#scene-8-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> The fastest request is the one that never reaches the node. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

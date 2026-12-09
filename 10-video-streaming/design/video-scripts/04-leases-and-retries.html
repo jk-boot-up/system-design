@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Leases, retries and failed uploads</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Video streaming</a>
+  <span class="src">04-leases-and-retries.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="4-leases-retries-and-failed-uploads">4. Leases, retries and failed uploads</h1>
+<p>Length: about 7 minutes (about 850 words). Checked against: <a href="../adr/0005-lease-based-retry.html">ADR 0005</a>, <a href="../15-runbooks.html">15 runbooks</a>, <code>service/VideoStore.java</code> (<code>claim</code>, <code>failed</code>), <code>service/TranscodeWorker.java</code>, <code>application.yml</code> (<code>lease-ttl: 30m</code>, <code>max-attempts: 3</code>, <code>max-duration-minutes: 120</code>, <code>max-source-mb: 500</code>, <code>process-timeout: 20m</code>).
+Acronyms spelled out: API, ffmpeg (said as written), MB (megabytes).</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. Encoders crash. Machines restart. Files are not always videos. A pipeline is judged by what it does then.</p>
+<h2 id="scene-2-the-lease-110-s">Scene 2: The lease (110 s) <a class="headerlink" href="#scene-2-the-lease-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> timeline. t = 0: node 1 claims video X, <code>lease_until = t + 30 min</code>. t = 8 min: node 1 is killed. t = 30 min: lease passes. t = 30 min + 2 s: node 2's claim query matches <code>status = PROCESSING AND lease_until &lt; now</code> → takes X, attempts = 2.
+<strong>Narration:</strong> A claim sets a lease of thirty minutes. Here is the input. Node one claims a video, and is killed eight minutes later. [pause] A dead worker cannot tell anyone. So nobody has to. It simply stops, and the lease runs out. After thirty minutes, the claim query matches this row again, since it is still processing, with an old lease. Node two takes it. The attempt count goes to two. [pause] Nothing watches the workers, and nothing needs repair.</p>
+<h2 id="scene-3-the-two-kinds-of-failure-120-s">Scene 3: The two kinds of failure (120 s) <a class="headerlink" href="#scene-3-the-two-kinds-of-failure-120-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> TRANSIENT (ffmpeg crashed, storage error) → back to QUEUED, up to 3 attempts, then FAILED. PERMANENT (not a video; longer than 120 minutes) → FAILED at once. Limits: source up to 500 MB; one process up to 20 minutes.
+<strong>Narration:</strong> Failures come in two kinds. A transient one might work next time. The encoder crashed, or storage hiccupped. The video goes back to queued, with the error noted, up to three attempts. After the third, it is failed. [pause] A permanent one cannot be fixed by trying again. The file is not a video. Or it is longer than a hundred twenty minutes. Retrying only wastes an encoder. So the video is failed at once, with the reason. [pause] Two limits protect the nodes. The upload is limited to five hundred megabytes, and a process is stopped after twenty minutes.</p>
+<h2 id="scene-4-clean-replays-70-s">Scene 4: Clean replays (70 s) <a class="headerlink" href="#scene-4-clean-replays-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> each attempt starts by deleting <code>hls/{id}/</code>; the temporary working folder is always removed.
+<strong>Narration:</strong> A retry must not inherit the debris of the one before. So each attempt begins by deleting the output folder of this video. The temporary working folder on the node is deleted in every case, success or failure.</p>
+<h2 id="scene-5-what-the-user-sees-70-s">Scene 5: What the user sees (70 s) <a class="headerlink" href="#scene-5-what-the-user-sees-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>GET /api/v1/videos/{id}</code> → <code>{&quot;status&quot;:&quot;FAILED&quot;,&quot;error&quot;:&quot;unsupported: longer than 120 minutes&quot;}</code>; upload twice → <code>409 ALREADY_UPLOADED</code>; empty upload → <code>400 EMPTY_UPLOAD</code>; wrong type → <code>415</code>; too large → <code>413 TOO_LARGE</code>.
+<strong>Narration:</strong> The video record shows the state and the error text. A second upload to the same video is four zero nine. An empty upload is four hundred. A file that is not marked as a video is four fifteen. Too large is four thirteen. These are refused at the door, before any job exists.</p>
+<h2 id="scene-6-the-runbook-60-s">Scene 6: The runbook (60 s) <a class="headerlink" href="#scene-6-the-runbook-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> runbook: QUEUE GROWING → count QUEUED, oldest age, scale workers, look for a video eating attempts. STUCK PROCESSING → lease 30 min; force sooner with <code>lease_until = now()</code>. FAILED → read <code>error</code>; after a fix set QUEUED with attempts 0.
+<strong>Narration:</strong> The runbook is short. Queue growing? Count the queued videos and the oldest age. Add workers, and look for one video that keeps failing and eats attempts. [pause] Stuck in processing? The lease is thirty minutes. To force it sooner, set the lease to now. [pause] Failed? Read the error. After a fix, set the row back to queued with zero attempts. There is no admin screen for it today.</p>
+<h2 id="scene-7-closing-15-s">Scene 7: Closing (15 s) <a class="headerlink" href="#scene-7-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Leases turn a crash into a delay. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. The seat row is the lock</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Ticket booking</a>
+  <span class="src">01-seat-row-lock.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="1-the-seat-row-is-the-lock">1. The seat row is the lock</h1>
+<p>Length: about 7 minutes (about 850 words). Checked against: <a href="../adr/0001-seat-row-is-the-lock.html">ADR 0001</a>, <code>store/BookingStore.java</code> (<code>lockSeats</code>, <code>markHeld</code>), <code>service/BookingService.java</code> (<code>hold</code>), test <code>fiftyBuyersRaceForOneSeatAndExactlyOneWins</code>.
+Acronyms spelled out: SQL, ID (I D).</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. How do you make sure a seat is sold once? You could write a lock, or a queue, or a clever protocol. Here the answer is smaller: the seat row itself.</p>
+<h2 id="scene-2-the-ideas-we-did-not-use-110-s">Scene 2: The ideas we did not use (110 s) <a class="headerlink" href="#scene-2-the-ideas-we-did-not-use-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> four crossed-out ideas. REDIS LOCK PER SEAT: a second system that can disagree; can expire in the middle. RETRY WITH VERSION CHECKS: fine for one seat, wasteful for sets. ONE QUEUE PER EVENT: limits throughput. APPLICATION LOCK: not shared between nodes.
+<strong>Narration:</strong> There are several common ideas. A lock in Redis for each seat. But now two systems must agree about a seat, and a lock can expire while the work is still going. [pause] Optimistic updates with a retry. They work for one seat, but wasteful for a set of seats, where one conflict means starting again. [pause] A single queue for each event. It is correct, but it limits how fast an event can sell. [pause] And a lock in the application cannot be shared between two nodes.</p>
+<h2 id="scene-3-the-row-100-s">Scene 3: The row (100 s) <a class="headerlink" href="#scene-3-the-row-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> table <code>seats</code>: <code>(event_id, seat_id)</code> primary key, <code>status</code>, <code>hold_id</code>, <code>hold_expires_at</code>. Statement: <code>SELECT … FROM seats WHERE event_id = ? AND seat_id = ANY(?) ORDER BY seat_id FOR UPDATE</code>. A check constraint ties the status to the other columns.
+<strong>Narration:</strong> Each seat is a row. The database already knows how to lock a row. The statement says: select exactly these seats, and lock them until my transaction ends. Anyone else who wants the same row waits. [pause] The table also has a check. An available seat has no hold. A held seat has a hold and a time. A sold seat has a booking. A row that breaks these rules cannot be saved.</p>
+<h2 id="scene-4-one-transaction-all-or-nothing-110-s">Scene 4: One transaction, all or nothing (110 s) <a class="headerlink" href="#scene-4-one-transaction-all-or-nothing-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: a buyer wants C-3, C-4, C-5; C-4 is already HELD by someone else. Steps: lock three rows → inspect → C-4 taken. RESULT: <code>409 SEATS_UNAVAILABLE {&quot;unavailable&quot;:[&quot;C-4&quot;]}</code>; nothing changed; the other two are not held.
+<strong>Narration:</strong> Here is the input. A buyer wants three seats, and the middle one is taken. [pause] The transaction locks all three rows, and looks at them. One is taken. The whole request fails, with a list of the seats that are taken. Nothing was changed, so the other two seats are not held by accident. [pause] If all three are free, they are marked held, the hold row is written, and the transaction ends. All or nothing.</p>
+<h2 id="scene-5-only-the-seats-asked-for-60-s">Scene 5: Only the seats asked for (60 s) <a class="headerlink" href="#scene-5-only-the-seats-asked-for-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two buyers, seats A-1 and B-1 → no waiting between them.
+<strong>Narration:</strong> The lock covers only the requested rows. Two buyers who want different seats never wait for each other. So the lock cost is paid only where there is real competition.</p>
+<h2 id="scene-6-the-race-test-80-s">Scene 6: The race test (80 s) <a class="headerlink" href="#scene-6-the-race-test-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> 50 threads, one seat. RESULT: exactly 1 hold; 49 get <code>SEATS_UNAVAILABLE</code>; the seat is HELD by one hold.
+<strong>Narration:</strong> The test starts fifty threads at once. All want the same seat. When they finish, exactly one has a hold. Forty nine were refused. This runs against a real PostgreSQL, since the point of the test is the database's behaviour.</p>
+<h2 id="scene-7-closing-15-s">Scene 7: Closing (15 s) <a class="headerlink" href="#scene-7-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Let the database do the one thing it is best at. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

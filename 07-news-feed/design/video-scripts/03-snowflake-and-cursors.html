@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Snowflake ids and cursor pagination</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">News feed</a>
+  <span class="src">03-snowflake-and-cursors.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="3-snowflake-ids-and-cursor-pagination">3. Snowflake ids and cursor pagination</h1>
+<p>Length: about 7 minutes (about 850 words). Checked against: <a href="../adr/0003-snowflake-ids.html">ADR 0003</a>, <code>core/SnowflakeId.java</code>, <code>core/Merge.java</code>, <a href="../09-api-catalogue.html">09 API</a>, <a href="../14-capacity-and-performance.html">14 capacity</a>. The worked id is computed from the code's bit layout.
+Acronyms spelled out: UUID (universally unique identifier), SQL, API, ms (millisecond).</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. A feed is sorted by time, read a page at a time, while new posts keep arriving. Two small decisions make that work: how to name a post, and how to ask for the next page.</p>
+<h2 id="scene-2-why-not-the-usual-ids-70-s">Scene 2: Why not the usual ids (70 s) <a class="headerlink" href="#scene-2-why-not-the-usual-ids-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> AUTO-INCREMENT: needs one database to hand out numbers. UUID: unique, but random: does not sort by time.
+<strong>Narration:</strong> An auto increment number needs one database to give out the next one. A U U I D is unique without coordination, but it is random, so it says nothing about time. We want an identifier that is unique, created anywhere, and sorts by time.</p>
+<h2 id="scene-3-the-layout-120-s">Scene 3: The layout (120 s) <a class="headerlink" href="#scene-3-the-layout-120-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> 64 bits: <code>41 bits time in ms since 2026-01-01 | 10 bits node | 12 bits sequence</code>. INPUT: time 1,000,000 ms after the epoch, node 3, sequence 5. RESULT: <code>(1,000,000 &lt;&lt; 22) | (3 &lt;&lt; 12) | 5</code> = <code>4,194,304,012,293</code>.
+<strong>Narration:</strong> The identifier is sixty four bits. Forty one bits count milliseconds since the first of January twenty twenty six. Ten bits name the node. Twelve bits count within a millisecond. [pause] Here is the input. A post made one million milliseconds after the start, about sixteen minutes, on node three, the fifth of that millisecond. [pause] Here is the result. Shift the time up by twenty two bits, add the node shifted by twelve, and add the sequence. The identifier is four trillion, one hundred ninety four billion, three hundred four million, twelve thousand, two hundred ninety three. Larger time means a larger number, so sorting numbers sorts by time.</p>
+<h2 id="scene-4-limits-80-s">Scene 4: Limits (80 s) <a class="headerlink" href="#scene-4-limits-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> 41 bits ≈ 69.7 years; 1,024 nodes; 4,096 ids per ms per node; clock backwards ≤ 5 ms → wait; more → refuse.
+<strong>Narration:</strong> The limits are generous. Forty one bits of milliseconds last about seventy years. Ten bits allow one thousand twenty four nodes, each with a unique number. A node can make four thousand ninety six identifiers in one millisecond. If the clock moves backwards, the generator waits, up to five milliseconds. If it is further back, it refuses. It will not hand out an identifier smaller than one it already gave. [pause] The tricky part is the node number. Each running copy needs a different one. On Kubernetes that means a stateful set number, or a small lease. That is still open.</p>
+<h2 id="scene-5-the-cursor-110-s">Scene 5: The cursor (110 s) <a class="headerlink" href="#scene-5-the-cursor-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> THE REQUEST: <code>GET /api/v1/feed?limit=20</code> → posts with ids …, <code>nextCursor: &quot;4194304012293&quot;</code>. Next: <code>GET /api/v1/feed?limit=20&amp;cursor=4194304012293</code> → posts with id below the cursor. Contrast: page numbers <code>?page=2</code> shift when new posts arrive.
+<strong>Narration:</strong> Pages by number have a flaw. While you read page one, new posts arrive, and page two now starts with a post you already saw. [pause] Here a page is a cursor: the identifier of the last post you saw. The next request says: give me posts older than this one. New posts at the top change nothing. And because identifiers sort by time, the database needs no timestamp index for this. The test reads twenty five posts in three pages. None missing, none repeated.</p>
+<h2 id="scene-6-merging-two-lists-60-s">Scene 6: Merging two lists (60 s) <a class="headerlink" href="#scene-6-merging-two-lists-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two sorted lists of ids, one from the timeline, one from celebrity posts; merged newest first.
+<strong>Narration:</strong> The feed is two lists, both sorted by identifier. The merge walks them together and keeps the larger one each time. It is a standard merge, and it stops as soon as the page is full.</p>
+<h2 id="scene-7-closing-15-s">Scene 7: Closing (15 s) <a class="headerlink" href="#scene-7-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> An identifier that carries time, and a cursor that is an identifier. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

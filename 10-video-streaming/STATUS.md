@@ -13,4 +13,4 @@
 | Deploy | Dockerfile with ffmpeg, compose with SeaweedFS and nginx edge, k8s with HPA (renders), CI (not run here) | ✅ |
 | Test | `tests/e2e/smoke.sh`: upload → encode → play via the edge, MISS then HIT, non-video ends FAILED | ✅ passes on the compose stack (real ffmpeg) |
 | **Open** | Resumable multipart upload, signed expiring playback URLs, per-title encoding, hardware encoders, live streaming, captions, thumbnails sprite, load test | ⏳ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written; scripts and videos last | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [6 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |

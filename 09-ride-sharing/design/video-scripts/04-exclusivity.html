@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. One driver, one trip: the database enforces it</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Ride sharing</a>
+  <span class="src">04-exclusivity.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="4-one-driver-one-trip-the-database-enforces-it">4. One driver, one trip: the database enforces it</h1>
+<p>Length: about 6 minutes (about 780 words). Checked against: <a href="../adr/0002-database-enforces-exclusivity.html">ADR 0002</a>, <code>store/TripStore.java</code>, the integration tests (12 racing riders, 3 drivers), <code>db/migration</code>.
+Acronyms spelled out: SQL, API.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. Two riders ask at the same moment, and both see the same nearest driver. One of them must lose. Who decides?</p>
+<h2 id="scene-2-checking-in-the-application-fails-100-s">Scene 2: Checking in the application fails (100 s) <a class="headerlink" href="#scene-2-checking-in-the-application-fails-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: two requests, A and B. A: &quot;is D1 free?&quot; yes. B: &quot;is D1 free?&quot; yes. A offers D1. B offers D1. RESULT: D1 holds two trips.
+<strong>Narration:</strong> The obvious way is to ask in code: is this driver free? If yes, offer. Here is the input. Request A asks, and the driver is free. Request B asks at the same moment, and the driver is still free. Both offer. [pause] Here is the result. One driver, two trips. Any check followed by an action has this gap. A lock across servers could close it, but that is slow and hard to get right.</p>
+<h2 id="scene-3-a-rule-in-the-table-100-s">Scene 3: A rule in the table (100 s) <a class="headerlink" href="#scene-3-a-rule-in-the-table-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two partial unique indexes: one active trip per driver (status OFFERED, ACCEPTED or IN_PROGRESS) and one per rider (also while SEARCHING). Request B's <code>UPDATE</code> violates it → fails at once.
+<strong>Narration:</strong> The fix is to put the rule where it cannot be skipped: in the database. A partial unique index says at most one active trip for each driver, and one for each rider. For a driver, active means offered, accepted or in progress. For a rider it also includes searching, so a rider cannot have two requests open. [pause] Now the second request does not ask. It just tries to write. The database accepts one, and refuses the other, atomically. No lock between servers is needed.</p>
+<h2 id="scene-4-the-loser-moves-on-60-s">Scene 4: The loser moves on (60 s) <a class="headerlink" href="#scene-4-the-loser-moves-on-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> loser catches the violation → tries the next candidate in the sorted list.
+<strong>Narration:</strong> The loser sees the refusal at once. It takes the next nearest candidate, and tries again. A race is not an error, it is a normal step.</p>
+<h2 id="scene-5-even-a-bug-cannot-break-it-50-s">Scene 5: Even a bug cannot break it (50 s) <a class="headerlink" href="#scene-5-even-a-bug-cannot-break-it-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> &quot;a mistake in the service layer cannot double book&quot;.
+<strong>Narration:</strong> There is a bonus. If someone writes a bug in the service code, the index still holds. A driver cannot get two trips, whatever the code does. The rule does not rely on every developer remembering it.</p>
+<h2 id="scene-6-the-test-70-s">Scene 6: The test (70 s) <a class="headerlink" href="#scene-6-the-test-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> twelve riders request together; three drivers. RESULT: exactly 3 offers; no driver with two active trips; the other 9 get <code>NO_DRIVERS</code> or wait for the next round.
+<strong>Narration:</strong> The test sends twelve requests together, with three drivers available. When it finishes, exactly three offers exist. No driver has two active trips. Nine riders found no one, which is correct.</p>
+<h2 id="scene-7-closing-15-s">Scene 7: Closing (15 s) <a class="headerlink" href="#scene-7-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Put the rule in the database, and let the race decide. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

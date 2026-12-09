@@ -13,4 +13,4 @@
 | Deploy | Dockerfile, compose with two nodes, k8s (overlays render), CI (not run here) | ✅ |
 | Test | `tests/e2e/smoke.sh` passes on the compose stack | ✅ |
 | **Open** | Real payment provider and webhooks; reconciliation of a charge that outlives a crash; seat-map push; general admission; bot defence; throughput load test | ⏳ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written; scripts and videos last | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [6 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Garbage collection safely</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Dropbox / Google Drive</a>
+  <span class="src">05-garbage-collection.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="5-garbage-collection-safely">5. Garbage collection safely</h1>
+<p>Length: about 6 minutes (about 780 words). Checked against: <a href="../adr/0005-gc-advisory-lock.html">ADR 0005</a>, <a href="../15-runbooks.html">15 runbooks</a>, <code>service/SyncService.java</code> (<code>gc</code>), <code>store/SyncStore.java</code> (<code>collectGarbage</code>, <code>gcLockShared</code>, <code>gcLockExclusive</code>, <code>pruneVersions</code>), <code>application.yml</code> (<code>gc-interval: 10m</code>, <code>gc-grace: 1h</code>, <code>keep-versions: 20</code>), test <code>onlyTheLastFewVersionsAreKeptAndGarbageCollectionFreesUnsharedChunks</code>.
+Acronyms spelled out: SQL, GIN, API.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. Deleting data is the dangerous part of storage. Delete too little, and the bill grows. Delete one chunk too many, and a file is broken for ever.</p>
+<h2 id="scene-2-what-is-garbage-80-s">Scene 2: What is garbage (80 s) <a class="headerlink" href="#scene-2-what-is-garbage-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: a file at version 25, <code>keep-versions: 20</code> → versions 1 to 5 pruned at the commit. Chunks used only by those versions are now referenced by no version. RESULT: candidates for collection.
+<strong>Narration:</strong> Here is the input. A file reaches version twenty five. Only twenty versions are kept, so the first five are pruned during the commit. Chunks used only by those versions are now referenced by nothing. [pause] They are garbage. They also include chunks that were uploaded, and never committed. The next step is to remove them from storage.</p>
+<h2 id="scene-3-the-race-110-s">Scene 3: The race (110 s) <a class="headerlink" href="#scene-3-the-race-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: GC finds chunk X unreferenced. At the same moment a commit has just verified X exists, and is about to insert a version that uses X. GC deletes X. Commit inserts → a version pointing to a deleted chunk. RESULT: a broken file.
+<strong>Narration:</strong> Here is the danger. The collector finds a chunk that nothing uses. At that moment, a commit has just checked the chunk exists, and is about to insert a version that uses it. [pause] The collector deletes the chunk. The commit finishes. Now a version points to a chunk that is gone. The file cannot be downloaded. A grace period helps, but a race at the edges can still happen.</p>
+<h2 id="scene-4-one-lock-two-modes-120-s">Scene 4: One lock, two modes (120 s) <a class="headerlink" href="#scene-4-one-lock-two-modes-120-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>pg_advisory_xact_lock_shared(7001)</code> in every chunk upload and every commit. <code>pg_advisory_xact_lock(7001)</code> in GC. Shared locks do not block each other; the exclusive lock waits for all of them and blocks new ones.
+<strong>Narration:</strong> The cure is a lock with two modes. Every upload and every commit takes the lock in shared mode. Many can hold it at once, so writers do not wait for each other. [pause] The collector takes it in exclusive mode. It waits until all current uploads and commits finish, and while it runs, new ones wait. [pause] So the collector sees a still picture. If a chunk is unreferenced and old, no commit is in the middle of using it. The race cannot happen. And since the collector runs every ten minutes and is short, writers wait only a moment.</p>
+<h2 id="scene-5-the-collection-query-70-s">Scene 5: The collection query (70 s) <a class="headerlink" href="#scene-5-the-collection-query-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>DELETE FROM chunks WHERE last_used_at &lt; now − 1 h AND NOT EXISTS (SELECT 1 FROM versions WHERE hashes @&gt; ARRAY[chunk])</code> → returns hashes → bytes deleted from storage. A failed byte delete is logged: an orphan wastes space, nothing more.
+<strong>Narration:</strong> The query removes chunks not used for an hour, and not found in any version. The deleted hashes are returned, and the bytes are removed from storage. If a byte delete fails, it is logged. An orphan blob wastes space, and breaks nothing, because the row is already gone.</p>
+<h2 id="scene-6-the-test-and-the-runbook-60-s">Scene 6: The test and the runbook (60 s) <a class="headerlink" href="#scene-6-the-test-and-the-runbook-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> test: versions pruned to the last few; a chunk shared with a live version survives; unshared chunks are collected. Runbook: a long GC blocks writers, so run it less often; to pause, set <code>sync.gc-interval</code> very large; watch <code>GET /stats</code>.
+<strong>Narration:</strong> The test checks both sides. Only the last few versions are kept. A chunk shared with a live version survives. An unshared one is collected. The runbook warns that a very long collection blocks writers, so run it less often. To pause it, set the interval very large. And watch the stored bytes through the admin stats call.</p>
+<h2 id="scene-7-at-larger-scale-30-s">Scene 7: At larger scale (30 s) <a class="headerlink" href="#scene-7-at-larger-scale-30-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> at very large scale: shard the lock by hash prefix; reference counts.
+<strong>Narration:</strong> At very large scale one lock is too coarse. The plan is to split it by hash prefix, and to move to reference counts. That is written down, not built.</p>
+<h2 id="scene-8-closing-15-s">Scene 8: Closing (15 s) <a class="headerlink" href="#scene-8-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Delete only what you can prove is unused. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

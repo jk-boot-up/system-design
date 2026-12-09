@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0. Typeahead: the read path, the write path, the edge</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Typeahead / search autocomplete</a>
+  <span class="src">00-overview.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0-typeahead-the-read-path-the-write-path-the-edge">0. Typeahead: the read path, the write path, the edge</h1>
+<p>Length: about 7 minutes (about 900 words). Checked against: <a href="../01-high-level-design.html">HLD</a>, <a href="../11-system-module-service-diagrams.html">11 diagrams</a>, <a href="../09-api-catalogue.html">09 API</a>, <code>application.yml</code>, <code>deploy/compose/nginx.conf</code>.
+Acronyms spelled out: API, HTTP, ETag (E tag), JSON, ID (I D).</p>
+<h2 id="scene-1-opening-20-s">Scene 1: Opening (20 s) <a class="headerlink" href="#scene-1-opening-20-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> title; a search box with &quot;new y&quot; typed.
+<strong>Narration:</strong> This video is presented by Jayasekhar Konduru. You type three letters in a search box, and suggestions appear before you finish. This must answer on every key press, for millions of people. Let us see how it is built.</p>
+<h2 id="scene-2-two-paths-90-s">Scene 2: Two paths (90 s) <a class="headerlink" href="#scene-2-two-paths-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> READ: <code>GET /api/v1/suggest?q=new%20y&amp;limit=10</code> → <code>{prefix:&quot;new y&quot;, suggestions:[{text:&quot;new york&quot;, score:…}, …], version}</code>. WRITE: <code>POST /api/v1/searches {&quot;q&quot;:&quot;new york&quot;}</code> → <code>202 {status:&quot;counted&quot;}</code>.
+<strong>Narration:</strong> There are two paths. The read path gives suggestions for a prefix. It is public, with no sign in. The write path records a completed search. It needs a token. [pause] The two meet in the middle: today's searches decide tomorrow's suggestions.</p>
+<h2 id="scene-3-the-read-path-100-s">Scene 3: The read path (100 s) <a class="headerlink" href="#scene-3-the-read-path-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> browser → edge :20380 (nginx cache) → suggest-1 :20381, suggest-2 :20382 → in-memory trie.
+<strong>Narration:</strong> A request meets three layers. The browser may already have the answer. If not, the edge, a cache, may have it. Only a miss reaches a node. A node keeps a trie in memory, a tree of prefixes, where every node already knows its best ten completions. The lookup walks the tree, and reads the answer. It takes well under a microsecond.</p>
+<h2 id="scene-4-the-write-path-100-s">Scene 4: The write path (100 s) <a class="headerlink" href="#scene-4-the-write-path-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> search → throttle per user (30 a minute) → dedupe (same user, same query, 60 s) → count in memory → flush each second → PostgreSQL <code>query_counts(query, score, total, updated_at)</code>.
+<strong>Narration:</strong> A completed search does not write to the database at once. It is checked. A user may send at most thirty searches a minute, and the same user repeating the same query within a minute counts once. Then it is added to a counter in memory. Once a second the counts are flushed, in one batch. A thousand searches for one query become one row update.</p>
+<h2 id="scene-5-closing-the-loop-80-s">Scene 5: Closing the loop (80 s) <a class="headerlink" href="#scene-5-closing-the-loop-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> every 30 s each node checks the data version → if changed, build a new trie from the table → swap. Suggestions lag by up to about 90 s: 30 s rebuild + 30 s edge + 30 s browser.
+<strong>Narration:</strong> Every thirty seconds each node checks whether the data changed. If so, it builds a new trie off to the side, and swaps it in. So a new popular query appears after a short delay. Add the edge cache and the browser cache, and the delay can reach about ninety seconds. Suggestions can live with that.</p>
+<h2 id="scene-6-safety-50-s">Scene 6: Safety (50 s) <a class="headerlink" href="#scene-6-safety-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> a query is suggested only above a minimum score (3.0); blocklist removes terms at build time.
+<strong>Narration:</strong> Showing one person's typing to others is risky. So a query appears only if enough different people searched for it. And a blocklist removes unwanted phrases. The last video covers both.</p>
+<h2 id="scene-7-proof-and-limits-40-s">Scene 7: Proof and limits (40 s) <a class="headerlink" href="#scene-7-proof-and-limits-40-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> tests: every prefix equals brute force; 3,200 searches with concurrent flushes, none lost. Not built: typo tolerance, personalisation, word-internal matching, load test.
+<strong>Narration:</strong> The tests compare every prefix with a slow scan, and lose none of three thousand two hundred searches during flushes. Not built: typo tolerance, personal suggestions, matching inside a query, and a full load test.</p>
+<h2 id="scene-8-closing-15-s">Scene 8: Closing (15 s) <a class="headerlink" href="#scene-8-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Precompute the answers, cache them everywhere, and count in batches. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -13,4 +13,4 @@
 | Deploy | Dockerfile, compose with SeaweedFS and two nodes, k8s (overlays render), CI (not run here) | ✅ |
 | Test | `tests/e2e/SyncSmoke.java` passes on the compose stack: 200-byte insertion sends 1 of 23 chunks, B on the other node syncs, conflicted copy, rename moves no data, cross-user dedup | ✅ |
 | **Open** | A real desktop client with a file watcher; sharing and permissions; quotas; client-side encryption; notification instead of polling; chunk scrubbing and replication checks; manifests in object storage for huge files; load test | ⏳ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written; scripts and videos last | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [6 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |

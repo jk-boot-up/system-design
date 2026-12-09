@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Driver positions in Redis</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Ride sharing</a>
+  <span class="src">02-positions.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="2-driver-positions-in-redis">2. Driver positions in Redis</h1>
+<p>Length: about 5 minutes (about 650 words). Checked against: <a href="../adr/0003-redis-positions-ephemeral.html">ADR 0003</a>, <code>geo/RedisDirectory.java</code>, <code>geo/GeoIndex.java</code>, <code>application.yml</code> (<code>location-max-age: 30s</code>), <a href="../09-api-catalogue.html">09 API</a>.
+Acronyms spelled out: TTL (time to live), API, GPS.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. A driver's position is the most frequently changing data in the system. And the least valuable, a few seconds later. It deserves a different store than a trip.</p>
+<h2 id="scene-2-the-heartbeat-80-s">Scene 2: The heartbeat (80 s) <a class="headerlink" href="#scene-2-the-heartbeat-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> THE REQUEST: <code>PUT /api/v1/drivers/me/location {&quot;lat&quot;:59.9139,&quot;lon&quot;:10.7522,&quot;available&quot;:true}</code> every 3 to 5 seconds. THE RESULT: <code>204</code>. Redis: driver record with position and time; driver id in set <code>cell:u4xsud</code>.
+<strong>Narration:</strong> Every few seconds the driver's app sends its position, and whether it is available. The service finds the cell, files the driver id in that cell's set, and stores the position and the time. If the driver moved to another cell, it removes them from the old one. The answer is two zero four.</p>
+<h2 id="scene-3-nothing-is-persisted-80-s">Scene 3: Nothing is persisted (80 s) <a class="headerlink" href="#scene-3-nothing-is-persisted-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> &quot;not in PostgreSQL&quot;; entries expire after 2 minutes.
+<strong>Narration:</strong> None of this goes to the database. A position is stale in seconds. Writing every heartbeat of every driver to a durable store would be waste, and a heavy load. The entries expire after two minutes, so a driver who vanishes disappears by themselves.</p>
+<h2 id="scene-4-stale-and-lazy-cleanup-90-s">Scene 4: Stale and lazy cleanup (90 s) <a class="headerlink" href="#scene-4-stale-and-lazy-cleanup-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> timeline: driver last seen at t = 0; at t = 40 s a query reads the cell → driver found, age 40 s &gt; 30 s → ignored and removed from the cell set.
+<strong>Narration:</strong> Matching has its own rule. It ignores any position older than thirty seconds. A driver whose phone lost signal is not offered trips. [pause] The sets in the cells are cleaned lazily. When a query finds a member whose record is gone or too old, it removes that member. No background job is needed.</p>
+<h2 id="scene-5-if-redis-is-lost-60-s">Scene 5: If Redis is lost (60 s) <a class="headerlink" href="#scene-5-if-redis-is-lost-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> Redis restarted empty → drivers reappear with their next heartbeat, 3 to 5 seconds.
+<strong>Narration:</strong> If Redis is lost, the loss is short. Within three to five seconds each driver sends a heartbeat, and the map fills again. For a short moment, riders may see no drivers. No trip is lost, because trips are in PostgreSQL.</p>
+<h2 id="scene-6-going-offline-30-s">Scene 6: Going offline (30 s) <a class="headerlink" href="#scene-6-going-offline-30-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>DELETE /api/v1/drivers/me/location</code> → <code>204</code>.
+<strong>Narration:</strong> A driver who stops working sends a delete, and leaves the map at once.</p>
+<h2 id="scene-7-closing-15-s">Scene 7: Closing (15 s) <a class="headerlink" href="#scene-7-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Keep fast, disposable data in a fast, disposable store. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

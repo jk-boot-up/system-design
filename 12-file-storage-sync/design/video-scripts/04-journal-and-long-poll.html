@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. The change journal and long polling</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Dropbox / Google Drive</a>
+  <span class="src">04-journal-and-long-poll.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="4-the-change-journal-and-long-polling">4. The change journal and long polling</h1>
+<p>Length: about 7 minutes (about 850 words). Checked against: <a href="../adr/0002-account-lock-journal.html">ADR 0002</a>, <code>store/SyncStore.java</code> (<code>lockAccount</code>, <code>nextSeq</code>), <code>service/SyncService.java</code> (<code>changes</code>), tests <code>theChangeJournalIsGapFreeEvenWithConcurrentCommits</code>, <code>aLongPollReturnsAsSoonAsSomethingChanges</code>.
+Acronyms spelled out: API, SQL, ID (I D), HTTP.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. A device that was off for a day must catch up, without missing a thing. For that it needs an ordered list of changes, with no holes. Making one is harder than it sounds.</p>
+<h2 id="scene-2-the-cursor-idea-80-s">Scene 2: The cursor idea (80 s) <a class="headerlink" href="#scene-2-the-cursor-idea-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>GET /api/v1/changes?cursor=41&amp;limit=100</code> → <code>{changes:[{seq:42,…},{seq:43,…}], nextCursor:43, hasMore:false}</code>. The device stores 43.
+<strong>Narration:</strong> Each device remembers a cursor, the number of the last change it applied. It asks for changes after it. The server answers with them in order, and the new cursor. Simple, as long as the numbers are in the order of commit.</p>
+<h2 id="scene-3-the-hole-120-s">Scene 3: The hole (120 s) <a class="headerlink" href="#scene-3-the-hole-120-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: two commits at once with <code>bigserial</code>: T1 takes number 7, T2 takes 8. T2 commits first. A device reads → sees 8, sets cursor 8. T1 commits 7 later. RESULT: the device never sees 7.
+<strong>Narration:</strong> Here is the input. The journal uses a database counter. Two commits run at once. The first takes number seven, the second takes eight. The second finishes first. [pause] A device reads at that moment. It sees eight, and moves its cursor to eight. Then seven commits. [pause] The result: the device asks for changes after eight, and never sees seven. A file is lost for that device, silently. Counters give uniqueness, not commit order.</p>
+<h2 id="scene-4-the-account-lock-110-s">Scene 4: The account lock (110 s) <a class="headerlink" href="#scene-4-the-account-lock-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>SELECT cursor FROM accounts WHERE owner = ? FOR UPDATE</code>, then <code>cursor = cursor + 1</code> → the number for this change. All in the commit transaction.
+<strong>Narration:</strong> The fix is to make the number part of the transaction. Each user has one row in an accounts table, with a cursor. Every commit locks that row, adds one, and uses the result as the sequence number. [pause] Now two commits by the same user cannot overlap. The second waits for the first to finish. So the number order is the commit order, and there are no holes. [pause] The price is one commit at a time for one user. Each takes milliseconds, far more than a person produces. Different users never wait for each other. The chat project uses the same pattern.</p>
+<h2 id="scene-5-the-test-60-s">Scene 5: The test (60 s) <a class="headerlink" href="#scene-5-the-test-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> 40 concurrent commits by one user → journal numbers exactly 1 to 40.
+<strong>Narration:</strong> The test runs forty commits at once for one user. The journal then holds the numbers one to forty. None missing, none twice.</p>
+<h2 id="scene-6-long-polling-110-s">Scene 6: Long polling (110 s) <a class="headerlink" href="#scene-6-long-polling-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>GET /api/v1/changes?cursor=43&amp;wait=30</code>. Loop every 250 ms: any changes after 43? yes → answer now; no, and 30 s passed → answer empty with the same cursor.
+<strong>Narration:</strong> How does a device learn of a change quickly? Asking every second wastes requests. Instead, the device sends a long poll with a wait of up to thirty seconds. [pause] The server checks. If there is nothing, it looks again every two hundred fifty milliseconds, and holds the request open. The moment a change exists, it answers. If thirty seconds pass, it answers empty, and the device asks again. [pause] A test checks that the poll returns as soon as a commit happens. This is simple, and costs a held request for each device.</p>
+<h2 id="scene-7-closing-15-s">Scene 7: Closing (15 s) <a class="headerlink" href="#scene-7-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Give the order to the database, and the order will be real. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

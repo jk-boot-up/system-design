@@ -1,6 +1,6 @@
 # Video plan
 
-How typeahead autocomplete is taught on video. Same rules as the [e-commerce plan](../../e-commerce/design/VIDEO-PLAN.md) sections 4 to 6 and the security repository's video standard: videokit, Piper `en_US-amy-medium` at speed 0.8, −16 LUFS, 1920×1080 layout encoded at 3840×2160, real values on screen, acronyms spelled out, third-person credit. **Files are prepared, never uploaded**; each video gets an upload sheet in `docs/youtube.md`. Nothing here is rendered yet; scripts come first.
+How typeahead autocomplete is taught on video. The video rules are the same for every system in this repository, and follow the security repository's video standard: videokit, Piper `en_US-amy-medium` at speed 0.8, −16 LUFS, 1920×1080 layout encoded at 3840×2160, real values on screen, acronyms spelled out, third-person credit. **Files are prepared, never uploaded**; each video gets an upload sheet in `docs/youtube.md`. Nothing here is rendered yet; scripts come first.
 
 | # | Video (5 to 10 min) | Built from | Real values shown |
 |---:|---|---|---|
@@ -11,6 +11,8 @@ How typeahead autocomplete is taught on video. Same rules as the [e-commerce pla
 | 4 | Caching at the edge: max-age, stale-while-revalidate, 304 | [ADR 0003](adr/0003-cache-at-the-edge-not-in-the-node.md) | MISS then HIT, then 304 |
 | 5 | Safety: minimum score and the blocklist | [ADR 0006](adr/0006-min-score-and-blocklist.md), [12 security](12-security-design.md) | a blocked word never suggested |
 
-**Order of work:** scripts written and checked against the code and tests, then video 0 rendered and reviewed with the author, then the rest, then one upload sheet each. The long course video is assembled last from the final parts, as in the e-commerce plan.
+**Scripts:** written in [video-scripts](video-scripts/README.md) and checked against the code.
+
+**Order of work:** scripts written and checked against the code and tests, then video 0 rendered and reviewed with the author, then the rest, then one upload sheet each. The long course video is assembled last from the final parts.
 
 **Done when:** every script is checked against the code, every video renders with `.mp4`, `.srt`, thumbnail and sheet, and nothing is uploaded.

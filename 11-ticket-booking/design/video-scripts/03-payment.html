@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Payment outside the transaction, refunds on a lost race</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Ticket booking</a>
+  <span class="src">03-payment.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="3-payment-outside-the-transaction-refunds-on-a-lost-race">3. Payment outside the transaction, refunds on a lost race</h1>
+<p>Length: about 8 minutes (about 1,000 words). Checked against: <a href="../adr/0003-payment-outside-transaction.html">ADR 0003</a>, <a href="../adr/0005-simulated-payments.html">ADR 0005</a>, <code>service/BookingService.java</code> (<code>confirm</code>), <code>store/BookingStore.java</code> (<code>beginPayment</code>), <code>core/SimulatedPayments.java</code>, <code>application.yml</code> (<code>pay-window: 30s</code>), tests <code>aDeclinedPaymentKeepsTheHoldSoTheBuyerCanRetry</code>, <code>aPaymentThatOutlastsTheHoldIsRefundedAndSellsNothing</code>, <code>confirmSellsTheSeatsAndIsIdempotent</code>.
+Acronyms spelled out: API, SQL, ID (I D), HTTP.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. Paying means calling another company, over the network. It may take two seconds, or twenty. And a card can be declined. How do you take money without losing seats, or losing money?</p>
+<h2 id="scene-2-why-not-inside-the-transaction-80-s">Scene 2: Why not inside the transaction (80 s) <a class="headerlink" href="#scene-2-why-not-inside-the-transaction-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> WRONG: begin transaction → lock seats → call payment provider (slow) → sell → commit. Everyone who wants those seats waits for the network.
+<strong>Narration:</strong> The simple way is to lock the seats, call the payment provider, then sell, all in one transaction. But the locks are held during the network call. Every other buyer of those seats waits, and a slow provider slows the whole sale. So we do not do that.</p>
+<h2 id="scene-3-three-steps-150-s">Scene 3: Three steps (150 s) <a class="headerlink" href="#scene-3-three-steps-150-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> STEP 1 (short transaction): hold ACTIVE → PAYING; set seat expiry to at least now + 30 s. STEP 2 (no transaction): <code>charge(holdId:token, amount, token)</code>. STEP 3 (short transaction): lock the hold; if PAYING → seats SOLD, booking written, hold CONFIRMED.
+<strong>Narration:</strong> The design splits payment into three steps. [pause] Step one, a short transaction. The hold is marked paying. The seats' end time is moved to at least thirty seconds from now, so they cannot be taken during the payment. Only one payment at a time is allowed for a hold. A second attempt gets four zero nine, payment in progress. [pause] Step two, no transaction. The payment is charged. The key sent with it is the hold and the token, so if the call is repeated, the provider charges only once. [pause] Step three, a short transaction. The hold is locked again. If it is still paying, the seats become sold, the booking is written, and the hold is confirmed.</p>
+<h2 id="scene-4-a-declined-card-60-s">Scene 4: A declined card (60 s) <a class="headerlink" href="#scene-4-a-declined-card-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: token <code>pay_declined</code>. RESULT: <code>402 PAYMENT_DECLINED</code>; hold back to ACTIVE with the time left.
+<strong>Narration:</strong> Here is the input. The token pay underscore declined. The answer is four zero two. The hold goes back to active. The buyer keeps the seats, for the time that remains, and can try another card.</p>
+<h2 id="scene-5-the-lost-race-110-s">Scene 5: The lost race (110 s) <a class="headerlink" href="#scene-5-the-lost-race-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: the charge takes 45 s, longer than the 30 s protection. Meanwhile the sweeper marks the hold EXPIRED. Step 3 finds status ≠ PAYING → <code>410 HOLD_EXPIRED</code> → <code>refund(reference)</code>. RESULT: no seat sold, money returned.
+<strong>Narration:</strong> Now a hard case. The input: the charge takes forty five seconds. That is longer than the protection of thirty. Meanwhile, the sweeper marks the hold expired, and the seats are free. Someone else may take them. [pause] When the charge returns, step three locks the hold and finds it is no longer paying. It sells nothing. It refunds the payment, and answers four ten. [pause] Here is the result. No seat is sold twice, and the money goes back. A test checks exactly this.</p>
+<h2 id="scene-6-confirm-twice-60-s">Scene 6: Confirm twice (60 s) <a class="headerlink" href="#scene-6-confirm-twice-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>POST /confirm</code> again → <code>200</code> with the same booking (first was <code>201</code>). <code>bookings.hold_id</code> is UNIQUE.
+<strong>Narration:</strong> A buyer may press the button twice, or a network may retry. The second confirm finds the hold already confirmed, and returns the first booking, with status two hundred. A unique rule on the booking's hold also makes a second booking impossible.</p>
+<h2 id="scene-7-what-remains-open-70-s">Scene 7: What remains open (70 s) <a class="headerlink" href="#scene-7-what-remains-open-70-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> crash between charge and sale → provider idempotency + reconciliation job (open). Gateway interface: <code>charge</code>, <code>refund</code>. Simulated: tokens starting <code>pay_</code>.
+<strong>Narration:</strong> One gap is left, and it is stated. If a node crashes after the charge, and before the sale, the buyer has paid and has no booking. The retry with the same key would not charge twice, and a job that reconciles the provider's records with ours would repair it. That job is not built. [pause] Payments are simulated here. A real provider, and its notifications, are not connected. But the steps and the failure handling are shaped for one.</p>
+<h2 id="scene-8-closing-15-s">Scene 8: Closing (15 s) <a class="headerlink" href="#scene-8-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Never hold a lock across the network. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

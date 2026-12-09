@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Holds and lazy expiry</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Ticket booking</a>
+  <span class="src">02-holds-and-expiry.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="2-holds-and-lazy-expiry">2. Holds and lazy expiry</h1>
+<p>Length: about 6 minutes (about 780 words). Checked against: <a href="../adr/0002-lazy-expiry.html">ADR 0002</a>, <a href="../07-state-diagrams.html">07 state</a>, <code>store/BookingStore.java</code> (<code>seatMap</code>, <code>sweep</code>), <code>service/BookingService.java</code> (<code>hold</code>, <code>sweep</code>), <code>application.yml</code> (<code>hold-ttl: 120s</code>, <code>sweep-interval: 5s</code>, <code>max-seats-per-hold: 6</code>), tests <code>anExpiredHoldFreesItsSeatsWithoutTheSweeperAndCannotBeConfirmed</code>, <code>oneLiveHoldPerBuyerLimitsAndValidation</code>.
+Acronyms spelled out: SQL, TTL.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. A hold must end. If a buyer walks away, the seats must come back. The obvious tool is a timer. This design uses no timer at all for correctness.</p>
+<h2 id="scene-2-what-a-hold-is-80-s">Scene 2: What a hold is (80 s) <a class="headerlink" href="#scene-2-what-a-hold-is-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> hold: up to 6 seats, 120 s by default (event can set 5 to 1,800 s). One live hold per buyer per event. Hold states: ACTIVE, PAYING, CONFIRMED, EXPIRED, RELEASED.
+<strong>Narration:</strong> A hold keeps up to six seats for a time. The default is a hundred twenty seconds, and each event can choose between five seconds and thirty minutes. A buyer can have only one live hold for each event. That stops one person from hoarding the room. [pause] A hold ends in one of four ways. It is confirmed, it expires, the buyer releases it, or payment is in progress.</p>
+<h2 id="scene-3-time-is-data-110-s">Scene 3: Time is data (110 s) <a class="headerlink" href="#scene-3-time-is-data-110-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> a seat row: <code>status = HELD</code>, <code>hold_expires_at = 12:02:00</code>. INPUT: a buyer asks at 12:02:01 with no sweeper running. Test: <code>hold_expires_at &lt;= now</code> → the seat counts as AVAILABLE. RESULT: the hold succeeds; the old hold is stale.
+<strong>Narration:</strong> Every held seat carries the time its hold ends. Here is the input. The hold ended at two minutes past twelve. A buyer asks one second later. And suppose every background job is down. [pause] The question is simple: is the end time at or before now? Yes. So the seat counts as available, right now. The new buyer locks the row, sees it, and takes it. [pause] The seat map shows it as available too. The expiry is decided by comparing times, in the same query that reads the seat, so it is exact.</p>
+<h2 id="scene-4-the-sweeper-only-tidies-80-s">Scene 4: The sweeper only tidies (80 s) <a class="headerlink" href="#scene-4-the-sweeper-only-tidies-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> sweeper every 5 s: <code>UPDATE holds SET status='EXPIRED' … LIMIT 500 SKIP LOCKED</code> → free the seats.
+<strong>Narration:</strong> A sweeper does still run, every five seconds. It marks ended holds as expired, and sets their seats back to available, in batches of five hundred. This keeps the counts and the tables tidy. But nothing depends on it. If it stops, seats still become available on time, and only the numbers lag. [pause] A timer in Redis would be one more part that can fail, and a failure would leave seats stuck.</p>
+<h2 id="scene-5-a-stale-hold-of-your-own-50-s">Scene 5: A stale hold of your own (50 s) <a class="headerlink" href="#scene-5-a-stale-hold-of-your-own-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> buyer has an expired ACTIVE hold, asks for new seats → old hold set EXPIRED, seats freed, new hold made. A live hold → <code>409 ALREADY_HAS_HOLD</code>.
+<strong>Narration:</strong> What if a buyer asks again after their own hold ran out, before the sweeper noticed? The old hold is marked expired on the spot, and the new one is made. If the old hold is still live, the answer is four zero nine, already has a hold.</p>
+<h2 id="scene-6-expired-holds-cannot-be-paid-50-s">Scene 6: Expired holds cannot be paid (50 s) <a class="headerlink" href="#scene-6-expired-holds-cannot-be-paid-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>POST /api/v1/holds/{id}/confirm</code> after expiry → <code>410 HOLD_EXPIRED</code>.
+<strong>Narration:</strong> And an expired hold cannot be paid. The confirm call checks the time and the state in the same statement that starts payment. After the end, the answer is four ten.</p>
+<h2 id="scene-7-closing-15-s">Scene 7: Closing (15 s) <a class="headerlink" href="#scene-7-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Time kept as data cannot be late. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

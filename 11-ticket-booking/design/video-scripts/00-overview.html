@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0. Ticket booking: holds, payment, confirmation</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Ticket booking</a>
+  <span class="src">00-overview.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0-ticket-booking-holds-payment-confirmation">0. Ticket booking: holds, payment, confirmation</h1>
+<p>Length: about 7 minutes (about 900 words). Checked against: <a href="../01-high-level-design.html">HLD</a>, <a href="../11-system-module-service-diagrams.html">11 diagrams</a>, <a href="../09-api-catalogue.html">09 API</a>, <a href="../07-state-diagrams.html">07 state</a>, <code>application.yml</code>, <code>service/BookingService.java</code>.
+Acronyms spelled out: API, ID (I D), SQL, HTTP.</p>
+<h2 id="scene-1-opening-20-s">Scene 1: Opening (20 s) <a class="headerlink" href="#scene-1-opening-20-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> title; a seat map with a few seats highlighted.
+<strong>Narration:</strong> This video is presented by Jayasekhar Konduru. Fifty thousand people want the same twenty thousand seats, at the same minute. Each seat can be sold once. This system is built around that one rule. Let us see how.</p>
+<h2 id="scene-2-the-buyers-path-100-s">Scene 2: The buyer's path (100 s) <a class="headerlink" href="#scene-2-the-buyers-path-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> THE REQUESTS: <code>GET /api/v1/events/{id}/seats</code> → seat map. <code>POST /api/v1/events/{id}/holds {&quot;seats&quot;:[&quot;C-3&quot;,&quot;C-4&quot;]}</code> → <code>201 {id, seats, totalCents, expiresAt, secondsLeft}</code>. <code>POST /api/v1/holds/{id}/confirm {&quot;paymentToken&quot;:&quot;pay_abc&quot;}</code> → <code>201</code> booking. States of a seat: AVAILABLE → HELD → SOLD.
+<strong>Narration:</strong> The buyer's path has three steps. Look at the seat map. Hold seats. Pay. [pause] A hold takes up to six seats, for two minutes by default. The answer says when it ends. During that time, nobody else can take those seats. Then the buyer confirms with a payment token. The seats become sold, and a booking is written. [pause] If the buyer does nothing, the hold simply runs out, and the seats are available again.</p>
+<h2 id="scene-3-three-tables-80-s">Scene 3: Three tables (80 s) <a class="headerlink" href="#scene-3-three-tables-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>seats</code> (one row per seat: AVAILABLE, HELD, SOLD); <code>holds</code> (ACTIVE, PAYING, CONFIRMED, EXPIRED, RELEASED); <code>bookings</code> (one per hold). Nodes booking-1 :20181, booking-2 :20182. PostgreSQL = truth; Redis = waiting room only.
+<strong>Narration:</strong> The data is three tables. A row for each seat. A row for each hold. A row for each booking. PostgreSQL is the truth. Redis is used for only one thing, the waiting room, which comes in the last video. The two nodes keep no state. Any node can take any request.</p>
+<h2 id="scene-4-the-one-rule-100-s">Scene 4: The one rule (100 s) <a class="headerlink" href="#scene-4-the-one-rule-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: two buyers click seat C-3 at the same instant. Steps: both ask the database to lock row C-3 → one gets the lock, sees AVAILABLE, marks it HELD; the other waits, then sees HELD → <code>409 SEATS_UNAVAILABLE</code> listing <code>[&quot;C-3&quot;]</code>. RESULT: one winner.
+<strong>Narration:</strong> Here is the input. Two buyers click the same seat at the same instant. [pause] Both ask the database to lock that seat's row. The database lets one go first. It sees the seat is available, and marks it held. The other buyer waits a moment, then sees the seat held. [pause] Here is the result. One hold. The other buyer gets four zero nine, with the list of seats that are taken. No code outside the database decides who wins.</p>
+<h2 id="scene-5-payment-and-time-80-s">Scene 5: Payment and time (80 s) <a class="headerlink" href="#scene-5-payment-and-time-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> confirm: mark hold PAYING, protect seats at least 30 s → charge (outside any transaction) → sell seats and write the booking in one transaction. Declined → hold returns to ACTIVE. Too late → <code>410 HOLD_EXPIRED</code> and refund.
+<strong>Narration:</strong> Payment is slow, and can fail. So it is not done inside a database transaction. The system first protects the seats for at least thirty seconds. Then it charges. Then it sells the seats, in a short transaction. If the card is declined, the buyer keeps the hold and can try another card. If time ran out anyway, the payment is refunded.</p>
+<h2 id="scene-6-the-rush-60-s">Scene 6: The rush (60 s) <a class="headerlink" href="#scene-6-the-rush-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> 300 buyers, 100 seats, a waiting room admitting 50 a second: no seat sold twice.
+<strong>Narration:</strong> When a famous event goes on sale, buyers arrive all at once. A waiting room in Redis lets them in at a steady rate. The test sends three hundred buyers for one hundred seats. Not one seat is sold twice.</p>
+<h2 id="scene-7-what-is-simulated-40-s">Scene 7: What is simulated (40 s) <a class="headerlink" href="#scene-7-what-is-simulated-40-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> payments: tokens starting <code>pay_</code> approved; <code>pay_declined</code> declined. Open: real provider, reconciliation, load test.
+<strong>Narration:</strong> Payments are simulated. A token that starts with pay underscore is approved. A real provider is not connected. A crash between a charge and a sale is not fully closed, and a reconciliation job is on the open list. And the speed is not measured.</p>
+<h2 id="scene-8-closing-15-s">Scene 8: Closing (15 s) <a class="headerlink" href="#scene-8-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> One row for each seat, and the database decides. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

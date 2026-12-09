@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0. The news feed: posts, follows, timelines</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">News feed</a>
+  <span class="src">00-overview.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0-the-news-feed-posts-follows-timelines">0. The news feed: posts, follows, timelines</h1>
+<p>Length: about 7 minutes (about 900 words). Checked against: <a href="../01-high-level-design.html">HLD</a>, <a href="../11-system-module-service-diagrams.html">11 diagrams</a>, <a href="../09-api-catalogue.html">09 API</a>, <code>application.yml</code>, <code>tests/e2e/smoke.sh</code>.
+Acronyms spelled out: API, ID (I D), HTTP, TTL (time to live), SQL.</p>
+<h2 id="scene-1-opening-20-s">Scene 1: Opening (20 s) <a class="headerlink" href="#scene-1-opening-20-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> title; a scrolling list of posts.
+<strong>Narration:</strong> This video is presented by Jayasekhar Konduru. A news feed looks like one list. Behind it, the system must merge the posts of hundreds of people you follow, in order, fast, for millions of readers. Let us see the design in one pass.</p>
+<h2 id="scene-2-three-actions-80-s">Scene 2: Three actions (80 s) <a class="headerlink" href="#scene-2-three-actions-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> THE REQUESTS: <code>POST /api/v1/posts {&quot;body&quot;:&quot;hello&quot;}</code> → <code>201 {id, author, createdAt}</code>; <code>POST /api/v1/follows {&quot;followee&quot;:&quot;u-7&quot;}</code> → <code>204</code>; <code>GET /api/v1/feed?limit=20</code> → <code>{posts[], nextCursor}</code>.
+<strong>Narration:</strong> There are three actions. Post something. Follow someone. And read the feed. Here are the requests, and the results. A post returns its identifier. A follow returns no content. A feed read returns up to a hundred posts, newest first, and a cursor for the next page.</p>
+<h2 id="scene-3-two-stores-80-s">Scene 3: Two stores (80 s) <a class="headerlink" href="#scene-3-two-stores-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> system diagram: feed-1 :19781, feed-2 :19782; PostgreSQL :19732 (posts, follows) = truth; Redis :19779 (timelines) = cache.
+<strong>Narration:</strong> PostgreSQL holds the truth: every post and every follow. Redis holds timelines, one list of post identifiers for each active reader. A timeline is derived data. If Redis is wiped, the feed is rebuilt from the database, and a reader only notices a slower first read. The service itself keeps no state, so any node can serve any request.</p>
+<h2 id="scene-4-the-hard-question-90-s">Scene 4: The hard question (90 s) <a class="headerlink" href="#scene-4-the-hard-question-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> two bars. PUSH: one post written into 5,000,000 timelines. PULL: one read queries 800 followees.
+<strong>Narration:</strong> The hard question is when to do the work. Do it at post time, and a post by a famous person must be written into millions of timelines. Do it at read time, and every read must query everyone you follow. Neither is good for all authors. The design uses both, depending on the author. That is the next video.</p>
+<h2 id="scene-5-a-page-of-the-feed-80-s">Scene 5: A page of the feed (80 s) <a class="headerlink" href="#scene-5-a-page-of-the-feed-80-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: <code>GET /api/v1/feed?limit=20</code>. Steps: read the reader's timeline from Redis → fetch recent posts of followed celebrities → merge newest first → cut at the limit. RESULT: 20 posts and <code>nextCursor</code>.
+<strong>Narration:</strong> Here is the input. A read of twenty posts. The node reads this reader's timeline from Redis. It also fetches the recent posts of followed celebrities, who are not in the timeline. It merges the two lists by identifier, newest first, and cuts at twenty. [pause] Here is the result. Twenty posts, and a cursor that is the identifier of the last one.</p>
+<h2 id="scene-6-the-tests-60-s">Scene 6: The tests (60 s) <a class="headerlink" href="#scene-6-the-tests-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> results: 25 posts paged in 3 pages, no gap or duplicate; feed identical after <code>FLUSHALL</code>; 160,000 ids from 8 threads, no collision. Smoke test passes on the compose stack.
+<strong>Narration:</strong> The tests check the things that go wrong. Twenty five posts, read in three pages, with none missing and none repeated. The feed after Redis is wiped, the same as before. A hundred sixty thousand identifiers from eight threads, all different. And an end to end test passes on the compose stack.</p>
+<h2 id="scene-7-what-is-honest-50-s">Scene 7: What is honest (50 s) <a class="headerlink" href="#scene-7-what-is-honest-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> open list: ranking, durable fan-out queue, node id allocation, media, likes and comments, load test.
+<strong>Narration:</strong> Three things to say plainly. The feed is newest first. There is no ranking. Pushing posts runs inside the node, and is best effort. If a node crashes in the middle, some timelines miss a post until they are rebuilt. A durable queue would close that gap. And no load test has been run.</p>
+<h2 id="scene-8-closing-15-s">Scene 8: Closing (15 s) <a class="headerlink" href="#scene-8-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Truth in the database, speed in the cache, and two paths for two kinds of author. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

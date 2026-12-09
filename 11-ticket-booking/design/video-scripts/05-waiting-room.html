@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. The waiting room and the on-sale rush</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Ticket booking</a>
+  <span class="src">05-waiting-room.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="5-the-waiting-room-and-the-on-sale-rush">5. The waiting room and the on-sale rush</h1>
+<p>Length: about 8 minutes (about 1,000 words). Checked against: <a href="../adr/0004-redis-waiting-room.html">ADR 0004</a>, <a href="../14-capacity-and-performance.html">14 capacity</a>, <code>service/WaitingRoom.java</code>, <code>application.yml</code> (<code>admit-interval: 1s</code>, <code>pass-ttl: 10m</code>, <code>seat-map-cache: 1s</code>), tests <code>theWaitingRoomLetsBuyersInInOrderAtTheChosenRate</code>, <code>manyBuyersManySeatsNeverSellASeatTwice</code>. The arithmetic is from document 14; throughput was not measured.
+Acronyms spelled out: API, TTL, Lua, SQL.</p>
+<h2 id="scene-1-opening-15-s">Scene 1: Opening (15 s) <a class="headerlink" href="#scene-1-opening-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> This video is presented by Jayasekhar Konduru. Correctness is not enough on sale day. If fifty thousand people hit the database at once, even a correct system falls over. The waiting room protects it.</p>
+<h2 id="scene-2-the-stampede-in-numbers-100-s">Scene 2: The stampede in numbers (100 s) <a class="headerlink" href="#scene-2-the-stampede-in-numbers-100-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> INPUT: 50,000 buyers × about 3 attempts = 150,000 hold attempts. A hold ≈ 1 to 2 ms of database time → one primary does 3,000 to 5,000 a second. RESULT: 30 to 50 seconds of database time; latency explodes. With the waiting room: 500 admitted a second × 3 ≈ 1,500 transactions a second; the line drains in about 100 s.
+<strong>Narration:</strong> Here is the input. Fifty thousand buyers, each trying about three times. That is a hundred fifty thousand attempts. A hold is one to two milliseconds of database time. So one database handles three to five thousand a second. [pause] The result is thirty to fifty seconds of work, arriving in one burst. Latency explodes, and everyone retries, making it worse. [pause] With a waiting room that admits five hundred buyers a second, the database sees about fifteen hundred transactions a second. That is comfortable, and the line empties in about a hundred seconds. These are calculations, not measurements.</p>
+<h2 id="scene-3-the-line-120-s">Scene 3: The line (120 s) <a class="headerlink" href="#scene-3-the-line-120-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> Redis: <code>wr:{event}:next</code> counter (INCR); <code>wr:{event}:admitted</code>; <code>wr:{event}:t:{user}</code> ticket (6 h); <code>wr:{event}:pass:{user}</code> (10 min). INPUT: buyer joins → ticket 137. admitted = 100 → position 37, not admitted. Next second admitted = 150 → ticket ≤ admitted → pass issued.
+<strong>Narration:</strong> The line is three numbers in Redis. A counter hands out tickets. A second number says how far the line has been let in. Each buyer's ticket is stored. [pause] Here is the input. A buyer joins and gets ticket one thirty seven. Admitted is one hundred. The position is thirty seven. [pause] A second later, admitted is one fifty. The ticket is at or below it, so the buyer gets a pass, valid for ten minutes. Joining again returns the same ticket. Nobody loses their place by refreshing.</p>
+<h2 id="scene-4-admitting-at-a-chosen-rate-90-s">Scene 4: Admitting at a chosen rate (90 s) <a class="headerlink" href="#scene-4-admitting-at-a-chosen-rate-90-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> every second, on any node: the <code>tick</code> key is set only if absent (900 ms) → one node runs the script: <code>admitted = min(issued, admitted + rate)</code>. Event setting: <code>admitPerSecond</code>, default 50.
+<strong>Narration:</strong> Who moves the line? Every node tries once a second. A key with a short life, set only if absent, lets just one node win each second. That node runs one small Lua script. It adds the rate to the admitted number, but never beyond the tickets issued. The rate is a setting of the event, fifty a second by default. [pause] Because it is atomic in Redis, any node can serve any call.</p>
+<h2 id="scene-5-the-gate-60-s">Scene 5: The gate (60 s) <a class="headerlink" href="#scene-5-the-gate-60-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> <code>POST /api/v1/events/{id}/holds</code> without a pass → <code>403 NOT_ADMITTED</code>. Events without a waiting room: no check. Endpoint: <code>POST</code> and <code>GET /api/v1/events/{id}/waiting-room</code> → <code>{ticket, position, admitted}</code>.
+<strong>Narration:</strong> The gate is in the hold call. For an event with a waiting room, no pass means four zero three, not admitted. Events without a waiting room do not check. A buyer polls the waiting room call for the position, until admitted.</p>
+<h2 id="scene-6-the-seat-map-50-s">Scene 6: The seat map (50 s) <a class="headerlink" href="#scene-6-the-seat-map-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> 50,000 buyers refresh every 2 s = 25,000 reads a second; one query per node per second thanks to a 1 s cache.
+<strong>Narration:</strong> The seat map is a separate worry. Fifty thousand buyers refreshing every two seconds is twenty five thousand reads a second. Each node keeps the map for one second. So the database sees one query for each node, each second. The map can be a second old. The hold itself is always exact.</p>
+<h2 id="scene-7-if-redis-is-lost-50-s">Scene 7: If Redis is lost (50 s) <a class="headerlink" href="#scene-7-if-redis-is-lost-50-s" title="Permanent link">#</a></h2>
+<p><strong>On screen:</strong> Redis lost → the line is lost; buyers rejoin; no sale is lost. The test: 300 buyers, 100 seats → exactly 100 sold, none twice.
+<strong>Narration:</strong> If Redis is lost, the line is lost. Buyers join again. No sale and no seat is affected, because the sale lives in PostgreSQL. [pause] The test sends three hundred buyers for one hundred seats. Exactly one hundred are sold, and none twice.</p>
+<h2 id="scene-8-closing-15-s">Scene 8: Closing (15 s) <a class="headerlink" href="#scene-8-closing-15-s" title="Permanent link">#</a></h2>
+<p><strong>Narration:</strong> Let people in at the speed the database can take. [pause] This video was presented by Jayasekhar Konduru. If it helped, please like and subscribe.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

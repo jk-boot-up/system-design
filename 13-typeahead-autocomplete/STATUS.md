@@ -13,4 +13,4 @@
 | Deploy | Dockerfile, compose with two nodes and an nginx edge cache, k8s (overlays render), CI (not run here) | ✅ |
 | Test | `tests/e2e/smoke.sh` passes: 13 users through both nodes, nodes agree, edge MISS then HIT, 304, blocked word | ✅ |
 | **Open** | Personalisation; typo tolerance; word-level matching; trending trie for breaking news; sharded or array-encoded trie beyond ~10 M queries; snapshot built by a job and shipped; PII scrubbing; request-rate load test | ⏳ |
-| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) written; scripts and videos last | 🔄 |
+| Video | [VIDEO-PLAN](design/VIDEO-PLAN.md) and [6 scripts](design/video-scripts/README.md) written and checked against the code; rendering and videos last | 🔄 |
