@@ -46,3 +46,12 @@ gatling-results/
 *.iml
 .vscode/
 .DS_Store
+
+# ---------- rendered video and audio (kept local; scripts that build them are committed) ----------
+*.mp4
+*.m4a
+*.mov
+*.webm
+*.mkv
+*.mp3
+*.wav
