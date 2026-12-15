@@ -1,0 +1,179 @@
+1
+00:00:00,000 --> 00:00:07,263
+Hello, and welcome. This video looks inside the notification service, written in Go.
+
+2
+00:00:07,713 --> 00:00:10,895
+This video is presented by Jayasekhar Konduru.
+
+3
+00:00:11,795 --> 00:00:15,366
+An order confirmation email should arrive once.
+
+4
+00:00:15,816 --> 00:00:18,926
+Not zero times, and ideally not twice.
+
+5
+00:00:19,526 --> 00:00:25,302
+Email has no undo and no idempotency key, so this small Go service is a lesson in
+
+6
+00:00:25,374 --> 00:00:28,369
+being honest about what can be guaranteed.
+
+7
+00:00:29,300 --> 00:00:35,913
+What does it do? It turns order confirmed and order cancelled events into emails.
+
+8
+00:00:36,363 --> 00:00:39,454
+Order emails go before bulk mail.
+
+9
+00:00:39,904 --> 00:00:43,834
+Temporary failures are retried with growing delays.
+
+10
+00:00:44,284 --> 00:00:49,830
+And each event's email is sent once, even when the event arrives several times.
+
+11
+00:00:50,430 --> 00:00:56,124
+It never retries forever: five attempts, then the job is set aside.
+
+12
+00:00:57,033 --> 00:01:03,716
+What the letters stand for. A M Q P is Advanced Message Queuing Protocol.
+
+13
+00:01:04,166 --> 00:01:10,986
+S M T P is Simple Mail Transfer Protocol. D L Q is Dead-Letter Queue.
+
+14
+00:01:11,436 --> 00:01:13,503
+I D is identifier.
+
+15
+00:01:14,433 --> 00:01:18,582
+On the map. Order events arrive from Kafka.
+
+16
+00:01:19,032 --> 00:01:25,146
+Inside, a router turns each one into a job on a RabbitMQ queue, and workers send
+
+17
+00:01:25,223 --> 00:01:30,338
+the emails. Redis keeps the log of what was already sent.
+
+18
+00:01:31,267 --> 00:01:36,660
+Why a second broker? Email jobs are tasks, not facts.
+
+19
+00:01:37,110 --> 00:01:41,885
+A work queue gives acknowledgements, priorities and delayed retries.
+
+20
+00:01:42,335 --> 00:01:47,100
+On a Kafka topic, one slow email would hold up the whole partition.
+
+21
+00:01:47,700 --> 00:01:54,151
+And no event is lost on the way: the router commits the Kafka offset only after
+
+22
+00:01:54,232 --> 00:01:56,356
+RabbitMQ confirms the job.
+
+23
+00:01:57,267 --> 00:02:02,939
+Here is the worker. First, was this event's email already sent?
+
+24
+00:02:03,639 --> 00:02:05,657
+Then it is a duplicate.
+
+25
+00:02:06,107 --> 00:02:11,753
+If the sent log cannot be read at all, the job waits rather than risk a second
+
+26
+00:02:11,825 --> 00:02:19,677
+email. Next, a two minute claim, so two workers cannot send at once. Then send.
+
+27
+00:02:20,127 --> 00:02:25,967
+A failure releases the claim and schedules a retry, or sets the job aside.
+
+28
+00:02:26,417 --> 00:02:30,786
+Success is recorded for seven days, Kafka's retention.
+
+29
+00:02:31,700 --> 00:02:38,150
+The retry ladder. Thirty seconds, two minutes, ten minutes, ten minutes.
+
+30
+00:02:38,600 --> 00:02:43,983
+After the fifth failure, or at once for a permanent rejection such as a bad
+
+31
+00:02:44,054 --> 00:02:46,925
+address, the job goes to email dot dead.
+
+32
+00:02:47,525 --> 00:02:53,765
+The delays need no scheduler: each delay queue has no consumer, a message waits out
+
+33
+00:02:53,840 --> 00:03:00,005
+the queue's time to live, and RabbitMQ dead letters it back to the email exchange.
+
+34
+00:03:00,933 --> 00:03:04,789
+Is it exactly once? Honestly, no.
+
+35
+00:03:05,239 --> 00:03:12,017
+A crash after sending but before recording can send a second email, because S M T P
+
+36
+00:03:12,099 --> 00:03:13,977
+has no idempotency key.
+
+37
+00:03:14,427 --> 00:03:20,127
+So the guarantee is at least once, with a very small duplicate window, and never
+
+38
+00:03:20,198 --> 00:03:25,998
+zero. And if Redis is down, jobs wait instead of being sent twice.
+
+39
+00:03:26,900 --> 00:03:31,450
+That is the notification service. Remember this.
+
+40
+00:03:31,900 --> 00:03:37,299
+When the far side cannot deduplicate, say what you really guarantee, and make the
+
+41
+00:03:37,365 --> 00:03:38,965
+gap as small as you can.
+
+42
+00:03:39,715 --> 00:03:44,972
+The source code, diagrams and animated walkthroughs are in the repository.
+
+43
+00:03:45,572 --> 00:03:51,587
+Try this: deliver the same order event twice and count the emails in Mailpit.
+
+44
+00:03:52,337 --> 00:03:58,778
+If you found this useful, a like really helps. Kindly subscribe to the channel.
+
+45
+00:03:59,378 --> 00:04:00,950
+Thanks for watching!

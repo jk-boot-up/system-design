@@ -1,0 +1,195 @@
+1
+00:00:00,000 --> 00:00:05,724
+Hello, and welcome. This video looks inside the order service.
+
+2
+00:00:06,174 --> 00:00:09,345
+This video is presented by Jayasekhar Konduru.
+
+3
+00:00:10,245 --> 00:00:13,295
+The order service is the conductor of checkout.
+
+4
+00:00:13,745 --> 00:00:19,254
+It owns no stock and no money, yet it must make sure that an order and its payment
+
+5
+00:00:19,321 --> 00:00:23,889
+always end up agreeing, through crashes, timeouts and double clicks.
+
+6
+00:00:24,800 --> 00:00:31,189
+What does it do? It turns a priced cart into an order and runs the checkout saga.
+
+7
+00:00:31,639 --> 00:00:35,097
+It guarantees one order per idempotency key.
+
+8
+00:00:35,547 --> 00:00:40,943
+It compensates every failure, cancels confirmed orders on request, finishes
+
+9
+00:00:41,015 --> 00:00:44,180
+interrupted sagas, and serves order history.
+
+10
+00:00:44,780 --> 00:00:51,223
+It never prices, keeps carts, holds stock, or talks to the payment provider itself.
+
+11
+00:00:52,133 --> 00:00:58,512
+What the letters stand for. A P I is Application Programming Interface.
+
+12
+00:00:58,962 --> 00:01:04,946
+I D is identifier. S Q L is Structured Query Language.
+
+13
+00:01:05,867 --> 00:01:09,669
+On the map. Checkout arrives from the gateway.
+
+14
+00:01:10,119 --> 00:01:14,854
+The order service takes a snapshot from the cart, reserves with inventory,
+
+15
+00:01:14,918 --> 00:01:19,461
+authorises with payment, and publishes order events through its outbox.
+
+16
+00:01:20,367 --> 00:01:24,628
+What does it guarantee? One order per request.
+
+17
+00:01:25,078 --> 00:01:29,214
+No charge without an order, and no order without a charge.
+
+18
+00:01:29,664 --> 00:01:34,974
+No lost progress, because each step is saved before the next call.
+
+19
+00:01:35,424 --> 00:01:42,120
+Never a charge for a cancelled order. Events if and only if the change commits.
+
+20
+00:01:42,570 --> 00:01:46,830
+And fast lookups at any size, from monthly partitions.
+
+21
+00:01:47,733 --> 00:01:49,621
+Here is idempotency.
+
+22
+00:01:50,071 --> 00:01:55,602
+Before the order row, the key is inserted into its own table, whose primary key is
+
+23
+00:01:55,669 --> 00:01:57,355
+the customer and the key.
+
+24
+00:01:57,805 --> 00:02:04,017
+A second request with the same key hits a duplicate key, and insert returns false.
+
+25
+00:02:04,467 --> 00:02:09,270
+The service then returns the stored order, and calls nothing downstream.
+
+26
+00:02:10,200 --> 00:02:12,425
+And the saga's first branch.
+
+27
+00:02:12,875 --> 00:02:18,986
+Each answer from inventory is a sealed type, so the compiler checks every case is
+
+28
+00:02:19,062 --> 00:02:22,457
+handled: out of stock, unavailable, reserved.
+
+29
+00:02:22,907 --> 00:02:29,262
+Every forward step is followed by a saved step, so the recovery job, every fifteen
+
+30
+00:02:29,339 --> 00:02:31,974
+seconds, can resume exactly there.
+
+31
+00:02:32,900 --> 00:02:35,250
+A detail with a big effect.
+
+32
+00:02:35,700 --> 00:02:42,078
+Order I Ds are U U I D version seven: the first forty eight bits are the time the
+
+33
+00:02:42,157 --> 00:02:43,574
+order was created.
+
+34
+00:02:44,174 --> 00:02:50,360
+Orders are stored in monthly partitions, so the I D alone tells the database which
+
+35
+00:02:50,435 --> 00:02:55,249
+month to read. Archiving a whole month is one cheap detach.
+
+36
+00:02:55,699 --> 00:03:01,511
+A test makes sure every order is created at millisecond precision, so its time
+
+37
+00:03:01,585 --> 00:03:03,299
+always matches its I D.
+
+38
+00:03:04,200 --> 00:03:05,747
+When things fail.
+
+39
+00:03:06,347 --> 00:03:12,460
+A crash in the middle of a saga: the recovery job resumes from the saved step.
+
+40
+00:03:12,910 --> 00:03:17,578
+A payment with an unknown outcome is voided, and settled later.
+
+41
+00:03:18,028 --> 00:03:22,880
+A dependency that is down fails fast through its circuit breaker.
+
+42
+00:03:23,330 --> 00:03:26,323
+And a double click returns the same order.
+
+43
+00:03:27,233 --> 00:03:31,305
+That is the order service. Remember this.
+
+44
+00:03:31,755 --> 00:03:37,447
+An orchestrator that saves every step can always finish what it started, whatever
+
+45
+00:03:37,517 --> 00:03:39,063
+crashed along the way.
+
+46
+00:03:39,813 --> 00:03:45,081
+The source code, diagrams and animated walkthroughs are in the repository.
+
+47
+00:03:45,681 --> 00:03:51,391
+Try this: stop the order service in the middle of a checkout, start it again, and
+
+48
+00:03:51,462 --> 00:03:58,406
+watch the order reach a final state. If you found this useful, a like really helps.
+
+49
+00:03:58,856 --> 00:04:03,493
+Kindly subscribe to the channel. Thanks for watching!

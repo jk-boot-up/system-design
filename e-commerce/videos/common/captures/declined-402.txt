@@ -1,0 +1,2 @@
+{"detail":"The payment was declined","instance":"/api/v1/orders","status":402,"title":"Payment Required","code":"PAYMENT_DECLINED","order":{"status":"CANCELLED","id":"01a25b93-2cd4-7c81-b4b4-de71b57d3b4f","cancelReason":"PAYMENT_DECLINED"},"traceId":"90989b9a0a912b2320332a003a8348f6"}
+HTTP 402 in 0.295068s

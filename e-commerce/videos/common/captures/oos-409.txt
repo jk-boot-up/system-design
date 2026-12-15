@@ -1,0 +1,2 @@
+{"detail":"Not enough stock (TRAIL-RUNNER-42)","instance":"/api/v1/orders","status":409,"title":"Conflict","code":"OUT_OF_STOCK","order":{"status":"CANCELLED","id":"01a25b93-2af5-7758-83df-52f783dcd8e4","cancelReason":"OUT_OF_STOCK"},"traceId":"bcbcf4de65e05ef2d4390b5fc75ea876"}
+HTTP 409 in 0.130757s

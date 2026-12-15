@@ -1,0 +1,235 @@
+1
+00:00:00,000 --> 00:00:01,739
+Hello, and welcome.
+
+2
+00:00:02,339 --> 00:00:06,988
+This video follows one event to every service that listens for it.
+
+3
+00:00:07,438 --> 00:00:13,573
+This video is presented by Jayasekhar Konduru. One order is confirmed.
+
+4
+00:00:14,023 --> 00:00:20,060
+Now five other parts of the shop must react: empty the cart, send an email, learn
+
+5
+00:00:20,135 --> 00:00:23,340
+what is bought together, count the revenue.
+
+6
+00:00:23,940 --> 00:00:29,435
+None of them is called by the order service. They all hear one event.
+
+7
+00:00:30,367 --> 00:00:35,103
+Here is the scenario. Ada's order is confirmed.
+
+8
+00:00:35,553 --> 00:00:40,345
+An order confirmed row waits in the order service's outbox table.
+
+9
+00:00:40,945 --> 00:00:46,731
+The cart, notification, recommendation and analytics services all need to know.
+
+10
+00:00:47,633 --> 00:00:54,814
+The words. A topic is a named, ordered log of events, like order dot events.
+
+11
+00:00:55,264 --> 00:00:59,016
+Each service reads it as its own consumer group.
+
+12
+00:00:59,616 --> 00:01:03,583
+At least once means an event may arrive twice.
+
+13
+00:01:04,033 --> 00:01:08,211
+An idempotent consumer makes a repeat change nothing.
+
+14
+00:01:08,811 --> 00:01:13,690
+And a dead letter queue is where unreadable events wait for a person.
+
+15
+00:01:14,600 --> 00:01:22,294
+What the letters stand for. D L Q is Dead-Letter Queue. I D is identifier.
+
+16
+00:01:22,744 --> 00:01:25,238
+Milliseconds is milliseconds.
+
+17
+00:01:26,167 --> 00:01:27,407
+Step one.
+
+18
+00:01:27,857 --> 00:01:33,743
+The outbox relay sends the order confirmed row to Kafka, about a tenth of a second
+
+19
+00:01:33,815 --> 00:01:35,036
+after the commit.
+
+20
+00:01:35,486 --> 00:01:41,204
+It marks as sent only what Kafka acknowledged, so a crash in between sends it again
+
+21
+00:01:41,273 --> 00:01:42,789
+rather than losing it.
+
+22
+00:01:43,700 --> 00:01:49,429
+Step two. The outbox row stored the request's trace context.
+
+23
+00:01:49,879 --> 00:01:55,937
+The relay sends inside it, so the trace that began with Ada's click continues into
+
+24
+00:01:56,011 --> 00:02:02,736
+every consumer. One trace shows the click, the saga, the event and its effects.
+
+25
+00:02:03,667 --> 00:02:08,040
+Step three. The cart service empties Ada's cart.
+
+26
+00:02:08,490 --> 00:02:14,458
+The notification service, written in Go, turns the event into an email job on
+
+27
+00:02:14,536 --> 00:02:18,334
+RabbitMQ, and only then commits its Kafka offset.
+
+28
+00:02:19,267 --> 00:02:20,393
+Step four.
+
+29
+00:02:20,843 --> 00:02:26,012
+The recommendation service, written in Python, counts which products were bought
+
+30
+00:02:26,077 --> 00:02:32,016
+together. Analytics loads the order into ClickHouse for the revenue dashboards.
+
+31
+00:02:32,933 --> 00:02:34,247
+Step five.
+
+32
+00:02:34,697 --> 00:02:40,863
+Kafka may deliver an event twice: after a consumer restart, or a rebalance.
+
+33
+00:02:41,313 --> 00:02:47,045
+So each consumer records the event I D it has processed, and a duplicate changes
+
+34
+00:02:47,117 --> 00:02:52,897
+nothing. No cart is emptied twice, and no email goes out twice.
+
+35
+00:02:53,800 --> 00:02:55,893
+Here is the cart's consumer.
+
+36
+00:02:56,343 --> 00:03:01,935
+It empties the cart only if this is the first time it sees the event I D.
+
+37
+00:03:02,867 --> 00:03:09,393
+And first time is one Redis command: set the key cart seen, plus the event I D,
+
+38
+00:03:09,475 --> 00:03:13,606
+only if it does not exist, kept for fourteen days.
+
+39
+00:03:14,206 --> 00:03:19,223
+Two copies of the event race for that key, and exactly one wins.
+
+40
+00:03:20,133 --> 00:03:21,488
+Step six.
+
+41
+00:03:21,938 --> 00:03:27,896
+An event no consumer can read is parked on order dot events dot D L Q at once, for
+
+42
+00:03:27,968 --> 00:03:31,964
+an operator, instead of blocking every event behind it.
+
+43
+00:03:32,414 --> 00:03:37,026
+An email that fails five times goes to email dot dead.
+
+44
+00:03:37,933 --> 00:03:40,935
+The search service shows the rule clearly.
+
+45
+00:03:41,385 --> 00:03:45,509
+Unreadable events go to the dead letter topic at once.
+
+46
+00:03:45,959 --> 00:03:51,980
+Anything else, like OpenSearch being down, is retried with back off, up to thirty
+
+47
+00:03:52,054 --> 00:03:54,209
+seconds apart, without limit.
+
+48
+00:03:54,659 --> 00:03:58,770
+The partition waits, and no event is skipped or reordered.
+
+49
+00:03:59,700 --> 00:04:04,472
+Fan out, done right. Publish through the outbox.
+
+50
+00:04:04,922 --> 00:04:08,140
+Let each service read as its own group.
+
+51
+00:04:08,590 --> 00:04:12,770
+Record event I Ds, so duplicates change nothing.
+
+52
+00:04:13,220 --> 00:04:17,912
+Park what cannot be read, and retry what can, without skipping.
+
+53
+00:04:18,833 --> 00:04:23,250
+That is an event fanning out. Remember this.
+
+54
+00:04:23,700 --> 00:04:30,341
+Delivery is at least once; the effect is exactly once only because every consumer
+
+55
+00:04:30,423 --> 00:04:31,407
+makes it so.
+
+56
+00:04:32,157 --> 00:04:37,413
+The source code, diagrams and animated walkthroughs are in the repository.
+
+57
+00:04:38,013 --> 00:04:44,137
+Try this: replay one order confirmed event by hand and check that no second email
+
+58
+00:04:44,213 --> 00:04:49,236
+arrives. If you found this useful, a like really helps.
+
+59
+00:04:49,686 --> 00:04:54,263
+Kindly subscribe to the channel. Thanks for watching!

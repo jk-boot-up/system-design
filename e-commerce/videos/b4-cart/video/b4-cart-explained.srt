@@ -1,0 +1,187 @@
+1
+00:00:00,000 --> 00:00:05,517
+Hello, and welcome. This video looks inside the cart service.
+
+2
+00:00:05,967 --> 00:00:09,172
+This video is presented by Jayasekhar Konduru.
+
+3
+00:00:10,072 --> 00:00:13,627
+A cart looks like the simplest thing in a shop.
+
+4
+00:00:14,077 --> 00:00:19,748
+But it serves guests and customers, must never show a stale price, and must keep
+
+5
+00:00:19,819 --> 00:00:24,677
+working when the catalog does not. Let us look inside.
+
+6
+00:00:25,600 --> 00:00:30,762
+What does it do? It keeps carts for guests and customers.
+
+7
+00:00:31,212 --> 00:00:35,500
+It prices every line from the catalog on every read.
+
+8
+00:00:35,950 --> 00:00:41,619
+It merges a guest cart at sign in, hands the order service a priced snapshot, and
+
+9
+00:00:41,689 --> 00:00:43,999
+empties the cart after the order.
+
+10
+00:00:44,599 --> 00:00:50,094
+It never holds stock, never stores a price, and never creates an order.
+
+11
+00:00:51,000 --> 00:00:57,438
+What the letters stand for. A P I is Application Programming Interface.
+
+12
+00:00:57,888 --> 00:01:06,456
+S K U is Stock Keeping Unit. I D is identifier. T T L is Time To Live.
+
+13
+00:01:07,367 --> 00:01:13,838
+On the map. Shoppers reach it through the gateway. Carts live in Redis.
+
+14
+00:01:14,288 --> 00:01:20,089
+It asks the catalog for prices, gives the order service a snapshot at checkout, and
+
+15
+00:01:20,159 --> 00:01:22,675
+hears order confirmed through Kafka.
+
+16
+00:01:23,600 --> 00:01:25,216
+What does it guarantee?
+
+17
+00:01:25,816 --> 00:01:32,144
+Prices are current at checkout; if the catalog cannot confirm them, the answer is
+
+18
+00:01:32,222 --> 00:01:34,488
+five oh three, never a guess.
+
+19
+00:01:34,938 --> 00:01:40,304
+When the catalog is down, the cart still opens, marked pricing pending, and
+
+20
+00:01:40,376 --> 00:01:45,197
+checkout waits. No key ever lives without an expiry.
+
+21
+00:01:45,647 --> 00:01:51,413
+The cart is emptied exactly once per order. And carts are bounded.
+
+22
+00:01:52,333 --> 00:01:59,593
+Here is the line write. A quantity of zero deletes the line; anything else sets it.
+
+23
+00:02:00,043 --> 00:02:04,812
+Then, if the cart still exists, its expiry is renewed.
+
+24
+00:02:05,412 --> 00:02:11,441
+Because it is one Lua script, Redis runs it as one step: a crash can never leave a
+
+25
+00:02:11,515 --> 00:02:14,970
+cart without an expiry, filling memory forever.
+
+26
+00:02:15,900 --> 00:02:18,551
+And the service's three key moves.
+
+27
+00:02:19,001 --> 00:02:24,962
+Merge adds the guest's lines to the account's cart, then deletes the guest cart.
+
+28
+00:02:25,412 --> 00:02:28,538
+The checkout snapshot is priced right now.
+
+29
+00:02:28,988 --> 00:02:34,677
+And order confirmed empties the cart only the first time its event I D is seen.
+
+30
+00:02:35,600 --> 00:02:37,156
+When things fail.
+
+31
+00:02:37,756 --> 00:02:44,361
+Catalog down: carts open with pricing pending, and checkout is refused until prices
+
+32
+00:02:44,440 --> 00:02:45,236
+are known.
+
+33
+00:02:45,686 --> 00:02:51,955
+Redis down: cart requests fail fast, with five oh three after at most two hundred
+
+34
+00:02:52,033 --> 00:02:55,361
+milliseconds, and nothing else is affected.
+
+35
+00:02:55,811 --> 00:02:59,372
+An event delivered twice empties the cart once.
+
+36
+00:02:59,822 --> 00:03:05,303
+And a price change shows on the next read, because prices are never stored.
+
+37
+00:03:06,233 --> 00:03:08,137
+The decisions behind it.
+
+38
+00:03:08,737 --> 00:03:13,726
+Carts are Redis hashes, one key per cart, with a thirty day expiry.
+
+39
+00:03:14,176 --> 00:03:19,969
+The cart stores quantities only; prices are read through a thirty second cache.
+
+40
+00:03:20,419 --> 00:03:23,544
+The catalog call has a circuit breaker.
+
+41
+00:03:23,994 --> 00:03:29,289
+And guests get a random I D in a cookie, merged at sign in.
+
+42
+00:03:30,200 --> 00:03:34,171
+That is the cart service. Remember this.
+
+43
+00:03:34,621 --> 00:03:40,077
+Keep what the customer chose, compute what it costs, and say so honestly when you
+
+44
+00:03:40,144 --> 00:03:46,650
+cannot. The source code, diagrams and animated walkthroughs are in the repository.
+
+45
+00:03:47,250 --> 00:03:53,042
+Try this: stop the catalog, open a cart, and read its pricing field.
+
+46
+00:03:53,792 --> 00:04:00,178
+If you found this useful, a like really helps. Kindly subscribe to the channel.
+
+47
+00:04:00,778 --> 00:04:02,368
+Thanks for watching!

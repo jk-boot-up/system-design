@@ -1,0 +1,2 @@
+{"detail":"The payment could not be confirmed in time; the order was cancelled and you will not be charged","instance":"/api/v1/orders","status":504,"title":"Gateway Timeout","code":"PAYMENT_UNKNOWN","order":{"status":"CANCELLED","id":"01a25b93-2eb6-72ab-878c-efdf5b7b05b4","cancelReason":"PAYMENT_UNKNOWN"},"traceId":"1744d194c5f096e1b116ec97ea12eeee"}
+HTTP 504 in 1.734048s

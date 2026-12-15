@@ -1,0 +1,203 @@
+1
+00:00:00,000 --> 00:00:05,978
+Hello, and welcome. This video looks inside the inventory service.
+
+2
+00:00:06,428 --> 00:00:09,674
+This video is presented by Jayasekhar Konduru.
+
+3
+00:00:10,574 --> 00:00:16,010
+Fifty customers try to buy the last ten pairs at the same moment.
+
+4
+00:00:16,460 --> 00:00:21,247
+Exactly ten must succeed, and forty must be told no.
+
+5
+00:00:21,847 --> 00:00:27,071
+That is the inventory service's one job, and it must never get it wrong.
+
+6
+00:00:28,000 --> 00:00:34,028
+What does it do? It keeps available and reserved units for each S K U.
+
+7
+00:00:34,478 --> 00:00:37,551
+It reserves all lines of an order, or none.
+
+8
+00:00:38,001 --> 00:00:44,010
+It commits, releases, returns and expires reservations, and publishes stock changed
+
+9
+00:00:44,082 --> 00:00:46,109
+events for search and carts.
+
+10
+00:00:46,709 --> 00:00:52,223
+It knows no prices, does not decide whether checkout goes on, and is never reached
+
+11
+00:00:52,291 --> 00:00:53,770
+by customers directly.
+
+12
+00:00:54,700 --> 00:01:00,297
+What the letters stand for. S K U is Stock Keeping Unit.
+
+13
+00:01:00,747 --> 00:01:06,727
+S Q L is Structured Query Language. I D is identifier.
+
+14
+00:01:07,633 --> 00:01:14,026
+On the map. Only the order service calls it, with reserve, commit and release.
+
+15
+00:01:14,476 --> 00:01:21,592
+Stock lives in PostgreSQL. And every change goes out as an inventory event.
+
+16
+00:01:22,500 --> 00:01:24,091
+What does it guarantee?
+
+17
+00:01:24,691 --> 00:01:31,092
+No overselling: one conditional update, and a check constraint as a last guard.
+
+18
+00:01:31,542 --> 00:01:33,561
+All or nothing per order.
+
+19
+00:01:34,011 --> 00:01:39,144
+No deadlocks, because every order locks its products in the same order.
+
+20
+00:01:39,594 --> 00:01:42,405
+Every command can be repeated safely.
+
+21
+00:01:42,855 --> 00:01:48,405
+Stock is never stuck: a reservation expires after fifteen minutes.
+
+22
+00:01:48,855 --> 00:01:51,005
+And no event is lost.
+
+23
+00:01:51,933 --> 00:01:57,850
+Here is the reservation. Lines are merged per S K U and sorted.
+
+24
+00:01:58,300 --> 00:02:02,782
+If this order already reserved, the stored result is replayed.
+
+25
+00:02:03,232 --> 00:02:09,141
+Then each S K U is reserved with the conditional update; one short line throws, and
+
+26
+00:02:09,212 --> 00:02:11,561
+the whole transaction rolls back.
+
+27
+00:02:12,161 --> 00:02:18,250
+Sorting matters: two orders that both want shoes and socks lock them in the same
+
+28
+00:02:18,326 --> 00:02:22,283
+order, so they can never wait on each other forever.
+
+29
+00:02:23,200 --> 00:02:24,911
+And the update itself.
+
+30
+00:02:25,361 --> 00:02:30,615
+Available goes down and reserved goes up, only where available is at least the
+
+31
+00:02:30,683 --> 00:02:31,289
+quantity.
+
+32
+00:02:31,739 --> 00:02:37,698
+The version goes up too, and travels in the event, so search can ignore late stock
+
+33
+00:02:37,770 --> 00:02:38,279
+events.
+
+34
+00:02:39,200 --> 00:02:41,339
+This is not just a claim.
+
+35
+00:02:41,789 --> 00:02:48,740
+A test sends fifty concurrent orders for ten units, against a real PostgreSQL in a
+
+36
+00:02:48,824 --> 00:02:49,672
+container.
+
+37
+00:02:50,122 --> 00:02:55,948
+Exactly ten are reserved, forty are told out of stock, and available never goes
+
+38
+00:02:56,022 --> 00:02:56,833
+below zero.
+
+39
+00:02:57,733 --> 00:02:59,278
+When things fail.
+
+40
+00:02:59,878 --> 00:03:05,249
+If the order service crashes after reserving, the hold expires after fifteen
+
+41
+00:03:05,320 --> 00:03:07,440
+minutes and the stock returns.
+
+42
+00:03:07,890 --> 00:03:12,505
+If an answer is lost, the retry replays the stored result.
+
+43
+00:03:12,955 --> 00:03:18,116
+An order cancelled event releases anything still held, as a safety net.
+
+44
+00:03:18,566 --> 00:03:22,567
+And if Kafka is down, events wait in the outbox.
+
+45
+00:03:23,500 --> 00:03:27,928
+That is the inventory service. Remember this.
+
+46
+00:03:28,378 --> 00:03:34,015
+To never oversell, let the database check and change the stock in one statement,
+
+47
+00:03:34,086 --> 00:03:36,200
+and give every hold an expiry.
+
+48
+00:03:36,950 --> 00:03:42,218
+The source code, diagrams and animated walkthroughs are in the repository.
+
+49
+00:03:42,818 --> 00:03:49,400
+Try this: run fifty orders for ten units at once, and count how many were reserved.
+
+50
+00:03:50,150 --> 00:03:56,568
+If you found this useful, a like really helps. Kindly subscribe to the channel.
+
+51
+00:03:57,168 --> 00:03:58,752
+Thanks for watching!

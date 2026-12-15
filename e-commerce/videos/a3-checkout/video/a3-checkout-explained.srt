@@ -1,0 +1,307 @@
+1
+00:00:00,000 --> 00:00:01,703
+Hello, and welcome.
+
+2
+00:00:02,303 --> 00:00:07,179
+This video follows one successful checkout through the e-commerce platform.
+
+3
+00:00:07,629 --> 00:00:13,893
+This video is presented by Jayasekhar Konduru. Ada presses Place order.
+
+4
+00:00:14,343 --> 00:00:20,357
+In about a third of a second, four services and two databases agree that a pair of
+
+5
+00:00:20,430 --> 00:00:24,757
+trail shoes is hers, and that she paid for it exactly once.
+
+6
+00:00:25,357 --> 00:00:28,633
+Let us follow that click, step by step.
+
+7
+00:00:29,533 --> 00:00:31,408
+Here is the scenario.
+
+8
+00:00:32,008 --> 00:00:38,550
+Ada has one pair of Trail Runner 2 in her cart: S K U trail runner forty two,
+
+9
+00:00:38,635 --> 00:00:44,537
+eighty nine euro ninety. Exactly one pair is left in stock.
+
+10
+00:00:45,137 --> 00:00:50,834
+She presses Place order, and the test card token she uses will be approved.
+
+11
+00:00:51,767 --> 00:00:52,847
+The words.
+
+12
+00:00:53,447 --> 00:00:59,450
+A saga is a business transaction made of steps across services, and each step has
+
+13
+00:00:59,524 --> 00:01:04,118
+an undo. A reservation holds stock for one order.
+
+14
+00:01:04,718 --> 00:01:10,796
+To authorise is to ask the bank to hold the money; to capture is to actually take
+
+15
+00:01:10,871 --> 00:01:17,263
+it. An idempotency key is one key per checkout, so pressing twice is safe.
+
+16
+00:01:17,863 --> 00:01:22,040
+And the outbox saves the event together with the change.
+
+17
+00:01:22,967 --> 00:01:29,409
+What the letters stand for. A P I is Application Programming Interface.
+
+18
+00:01:29,859 --> 00:01:36,881
+J W T is JSON Web Token. S K U is Stock Keeping Unit.
+
+19
+00:01:37,331 --> 00:01:43,284
+S Q L is Structured Query Language. I D is identifier.
+
+20
+00:01:44,200 --> 00:01:48,039
+Step one. Ada presses Place order.
+
+21
+00:01:48,489 --> 00:01:53,791
+The storefront adds the idempotency key it created when the checkout page opened,
+
+22
+00:01:53,857 --> 00:01:56,999
+and her access token from its own session store.
+
+23
+00:01:57,599 --> 00:02:03,488
+The browser never sees the token, so a script injected into the page has nothing to
+
+24
+00:02:03,559 --> 00:02:03,985
+steal.
+
+25
+00:02:04,900 --> 00:02:11,497
+Step two, the gateway. It checks the token's signature, issuer and audience.
+
+26
+00:02:11,947 --> 00:02:18,286
+It applies Ada's own checkout limit: three orders, then one every five seconds.
+
+27
+00:02:18,736 --> 00:02:21,751
+Then it routes the call to the order service.
+
+28
+00:02:22,667 --> 00:02:23,851
+Step three.
+
+29
+00:02:24,301 --> 00:02:29,139
+The order service stores the idempotency key and a pending order, in one
+
+30
+00:02:29,206 --> 00:02:30,013
+transaction.
+
+31
+00:02:30,613 --> 00:02:36,123
+Then it asks the cart service for a snapshot of the cart, with current prices.
+
+32
+00:02:36,573 --> 00:02:40,010
+It never trusts a price sent by the browser.
+
+33
+00:02:40,933 --> 00:02:43,274
+Step four, the reservation.
+
+34
+00:02:43,724 --> 00:02:48,880
+The inventory service reserves the stock with one conditional update per line.
+
+35
+00:02:49,480 --> 00:02:55,425
+If two buyers race for the last pair, only one update can match, so the shop can
+
+36
+00:02:55,499 --> 00:02:57,802
+never sell the same pair twice.
+
+37
+00:02:58,733 --> 00:03:00,589
+Here is the real code.
+
+38
+00:03:01,039 --> 00:03:06,257
+One update takes the quantity from available and adds it to reserved, but only
+
+39
+00:03:06,324 --> 00:03:09,066
+where available is at least the quantity.
+
+40
+00:03:09,666 --> 00:03:13,683
+The database checks and changes the row in one step.
+
+41
+00:03:14,133 --> 00:03:18,932
+If no row matched, the answer is false: out of stock.
+
+42
+00:03:19,833 --> 00:03:26,469
+Step five. The payment service asks the provider to authorise the card token.
+
+43
+00:03:26,919 --> 00:03:32,358
+The platform never sees a card number: the browser handed it straight to the
+
+44
+00:03:32,429 --> 00:03:34,647
+provider, and got back a token.
+
+45
+00:03:35,567 --> 00:03:41,994
+Step six. The order service commits the reservation, then captures the payment.
+
+46
+00:03:42,594 --> 00:03:46,517
+Each step is saved before the next one starts.
+
+47
+00:03:46,967 --> 00:03:52,486
+So if the service crashes in the middle, a recovery job picks the order up exactly
+
+48
+00:03:52,553 --> 00:03:53,698
+where it stopped.
+
+49
+00:03:54,600 --> 00:03:57,505
+These are the saga's saved steps.
+
+50
+00:03:57,955 --> 00:04:03,750
+Started, stock reserved, payment authorised, stock committed, payment captured,
+
+51
+00:04:03,823 --> 00:04:04,557
+completed.
+
+52
+00:04:05,157 --> 00:04:10,920
+The last three are for the way back: compensating, compensated, refunding.
+
+53
+00:04:11,833 --> 00:04:15,641
+Step seven. The order becomes confirmed.
+
+54
+00:04:16,091 --> 00:04:22,039
+In the same transaction, an order confirmed event is written to the outbox table.
+
+55
+00:04:22,639 --> 00:04:28,269
+A relay sends it to Kafka afterwards, so the event exists if, and only if, the
+
+56
+00:04:28,341 --> 00:04:30,289
+order really was confirmed.
+
+57
+00:04:31,200 --> 00:04:35,676
+Step eight. Ada gets two oh one, created.
+
+58
+00:04:36,126 --> 00:04:41,826
+If she double clicks, or her browser retries, the same key returns this same order,
+
+59
+00:04:41,894 --> 00:04:43,817
+and nothing is called again.
+
+60
+00:04:44,733 --> 00:04:48,951
+This is a real exchange, captured from the running system.
+
+61
+00:04:49,551 --> 00:04:55,500
+The request carries the idempotency key ada key one, and the test card token.
+
+62
+00:04:56,100 --> 00:05:02,484
+The answer, two oh one, created, in about a third of a second: status confirmed,
+
+63
+00:05:02,563 --> 00:05:05,276
+one pair, eighty nine euro ninety.
+
+64
+00:05:06,026 --> 00:05:11,948
+The same request again, with the same key, answers in under a tenth of a second,
+
+65
+00:05:12,022 --> 00:05:17,395
+with the same order I D. Nothing was reserved or charged twice.
+
+66
+00:05:18,300 --> 00:05:24,867
+What makes this checkout safe? Prices come from the server, never from the browser.
+
+67
+00:05:25,317 --> 00:05:28,769
+Stock is taken with one conditional update.
+
+68
+00:05:29,219 --> 00:05:32,703
+Every saga step is saved before the next.
+
+69
+00:05:33,153 --> 00:05:36,304
+The event is written together with the change.
+
+70
+00:05:36,754 --> 00:05:40,896
+And the idempotency key turns a retry into a simple read.
+
+71
+00:05:41,800 --> 00:05:46,278
+That is a checkout that succeeds. Remember this.
+
+72
+00:05:46,728 --> 00:05:52,709
+A checkout is not one big transaction across services; it is a saga of small saved
+
+73
+00:05:52,782 --> 00:05:56,940
+steps, each with an undo, guarded by one idempotency key.
+
+74
+00:05:57,690 --> 00:06:02,909
+The source code, diagrams and animated walkthroughs are in the repository.
+
+75
+00:06:03,509 --> 00:06:10,004
+Try this: press Place order twice with the same key, and check that only one order
+
+76
+00:06:10,083 --> 00:06:16,173
+and one payment exist. If you found this useful, a like really helps.
+
+77
+00:06:16,623 --> 00:06:21,211
+Kindly subscribe to the channel. Thanks for watching!

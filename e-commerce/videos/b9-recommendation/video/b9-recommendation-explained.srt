@@ -1,0 +1,171 @@
+1
+00:00:00,000 --> 00:00:01,739
+Hello, and welcome.
+
+2
+00:00:02,339 --> 00:00:07,506
+This video looks inside the recommendation service, written in Python.
+
+3
+00:00:07,956 --> 00:00:11,119
+This video is presented by Jayasekhar Konduru.
+
+4
+00:00:12,019 --> 00:00:14,676
+Customers who bought this also bought.
+
+5
+00:00:15,126 --> 00:00:21,055
+A small Python service learns it from confirmed orders, and answers in one Redis
+
+6
+00:00:21,129 --> 00:00:21,500
+read.
+
+7
+00:00:22,100 --> 00:00:28,123
+The interesting part is counting each order exactly once, even when Kafka delivers
+
+8
+00:00:28,196 --> 00:00:28,857
+it twice.
+
+9
+00:00:29,767 --> 00:00:30,986
+What does it do?
+
+10
+00:00:31,586 --> 00:00:36,314
+It learns which products are bought together, from confirmed orders.
+
+11
+00:00:36,764 --> 00:00:41,150
+It answers the top partners of a product in one Redis read.
+
+12
+00:00:41,600 --> 00:00:44,191
+And it counts each order once.
+
+13
+00:00:44,791 --> 00:00:50,511
+It does not personalise, and it does not filter out of stock products: the shop
+
+14
+00:00:50,583 --> 00:00:51,887
+front hides those.
+
+15
+00:00:52,800 --> 00:01:00,830
+What the letters stand for. S K U is Stock Keeping Unit. I D is identifier.
+
+16
+00:01:01,280 --> 00:01:03,905
+T T L is Time To Live.
+
+17
+00:01:04,833 --> 00:01:12,659
+On the map. Order confirmed events arrive from Kafka. One Lua script updates Redis.
+
+18
+00:01:13,109 --> 00:01:18,147
+And product pages ask, through the gateway, for the products bought together.
+
+19
+00:01:19,067 --> 00:01:20,855
+Here is the whole trick.
+
+20
+00:01:21,305 --> 00:01:27,522
+The script first sets a seen key for the event, only if it does not exist, for
+
+21
+00:01:27,602 --> 00:01:33,494
+fourteen days. If it already existed, the order was counted: return.
+
+22
+00:01:34,094 --> 00:01:39,620
+Otherwise, every pair of products in the order gets one more count, and each list
+
+23
+00:01:39,688 --> 00:01:43,032
+is trimmed to its two hundred strongest partners.
+
+24
+00:01:43,482 --> 00:01:49,450
+Redis runs a script as one step, so a crash can neither count twice nor mark seen
+
+25
+00:01:49,524 --> 00:01:50,777
+without counting.
+
+26
+00:01:51,700 --> 00:01:56,989
+What it guarantees. Each order counts exactly once.
+
+27
+00:01:57,439 --> 00:02:03,712
+No order is skipped, because the Kafka offset is committed after the script returns.
+
+28
+00:02:04,162 --> 00:02:09,219
+Memory is bounded. Reads are one sorted set range.
+
+29
+00:02:09,669 --> 00:02:15,343
+And the whole service is optional: if Redis is down, it answers five oh three at
+
+30
+00:02:15,414 --> 00:02:19,457
+once, and the product page simply leaves the section out.
+
+31
+00:02:20,367 --> 00:02:23,607
+A trade off, written down in the design.
+
+32
+00:02:24,057 --> 00:02:27,443
+The script touches one key per product in the order.
+
+33
+00:02:27,893 --> 00:02:30,839
+On one Redis primary that is fine.
+
+34
+00:02:31,289 --> 00:02:36,706
+In a Redis cluster, all keys would need one hash tag, putting the data on one
+
+35
+00:02:36,777 --> 00:02:42,264
+shard: at about six hundred megabytes for a hundred thousand products, that is
+
+36
+00:02:42,335 --> 00:02:43,109
+acceptable.
+
+37
+00:02:44,033 --> 00:02:48,680
+That is the recommendation service. Remember this.
+
+38
+00:02:49,130 --> 00:02:55,099
+When marking an event as seen and acting on it must happen together, do both in one
+
+39
+00:02:55,170 --> 00:02:56,033
+atomic step.
+
+40
+00:02:56,783 --> 00:03:02,153
+The source code, diagrams and animated walkthroughs are in the repository.
+
+41
+00:03:02,753 --> 00:03:08,863
+Try this: deliver the same order event twenty times at once, and check the counts
+
+42
+00:03:08,938 --> 00:03:14,451
+went up by one. If you found this useful, a like really helps.
+
+43
+00:03:14,901 --> 00:03:19,419
+Kindly subscribe to the channel. Thanks for watching!

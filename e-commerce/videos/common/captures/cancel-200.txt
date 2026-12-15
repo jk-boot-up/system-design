@@ -1,0 +1,2 @@
+{"id":"01a25b93-274d-7998-9348-7e0de3582887","status":"CANCELLED","cancelReason":"CUSTOMER_REQUEST","createdAt":"2026-12-09T16:11:40.237Z","lines":[{"sku":"TRAIL-RUNNER-42","productName":"Trail Runner 2","quantity":1,"unitPrice":{"amount":"89.90","currency":"EUR"}}],"total":{"amount":"89.90","currency":"EUR"}}
+HTTP 200

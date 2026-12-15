@@ -1,0 +1,2 @@
+{"detail":"Order 01a25b93-274d-7998-9348-7e0de3582887 not found","instance":"/api/v1/orders/01a25b93-274d-7998-9348-7e0de3582887/cancel","status":404,"title":"Not Found","code":"NOT_FOUND","traceId":"7f8dbf37a712c8b0d1ede601b3867f51"}
+HTTP 404

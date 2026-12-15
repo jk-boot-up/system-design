@@ -1,0 +1,199 @@
+1
+00:00:00,000 --> 00:00:05,770
+Hello, and welcome. This video looks inside the catalog service.
+
+2
+00:00:06,220 --> 00:00:09,459
+This video is presented by Jayasekhar Konduru.
+
+3
+00:00:10,359 --> 00:00:13,874
+Products, categories, prices and pictures.
+
+4
+00:00:14,324 --> 00:00:19,955
+The catalog is the most read service in the shop, and staff edit it all day.
+
+5
+00:00:20,555 --> 00:00:26,004
+It has to be fast for millions of reads, and safe when two people edit the same
+
+6
+00:00:26,073 --> 00:00:27,177
+product at once.
+
+7
+00:00:28,100 --> 00:00:29,323
+What does it do?
+
+8
+00:00:29,923 --> 00:00:35,411
+It owns products, categories, prices, attributes and image references.
+
+9
+00:00:35,861 --> 00:00:39,733
+It lets staff edit without overwriting each other.
+
+10
+00:00:40,183 --> 00:00:46,479
+It signs short-lived upload links, so image bytes go straight to object storage.
+
+11
+00:00:46,929 --> 00:00:52,678
+It publishes every change as an event, and answers price lookups for carts.
+
+12
+00:00:53,278 --> 00:00:58,488
+It never searches, never holds stock, and never calls another service.
+
+13
+00:00:59,400 --> 00:01:05,694
+What the letters stand for. A P I is Application Programming Interface.
+
+14
+00:01:06,144 --> 00:01:13,696
+S Q L is Structured Query Language. J D B C is Java Database Connectivity.
+
+15
+00:01:14,146 --> 00:01:21,230
+O R M is Object-Relational Mapper. U R L is Uniform Resource Locator.
+
+16
+00:01:21,680 --> 00:01:27,617
+E tag is Entity Tag. A D R is Architecture Decision Record.
+
+17
+00:01:28,533 --> 00:01:29,549
+On the map.
+
+18
+00:01:29,999 --> 00:01:35,213
+Calls arrive through the gateway, and the cart service asks it for prices.
+
+19
+00:01:35,663 --> 00:01:42,394
+It reads through Redis, keeps products and its outbox in PostgreSQL, and publishes
+
+20
+00:01:42,476 --> 00:01:44,446
+catalog events to Kafka.
+
+21
+00:01:45,367 --> 00:01:53,403
+What does it guarantee? No lost updates. A change and its event are never separated.
+
+22
+00:01:53,853 --> 00:01:59,221
+Every event carries a catalog version, so consumers can put them in order.
+
+23
+00:01:59,671 --> 00:02:05,333
+Redis is optional. Only uploads that really exist are attached.
+
+24
+00:02:05,783 --> 00:02:09,411
+And shoppers only ever see active products.
+
+25
+00:02:10,333 --> 00:02:16,113
+Here is how a lost update is prevented. Every product has a version.
+
+26
+00:02:16,563 --> 00:02:23,353
+A read returns it as an E tag; an edit must send it back in an If Match header.
+
+27
+00:02:23,953 --> 00:02:28,977
+The update matches only where the version is still the one the editor saw.
+
+28
+00:02:29,427 --> 00:02:35,348
+If another edit committed first, zero rows change, and the second editor gets four
+
+29
+00:02:35,421 --> 00:02:38,742
+one two, precondition failed, and must reload.
+
+30
+00:02:39,192 --> 00:02:43,093
+Without If Match at all, the answer is four two eight.
+
+31
+00:02:44,000 --> 00:02:51,573
+Reads go through Redis. On a miss, one request per product loads from PostgreSQL.
+
+32
+00:02:52,023 --> 00:02:57,430
+The eviction counter closes a subtle gap: if an edit committed while this read was
+
+33
+00:02:57,496 --> 00:03:01,782
+in flight, the old copy it read is not written back to the cache.
+
+34
+00:03:02,232 --> 00:03:06,984
+Entries expire after ten minutes, plus or minus ten percent.
+
+35
+00:03:07,900 --> 00:03:13,909
+When things fail. Redis down: reads go to PostgreSQL.
+
+36
+00:03:14,359 --> 00:03:20,761
+Kafka down: edits still succeed, and the outbox waits, so search is behind, but
+
+37
+00:03:20,842 --> 00:03:26,951
+never wrong. Object storage down: uploads fail, nothing else does.
+
+38
+00:03:27,401 --> 00:03:33,259
+And a crash right after publishing just sends the batch again; consumers ignore
+
+39
+00:03:33,333 --> 00:03:38,004
+duplicates by event I D, and older versions by catalog version.
+
+40
+00:03:38,933 --> 00:03:46,627
+The decisions behind it. PostgreSQL, with flexible attributes in a JSON column.
+
+41
+00:03:47,077 --> 00:03:53,088
+Plain J D B C instead of an O R M, so every query is visible.
+
+42
+00:03:53,538 --> 00:03:57,488
+Optimistic concurrency, because edits rarely collide.
+
+43
+00:03:57,938 --> 00:04:05,284
+Images uploaded straight to storage by signed U R L. And the outbox for every event.
+
+44
+00:04:06,200 --> 00:04:09,962
+That is the catalog. Remember this.
+
+45
+00:04:10,412 --> 00:04:15,849
+When edits rarely collide, a version number and one conditional update are all it
+
+46
+00:04:15,916 --> 00:04:17,527
+takes to never lose one.
+
+47
+00:04:18,277 --> 00:04:23,568
+The source code, diagrams and animated walkthroughs are in the repository.
+
+48
+00:04:24,168 --> 00:04:30,836
+Try this: edit one product from two browser tabs, and see which tab is told to
+
+49
+00:04:30,922 --> 00:04:35,879
+reload. If you found this useful, a like really helps.
+
+50
+00:04:36,329 --> 00:04:40,959
+Kindly subscribe to the channel. Thanks for watching!

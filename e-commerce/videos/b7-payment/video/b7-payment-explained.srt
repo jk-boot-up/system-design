@@ -1,0 +1,191 @@
+1
+00:00:00,000 --> 00:00:05,781
+Hello, and welcome. This video looks inside the payment service.
+
+2
+00:00:06,231 --> 00:00:09,362
+This video is presented by Jayasekhar Konduru.
+
+3
+00:00:10,262 --> 00:00:14,284
+Money is the one thing a shop must never get wrong.
+
+4
+00:00:14,734 --> 00:00:18,554
+Not once, not twice, never for a cancelled order.
+
+5
+00:00:19,154 --> 00:00:24,531
+The payment service stands between the shop and the payment provider, and it trusts
+
+6
+00:00:24,596 --> 00:00:27,900
+neither the network nor its own process to stay up.
+
+7
+00:00:28,800 --> 00:00:35,238
+What does it do? It authorises, captures, voids and refunds through the provider.
+
+8
+00:00:35,688 --> 00:00:38,966
+It keeps exactly one payment per order.
+
+9
+00:00:39,416 --> 00:00:44,979
+It settles unknown outcomes, voids late successes, and keeps an append only audit
+
+10
+00:00:45,048 --> 00:00:45,460
+trail.
+
+11
+00:00:46,060 --> 00:00:52,319
+It never sees a card number: the browser hands the card to the provider and gets a
+
+12
+00:00:52,395 --> 00:00:52,853
+token.
+
+13
+00:00:53,767 --> 00:01:00,214
+What the letters stand for. A P I is Application Programming Interface.
+
+14
+00:01:00,664 --> 00:01:06,310
+I D is identifier. S L A is Service Level Agreement.
+
+15
+00:01:07,233 --> 00:01:11,113
+On the map. Only the order service calls it.
+
+16
+00:01:11,563 --> 00:01:15,653
+It calls the provider, always with the order I D as the key.
+
+17
+00:01:16,103 --> 00:01:22,020
+And it keeps payments and every attempt in its own PostgreSQL database.
+
+18
+00:01:22,933 --> 00:01:26,974
+What does it guarantee? One payment per order.
+
+19
+00:01:27,424 --> 00:01:32,935
+No double charge, because every provider call carries the order I D as its key.
+
+20
+00:01:33,385 --> 00:01:38,659
+No charge for a cancelled order: a void request is stored even before
+
+21
+00:01:38,736 --> 00:01:43,887
+authorisation, and it always wins. Nothing settled in the dark.
+
+22
+00:01:44,337 --> 00:01:47,800
+And a full audit trail that is never rewritten.
+
+23
+00:01:48,700 --> 00:01:51,504
+Here is the order of operations.
+
+24
+00:01:51,954 --> 00:01:58,015
+First, in its own transaction, the payment row is created in state authorising, or
+
+25
+00:01:58,089 --> 00:02:00,232
+the existing one is returned.
+
+26
+00:02:00,682 --> 00:02:04,693
+Only after that commits does the service call the provider.
+
+27
+00:02:05,293 --> 00:02:10,485
+If the process dies during the call, the row is still there, unsettled, and the
+
+28
+00:02:10,551 --> 00:02:13,311
+reconciler will ask the provider about it.
+
+29
+00:02:14,233 --> 00:02:19,331
+And the reconciler's core. Ask the provider by the order's key.
+
+30
+00:02:19,781 --> 00:02:25,066
+If it approved, record it, and void at once when a void was requested.
+
+31
+00:02:25,516 --> 00:02:29,491
+If it is still unsure, try again next pass.
+
+32
+00:02:29,941 --> 00:02:33,941
+If it never heard of the payment, settle it as declined.
+
+33
+00:02:34,867 --> 00:02:37,644
+This was proved with a real race.
+
+34
+00:02:38,094 --> 00:02:42,250
+The order is cancelled while the provider is still deciding.
+
+35
+00:02:42,700 --> 00:02:45,034
+Then the provider approves.
+
+36
+00:02:45,484 --> 00:02:50,765
+The stored void request wins, the authorisation is voided, and the customer is
+
+37
+00:02:50,833 --> 00:02:51,781
+never charged.
+
+38
+00:02:52,700 --> 00:02:54,319
+When things fail.
+
+39
+00:02:54,919 --> 00:03:00,440
+A provider timeout leaves the outcome unknown, and the reconciler settles it every
+
+40
+00:03:00,507 --> 00:03:05,121
+twenty seconds. A crash mid call leaves a row to settle.
+
+41
+00:03:05,571 --> 00:03:11,368
+A provider outage fails fast. And events wait in the outbox.
+
+42
+00:03:12,300 --> 00:03:16,516
+That is the payment service. Remember this.
+
+43
+00:03:16,966 --> 00:03:22,062
+Write down what you are about to do before you call anyone else, and give every
+
+44
+00:03:22,126 --> 00:03:25,287
+external call a key that makes repeating it safe.
+
+45
+00:03:26,037 --> 00:03:31,315
+The source code, diagrams and animated walkthroughs are in the repository.
+
+46
+00:03:31,915 --> 00:03:37,780
+Try this: cancel an order while its payment is still authorising, and read its
+
+47
+00:03:37,856 --> 00:03:43,069
+audit trail. If you found this useful, a like really helps.
+
+48
+00:03:43,519 --> 00:03:48,129
+Kindly subscribe to the channel. Thanks for watching!

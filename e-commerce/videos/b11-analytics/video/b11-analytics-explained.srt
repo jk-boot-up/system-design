@@ -1,0 +1,167 @@
+1
+00:00:00,000 --> 00:00:01,796
+Hello, and welcome.
+
+2
+00:00:02,396 --> 00:00:07,510
+This video looks inside the analytics service, built on ClickHouse.
+
+3
+00:00:07,960 --> 00:00:11,186
+This video is presented by Jayasekhar Konduru.
+
+4
+00:00:12,086 --> 00:00:15,587
+How much did the shop sell in the last minute?
+
+5
+00:00:16,037 --> 00:00:21,852
+Analytics answers within a minute of each order, from a copy of every order event.
+
+6
+00:00:22,452 --> 00:00:27,821
+Nothing in the shop ever waits for it, and a duplicate delivery never makes the
+
+7
+00:00:27,889 --> 00:00:28,841
+numbers wrong.
+
+8
+00:00:29,767 --> 00:00:36,581
+What does it do? It keeps every order event as a fact for twenty five months.
+
+9
+00:00:37,031 --> 00:00:42,766
+It shows revenue per minute, within a minute of each order, and daily figures.
+
+10
+00:00:43,366 --> 00:00:49,835
+Nothing on the request path reads it, and it stores no personal data: customer I Ds
+
+11
+00:00:49,913 --> 00:00:50,771
+are hashed.
+
+12
+00:00:51,700 --> 00:01:00,307
+What the letters stand for. S Q L is Structured Query Language. I D is identifier.
+
+13
+00:01:00,757 --> 00:01:03,335
+T T L is Time To Live.
+
+14
+00:01:04,267 --> 00:01:05,340
+On the map.
+
+15
+00:01:05,790 --> 00:01:12,050
+Order events flow from Kafka into ClickHouse, through ClickHouse's own Kafka engine.
+
+16
+00:01:12,500 --> 00:01:18,419
+The gateway and the order service are greyed out: no request ever waits for
+
+17
+00:01:18,498 --> 00:01:19,288
+analytics.
+
+18
+00:01:20,200 --> 00:01:22,179
+Here is the fact table.
+
+19
+00:01:22,629 --> 00:01:28,188
+A duplicate delivery has the same event I D, and so the same sorting key.
+
+20
+00:01:28,638 --> 00:01:33,829
+A replacing merge tree keeps one row per key when parts merge.
+
+21
+00:01:34,429 --> 00:01:39,307
+Until that merge happens, queries that must be exact read with final.
+
+22
+00:01:39,757 --> 00:01:46,355
+Customer I Ds are stored only as a hash, and rows expire after twenty five months.
+
+23
+00:01:47,267 --> 00:01:48,353
+And the rollup.
+
+24
+00:01:48,803 --> 00:01:54,796
+It is recomputed every thirty seconds from the deduplicated facts, over the last
+
+25
+00:01:54,870 --> 00:01:59,160
+two days. Why not a view that adds up on every insert?
+
+26
+00:01:59,610 --> 00:02:04,802
+Because a redelivered event would add its revenue twice, and the duplicate fact
+
+27
+00:02:04,867 --> 00:02:09,271
+disappears only later, at merge time; the rollup would never learn.
+
+28
+00:02:10,200 --> 00:02:15,350
+What does it guarantee? Exact numbers despite duplicates.
+
+29
+00:02:15,800 --> 00:02:18,913
+Fresh data, flushed every second.
+
+30
+00:02:19,363 --> 00:02:25,070
+A bad message becomes a row in an errors table, and ingestion continues.
+
+31
+00:02:25,520 --> 00:02:30,098
+Dashboards connect read only, with time and memory limits.
+
+32
+00:02:30,548 --> 00:02:32,766
+And everything can be rebuilt.
+
+33
+00:02:33,667 --> 00:02:38,862
+When things fail. Kafka down: ingestion pauses.
+
+34
+00:02:39,312 --> 00:02:45,592
+ClickHouse down: the shop does not notice, and Kafka keeps seven days to catch up
+
+35
+00:02:45,670 --> 00:02:51,681
+from. A failed refresh keeps the previous rollup, and the next one retries.
+
+36
+00:02:52,600 --> 00:02:56,318
+That is analytics. Remember this.
+
+37
+00:02:56,768 --> 00:03:02,927
+When deliveries can repeat, aggregate from deduplicated facts, not from the stream
+
+38
+00:03:03,002 --> 00:03:03,828
+of inserts.
+
+39
+00:03:04,578 --> 00:03:09,921
+The source code, diagrams and animated walkthroughs are in the repository.
+
+40
+00:03:10,521 --> 00:03:16,543
+Try this: insert the same order event twice and query revenue with and without
+
+41
+00:03:16,620 --> 00:03:21,419
+final. If you found this useful, a like really helps.
+
+42
+00:03:21,869 --> 00:03:26,454
+Kindly subscribe to the channel. Thanks for watching!

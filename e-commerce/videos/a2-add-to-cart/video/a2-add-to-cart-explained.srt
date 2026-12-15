@@ -1,0 +1,191 @@
+1
+00:00:00,000 --> 00:00:06,757
+Hello, and welcome. This video shows how a cart is kept, priced and merged.
+
+2
+00:00:07,207 --> 00:00:10,414
+This video is presented by Jayasekhar Konduru.
+
+3
+00:00:11,314 --> 00:00:15,175
+Ada is not signed in, and she does not have to be.
+
+4
+00:00:15,625 --> 00:00:20,400
+She can fill a cart as a guest, and keep it when she signs in.
+
+5
+00:00:21,000 --> 00:00:26,809
+Meanwhile the cart must always show today's price, not the price from last week.
+
+6
+00:00:27,733 --> 00:00:34,916
+Here is the scenario. Ada is not signed in, and adds two pairs of the trail runner.
+
+7
+00:00:35,366 --> 00:00:37,292
+Then she signs in.
+
+8
+00:00:37,892 --> 00:00:43,585
+Her guest cart must become her account's cart, at the current price, with nothing
+
+9
+00:00:43,655 --> 00:00:44,006
+lost.
+
+10
+00:00:44,933 --> 00:00:52,515
+The words. A guest I D is a random I D kept in a cookie, standing in for an account.
+
+11
+00:00:53,115 --> 00:00:57,592
+To merge is to add the guest's lines to the account's cart.
+
+12
+00:00:58,192 --> 00:01:01,882
+A snapshot is the cart priced at one moment.
+
+13
+00:01:02,482 --> 00:01:06,962
+And pricing pending means the prices cannot be known right now.
+
+14
+00:01:07,867 --> 00:01:14,175
+What the letters stand for. A P I is Application Programming Interface.
+
+15
+00:01:14,625 --> 00:01:20,027
+S K U is Stock Keeping Unit. I D is identifier.
+
+16
+00:01:20,477 --> 00:01:26,997
+Pixie is Proof Key for Code Exchange. T T L is Time To Live.
+
+17
+00:01:27,900 --> 00:01:31,776
+Step one. Ada is not signed in.
+
+18
+00:01:32,226 --> 00:01:38,020
+The storefront gives her a random guest cookie, and sends it to the A P I as a
+
+19
+00:01:38,094 --> 00:01:39,357
+guest I D header.
+
+20
+00:01:40,267 --> 00:01:46,860
+Step two. The gateway checks the per product admission limit, the flash sale guard.
+
+21
+00:01:47,310 --> 00:01:52,982
+Then the cart service writes the line to the guest's cart in Redis, a hash keyed by
+
+22
+00:01:53,050 --> 00:01:55,101
+the guest I D, with an expiry.
+
+23
+00:01:56,033 --> 00:02:00,761
+Step three. The cart stores quantities, not prices.
+
+24
+00:02:01,211 --> 00:02:06,636
+To show the cart, the cart service fetches current prices from the catalog for any
+
+25
+00:02:06,702 --> 00:02:10,274
+S K U it has not looked up in the last thirty seconds.
+
+26
+00:02:10,874 --> 00:02:17,011
+If the catalog is down, the cart still opens, marked pricing pending, and checkout
+
+27
+00:02:17,086 --> 00:02:17,535
+waits.
+
+28
+00:02:18,467 --> 00:02:23,655
+The real guest cart. The owner starts with g, for guest.
+
+29
+00:02:24,105 --> 00:02:29,618
+Two pairs at eighty nine euro ninety, one hundred seventy nine euro eighty in
+
+30
+00:02:29,689 --> 00:02:32,124
+total, and the pricing is current.
+
+31
+00:02:33,033 --> 00:02:39,528
+Step four. Ada signs in through Keycloak, with the authorisation code and pixie.
+
+32
+00:02:39,978 --> 00:02:45,178
+The storefront starts a fresh session, merges the guest cart into her account's
+
+33
+00:02:45,244 --> 00:02:47,481
+cart, and clears the guest cookie.
+
+34
+00:02:48,400 --> 00:02:52,141
+Here is the merge. Load both carts.
+
+35
+00:02:52,591 --> 00:02:58,178
+If the guest cart has lines, add them to the account's cart, save it, and delete
+
+36
+00:02:58,248 --> 00:03:04,306
+the guest cart. Then price the result, so the answer shows current prices.
+
+37
+00:03:05,233 --> 00:03:12,259
+And the merge, for real. The owner now starts with c, for customer: Ada's account.
+
+38
+00:03:12,709 --> 00:03:18,187
+The two pairs moved over. And the guest cart is empty afterwards.
+
+39
+00:03:19,100 --> 00:03:24,589
+What keeps the cart honest? Guests get a cart without an account.
+
+40
+00:03:25,039 --> 00:03:29,533
+The cart keeps quantities, and prices come from the catalog.
+
+41
+00:03:29,983 --> 00:03:34,752
+If the catalog is down, the cart says so instead of guessing.
+
+42
+00:03:35,202 --> 00:03:39,244
+And signing in merges the guest cart, then deletes it.
+
+43
+00:03:40,167 --> 00:03:44,038
+That is adding to a cart. Remember this.
+
+44
+00:03:44,488 --> 00:03:50,099
+Store what the customer chose, not what it cost; read the price when it matters.
+
+45
+00:03:50,849 --> 00:03:56,109
+The source code, diagrams and animated walkthroughs are in the repository.
+
+46
+00:03:56,709 --> 00:04:03,433
+Try this: fill a cart as a guest, change the product's price as staff, and open the
+
+47
+00:04:03,514 --> 00:04:08,799
+cart again. If you found this useful, a like really helps.
+
+48
+00:04:09,249 --> 00:04:13,862
+Kindly subscribe to the channel. Thanks for watching!

@@ -1,0 +1,227 @@
+1
+00:00:00,000 --> 00:00:06,163
+Hello, and welcome. This video shows a checkout whose payment is declined.
+
+2
+00:00:06,613 --> 00:00:09,796
+This video is presented by Jayasekhar Konduru.
+
+3
+00:00:10,696 --> 00:00:16,648
+The stock is reserved, the pair is set aside for Bob, and then the bank says no.
+
+4
+00:00:17,248 --> 00:00:21,604
+The shop has already done one step it now has to undo.
+
+5
+00:00:22,054 --> 00:00:26,301
+Let us see how the saga puts the pair back on the shelf.
+
+6
+00:00:27,233 --> 00:00:33,607
+Here is the scenario. Bob orders the trail runner, eighty nine euro ninety.
+
+7
+00:00:34,057 --> 00:00:36,629
+Stock is available this time.
+
+8
+00:00:37,229 --> 00:00:41,834
+But his test card token is one the provider will refuse.
+
+9
+00:00:42,767 --> 00:00:48,014
+The words. To authorise is to ask the bank to hold the money.
+
+10
+00:00:48,464 --> 00:00:55,412
+Declined means the bank refuses. Compensation undoes the steps already done.
+
+11
+00:00:55,862 --> 00:00:59,056
+And release gives reserved stock back.
+
+12
+00:00:59,967 --> 00:01:06,274
+What the letters stand for. A P I is Application Programming Interface.
+
+13
+00:01:06,724 --> 00:01:12,208
+S K U is Stock Keeping Unit. I D is identifier.
+
+14
+00:01:13,133 --> 00:01:16,910
+Step one. Ada presses Place order.
+
+15
+00:01:17,360 --> 00:01:22,635
+The storefront adds the idempotency key it created when the checkout page opened,
+
+16
+00:01:22,700 --> 00:01:28,726
+and her access token from its own session store. The browser never sees the token.
+
+17
+00:01:29,633 --> 00:01:30,662
+Step two.
+
+18
+00:01:31,112 --> 00:01:36,046
+The gateway checks the token's signature, issuer and audience, applies Ada's
+
+19
+00:01:36,110 --> 00:01:39,810
+checkout limit, and routes the call to the order service.
+
+20
+00:01:40,733 --> 00:01:41,890
+Step three.
+
+21
+00:01:42,340 --> 00:01:47,541
+The order service stores the key and a pending order in one transaction, then asks
+
+22
+00:01:47,605 --> 00:01:51,664
+the cart service for a snapshot of the cart with current prices.
+
+23
+00:01:52,114 --> 00:01:56,039
+So far, everything is as in a checkout that succeeds.
+
+24
+00:01:56,967 --> 00:02:04,118
+Step four. Stock is reserved: one pair now sits in reserved, not in available.
+
+25
+00:02:04,568 --> 00:02:08,030
+Nobody else can buy it while Bob pays.
+
+26
+00:02:08,933 --> 00:02:15,625
+Step five. The payment service asks the provider to authorise the card token.
+
+27
+00:02:16,075 --> 00:02:17,762
+The provider declines.
+
+28
+00:02:18,667 --> 00:02:21,122
+Step six, compensation.
+
+29
+00:02:21,572 --> 00:02:26,739
+The order service records that it is compensating, releases the reservation so the
+
+30
+00:02:26,802 --> 00:02:31,843
+pair is available to others, and cancels the order with reason payment declined.
+
+31
+00:02:32,443 --> 00:02:38,116
+Each of these is saved, so a crash in the middle is finished by the recovery job.
+
+32
+00:02:39,033 --> 00:02:43,457
+Here is the compensation, in full. Record the step.
+
+33
+00:02:43,907 --> 00:02:50,269
+Void the payment, but only when its outcome is unknown. Release the stock.
+
+34
+00:02:50,719 --> 00:02:52,552
+Cancel with the reason.
+
+35
+00:02:53,152 --> 00:02:57,934
+For a decline there is nothing to void: the bank held no money.
+
+36
+00:02:58,867 --> 00:03:05,537
+Step seven. Bob gets four oh two, payment required, and can try another card.
+
+37
+00:03:05,987 --> 00:03:10,540
+The new attempt is a new checkout, with a new idempotency key.
+
+38
+00:03:11,467 --> 00:03:19,815
+The real answer. Four oh two, in under a third of a second. Code payment declined.
+
+39
+00:03:20,265 --> 00:03:25,346
+The order is cancelled with reason payment declined, and the pair is back in
+
+40
+00:03:25,413 --> 00:03:26,483
+available stock.
+
+41
+00:03:27,400 --> 00:03:31,001
+Behind every cancel is a small state machine.
+
+42
+00:03:31,451 --> 00:03:34,982
+A pending order can become confirmed or cancelled.
+
+43
+00:03:35,432 --> 00:03:39,074
+A confirmed order can start cancelling, or ship.
+
+44
+00:03:39,524 --> 00:03:42,486
+Cancelling can only end in cancelled.
+
+45
+00:03:43,086 --> 00:03:47,093
+Cancelled and delivered are final: nothing moves them.
+
+46
+00:03:47,543 --> 00:03:53,136
+Any other move is refused by the domain, so a bug elsewhere cannot, for example,
+
+47
+00:03:53,206 --> 00:03:57,400
+confirm an order that was already cancelled after a decline.
+
+48
+00:03:58,300 --> 00:04:03,622
+What does compensation mean? Every forward step has an undo.
+
+49
+00:04:04,072 --> 00:04:10,995
+The undos run in reverse order. Each one is saved, so recovery can finish it.
+
+50
+00:04:11,445 --> 00:04:14,967
+And the customer gets a clear, specific answer.
+
+51
+00:04:15,900 --> 00:04:19,993
+That is a declined payment. Remember this.
+
+52
+00:04:20,443 --> 00:04:26,496
+A saga does not roll back like a database; it runs explicit undo steps, and it
+
+53
+00:04:26,574 --> 00:04:27,738
+saves each one.
+
+54
+00:04:28,488 --> 00:04:33,663
+The source code, diagrams and animated walkthroughs are in the repository.
+
+55
+00:04:34,263 --> 00:04:39,625
+Try this: decline a payment, then check that the product's available stock is what
+
+56
+00:04:39,691 --> 00:04:45,610
+it was before the order. If you found this useful, a like really helps.
+
+57
+00:04:46,060 --> 00:04:50,592
+Kindly subscribe to the channel. Thanks for watching!

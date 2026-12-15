@@ -1,0 +1,9 @@
+# The voice (amy-slow): Piper, open source (MIT), US female, slower than normal with longer pauses.
+[voice]
+engine = "piper"
+voice  = "en_US-amy-medium"
+speed  = 0.8
+
+[pacing]
+sentence_gap = 0.7
+pause_scale  = 1.5

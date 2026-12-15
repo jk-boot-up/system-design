@@ -1,0 +1,207 @@
+1
+00:00:00,000 --> 00:00:01,698
+Hello, and welcome.
+
+2
+00:00:02,298 --> 00:00:07,561
+This video shows how the platform is secured, from the browser to the build.
+
+3
+00:00:08,011 --> 00:00:11,228
+This video is presented by Jayasekhar Konduru.
+
+4
+00:00:12,128 --> 00:00:15,622
+Security in this platform is not one wall.
+
+5
+00:00:16,072 --> 00:00:21,518
+It is a series of trust boundaries, each with its own check, and a build pipeline
+
+6
+00:00:21,585 --> 00:00:25,484
+that proves every running image came from the real source.
+
+7
+00:00:26,400 --> 00:00:29,550
+Here are the boundaries a checkout crosses.
+
+8
+00:00:30,000 --> 00:00:34,973
+The internet to the edge: T L S, the firewall, rate limits.
+
+9
+00:00:35,423 --> 00:00:39,162
+The edge to the gateway: a bearer token, checked.
+
+10
+00:00:39,612 --> 00:00:44,800
+The gateway to a service: the token is checked again, with ownership.
+
+11
+00:00:45,250 --> 00:00:49,286
+Service to service: the caller's own service token.
+
+12
+00:00:49,736 --> 00:00:54,274
+And out to the payment provider, through an allow listed egress.
+
+13
+00:00:54,724 --> 00:00:57,783
+Card data never enters the platform.
+
+14
+00:00:58,700 --> 00:01:04,878
+What the letters stand for. J W T is JSON Web Token.
+
+15
+00:01:05,328 --> 00:01:13,079
+S BOM is Software Bill Of Materials. W A F is Web Application Firewall.
+
+16
+00:01:13,529 --> 00:01:16,988
+T L S is Transport Layer Security.
+
+17
+00:01:17,900 --> 00:01:19,021
+Who is calling?
+
+18
+00:01:19,621 --> 00:01:25,431
+The browser never holds a token: the storefront keeps it, behind a sealed session
+
+19
+00:01:25,503 --> 00:01:29,193
+cookie. Access tokens live five minutes.
+
+20
+00:01:29,643 --> 00:01:34,548
+Services call each other with their own tokens, and the callee checks that the
+
+21
+00:01:34,611 --> 00:01:37,566
+token was issued for it, by a caller it allows.
+
+22
+00:01:38,166 --> 00:01:44,252
+And roles come only from Keycloak: nothing in a request body or header can grant
+
+23
+00:01:44,328 --> 00:01:44,632
+one.
+
+24
+00:01:45,533 --> 00:01:46,984
+Protecting data.
+
+25
+00:01:47,584 --> 00:01:53,153
+Card numbers never enter the platform; the provider tokenises them in the browser.
+
+26
+00:01:53,603 --> 00:01:57,050
+Each service has its own database and user.
+
+27
+00:01:57,500 --> 00:02:03,793
+Every store's disks are encrypted, and a store cannot come up on unencrypted disks
+
+28
+00:02:03,869 --> 00:02:04,713
+by mistake.
+
+29
+00:02:05,163 --> 00:02:11,054
+Order and payment databases can be restored to any moment of the last thirty days.
+
+30
+00:02:11,967 --> 00:02:16,142
+The supply chain. Every version is pinned.
+
+31
+00:02:16,592 --> 00:02:22,410
+Every image gets a software bill of materials and a vulnerability scan; a fixable
+
+32
+00:02:22,481 --> 00:02:25,283
+critical vulnerability fails the build.
+
+33
+00:02:25,733 --> 00:02:31,031
+On main, the image is signed with keyless signing: the certificate names the
+
+34
+00:02:31,101 --> 00:02:32,774
+workflow and the commit.
+
+35
+00:02:33,224 --> 00:02:39,157
+And dependency updates arrive weekly, reviewed, with security fixes at once.
+
+36
+00:02:40,067 --> 00:02:42,602
+And here is where it is enforced.
+
+37
+00:02:43,052 --> 00:02:48,880
+In staging and production, Kyverno admits a pod only if its image was signed by
+
+38
+00:02:48,953 --> 00:02:55,300
+that exact workflow, on main. It also requires the signed bill of materials.
+
+39
+00:02:55,900 --> 00:03:01,963
+And it replaces the tag with the verified digest, so pushing a new image under the
+
+40
+00:03:02,037 --> 00:03:04,477
+same tag cannot change what runs.
+
+41
+00:03:05,400 --> 00:03:08,493
+And the gaps, written down rather than hidden.
+
+42
+00:03:09,093 --> 00:03:15,490
+Calls between pods carry service tokens, but travel as plain H T T P; someone able
+
+43
+00:03:15,568 --> 00:03:20,873
+to read pod traffic could replay a token within its fifteen minutes.
+
+44
+00:03:21,573 --> 00:03:25,112
+The plan is a mesh with mutual T L S.
+
+45
+00:03:25,562 --> 00:03:30,781
+And a careful bot that behaves like a browser is only rate limited.
+
+46
+00:03:31,700 --> 00:03:35,167
+That is security. Remember this.
+
+47
+00:03:35,617 --> 00:03:41,433
+Check at every boundary, never trust a network for identity, and be able to prove
+
+48
+00:03:41,504 --> 00:03:44,089
+where every running image came from.
+
+49
+00:03:44,839 --> 00:03:50,107
+The source code, diagrams and animated walkthroughs are in the repository.
+
+50
+00:03:50,707 --> 00:03:56,851
+Try this: call an internal endpoint with a customer's token, and read the answer.
+
+51
+00:03:57,601 --> 00:04:04,075
+If you found this useful, a like really helps. Kindly subscribe to the channel.
+
+52
+00:04:04,675 --> 00:04:06,291
+Thanks for watching!

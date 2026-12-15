@@ -1,0 +1,179 @@
+1
+00:00:00,000 --> 00:00:06,940
+Hello, and welcome. This video looks inside the review service, built on Cassandra.
+
+2
+00:00:07,390 --> 00:00:10,587
+This video is presented by Jayasekhar Konduru.
+
+3
+00:00:11,487 --> 00:00:16,797
+One review per customer per product, newest first, with a rating summary.
+
+4
+00:00:17,247 --> 00:00:19,089
+Simple in SQL.
+
+5
+00:00:19,689 --> 00:00:25,385
+But this service runs on Cassandra, which has no transactions across tables, so
+
+6
+00:00:25,457 --> 00:00:27,837
+every guarantee is built by hand.
+
+7
+00:00:28,767 --> 00:00:29,966
+What does it do?
+
+8
+00:00:30,566 --> 00:00:35,603
+It stores reviews and shows them newest first, with a rating summary.
+
+9
+00:00:36,053 --> 00:00:42,666
+It allows one review per customer per product. And it marks verified purchases.
+
+10
+00:00:43,266 --> 00:00:48,308
+It never calls the order service: purchases arrive as events.
+
+11
+00:00:49,233 --> 00:00:55,138
+What the letters stand for. L W T is Lightweight Transaction.
+
+12
+00:00:55,588 --> 00:01:05,014
+C Q L is Cassandra Query Language. S K U is Stock Keeping Unit. I D is identifier.
+
+13
+00:01:05,933 --> 00:01:10,365
+On the map. Reviews are posted through the gateway.
+
+14
+00:01:10,815 --> 00:01:14,305
+Order confirmed events tell it who bought what.
+
+15
+00:01:14,755 --> 00:01:19,401
+It stores everything in Cassandra, and publishes review posted.
+
+16
+00:01:20,333 --> 00:01:25,206
+What does it guarantee? One review per customer per product.
+
+17
+00:01:25,656 --> 00:01:32,694
+Counters that never count a review twice. A crash half way is not a dead end.
+
+18
+00:01:33,144 --> 00:01:36,096
+Verified means bought before reviewing.
+
+19
+00:01:36,546 --> 00:01:41,982
+And partitions stay bounded, because reviews are split by product and month.
+
+20
+00:01:42,900 --> 00:01:45,725
+Here are the two conditional statements.
+
+21
+00:01:46,175 --> 00:01:52,277
+Insert into the guard if not exists: a lightweight transaction, decided by Paxos
+
+22
+00:01:52,353 --> 00:01:58,303
+among the replicas, so of any number of concurrent attempts, exactly one wins.
+
+23
+00:01:58,903 --> 00:02:05,209
+And set counted to true, only if it is still false: only the one caller that flips
+
+24
+00:02:05,286 --> 00:02:07,362
+it may update the counters.
+
+25
+00:02:08,267 --> 00:02:11,072
+And the flow. Claim the guard.
+
+26
+00:02:11,522 --> 00:02:17,523
+If a claim exists and was counted, the customer already reviewed: refused.
+
+27
+00:02:17,973 --> 00:02:23,529
+If it exists but was never counted, an earlier attempt crashed half way, so this
+
+28
+00:02:23,598 --> 00:02:26,585
+retry finishes it with the original review.
+
+29
+00:02:27,185 --> 00:02:32,990
+Finish appends the review, flips the flag, and only then counts and publishes.
+
+30
+00:02:33,900 --> 00:02:36,551
+One gap is left on purpose.
+
+31
+00:02:37,001 --> 00:02:42,848
+A crash after the flag flips, and before the counter update, leaves the summary one
+
+32
+00:02:42,918 --> 00:02:43,834
+review short.
+
+33
+00:02:44,434 --> 00:02:50,876
+Of the two possible errors, one too few, or one too many, one too few is the safer.
+
+34
+00:02:51,326 --> 00:02:54,192
+It is rare, and the design says so.
+
+35
+00:02:55,100 --> 00:02:56,633
+When things fail.
+
+36
+00:02:57,233 --> 00:03:02,977
+One Cassandra node of three down: quorum reads and writes still succeed.
+
+37
+00:03:03,427 --> 00:03:09,611
+Cassandra unavailable: requests fail, and the order event consumer retries without
+
+38
+00:03:09,686 --> 00:03:15,361
+skipping. A pod dying while posting: the retry finishes the review.
+
+39
+00:03:16,267 --> 00:03:20,501
+That is the review service. Remember this.
+
+40
+00:03:20,951 --> 00:03:26,004
+Without transactions, a guard row with conditional updates can still give you
+
+41
+00:03:26,070 --> 00:03:29,877
+exactly one winner, and a way to finish what a crash left.
+
+42
+00:03:30,627 --> 00:03:35,927
+The source code, diagrams and animated walkthroughs are in the repository.
+
+43
+00:03:36,527 --> 00:03:43,501
+Try this: post the same review from two terminals at once, and see which one wins.
+
+44
+00:03:44,251 --> 00:03:50,603
+If you found this useful, a like really helps. Kindly subscribe to the channel.
+
+45
+00:03:51,203 --> 00:03:52,806
+Thanks for watching!

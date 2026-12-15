@@ -1,0 +1,4 @@
+{"requests": 3000, "seconds": 7.38, "codes": {"200": 1944, "429": 1041, "503": 15},
+ "note": "warm gateway, performance overlay (per-address limits lifted, per-SKU admission kept), one SKU, 60 clients",
+ "sample_429": {"status": 429, "retry_after": "1", "title": "Too Many Requests", "detail": "Too many requests (hot-sku); retry after 1 s", "code": "RATE_LIMITED"},
+ "sample_503": {"status": 503, "detail": "cart is temporarily unavailable", "instance": "/fallback/cart", "code": "DEPENDENCY_UNAVAILABLE"}}

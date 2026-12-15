@@ -1,0 +1,215 @@
+1
+00:00:00,000 --> 00:00:06,339
+Hello, and welcome. This video shows how a confirmed order is cancelled.
+
+2
+00:00:06,789 --> 00:00:12,816
+This video is presented by Jayasekhar Konduru. Ada changed her mind.
+
+3
+00:00:13,266 --> 00:00:17,667
+Her order is confirmed, paid and its stock is committed.
+
+4
+00:00:18,267 --> 00:00:23,375
+Cancelling it means giving the money back and putting the pair back on the shelf,
+
+5
+00:00:23,438 --> 00:00:26,024
+even if a service is down at that moment.
+
+6
+00:00:26,933 --> 00:00:34,483
+Here is the scenario. Ada's order is confirmed: one pair, eighty nine euro ninety.
+
+7
+00:00:34,933 --> 00:00:40,779
+The money is captured and the stock committed. She presses Cancel order.
+
+8
+00:00:41,229 --> 00:00:45,657
+And, to test the shop, Bob tries to cancel her order too.
+
+9
+00:00:46,567 --> 00:00:52,110
+The words. A refund gives money back after it was captured.
+
+10
+00:00:52,560 --> 00:00:56,448
+Returning stock moves committed stock back to available.
+
+11
+00:00:57,048 --> 00:01:02,171
+Cancelling is the state of a cancellation that has started but not finished.
+
+12
+00:01:02,771 --> 00:01:08,634
+And a safety net is a second path that fixes a step the first path missed.
+
+13
+00:01:09,567 --> 00:01:16,040
+What the letters stand for. A P I is Application Programming Interface.
+
+14
+00:01:16,490 --> 00:01:22,091
+S K U is Stock Keeping Unit. I D is identifier.
+
+15
+00:01:23,000 --> 00:01:28,291
+Step one. Ada presses Cancel order on her order page.
+
+16
+00:01:28,741 --> 00:01:33,624
+The storefront calls the cancel endpoint of the A P I with her token.
+
+17
+00:01:34,533 --> 00:01:39,230
+Step two. The order service checks the order is hers.
+
+18
+00:01:39,680 --> 00:01:45,993
+Someone else's order answers four oh four, not found, exactly like an order that
+
+19
+00:01:46,072 --> 00:01:49,780
+does not exist, so order I Ds cannot be probed.
+
+20
+00:01:50,380 --> 00:01:54,098
+Then the order moves to cancelling, and that is saved.
+
+21
+00:01:55,000 --> 00:02:00,147
+This is real. Bob sends a cancel for Ada's order I D.
+
+22
+00:02:00,597 --> 00:02:07,877
+The answer is four oh four, not found. Bob cannot even learn that the order exists.
+
+23
+00:02:08,800 --> 00:02:10,232
+Here is the code.
+
+24
+00:02:10,682 --> 00:02:16,260
+A customer who does not own the order gets the same not found as a missing order.
+
+25
+00:02:16,710 --> 00:02:22,356
+Cancelling twice is harmless: an order already cancelled is simply returned.
+
+26
+00:02:22,806 --> 00:02:26,942
+Then the cancellation is requested, saved, and finished.
+
+27
+00:02:27,867 --> 00:02:33,562
+Step three. The order service refunds the payment and returns the stock.
+
+28
+00:02:34,162 --> 00:02:39,926
+If either fails, the order simply stays cancelling, and saga recovery retries it
+
+29
+00:02:39,998 --> 00:02:43,024
+every fifteen seconds until both are done.
+
+30
+00:02:43,933 --> 00:02:46,115
+Here is that rule in code.
+
+31
+00:02:46,565 --> 00:02:51,904
+Only when the refund is approved and the stock is returned does the order become
+
+32
+00:02:51,971 --> 00:02:57,561
+cancelled. Otherwise it stays cancelling, and the recovery job tries again.
+
+33
+00:02:58,467 --> 00:02:59,551
+Step four.
+
+34
+00:03:00,001 --> 00:03:05,217
+The order becomes cancelled, and an order cancelled event is published through the
+
+35
+00:03:05,280 --> 00:03:09,207
+outbox. The notification service emails Ada.
+
+36
+00:03:09,657 --> 00:03:15,117
+Inventory also releases anything still held for the order, as a safety net.
+
+37
+00:03:16,033 --> 00:03:19,694
+And this is Ada's own cancel, from the running system.
+
+38
+00:03:20,294 --> 00:03:25,536
+Two hundred, O K: status cancelled, reason customer request.
+
+39
+00:03:26,136 --> 00:03:31,864
+The stock of the trail runner went up by one, to six available, nothing reserved.
+
+40
+00:03:32,767 --> 00:03:38,384
+And here is the safety net. Inventory listens to order events.
+
+41
+00:03:38,834 --> 00:03:44,150
+On order cancelled, and only the first time it sees that event I D, it releases any
+
+42
+00:03:44,214 --> 00:03:49,403
+stock still held for the order, in the same transaction that records the event as
+
+43
+00:03:49,467 --> 00:03:55,108
+processed. If a release was ever missed on the way, the event repairs it.
+
+44
+00:03:56,033 --> 00:04:02,212
+How is the cancel kept safe? An order that is not yours answers not found.
+
+45
+00:04:02,662 --> 00:04:05,872
+Cancelling is saved before any refund.
+
+46
+00:04:06,322 --> 00:04:10,814
+The refund and the stock return are retried until both are done.
+
+47
+00:04:11,264 --> 00:04:15,822
+And the event triggers the email, plus a safety net in inventory.
+
+48
+00:04:16,733 --> 00:04:20,602
+That is a cancellation. Remember this.
+
+49
+00:04:21,052 --> 00:04:26,510
+Save the intent first, then do the steps, and let a recovery job finish anything
+
+50
+00:04:26,579 --> 00:04:28,011
+that was interrupted.
+
+51
+00:04:28,761 --> 00:04:34,064
+The source code, diagrams and animated walkthroughs are in the repository.
+
+52
+00:04:34,664 --> 00:04:40,618
+Try this: stop the payment service, cancel an order, then start it again and watch
+
+53
+00:04:40,690 --> 00:04:47,022
+the order finish cancelling. If you found this useful, a like really helps.
+
+54
+00:04:47,472 --> 00:04:52,059
+Kindly subscribe to the channel. Thanks for watching!

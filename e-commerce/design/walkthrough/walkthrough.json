@@ -1280,7 +1280,7 @@
      ]
     },
     {
-     "say": "payment-service's reconciler later asks the provider what really happened and refunds any charge that went through. An alert fires if timeouts keep happening.",
+     "say": "payment-service's reconciler later asks the provider what really happened and voids any authorisation that went through. An alert fires if timeouts keep happening.",
      "active": [
       "pay",
       "psp"
@@ -1504,7 +1504,7 @@
      ]
     },
     {
-     "say": "An event that fails five times is parked in order.events.dlq for an operator, instead of blocking every event behind it.",
+     "say": "An event no consumer can read is parked in order.events.dlq for an operator at once, instead of blocking every event behind it; an email that fails five times goes to email.dead.",
      "active": [
       "kafka"
      ],

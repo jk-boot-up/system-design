@@ -1,0 +1,2 @@
+{"detail":"Search is temporarily unavailable; product pages still work","instance":"/fallback/search","status":503,"title":"Service Unavailable","code":"SEARCH_UNAVAILABLE","service":"search","traceId":"096a89c4539db3647fb650d2b12ab47e"}
+HTTP 503

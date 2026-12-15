@@ -1,0 +1,195 @@
+1
+00:00:00,000 --> 00:00:01,727
+Hello, and welcome.
+
+2
+00:00:02,327 --> 00:00:07,569
+This video shows how the platform is observed, and when it pages a person.
+
+3
+00:00:08,019 --> 00:00:14,706
+This video is presented by Jayasekhar Konduru. A customer says checkout failed.
+
+4
+00:00:15,156 --> 00:00:21,669
+Eleven services, two brokers, and one question: what happened to that one request?
+
+5
+00:00:22,269 --> 00:00:28,316
+And a second question, just as important: is the shop as a whole healthy enough, or
+
+6
+00:00:28,389 --> 00:00:30,356
+should someone be woken up?
+
+7
+00:00:31,267 --> 00:00:38,705
+Three signals, one pipeline. Traces, started at the edge, where the request enters.
+
+8
+00:00:39,155 --> 00:00:42,695
+Metrics, with latency histograms per route.
+
+9
+00:00:43,145 --> 00:00:48,781
+And logs, one jason object per line, each carrying its trace I D.
+
+10
+00:00:49,381 --> 00:00:53,789
+Grafana shows all three, and the trace I D links them.
+
+11
+00:00:54,700 --> 00:01:00,729
+What the letters stand for. S L O is Service Level Objective.
+
+12
+00:01:01,179 --> 00:01:06,831
+S L I is Service Level Indicator. I D is identifier.
+
+13
+00:01:07,281 --> 00:01:10,723
+Jason is JavaScript Object Notation.
+
+14
+00:01:11,633 --> 00:01:14,457
+The hard part is the asynchronous half.
+
+15
+00:01:14,907 --> 00:01:20,130
+The outbox writer stores the request's trace parent with each event.
+
+16
+00:01:20,580 --> 00:01:24,332
+The relay sends the event inside that context.
+
+17
+00:01:24,782 --> 00:01:30,463
+So when the cart service clears the cart, seconds later, its span belongs to the
+
+18
+00:01:30,534 --> 00:01:32,238
+same trace as the click.
+
+19
+00:01:33,167 --> 00:01:36,077
+This was verified on the running stack.
+
+20
+00:01:36,527 --> 00:01:41,755
+One checkout, one trace: the gateway, the order service, the cart snapshot, the
+
+21
+00:01:41,821 --> 00:01:46,189
+reservation, the authorisation, then the relay, and the consumers.
+
+22
+00:01:46,789 --> 00:01:52,491
+And Loki shows every log line of that request under the same trace I D.
+
+23
+00:01:52,941 --> 00:01:59,195
+A problem response returns that I D, so support can paste it and land on the trace.
+
+24
+00:02:00,100 --> 00:02:05,244
+Service level objectives, over thirty days, measured at the gateway.
+
+25
+00:02:05,844 --> 00:02:11,802
+Browse and cart: ninety nine point nine five percent of answers are not server
+
+26
+00:02:11,879 --> 00:02:15,927
+errors; that is twenty one minutes of budget a month.
+
+27
+00:02:16,377 --> 00:02:19,090
+Checkout: ninety nine point nine.
+
+28
+00:02:19,540 --> 00:02:25,409
+And latency: product pages under a hundred and fifty milliseconds, checkout under
+
+29
+00:02:25,481 --> 00:02:29,828
+one and a half seconds, for ninety nine percent of requests.
+
+30
+00:02:30,428 --> 00:02:35,872
+A declined card is a correct answer. It does not burn the budget.
+
+31
+00:02:36,800 --> 00:02:39,188
+All of it lives in one table.
+
+32
+00:02:39,638 --> 00:02:45,298
+A generator writes the recording rules, the alerts and the dashboard from it, and C
+
+33
+00:02:45,366 --> 00:02:48,162
+I fails if the generated files are stale.
+
+34
+00:02:48,762 --> 00:02:54,811
+The last line is the alert policy: page when the budget burns fourteen point four
+
+35
+00:02:54,886 --> 00:03:00,861
+times too fast over one hour and five minutes, which would empty it in about two
+
+36
+00:03:00,936 --> 00:03:01,309
+days.
+
+37
+00:03:01,759 --> 00:03:08,139
+Both windows must burn, so an alert starts fast and stops soon after the problem
+
+38
+00:03:08,219 --> 00:03:08,618
+does.
+
+39
+00:03:09,533 --> 00:03:16,895
+Some problems hurt before any S L O notices. An outbox that stopped publishing.
+
+40
+00:03:17,345 --> 00:03:22,817
+A dead letter queue that is not empty. Consumers falling behind.
+
+41
+00:03:23,267 --> 00:03:25,639
+Payments with unknown outcomes.
+
+42
+00:03:26,239 --> 00:03:31,264
+Each has its own alert, its own runbook, and unit tests in C I.
+
+43
+00:03:32,167 --> 00:03:35,957
+That is observability. Remember this.
+
+44
+00:03:36,407 --> 00:03:41,591
+Carry the trace through your events, and page a person only when the error budget
+
+45
+00:03:41,655 --> 00:03:42,807
+is really burning.
+
+46
+00:03:43,557 --> 00:03:48,825
+The source code, diagrams and animated walkthroughs are in the repository.
+
+47
+00:03:49,425 --> 00:03:55,818
+Try this: place an order, copy the trace I D from the logs, and open it in Tempo.
+
+48
+00:03:56,568 --> 00:04:03,088
+If you found this useful, a like really helps. Kindly subscribe to the channel.
+
+49
+00:04:03,688 --> 00:04:05,311
+Thanks for watching!

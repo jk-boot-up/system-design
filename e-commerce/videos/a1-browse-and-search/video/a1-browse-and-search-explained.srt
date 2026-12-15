@@ -1,0 +1,247 @@
+1
+00:00:00,000 --> 00:00:06,769
+Hello, and welcome. This video shows how product pages and searches are answered.
+
+2
+00:00:07,219 --> 00:00:14,251
+This video is presented by Jayasekhar Konduru. Most visitors never buy anything.
+
+3
+00:00:14,701 --> 00:00:17,236
+They look at products and they search.
+
+4
+00:00:17,836 --> 00:00:23,820
+So the shop is built to answer those reads fast and cheaply, without ever touching
+
+5
+00:00:23,892 --> 00:00:27,468
+the database for the same product twice in a row.
+
+6
+00:00:28,400 --> 00:00:34,275
+Here is the scenario. Ada opens the page of the Trail Runner 2.
+
+7
+00:00:34,725 --> 00:00:39,575
+Then she searches for trail shoes, filtered to the brand Acme.
+
+8
+00:00:40,175 --> 00:00:45,996
+Each answer has a budget: one hundred and fifty milliseconds for a product page,
+
+9
+00:00:46,069 --> 00:00:51,453
+and three hundred for a search, for ninety nine requests out of a hundred.
+
+10
+00:00:52,367 --> 00:00:53,505
+The words.
+
+11
+00:00:54,105 --> 00:01:00,193
+Cache aside: look in the cache first; on a miss, load from the database and store
+
+12
+00:01:00,268 --> 00:01:05,097
+the result. Time to live is how long an entry lives.
+
+13
+00:01:05,547 --> 00:01:11,185
+Jitter adds a little randomness, so entries written together do not all expire
+
+14
+00:01:11,257 --> 00:01:17,406
+together. A read model is data copied and shaped for one kind of query.
+
+15
+00:01:17,856 --> 00:01:23,484
+And a facet is a count per filter value, like forty three products by Acme.
+
+16
+00:01:24,400 --> 00:01:30,782
+What the letters stand for. A P I is Application Programming Interface.
+
+17
+00:01:31,232 --> 00:01:37,781
+T T L is Time To Live. P ninety nine is 99th percentile.
+
+18
+00:01:38,231 --> 00:01:44,653
+Milliseconds is milliseconds. S Q L is Structured Query Language.
+
+19
+00:01:45,567 --> 00:01:49,822
+Step one. Ada opens a product page.
+
+20
+00:01:50,272 --> 00:01:56,036
+The N G I N X edge keeps a short cache of public answers, so a popular product is
+
+21
+00:01:56,107 --> 00:01:59,594
+often served without reaching any service at all.
+
+22
+00:02:00,500 --> 00:02:06,240
+This is real. The first request for the product is a miss at the edge.
+
+23
+00:02:06,690 --> 00:02:10,015
+The answer may be kept for sixty seconds.
+
+24
+00:02:10,465 --> 00:02:15,435
+The same request again is a hit: the edge answered it alone.
+
+25
+00:02:16,367 --> 00:02:21,442
+Step two. On a miss, the storefront asks the A P I.
+
+26
+00:02:21,892 --> 00:02:29,202
+The catalog service looks in Redis first. A cache hit never touches PostgreSQL.
+
+27
+00:02:30,133 --> 00:02:31,311
+Step three.
+
+28
+00:02:31,761 --> 00:02:37,824
+On a cache miss, the catalog service reads PostgreSQL and stores the product in
+
+29
+00:02:37,901 --> 00:02:40,049
+Redis for about ten minutes.
+
+30
+00:02:40,967 --> 00:02:44,240
+Here is the code. Look in the cache.
+
+31
+00:02:44,690 --> 00:02:50,199
+On a miss, load the product through loads dot load, which lets only one request per
+
+32
+00:02:50,265 --> 00:02:54,513
+product go to the database while the others wait for its result.
+
+33
+00:02:55,113 --> 00:03:01,182
+If a staff edit committed in the meantime, the fresh copy is not cached, so a stale
+
+34
+00:03:01,255 --> 00:03:03,010
+product is never stored.
+
+35
+00:03:03,933 --> 00:03:05,313
+And the expiry.
+
+36
+00:03:05,763 --> 00:03:11,838
+Ten minutes, multiplied by a random factor between zero point nine and one point
+
+37
+00:03:11,914 --> 00:03:12,217
+one.
+
+38
+00:03:12,817 --> 00:03:18,691
+After a restart, thousands of entries are written in the same minute; with jitter
+
+39
+00:03:18,764 --> 00:03:24,782
+they expire over two minutes instead of the same second, so the database never gets
+
+40
+00:03:24,855 --> 00:03:26,450
+them all back at once.
+
+41
+00:03:27,367 --> 00:03:31,619
+Step four. Ada searches for trail shoes.
+
+42
+00:03:32,069 --> 00:03:38,265
+The search service answers from OpenSearch, a read model shaped for search: full
+
+43
+00:03:38,343 --> 00:03:43,455
+text, filters by brand and price, facets, and pages with a cursor.
+
+44
+00:03:44,055 --> 00:03:50,205
+It is filled from catalog and inventory events, never by querying their databases.
+
+45
+00:03:51,133 --> 00:03:55,867
+A real search. Twenty items on the first page.
+
+46
+00:03:56,317 --> 00:04:00,564
+The brand facet counts forty three products by Acme.
+
+47
+00:04:01,014 --> 00:04:07,053
+And instead of a page number, the answer carries a cursor for the next page, which
+
+48
+00:04:07,126 --> 00:04:09,409
+stays fast however deep you go.
+
+49
+00:04:10,333 --> 00:04:16,201
+Step five. Both answers come back well inside their budgets.
+
+50
+00:04:16,651 --> 00:04:22,617
+In the load test on this laptop, a product page took nine milliseconds and a search
+
+51
+00:04:22,689 --> 00:04:26,642
+ninety five, for ninety nine requests out of a hundred.
+
+52
+00:04:27,567 --> 00:04:32,947
+Why are reads cheap? The edge serves popular pages alone.
+
+53
+00:04:33,397 --> 00:04:37,895
+Redis answers the rest, with jitter and one load per product.
+
+54
+00:04:38,345 --> 00:04:42,292
+Search has its own read model, fed by events.
+
+55
+00:04:42,742 --> 00:04:45,722
+And the budgets are checked by load tests.
+
+56
+00:04:46,633 --> 00:04:51,053
+That is browsing and searching. Remember this.
+
+57
+00:04:51,503 --> 00:04:57,947
+Make the common read cheap: cache what is read often, and give each kind of query a
+
+58
+00:04:58,025 --> 00:04:59,577
+model shaped for it.
+
+59
+00:05:00,327 --> 00:05:05,627
+The source code, diagrams and animated walkthroughs are in the repository.
+
+60
+00:05:06,227 --> 00:05:12,471
+Try this: request the same product twice and look at the X Cache header of each
+
+61
+00:05:12,550 --> 00:05:17,427
+answer. If you found this useful, a like really helps.
+
+62
+00:05:17,877 --> 00:05:22,441
+Kindly subscribe to the channel. Thanks for watching!

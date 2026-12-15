@@ -1,0 +1,227 @@
+1
+00:00:00,000 --> 00:00:06,545
+Hello, and welcome. This video shows what happens when OpenSearch goes down.
+
+2
+00:00:06,995 --> 00:00:14,143
+This video is presented by Jayasekhar Konduru. Sooner or later, something breaks.
+
+3
+00:00:14,593 --> 00:00:19,010
+A database restarts, a node dies, a disk fills up.
+
+4
+00:00:19,610 --> 00:00:25,040
+The question is not whether a part of the shop fails, but how much of the shop it
+
+5
+00:00:25,107 --> 00:00:26,381
+takes down with it.
+
+6
+00:00:27,300 --> 00:00:34,135
+Here is the scenario. OpenSearch is down, so the search service cannot answer.
+
+7
+00:00:34,585 --> 00:00:39,286
+Meanwhile, staff add a new product, the trail runner forty two.
+
+8
+00:00:39,886 --> 00:00:46,515
+Does browsing still work? Checkout? And is the new product lost to search?
+
+9
+00:00:47,433 --> 00:00:48,561
+The words.
+
+10
+00:00:49,161 --> 00:00:55,005
+A circuit breaker stops calling something that keeps failing, and tries again later.
+
+11
+00:00:55,605 --> 00:01:00,050
+A fallback is the fast, honest answer given instead.
+
+12
+00:01:00,500 --> 00:01:04,958
+To degrade is to switch one feature off and keep the rest.
+
+13
+00:01:05,558 --> 00:01:09,946
+And an offset is how far a consumer has read a topic.
+
+14
+00:01:10,867 --> 00:01:17,175
+What the letters stand for. A P I is Application Programming Interface.
+
+15
+00:01:17,625 --> 00:01:25,362
+S K U is Stock Keeping Unit. H T T P is HyperText Transfer Protocol.
+
+16
+00:01:25,812 --> 00:01:27,844
+I D is identifier.
+
+17
+00:01:28,767 --> 00:01:32,499
+Step one. OpenSearch goes down.
+
+18
+00:01:32,949 --> 00:01:38,216
+The search service cannot answer, and the gateway's circuit breaker for the search
+
+19
+00:01:38,280 --> 00:01:39,051
+route opens.
+
+20
+00:01:39,967 --> 00:01:41,011
+Step two.
+
+21
+00:01:41,461 --> 00:01:47,395
+Searches now get a fast five oh three from the gateway's fallback: search is
+
+22
+00:01:47,473 --> 00:01:51,378
+temporarily unavailable, product pages still work.
+
+23
+00:01:51,828 --> 00:01:55,780
+No request hangs waiting for a broken service.
+
+24
+00:01:56,700 --> 00:02:01,033
+This is the real answer, captured while search was not running.
+
+25
+00:02:01,483 --> 00:02:04,906
+Five oh three, code search unavailable.
+
+26
+00:02:05,356 --> 00:02:08,988
+The detail tells the shopper what still works.
+
+27
+00:02:09,438 --> 00:02:14,533
+And the instance shows it came from the gateway's fallback, not from the search
+
+28
+00:02:14,597 --> 00:02:15,113
+service.
+
+29
+00:02:16,033 --> 00:02:17,689
+Here is the fallback.
+
+30
+00:02:18,139 --> 00:02:24,199
+Every route's circuit breaker forwards here when its service is down, too slow, or
+
+31
+00:02:24,272 --> 00:02:25,750
+its breaker is open.
+
+32
+00:02:26,200 --> 00:02:32,775
+It answers five oh three at once, with a retry after of five seconds, and a trace I
+
+33
+00:02:32,854 --> 00:02:33,012
+D.
+
+34
+00:02:33,933 --> 00:02:39,383
+Step three. Browsing, carts and checkout never touch OpenSearch.
+
+35
+00:02:39,833 --> 00:02:42,756
+So they carry on as if nothing happened.
+
+36
+00:02:43,667 --> 00:02:48,688
+Step four. Products changed in the meantime are not lost.
+
+37
+00:02:49,138 --> 00:02:51,391
+Their events wait in Kafka.
+
+38
+00:02:51,841 --> 00:02:57,151
+When OpenSearch returns, the search service continues from its last committed
+
+39
+00:02:57,220 --> 00:02:58,807
+offset, and catches up.
+
+40
+00:02:59,733 --> 00:03:06,383
+And this is real too. The trail runner forty two was created while search was down.
+
+41
+00:03:06,833 --> 00:03:11,449
+When the search service started, it read the waiting events from Kafka.
+
+42
+00:03:11,899 --> 00:03:16,827
+A search found it moments later, with its price and its stock.
+
+43
+00:03:17,733 --> 00:03:22,202
+Step five. The same pattern holds across the shop.
+
+44
+00:03:22,652 --> 00:03:26,967
+If the catalog is down, the cart shows prices pending.
+
+45
+00:03:27,417 --> 00:03:32,145
+If Redis is down, the catalog reads PostgreSQL.
+
+46
+00:03:32,595 --> 00:03:37,523
+If Kafka is down, the outboxes keep the events until it is back.
+
+47
+00:03:38,433 --> 00:03:44,863
+Degrade, do not fall over. One breaker per route keeps a failure local.
+
+48
+00:03:45,313 --> 00:03:49,460
+Fallbacks answer fast, and say what still works.
+
+49
+00:03:49,910 --> 00:03:53,678
+Paths do not depend on stores they do not need.
+
+50
+00:03:54,128 --> 00:03:58,121
+And events wait in Kafka until consumers catch up.
+
+51
+00:03:59,033 --> 00:04:03,324
+That is a dependency failing. Remember this.
+
+52
+00:04:03,774 --> 00:04:09,635
+Decide in advance what each feature does when a part it needs is gone, and make
+
+53
+00:04:09,709 --> 00:04:10,970
+that answer fast.
+
+54
+00:04:11,720 --> 00:04:16,877
+The source code, diagrams and animated walkthroughs are in the repository.
+
+55
+00:04:17,477 --> 00:04:23,413
+Try this: stop OpenSearch, add a product, start it again, and search for the
+
+56
+00:04:23,491 --> 00:04:28,444
+product. If you found this useful, a like really helps.
+
+57
+00:04:28,894 --> 00:04:33,409
+Kindly subscribe to the channel. Thanks for watching!

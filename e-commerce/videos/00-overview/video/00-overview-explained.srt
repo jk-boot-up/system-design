@@ -1,0 +1,295 @@
+1
+00:00:00,000 --> 00:00:01,745
+Hello, and welcome.
+
+2
+00:00:02,345 --> 00:00:08,643
+This video gives the big picture of an online shop built as eleven small services.
+
+3
+00:00:09,093 --> 00:00:12,246
+This video is presented by Jayasekhar Konduru.
+
+4
+00:00:13,146 --> 00:00:17,916
+A shop looks simple: you browse, you fill a cart, you pay.
+
+5
+00:00:18,366 --> 00:00:22,808
+Behind that are stores, queues, caches and one hard promise.
+
+6
+00:00:23,258 --> 00:00:28,150
+Never sell what is not in stock, and never charge a customer twice.
+
+7
+00:00:28,750 --> 00:00:32,097
+Let us see how the system keeps that promise.
+
+8
+00:00:33,000 --> 00:00:41,283
+Here is the shop. Customers browse, search and buy. Staff manage products and stock.
+
+9
+00:00:41,883 --> 00:00:47,830
+Three promises matter most. Never sell stock that does not exist.
+
+10
+00:00:48,280 --> 00:00:50,698
+Never charge a customer twice.
+
+11
+00:00:51,148 --> 00:00:56,465
+And when one part fails, the rest keeps working, so browsing survives even if
+
+12
+00:00:56,534 --> 00:00:58,536
+checkout is having a bad day.
+
+13
+00:00:59,467 --> 00:01:05,940
+A few words first. A service is one part of the shop, with its own data.
+
+14
+00:01:06,540 --> 00:01:10,401
+The gateway is the single door for A P I calls.
+
+15
+00:01:11,001 --> 00:01:16,040
+An event is a fact that already happened, like order confirmed.
+
+16
+00:01:16,640 --> 00:01:22,118
+The outbox is a table where events are saved together with the change, and sent
+
+17
+00:01:22,188 --> 00:01:28,493
+afterwards. And a saga is a checkout made of steps, each of which can be undone.
+
+18
+00:01:29,400 --> 00:01:35,780
+What the letters stand for. A P I is Application Programming Interface.
+
+19
+00:01:36,230 --> 00:01:45,381
+H T T P S is HyperText Transfer Protocol Secure. T L S is Transport Layer Security.
+
+20
+00:01:45,831 --> 00:01:56,372
+J W T is JSON Web Token. W A F is Web Application Firewall. And I D is identifier.
+
+21
+00:01:57,300 --> 00:01:59,289
+Step one, the edge.
+
+22
+00:01:59,889 --> 00:02:06,465
+Every request from a customer enters through an N G I N X server called the edge.
+
+23
+00:02:06,915 --> 00:02:10,164
+The T L S encryption ends here.
+
+24
+00:02:10,614 --> 00:02:16,317
+Each address is rate limited, so one noisy client cannot starve the others.
+
+25
+00:02:16,767 --> 00:02:18,985
+Public files are cached.
+
+26
+00:02:19,435 --> 00:02:25,001
+And a web application firewall blocks injection attempts and known scanners before
+
+27
+00:02:25,069 --> 00:02:26,630
+they reach any service.
+
+28
+00:02:27,533 --> 00:02:30,410
+Step two, pages and sign in.
+
+29
+00:02:31,010 --> 00:02:35,312
+Pages come from the storefront, which renders them on the server.
+
+30
+00:02:35,762 --> 00:02:41,543
+It keeps the customer's tokens in its own session store, so they never sit in the
+
+31
+00:02:41,614 --> 00:02:42,185
+browser.
+
+32
+00:02:42,635 --> 00:02:49,276
+Signing in goes to Keycloak, which issues the J W T that proves who the customer is.
+
+33
+00:02:50,200 --> 00:02:56,958
+Step three, the gateway. Calls to the A P I go through the A P I gateway.
+
+34
+00:02:57,408 --> 00:03:03,403
+It validates the J W T, applies rate limits per user and per address, and protects
+
+35
+00:03:03,476 --> 00:03:09,251
+very popular products with admission control, so one flash sale cannot take the
+
+36
+00:03:09,324 --> 00:03:10,494
+whole shop down.
+
+37
+00:03:11,400 --> 00:03:13,681
+Step four, the services.
+
+38
+00:03:14,281 --> 00:03:19,680
+Behind the gateway, eleven services each own one part of the shop and their own
+
+39
+00:03:19,748 --> 00:03:20,090
+data.
+
+40
+00:03:20,540 --> 00:03:26,152
+Catalog, search, cart, inventory, order, payment, review, notification,
+
+41
+00:03:26,231 --> 00:03:30,183
+recommendation, analytics, and the gateway itself.
+
+42
+00:03:30,783 --> 00:03:35,661
+None of them shares a database, or a line of code, with another.
+
+43
+00:03:36,567 --> 00:03:42,653
+Step five, checkout. Only checkout calls other services directly.
+
+44
+00:03:43,103 --> 00:03:48,992
+The order service runs the saga: it reserves stock in inventory, authorises the
+
+45
+00:03:49,067 --> 00:03:51,229
+payment, and clears the cart.
+
+46
+00:03:51,829 --> 00:03:57,783
+If a step fails, the earlier steps are undone, and the stock goes back on the shelf.
+
+47
+00:03:58,233 --> 00:04:01,934
+That is how the shop never sells what it does not have.
+
+48
+00:04:02,867 --> 00:04:05,065
+Step six, events.
+
+49
+00:04:05,665 --> 00:04:11,046
+Everything else in the shop learns about changes from events, sent through Kafka.
+
+50
+00:04:11,496 --> 00:04:17,170
+The service first saves the event in an outbox table, in the same transaction as
+
+51
+00:04:17,241 --> 00:04:20,646
+the change. A relay then sends it.
+
+52
+00:04:21,096 --> 00:04:25,403
+So an event is published if, and only if, the change committed.
+
+53
+00:04:26,003 --> 00:04:31,327
+Kafka can deliver an event twice, so every consumer ignores repeats.
+
+54
+00:04:31,777 --> 00:04:37,056
+Search, email and recommendations all follow orders and stock this way.
+
+55
+00:04:37,967 --> 00:04:41,580
+Each service picks the store that fits its job.
+
+56
+00:04:42,180 --> 00:04:47,094
+PostgreSQL holds orders, payments, stock and products.
+
+57
+00:04:47,544 --> 00:04:54,499
+Redis holds carts, caches and rate limit counters. Cassandra holds reviews.
+
+58
+00:04:54,949 --> 00:05:01,338
+OpenSearch answers searches. ClickHouse answers analytics questions.
+
+59
+00:05:01,788 --> 00:05:06,447
+Kafka carries events, and RabbitMQ carries email jobs.
+
+60
+00:05:07,367 --> 00:05:09,181
+Finally, running it.
+
+61
+00:05:09,781 --> 00:05:14,728
+One trace follows a checkout from the edge through every service, and on through
+
+62
+00:05:14,790 --> 00:05:16,089
+the events it caused.
+
+63
+00:05:16,539 --> 00:05:22,610
+Each request writes a log line carrying the same trace I D, so you can jump from a
+
+64
+00:05:22,684 --> 00:05:23,943
+log to the trace.
+
+65
+00:05:24,393 --> 00:05:31,204
+Alerts fire when an S L O, a service level objective, is being used up too fast.
+
+66
+00:05:31,804 --> 00:05:36,700
+Images are signed and listed in a software bill of materials.
+
+67
+00:05:37,150 --> 00:05:43,198
+One gap is still open by design: encryption between pods inside the cluster.
+
+68
+00:05:44,100 --> 00:05:48,050
+That is the big picture. Remember this.
+
+69
+00:05:48,500 --> 00:05:53,678
+The shop keeps its promises because checkout is a saga that can undo itself, and
+
+70
+00:05:53,743 --> 00:05:58,079
+because every change is published as an event only if it committed.
+
+71
+00:05:58,829 --> 00:06:04,033
+The source code, diagrams and animated walkthroughs are in the repository.
+
+72
+00:06:04,633 --> 00:06:10,703
+Try this: follow one checkout from the edge to the event, and name each service it
+
+73
+00:06:10,777 --> 00:06:15,727
+touches. If you found this useful, a like really helps.
+
+74
+00:06:16,177 --> 00:06:20,677
+Kindly subscribe to the channel. Thanks for watching!

@@ -76,7 +76,7 @@ Current progress of the e-commerce platform. Updated with every change of state;
   communication diagrams of checkout, indexing and cancellation; security (trust boundaries, STRIDE, sign-in, secrets,
   data protection and its gaps, since closed except encryption between pods and bot management); observability and SLOs; capacity at 1× and 10× with connection and partition budgets (catalog can exhaust its
   database's connections at full scale-out); runbooks for outbox backlog, DLQ replay, stuck sagas, hot SKUs, database
-  failover, broker loss and cache stampede (product cache entries expire together: no jitter yet).
+  failover, broker loss and cache stampede (product cache entries now expire with ±10 % jitter and load once per product).
 * Observability (`deploy/observability`, ADR 0013): every Java service and the storefront export OpenTelemetry traces
   through Alloy to Tempo. Outbox rows store the request's `traceparent` and the relay sends inside it, so one trace shows
   the request, the gateway, the service, its calls, the event and every consumer (verified: a checkout spans gateway,

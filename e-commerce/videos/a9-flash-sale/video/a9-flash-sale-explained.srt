@@ -1,0 +1,215 @@
+1
+00:00:00,000 --> 00:00:06,259
+Hello, and welcome. This video shows how the shop survives a flash sale.
+
+2
+00:00:06,709 --> 00:00:13,739
+This video is presented by Jayasekhar Konduru. A limited shoe goes on sale at noon.
+
+3
+00:00:14,189 --> 00:00:18,747
+Thousands of shoppers press Add to cart in the same second.
+
+4
+00:00:19,347 --> 00:00:24,433
+Without protection, they all queue behind the same database rows, and the whole
+
+5
+00:00:24,497 --> 00:00:26,686
+shop slows down for everyone else.
+
+6
+00:00:27,600 --> 00:00:34,506
+Here is the scenario. One S K U, thousands of shoppers, the same second.
+
+7
+00:00:35,106 --> 00:00:41,033
+The shop must never oversell the shoe, must answer everyone else fast, and must
+
+8
+00:00:41,108 --> 00:00:44,259
+keep every other product selling normally.
+
+9
+00:00:45,167 --> 00:00:50,712
+The words. Admission control lets in only what can be served.
+
+10
+00:00:51,312 --> 00:00:57,812
+A token bucket holds tokens that refill at a steady rate, up to a maximum burst;
+
+11
+00:00:57,893 --> 00:00:59,762
+each request takes one.
+
+12
+00:01:00,362 --> 00:01:06,387
+Four two nine means too many requests, and Retry After says when to try again.
+
+13
+00:01:07,300 --> 00:01:12,866
+What the letters stand for. S K U is Stock Keeping Unit.
+
+14
+00:01:13,316 --> 00:01:21,889
+H T T P is HyperText Transfer Protocol. A P I is Application Programming Interface.
+
+15
+00:01:22,800 --> 00:01:26,101
+Step one. The sale starts.
+
+16
+00:01:26,551 --> 00:01:32,121
+Thousands of shoppers press Add to cart for the same shoe in the same second.
+
+17
+00:01:33,033 --> 00:01:34,088
+Step two.
+
+18
+00:01:34,538 --> 00:01:40,292
+The gateway admits at most two hundred requests a second for that S K U, with
+
+19
+00:01:40,367 --> 00:01:42,309
+bursts up to four hundred.
+
+20
+00:01:42,909 --> 00:01:49,182
+The bucket lives in Redis, so every gateway pod counts against the same budget.
+
+21
+00:01:50,100 --> 00:01:56,502
+These are the real limits. Browsing: twenty a second per person or address.
+
+22
+00:01:56,952 --> 00:02:01,337
+Checkout: three orders, then one every five seconds.
+
+23
+00:02:01,787 --> 00:02:07,818
+And the hot S K U limit: two hundred a second per product, across all users.
+
+24
+00:02:08,733 --> 00:02:13,310
+And the bucket itself, one Lua script that Redis runs atomically.
+
+25
+00:02:13,760 --> 00:02:18,640
+Refill the tokens for the time that passed, never above the burst.
+
+26
+00:02:19,090 --> 00:02:23,449
+If a token is left, take it and allow the request.
+
+27
+00:02:23,899 --> 00:02:28,921
+Save the bucket with an expiry, so idle products cost nothing.
+
+28
+00:02:29,371 --> 00:02:35,659
+Because Redis runs it as one step, two gateway pods can never both take the last
+
+29
+00:02:35,738 --> 00:02:36,209
+token.
+
+30
+00:02:37,133 --> 00:02:43,879
+Step three. Everyone above the limit gets four two nine at once, with Retry After.
+
+31
+00:02:44,329 --> 00:02:50,347
+They fail fast, instead of piling up behind the database and slowing everyone down.
+
+32
+00:02:51,267 --> 00:02:58,822
+This burst was real. Three thousand requests for one S K U in about seven seconds.
+
+33
+00:02:59,422 --> 00:03:04,804
+Nineteen hundred and forty four were admitted: that is the burst of four hundred,
+
+34
+00:03:04,870 --> 00:03:06,598
+plus two hundred a second.
+
+35
+00:03:07,198 --> 00:03:13,551
+One thousand and forty one got four two nine, naming the hot S K U limit, with
+
+36
+00:03:13,632 --> 00:03:15,506
+retry after one second.
+
+37
+00:03:15,956 --> 00:03:22,126
+Fifteen got the cart's own fallback, as its circuit breaker shed load for a moment.
+
+38
+00:03:23,033 --> 00:03:27,821
+Step four. The shoppers who were admitted check out normally.
+
+39
+00:03:28,271 --> 00:03:33,745
+Their reservations are conditional updates, so the shoe can never be oversold.
+
+40
+00:03:34,195 --> 00:03:38,300
+When stock reaches zero, the answer is out of stock.
+
+41
+00:03:39,200 --> 00:03:44,142
+Step five. Every other product keeps selling normally.
+
+42
+00:03:44,592 --> 00:03:48,919
+The limit applies to one S K U, not to the shop.
+
+43
+00:03:49,833 --> 00:03:55,784
+How does the shop survive? It limits per S K U, not per shop.
+
+44
+00:03:56,234 --> 00:03:59,318
+The bucket is shared and updated atomically.
+
+45
+00:03:59,768 --> 00:04:03,397
+Refusals are fast and say when to retry.
+
+46
+00:04:03,847 --> 00:04:09,453
+And correctness never depends on the limiter: the conditional update still guards
+
+47
+00:04:09,522 --> 00:04:10,214
+the stock.
+
+48
+00:04:11,133 --> 00:04:15,127
+That is a flash sale. Remember this.
+
+49
+00:04:15,577 --> 00:04:21,301
+Protect the shop by admitting only what it can serve, and make every refusal fast
+
+50
+00:04:21,372 --> 00:04:22,149
+and honest.
+
+51
+00:04:22,899 --> 00:04:28,175
+The source code, diagrams and animated walkthroughs are in the repository.
+
+52
+00:04:28,775 --> 00:04:34,792
+Try this: send a burst at one product and count the two hundreds and the four two
+
+53
+00:04:34,867 --> 00:04:39,670
+nines. If you found this useful, a like really helps.
+
+54
+00:04:40,120 --> 00:04:44,756
+Kindly subscribe to the channel. Thanks for watching!
