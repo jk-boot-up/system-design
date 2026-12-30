@@ -3,6 +3,9 @@
 Production-grade system designs. Each system has a specification, full design documents, animated walkthroughs and a working
 reference implementation.
 
+**The website: <https://jk-boot-up.github.io/system-design/>**, with every system and its animated walkthrough. Its front page is made by
+`python3 tools/sitekit/site.py`; run it again after a system is added or a README changes.
+
 | System | What it is |
 |---|---|
 | [E-commerce platform](e-commerce/README.md) | Online store: catalogue, search, cart, checkout saga, inventory, payments, reviews, recommendations, notifications, analytics |

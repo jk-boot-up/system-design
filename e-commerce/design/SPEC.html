@@ -1224,7 +1224,6 @@ reservations(order_id uuid, sku text, quantity int, status text, expires_at time
 </table>
 <p><strong>Consistency across stores.</strong> No transaction spans two stores. Changes flow between services through events (transactional outbox + idempotent consumers) and through sagas for multi-step business transactions (§6.3).</p>
 <h2 id="15-design-patterns-applied">15. Design patterns applied<a class="headerlink" href="#15-design-patterns-applied" title="Permanent link">#</a></h2>
-<p>Pattern names follow the course in <a href="https://github.com/jk-boot-up/java-design-patterns">jk-boot-up/java-design-patterns</a>. Each link leads to the plain-Java project that explains the pattern.</p>
 <table>
 <thead>
 <tr>
@@ -1235,182 +1234,182 @@ reservations(order_id uuid, sku text, quantity int, status text, expires_at time
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/architectural-design-patterns/hexagonal-architecture-pattern">Hexagonal Architecture</a></td>
+<td>Hexagonal Architecture</td>
 <td>Every service</td>
 <td>Domain independent of frameworks and infrastructure</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/architectural-design-patterns/event-driven-architecture-pattern">Event-Driven Architecture</a></td>
+<td>Event-Driven Architecture</td>
 <td>Kafka between contexts</td>
 <td>Loose coupling and independent scaling</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/domain-driven-design-patterns/bounded-context-pattern">Bounded Context</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/domain-driven-design-patterns/context-map-pattern">Context Map</a></td>
+<td>Bounded Context / Context Map</td>
 <td>One service per context</td>
 <td>Clear ownership of models and data</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/domain-driven-design-patterns/aggregate-pattern">Aggregate</a></td>
+<td>Aggregate</td>
 <td><code>Order</code>, <code>Cart</code>, <code>StockItem</code>, <code>Payment</code></td>
 <td>Invariants enforced in one consistency boundary</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/domain-driven-design-patterns/value-object-pattern">Value Object</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/enterprise-design-patterns/money-pattern">Money</a></td>
+<td>Value Object / Money</td>
 <td><code>Money</code>, <code>Sku</code>, <code>Quantity</code>, identifiers</td>
 <td>Immutable, validated domain primitives; no floating-point money</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/domain-driven-design-patterns/domain-event-pattern">Domain Event</a></td>
+<td>Domain Event</td>
 <td><code>OrderPlaced</code>, <code>StockReserved</code>, …</td>
 <td>Facts other contexts react to</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/domain-driven-design-patterns/specification-pattern">Specification</a></td>
+<td>Specification</td>
 <td>Search filters; cancellation eligibility</td>
 <td>Composable business rules</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/domain-driven-design-patterns/anti-corruption-layer-pattern">Anti-Corruption Layer</a></td>
+<td>Anti-Corruption Layer</td>
 <td>Payment provider adapter</td>
 <td>Provider's model never leaks into ours</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/behavioural/state-pattern">State</a></td>
+<td>State</td>
 <td>Order and payment lifecycles</td>
 <td>Only legal transitions compile and run</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/behavioural/strategy-pattern">Strategy</a></td>
+<td>Strategy</td>
 <td>Payment providers; pricing rules</td>
 <td>Swap behaviour without changing callers</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/behavioural/chain-of-responsibility-pattern">Chain of Responsibility</a></td>
+<td>Chain of Responsibility</td>
 <td>Gateway filters; validation pipeline</td>
 <td>Ordered, independent request checks</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/structural/adapter-pattern">Adapter</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/structural/facade-pattern">Facade</a></td>
+<td>Adapter / Facade</td>
 <td>Persistence and client adapters; application services</td>
 <td>Ports implemented by infrastructure; simple entry points</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/creational/builder-pattern">Builder</a></td>
+<td>Builder</td>
 <td>Search queries; test data</td>
 <td>Readable construction of complex objects</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/enterprise-design-patterns/repository-pattern">Repository</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/enterprise-design-patterns/data-mapper-pattern">Data Mapper</a></td>
+<td>Repository / Data Mapper</td>
 <td>Persistence adapters</td>
 <td>Domain objects stay free of persistence concerns</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/enterprise-design-patterns/service-layer-pattern">Service Layer</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/enterprise-design-patterns/unit-of-work-pattern">Unit of Work</a></td>
+<td>Service Layer / Unit of Work</td>
 <td>Application use cases with one transaction each</td>
 <td>Clear transaction boundaries</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/enterprise-design-patterns/optimistic-offline-lock-pattern">Optimistic Offline Lock</a></td>
+<td>Optimistic Offline Lock</td>
 <td><code>version</code> columns on orders, stock, payments</td>
 <td>Lost-update protection without long locks</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/enterprise-design-patterns/gateway-pattern">Gateway</a></td>
+<td>Gateway</td>
 <td>Clients for inventory, payment, provider</td>
 <td>One place for remote-call concerns</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/saga-pattern">Saga</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/messaging-integration-patterns/process-manager-pattern">Process Manager</a></td>
+<td>Saga / Process Manager</td>
 <td>Checkout and cancellation in order-service</td>
 <td>Multi-service transaction with compensations</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/transactional-outbox-pattern">Transactional Outbox</a></td>
+<td>Transactional Outbox</td>
 <td>Every event producer</td>
 <td>No dual writes; guaranteed publication</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/idempotent-consumer-pattern">Idempotent Consumer</a></td>
+<td>Idempotent Consumer</td>
 <td>Every event consumer; <code>Idempotency-Key</code> on orders</td>
 <td>Effectively-once effects</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/database-per-service-pattern">Database per Service</a></td>
+<td>Database per Service</td>
 <td>All services (§14)</td>
 <td>Independent schemas, scaling and technology</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/cqrs-pattern">CQRS</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/materialized-view-pattern">Materialized View</a></td>
+<td>CQRS / Materialized View</td>
 <td>Search index; rating summaries</td>
 <td>Reads served from query-shaped models</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/event-carried-state-transfer-pattern">Event-Carried State Transfer</a></td>
+<td>Event-Carried State Transfer</td>
 <td><code>ProductChanged</code> carries the product</td>
 <td>Consumers need no call back to catalog</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/api-gateway-pattern">API Gateway</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/gateway-offloading-pattern">Gateway Offloading</a></td>
+<td>API Gateway / Gateway Offloading</td>
 <td>api-gateway</td>
 <td>One entry point; TLS, auth and rate limits off the services</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/circuit-breaker-pattern">Circuit Breaker</a>, <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/retry-pattern">Retry</a>, <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/timeout-pattern">Timeout</a>, <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/bulkhead-pattern">Bulkhead</a></td>
+<td>Circuit Breaker, Retry, Timeout, Bulkhead</td>
 <td>All synchronous clients (§8.3)</td>
 <td>Contain failures; protect callers</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/rate-limiter-pattern">Rate Limiter</a></td>
+<td>Rate Limiter</td>
 <td>Gateway, per user and per hot SKU</td>
 <td>Admission control during flash sales</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/cache-aside-pattern">Cache-Aside</a></td>
+<td>Cache-Aside</td>
 <td>Product detail in Redis</td>
 <td>Fast reads with simple invalidation</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/valet-key-pattern">Valet Key</a></td>
+<td>Valet Key</td>
 <td>Presigned image uploads</td>
 <td>Clients write to storage directly, with scoped short-lived rights</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/sharding-pattern">Sharding</a></td>
+<td>Sharding</td>
 <td>Kafka partitions; Cassandra partitions; Citus for orders</td>
 <td>Spread load across nodes</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/competing-consumers-pattern">Competing Consumers</a></td>
+<td>Competing Consumers</td>
 <td>Kafka consumer groups</td>
 <td>Parallel event processing</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/micro-services-design-patterns/health-endpoint-monitoring-pattern">Health Endpoint Monitoring</a></td>
+<td>Health Endpoint Monitoring</td>
 <td>Actuator liveness and readiness</td>
 <td>Safe rollouts and self-healing</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/messaging-integration-patterns/dead-letter-channel-pattern">Dead Letter Channel</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/messaging-integration-patterns/guaranteed-delivery-pattern">Guaranteed Delivery</a></td>
+<td>Dead Letter Channel / Guaranteed Delivery</td>
 <td>Kafka DLQs; <code>acks=all</code></td>
 <td>Poison messages isolated; nothing lost</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/concurrency-design-patterns/scheduler-pattern">Scheduler</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/concurrency-design-patterns/producer-consumer-pattern">Producer–Consumer</a></td>
+<td>Scheduler / Producer–Consumer</td>
 <td>Reservation expiry, saga recovery, outbox relay</td>
 <td>Background work outside the request path</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/platform-design-patterns/distributed-tracing-pattern">Distributed Tracing</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/platform-design-patterns/externalised-configuration-pattern">Externalised Configuration</a></td>
+<td>Distributed Tracing / Externalised Configuration</td>
 <td>OpenTelemetry; Spring config + Kubernetes ConfigMaps</td>
 <td>Observable, environment-independent builds</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/security-design-patterns/token-authentication-pattern">Token Authentication</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/security-design-patterns/authorization-policy-pattern">Authorization Policy</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/security-design-patterns/input-validation-pattern">Input Validation</a></td>
+<td>Token Authentication / Authorization Policy / Input Validation</td>
 <td>Keycloak JWTs; ownership checks; Bean Validation</td>
 <td>Defence in depth</td>
 </tr>
 <tr>
-<td><a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/testing-design-patterns/test-double-pattern">Test Double</a> / <a href="https://github.com/jk-boot-up/java-design-patterns/tree/main/gradle-java/testing-design-patterns/object-mother-pattern">Object Mother</a></td>
+<td>Test Double / Object Mother</td>
 <td>In-memory adapters; test fixtures</td>
 <td>Fast, deterministic tests</td>
 </tr>

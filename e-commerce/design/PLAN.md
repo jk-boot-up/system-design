@@ -89,7 +89,7 @@ ArchUnit tests enforce the dependency direction.
 * **Modular:** one bounded context per service, hexagonal inside, no code shared between services (SPEC §13.2).
 * **High performance:** virtual threads, layered caching, read models, batching and keyset pagination, with budgets enforced by load tests (SPEC §13.3).
 * **Right store for the data:** polyglot persistence, one store per service (SPEC §14).
-* **Proven patterns, named:** each one is mapped to its project in [jk-boot-up/java-design-patterns](https://github.com/jk-boot-up/java-design-patterns) (SPEC §15).
+* **Proven patterns, named:** each one is listed with where it is used (SPEC §15).
 
 ## 7. Working agreements
 
