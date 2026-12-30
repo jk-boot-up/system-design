@@ -1,0 +1,17 @@
+# Is every system on the website's front page, and is the page up to date?
+name: Website
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  front-page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/sitekit/site.py check

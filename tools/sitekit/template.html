@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System design, animated and built</title>
+<meta name="description" content="__COUNT__ production-grade system designs, each with a specification, full design documents, an animated walkthrough and a working reference implementation.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏗️</text></svg>">
+<style>
+  :root { color-scheme: dark; --bg:#0f172a; --deep:#020617; --card:#1e293b; --line:#475569; --text:#e2e8f0; --soft:#a3b1c6; --accent:#a78bfa; --button:#7c3aed; }
+  :root[data-theme=light] { color-scheme: light; --bg:#f4f6fb; --deep:#ffffff; --card:#ffffff; --line:#b4bfcf; --text:#0f172a; --soft:#475569; --accent:#6d28d9; --button:#6d28d9; }
+  :root[data-theme=medium] { color-scheme: dark; --bg:#2b3648; --deep:#202a3a; --card:#3a475d; --line:#6b7c98; --text:#f1f5f9; --soft:#c3cede; --accent:#c4b5fd; --button:#7c3aed; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; padding:20px 16px 60px; background:var(--bg); color:var(--text); font-family:-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.5; }
+  .wrap { max-width:1060px; margin:0 auto; }
+  a { color:var(--accent); }
+  a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start; }
+  h1 { font-size:1.7rem; margin:0 0 4px; }
+  .sub { color:var(--soft); margin:0; max-width:44em; }
+  #theme { margin-left:auto; display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  #theme button { font:inherit; font-size:.9rem; border:0; padding:9px 13px; background:var(--card); color:var(--text); cursor:pointer; }
+  #theme button[aria-pressed=true] { background:var(--button); color:#fff; }
+  h2 { font-size:1.3rem; margin:36px 0 8px; }
+  #find { width:100%; font:inherit; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:var(--deep); color:var(--text); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 0; }
+  .chips a { font-size:.82rem; text-decoration:none; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:999px; padding:5px 12px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; }
+  .card h3 { margin:0 0 4px; font-size:1.05rem; }
+  .card p { margin:0 0 8px; font-size:.92rem; }
+  .card .scene { color:var(--soft); font-style:italic; }
+  .links { margin-top:auto; padding-top:6px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:.9rem; }
+  .go { background:var(--button); color:#fff; text-decoration:none; border-radius:8px; padding:7px 12px; }
+  [hidden] { display:none !important; }
+  #none { color:var(--soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>System design, animated and built</h1>
+      <p class="sub">__COUNT__ production-grade system designs. Each system has a specification, full design documents, an animated walkthrough and a working reference implementation. __WATCH__ walkthroughs to watch and listen to. <a href="__GITHUB__">All the code is on GitHub</a>.</p>
+    </div>
+    <span id="theme" role="group" aria-label="Colours"><button data-theme="light">Light</button><button data-theme="medium">Medium</button><button data-theme="dark">Dark</button></span>
+  </header>
+
+  <h2>Find a system</h2>
+  <label for="find" class="sub">Search by name, or by an idea such as "queue" or "Redis"</label>
+  <input id="find" type="search" autocomplete="off">
+  <nav class="chips" aria-label="Categories">__CHIPS__</nav>
+  <p id="none" role="status" hidden>Nothing found. Try a shorter word.</p>
+  __CARDS__
+</div>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  function theme(name) {
+    root.setAttribute("data-theme", name);
+    try { localStorage.setItem("story-theme", name); } catch (e) {}
+    document.querySelectorAll("#theme button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.theme === name)); });
+  }
+  var saved = null;
+  try { saved = localStorage.getItem("story-theme"); } catch (e) {}
+  theme(saved || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+  document.querySelectorAll("#theme button").forEach(function (b) { b.onclick = function () { theme(b.dataset.theme); }; });
+  var find = document.getElementById("find");
+  find.oninput = function () {
+    var words = find.value.toLowerCase().split(/\s+/).filter(Boolean), any = false;
+    document.querySelectorAll(".cat").forEach(function (cat) {
+      var title = cat.querySelector("h2").textContent, shown = false;
+      cat.querySelectorAll(".card").forEach(function (card) {
+        var text = (title + " " + card.textContent).toLowerCase();
+        card.hidden = !words.every(function (w) { return text.indexOf(w) >= 0; });
+        shown = shown || !card.hidden;
+      });
+      cat.hidden = !shown; any = any || shown;
+    });
+    document.getElementById("none").hidden = any;
+  };
+})();
+</script>
+</body>
+</html>
