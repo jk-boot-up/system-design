@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17. Interview guide: design an online store</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">E-commerce platform</a>
+  <span class="src">17-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="17-interview-guide-design-an-online-store">17. Interview guide: design an online store<a class="headerlink" href="#17-interview-guide-design-an-online-store" title="Permanent link">#</a></h1>
+<p>How to answer "design an e-commerce platform" in 45 minutes, using this system as the worked example. Every number comes from the
+<a href="SPEC.html">specification</a> or the <a href="14-capacity-and-performance.html">capacity model</a>, and every claim can be checked in the code.</p>
+<h2 id="171-questions-to-ask-before-drawing">17.1 Questions to ask before drawing<a class="headerlink" href="#171-questions-to-ask-before-drawing" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why the answer changes the design</th>
+<th>Assumed here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Do we sell our own stock, or host other sellers?</td>
+<td>A marketplace adds seller accounts, split payments and competing offers for one product</td>
+<td>Own stock</td>
+</tr>
+<tr>
+<td>How uneven is the traffic?</td>
+<td>A flash sale puts every buyer on one stock row; average load never shows it</td>
+<td>1.2 orders a second on average, 500 at the peak</td>
+</tr>
+<tr>
+<td>What must never be wrong?</td>
+<td>It decides where transactions are needed and where a delay is acceptable</td>
+<td>Stock and money; everything else may lag about a second</td>
+</tr>
+<tr>
+<td>May we take an order we cannot fill?</td>
+<td>If yes, checkout becomes much simpler</td>
+<td>No overselling</td>
+</tr>
+<tr>
+<td>Do we handle card numbers?</td>
+<td>It decides how much of the system falls under card-industry rules</td>
+<td>No, the payment provider does</td>
+</tr>
+</tbody>
+</table>
+<h2 id="172-a-plan-for-45-minutes">17.2 A plan for 45 minutes<a class="headerlink" href="#172-a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>Do</th>
+<th>Have on the board at the end</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>Ask the questions above; agree on scope</td>
+<td>Five features and three guarantees</td>
+</tr>
+<tr>
+<td>5–10</td>
+<td>Estimate</td>
+<td>25,000 reads a second at the peak against 500 orders: two different problems</td>
+</tr>
+<tr>
+<td>10–20</td>
+<td>Draw the request path and the services</td>
+<td>Edge, gateway, catalogue, cart, order, inventory, payment</td>
+</tr>
+<tr>
+<td>20–35</td>
+<td>Go deep on checkout</td>
+<td>The saga, its failures and what undoes each step</td>
+</tr>
+<tr>
+<td>35–42</td>
+<td>Flash sale, or search and caching</td>
+<td>The hot row and what protects it</td>
+</tr>
+<tr>
+<td>42–45</td>
+<td>What breaks next, and what you would measure</td>
+<td>The first limit at ten times the load</td>
+</tr>
+</tbody>
+</table>
+<h2 id="173-the-estimate-worked-out">17.3 The estimate, worked out<a class="headerlink" href="#173-the-estimate-worked-out" title="Permanent link">#</a></h2>
+<ul>
+<li>1 million daily users × 25 reads ÷ 86,400 seconds ≈ 290 reads a second on average. The design point for a sale is 25,000.</li>
+<li>100,000 orders a day ÷ 86,400 ≈ 1.2 a second on average. The flash-sale design point is 500, about 430 times more.</li>
+<li>With about 80 % of reads answered by the CDN and the edge cache, about 5,000 a second reach the services.</li>
+</ul>
+<p><strong>What it tells you:</strong> browsing is a caching problem and checkout is a correctness problem. They want different stores, different scaling
+and different failure behaviour. That sentence justifies the split into services better than "microservices scale".</p>
+<h2 id="174-the-trade-off-at-the-centre-checkout-across-three-services">17.4 The trade-off at the centre: checkout across three services<a class="headerlink" href="#174-the-trade-off-at-the-centre-checkout-across-three-services" title="Permanent link">#</a></h2>
+<p>Stock, payment and the order live in three databases, so one transaction cannot cover them.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Gives</th>
+<th>Costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One database for all three</td>
+<td>One ordinary transaction; the simplest correct answer</td>
+<td>The stock hot spot, the order history and payments share one primary and one release cycle</td>
+</tr>
+<tr>
+<td>Two-phase commit</td>
+<td>Atomic across databases</td>
+<td>Locks are held while waiting for the slowest participant; an external payment provider cannot take part at all</td>
+</tr>
+<tr>
+<td>Saga by choreography</td>
+<td>No central component</td>
+<td>The checkout exists only as a chain of events; "where is order 7?" has no single answer</td>
+</tr>
+<tr>
+<td><strong>Saga by orchestration</strong> (chosen)</td>
+<td>One place holds the state and the undo steps</td>
+<td>order-service must survive its own crash, hence the recovery job</td>
+</tr>
+</tbody>
+</table>
+<p>Say aloud that for a small shop the one-database answer is the better one. The reasons for the choice are in
+<a href="adr/0004-orchestrated-saga-for-checkout.html">ADR 0004</a>.</p>
+<h2 id="175-deep-dives-with-answers">17.5 Deep dives, with answers<a class="headerlink" href="#175-deep-dives-with-answers" title="Permanent link">#</a></h2>
+<p><strong>How do you stop two buyers getting the last unit?</strong> One conditional statement: reduce <code>available</code> only where enough is left. The database
+serialises the two updates on the row; the second changes nothing, and that is the answer "out of stock". Reading first and writing afterwards leaves
+a gap between the two.</p>
+<p><strong>The payment call times out. Was the customer charged?</strong> Unknown, and the design must accept that. The request carries an idempotency key, so asking
+again returns the original outcome instead of charging twice. The order stays pending until the answer is known, and a charge that arrives for a
+cancelled order is refunded.</p>
+<p><strong>How does an event leave a service without being lost?</strong> It is written to an outbox table in the same transaction as the change, and a relay sends it
+afterwards (<a href="adr/0005-transactional-outbox-with-a-polling-relay.html">ADR 0005</a>). The relay may send twice, so every consumer remembers the event ids it has handled.</p>
+<p><strong>Ten thousand people want one product.</strong> The cache absorbs the reads. The writes still meet on one row, so the gateway limits
+how fast one product can be put into carts and how often one customer can check out, before that crowd reaches the database; the next step is to split the stock of that product over several rows, at the price of a harder "is any left?".</p>
+<p><strong>Why Kafka and RabbitMQ?</strong> An order event is a fact with many readers, who may want to read it again. An e-mail is a job for one worker, with delayed
+retries. One broker can do both; the price is building the missing half yourself (<a href="adr/0006-kafka-for-events-rabbitmq-for-work-queues.html">ADR 0006</a>).</p>
+<h2 id="176-follow-up-questions">17.6 Follow-up questions<a class="headerlink" href="#176-follow-up-questions" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search is down. Can people still buy?</td>
+<td>Yes. The gateway answers 503 for search at once; browsing, cart and checkout do not depend on it</td>
+</tr>
+<tr>
+<td>The price changed while the item was in the cart.</td>
+<td>The cart shows current prices, and checkout works from a snapshot, so the customer pays what the order shows</td>
+</tr>
+<tr>
+<td>How do you find an order that is stuck?</td>
+<td>A pending order older than its limit is picked up by the recovery job from its last recorded step (<a href="15-runbooks.html">runbooks</a>)</td>
+</tr>
+<tr>
+<td>What fails at ten times the load?</td>
+<td>The primary database of orders: read replicas for history first, then sharding by customer</td>
+</tr>
+<tr>
+<td>How do you know it is healthy?</td>
+<td>Service levels measured at the gateway, with alerts on how fast the error budget is spent (<a href="13-observability-and-slos.html">observability</a>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="177-common-mistakes">17.7 Common mistakes<a class="headerlink" href="#177-common-mistakes" title="Permanent link">#</a></h2>
+<ul>
+<li>Drawing fifteen services before saying which two guarantees matter.</li>
+<li>Saying "exactly once" without naming the key that removes the duplicates.</li>
+<li>Putting stock in a cache and treating the cache as the truth.</li>
+<li>Sizing for the average: 1.2 orders a second needs no design at all.</li>
+<li>Describing only the path where everything works. Most of the marks are in the timeout.</li>
+</ul>
+<h2 id="178-watch-and-try-it">17.8 Watch and try it<a class="headerlink" href="#178-watch-and-try-it" title="Permanent link">#</a></h2>
+<p>The <a href="walkthrough/index.html">animated walkthrough</a> plays each of these situations: the checkout that succeeds, out of stock, a declined payment, a
+payment timeout, the flash sale and a failing dependency. To cause them yourself, start the <a href="../deploy/compose/README.html">local stack</a>.</p>
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

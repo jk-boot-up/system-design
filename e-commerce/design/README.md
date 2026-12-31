@@ -23,6 +23,7 @@ the design, then read these documents in order.
 | 14 | [Capacity and performance model](14-capacity-and-performance.md) | Load at 1× and 10×, per-service, connection and partition budgets, storage growth, load-test plan and results |
 | 15 | [Runbooks](15-runbooks.md) | Outbox backlog, DLQ replay, stuck sagas, hot SKU, database failover, Kafka broker loss, cache stampede |
 | 16 | [Storefront UI](16-storefront-ui.md) | What the industry uses, ranked stack choice with reasons, BFF security, pages, checkout, deployment, testing |
+| 17 | [Interview guide](17-interview-guide.md) | Questions to ask, a 45-minute plan, the estimate, the central trade-off, deep dives with answers, common mistakes |
 | 11 | Low-level design per service | Each service keeps its own design in `services/<service>/design/README.md` (links below) |
 | 12 | [Architecture decision records](adr/) | One record per significant decision |
 

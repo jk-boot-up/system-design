@@ -11,6 +11,7 @@ over PostgreSQL, Cassandra, Redis, OpenSearch, ClickHouse, MinIO, Kafka and Rabb
 | [Specification](design/SPEC.md) | Requirements, capacity estimates, architecture, flows, data, operations, patterns, languages |
 | [Plan](design/PLAN.md) | Goals, technology, milestones, working agreements |
 | [System design documents](design/README.md) | HLD, data flow, deployment, database, sequence, flow, state and class diagrams, API and event catalogues |
+| [Interview guide](design/17-interview-guide.md) | How to answer "design an online store" in 45 minutes: questions, estimate, trade-offs, deep dives, mistakes |
 | [Animated walkthrough](design/walkthrough/index.html) | The whole system in motion, with themes and narration |
 
 ## Layout
@@ -98,3 +99,19 @@ tools/docs.sh                 # extract new diagram sources, render changed diag
 ```bash
 cd deploy/compose && docker compose up -d     # project name "e-commerce"; host ports 8080–8099 for services, see deploy/compose/README.md
 ```
+
+## What runs on this computer and what does not
+
+On a machine with 8 GB of memory and 8 cores, Docker usually gets about 4 GB. Memory figures are the sums of `mem_limit` in `compose.yaml`; each
+profile is listed in the [local stack guide](deploy/compose/README.md#profiles).
+
+| Part | 8 GB machine | Why, and what to do instead |
+|---|---|---|
+| Any one service with its tests | Yes | Its own build and Testcontainers; run one service at a time |
+| Core: the checkout path and the storefront | Yes, with other programs closed | The limits add up to 5.7 GB, but the stack uses less than its limits and passes its end-to-end tests in 4 GB |
+| Core + `async` | Yes, tightly | Adds about 0.9 GB of limits; the end-to-end tests run this way |
+| `search`, `reviews` or `analytics` beside the whole core | No | OpenSearch, Cassandra and ClickHouse are limited to 1.5 GB each. Stop the checkout services first |
+| The search load test | No | OpenSearch is killed for lack of memory in a 4 GB Docker machine; measured with 15 GB instead (p99 95 ms) |
+| Everything at once (`all`) | No | 13.4 GB of limits; needs a machine with 16 GB |
+| Kubernetes overlays | Checked, not run | Rendered and validated against a real API server; three zones of replicated stores do not fit one laptop |
+| 25,000 reads and 500 orders a second | No | One laptop would be load generator, services and stores at once. The [capacity model](design/14-capacity-and-performance.md) gives the arithmetic |

@@ -12,11 +12,11 @@ docker compose down                             # stop (add -v to delete the dat
 
 ## Profiles
 
-The full stack needs about 10 GB of memory for Docker. With 4 GB (Docker Desktop's default) run the core plus one light profile
+The limits of the full stack add up to 13.4 GB and those of the core to 5.7 GB; in use they need less, about 10 GB and 4 GB. With 4 GB (Docker Desktop's default) run the core plus one light profile
 (`async`), or stop the checkout services while trying `search`, `reviews` or `analytics`: OpenSearch and Cassandra are killed by the
 kernel when the Docker VM itself runs out of memory, whatever their own limits say.
 
-| Profile | Adds | Memory (limits) |
+| Profile | Adds | Memory (in use, about) |
 |---|---|---|
 | (none) — core | PostgreSQL, Kafka (+ topic creation), Redis, Keycloak, RustFS (S3), catalog, inventory, payment, cart, order, api-gateway, NGINX edge | ~4 GB |
 | `search` | OpenSearch, search-service | +1.5 GB |

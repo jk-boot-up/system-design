@@ -80,6 +80,10 @@ over PostgreSQL, Cassandra, Redis, OpenSearch, ClickHouse, MinIO, Kafka and Rabb
 <td>HLD, data flow, deployment, database, sequence, flow, state and class diagrams, API and event catalogues</td>
 </tr>
 <tr>
+<td><a href="design/17-interview-guide.html">Interview guide</a></td>
+<td>How to answer "design an online store" in 45 minutes: questions, estimate, trade-offs, deep dives, mistakes</td>
+</tr>
+<tr>
 <td><a href="design/walkthrough/index.html">Animated walkthrough</a></td>
 <td>The whole system in motion, with themes and narration</td>
 </tr>
@@ -215,6 +219,60 @@ from the editable sources in each <code>design/diagrams/src</code> folder.</p>
 <pre class="highlight"><code class="language-bash">tools/docs.sh                 # extract new diagram sources, render changed diagrams, regenerate HTML</code></pre>
 <h2 id="run-everything-locally">Run everything locally<a class="headerlink" href="#run-everything-locally" title="Permanent link">#</a></h2>
 <pre class="highlight"><code class="language-bash">cd deploy/compose &amp;&amp; docker compose up -d     # project name "e-commerce"; host ports 8080–8099 for services, see deploy/compose/README.md</code></pre>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not<a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<p>On a machine with 8 GB of memory and 8 cores, Docker usually gets about 4 GB. Memory figures are the sums of <code>mem_limit</code> in <code>compose.yaml</code>; each
+profile is listed in the <a href="deploy/compose/README.html#profiles">local stack guide</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>8 GB machine</th>
+<th>Why, and what to do instead</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Any one service with its tests</td>
+<td>Yes</td>
+<td>Its own build and Testcontainers; run one service at a time</td>
+</tr>
+<tr>
+<td>Core: the checkout path and the storefront</td>
+<td>Yes, with other programs closed</td>
+<td>The limits add up to 5.7 GB, but the stack uses less than its limits and passes its end-to-end tests in 4 GB</td>
+</tr>
+<tr>
+<td>Core + <code>async</code></td>
+<td>Yes, tightly</td>
+<td>Adds about 0.9 GB of limits; the end-to-end tests run this way</td>
+</tr>
+<tr>
+<td><code>search</code>, <code>reviews</code> or <code>analytics</code> beside the whole core</td>
+<td>No</td>
+<td>OpenSearch, Cassandra and ClickHouse are limited to 1.5 GB each. Stop the checkout services first</td>
+</tr>
+<tr>
+<td>The search load test</td>
+<td>No</td>
+<td>OpenSearch is killed for lack of memory in a 4 GB Docker machine; measured with 15 GB instead (p99 95 ms)</td>
+</tr>
+<tr>
+<td>Everything at once (<code>all</code>)</td>
+<td>No</td>
+<td>13.4 GB of limits; needs a machine with 16 GB</td>
+</tr>
+<tr>
+<td>Kubernetes overlays</td>
+<td>Checked, not run</td>
+<td>Rendered and validated against a real API server; three zones of replicated stores do not fit one laptop</td>
+</tr>
+<tr>
+<td>25,000 reads and 500 orders a second</td>
+<td>No</td>
+<td>One laptop would be load generator, services and stores at once. The <a href="design/14-capacity-and-performance.html">capacity model</a> gives the arithmetic</td>
+</tr>
+</tbody>
+</table>
 </main>
 <script>
 function setTheme(t) {

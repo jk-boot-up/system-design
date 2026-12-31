@@ -52,7 +52,7 @@ docker compose up -d --build                    # core: the checkout path
 docker compose --profile all up -d --build      # everything
 docker compose down                             # stop (add -v to delete the data volumes)</code></pre>
 <h2 id="profiles">Profiles<a class="headerlink" href="#profiles" title="Permanent link">#</a></h2>
-<p>The full stack needs about 10 GB of memory for Docker. With 4 GB (Docker Desktop's default) run the core plus one light profile
+<p>The limits of the full stack add up to 13.4 GB and those of the core to 5.7 GB; in use they need less, about 10 GB and 4 GB. With 4 GB (Docker Desktop's default) run the core plus one light profile
 (<code>async</code>), or stop the checkout services while trying <code>search</code>, <code>reviews</code> or <code>analytics</code>: OpenSearch and Cassandra are killed by the
 kernel when the Docker VM itself runs out of memory, whatever their own limits say.</p>
 <table>
@@ -60,7 +60,7 @@ kernel when the Docker VM itself runs out of memory, whatever their own limits s
 <tr>
 <th>Profile</th>
 <th>Adds</th>
-<th>Memory (limits)</th>
+<th>Memory (in use, about)</th>
 </tr>
 </thead>
 <tbody>
