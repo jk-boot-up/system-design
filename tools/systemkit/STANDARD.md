@@ -75,3 +75,11 @@ Never stop, remove or prune anything that is not yours.
 
 Host ports: `20400 + 100 × (number − 14)` up to `+99`. Compose project name and Kubernetes namespaces: the folder name without its number.
 Workflows: `.github/workflows/<folder name without number>-<service>.yml`, in the shape of `tickets-booking-service.yml`.
+
+## 9. Working in stages
+
+- Order: compiles, unit tests, container tests, stack with smoke and load test, documents, animation, checker. After each stage write what was really run
+  into `STATUS.md`, so that work can stop at any moment and go on later.
+- While fixing, run only what failed (`--tests`), then the whole suite once at the end. Slow suites of different services do not depend on each other: start them
+  together and let the queue order them.
+- A failing test is a finding. Fix the cause; never delete, weaken or skip a test to get past it.
