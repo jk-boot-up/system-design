@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "review-service", "subtitle": "One review each, counted once, even after a crash", "nodes": [{"id": "ada", "label": "Ada", "kind": "client", "tech": "customer", "x": 130, "y": 90}, {"id": "pod1", "label": "review pod 1", "kind": "service", "tech": "Java 25", "x": 470, "y": 90}, {"id": "pod2", "label": "review pod 2", "kind": "service", "tech": "Java 25", "x": 470, "y": 290}, {"id": "guard", "label": "review_guard", "kind": "db", "tech": "LWT · counted", "x": 820, "y": 90}, {"id": "timeline", "label": "reviews_by_product", "kind": "db", "tech": "sku + month", "x": 820, "y": 290}, {"id": "counters", "label": "rating_summary", "kind": "db", "tech": "counters", "x": 820, "y": 490}, {"id": "kafka", "label": "Kafka", "kind": "queue", "tech": "order.events", "x": 130, "y": 490}, {"id": "buys", "label": "purchases_by_customer", "kind": "db", "tech": "verified badge", "x": 470, "y": 490}], "edges": [{"from": "ada", "to": "pod1"}, {"from": "ada", "to": "pod2"}, {"from": "pod1", "to": "guard"}, {"from": "pod2", "to": "guard"}, {"from": "pod2", "to": "timeline"}, {"from": "pod2", "to": "counters"}, {"from": "kafka", "to": "buys", "dashed": true}, {"from": "pod1", "to": "timeline"}], "scenarios": [{"id": "post", "title": "One review per customer", "summary": "A lightweight transaction decides", "steps": [{"say": "Ada bought the trail shoes last week. The order confirmation reached the review service through Kafka, and her purchase was recorded.", "active": ["kafka", "buys"], "packets": [{"from": "kafka", "to": "buys", "label": "OrderConfirmed (Ada, SKU-1001)", "kind": "event"}], "state": {"title": "Ada", "rows": {"bought SKU-1001": "yes"}}}, {"say": "Ada posts five stars. The service checks her purchase, so the review will be verified, and then claims the slot for Ada and this product with insert if not exists.", "active": ["ada", "pod1", "guard"], "packets": [{"from": "ada", "to": "pod1", "label": "POST 5★ Great grip", "kind": "req"}, {"from": "pod1", "to": "guard", "label": "INSERT … IF NOT EXISTS", "kind": "req"}], "ok": ["guard"], "state": {"title": "review_guard", "rows": {"SKU-1001 · Ada": "claimed, counted = false"}}}, {"say": "The review is written to this month's partition of the product's timeline. Then a second conditional update flips counted from false to true, and only because that succeeded are the counters incremented.", "active": ["pod1", "timeline", "guard", "counters"], "packets": [{"from": "pod1", "to": "timeline", "label": "append (2026-11)", "kind": "req"}, {"from": "pod1", "to": "guard", "label": "counted = true IF false", "kind": "req"}], "state": {"title": "rating_summary", "rows": {"count": 1, "total": 5, "average": "5.0"}}}, {"say": "Ada tries to post again. The claim already exists and is counted, so she gets 409 Already Reviewed.", "active": ["ada", "pod1", "guard"], "bad": ["ada"], "packets": [{"from": "pod1", "to": "ada", "label": "409 ALREADY_REVIEWED", "kind": "error"}]}]}, {"id": "crash", "title": "A crash half-way", "summary": "The retry finishes the job", "steps": [{"say": "Bob posts four stars. Pod 1 claims the slot, and then the pod dies before writing the review.", "active": ["pod1", "guard"], "bad": ["pod1"], "packets": [{"from": "pod1", "to": "guard", "label": "INSERT … IF NOT EXISTS", "kind": "req"}], "state": {"title": "review_guard", "rows": {"SKU-1001 · Bob": "claimed, counted = false"}}}, {"say": "Bob's browser retries and reaches pod 2. The insert is not applied, and Cassandra returns the existing claim: Bob's first review, not yet counted.", "active": ["pod2", "guard"], "packets": [{"from": "pod2", "to": "guard", "label": "INSERT … IF NOT EXISTS → not applied", "kind": "req"}]}, {"say": "Pod 2 finishes the first attempt: it appends that review, flips counted, and increments the counters. Bob gets 201 with his original review.", "active": ["pod2", "timeline", "guard", "counters"], "ok": ["counters"], "packets": [{"from": "pod2", "to": "timeline", "label": "append", "kind": "req"}, {"from": "pod2", "to": "counters", "label": "+1, +4", "kind": "req"}], "state": {"title": "rating_summary", "rows": {"count": 2, "total": 9, "average": "4.5"}}}, {"say": "Whatever the timing, only one caller can flip counted, so the counters can never include a review twice.", "active": ["guard"], "badges": [{"node": "guard", "text": "once", "tone": "ok"}]}]}, {"id": "read", "title": "Reading reviews", "summary": "Month buckets, newest first", "steps": [{"say": "A shopper opens the reviews. The service reads the list of month buckets for the product, newest first.", "active": ["pod1", "timeline"], "state": {"title": "Buckets", "rows": {"SKU-1001": "2026-11, 2026-10, 2026-09"}}}, {"say": "It reads November first. If the page is not full, it continues in October, and so on. Each read touches one small partition.", "active": ["pod1", "timeline"], "packets": [{"from": "pod1", "to": "timeline", "label": "sku, 2026-11 · LIMIT 11", "kind": "req"}]}, {"say": "The cursor holds the month, time and id of the last review shown, so the next page starts exactly after it.", "active": ["pod1", "ada"], "packets": [{"from": "pod1", "to": "ada", "label": "10 reviews · nextCursor", "kind": "res"}]}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "review-service", "subtitle": "One review each, c
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "review-service", "subtitle": "One review each, c
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "review-service", "subtitle": "One review each, c
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "review-service", "subtitle": "One review each, c
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "review-service", "subtitle": "One review each, c
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "review-service", "subtitle": "One review each, c
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>

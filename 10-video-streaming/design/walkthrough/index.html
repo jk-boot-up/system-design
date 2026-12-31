@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "Video streaming", "subtitle": "Upload, encode with ffmpeg, play through an edge cache", "nodes": [{"id": "ow", "label": "Owner", "kind": "client", "tech": "uploads", "x": 130, "y": 80}, {"id": "pl", "label": "Player", "kind": "client", "tech": "HLS client", "x": 670, "y": 80}, {"id": "cdn", "label": "CDN edge", "kind": "edge", "tech": "nginx proxy_cache", "x": 670, "y": 240}, {"id": "vs", "label": "video-service", "kind": "service", "tech": "API · origin · worker", "x": 400, "y": 240}, {"id": "pg", "label": "PostgreSQL", "kind": "db", "tech": "videos = job queue", "x": 130, "y": 400}, {"id": "s3", "label": "Object storage", "kind": "storage", "tech": "src/ · hls/", "x": 670, "y": 400}, {"id": "ff", "label": "ffmpeg", "kind": "job", "tech": "probe · encode", "x": 400, "y": 560}], "edges": [{"from": "ow", "to": "vs"}, {"from": "pl", "to": "cdn"}, {"from": "cdn", "to": "vs"}, {"from": "vs", "to": "pg"}, {"from": "vs", "to": "s3"}, {"from": "vs", "to": "ff"}], "scenarios": [{"id": "upload", "title": "Upload and encode", "summary": "UPLOADING to READY", "steps": [{"say": "The owner creates a video; the row is UPLOADING.", "active": ["ow", "vs", "pg"], "packets": [{"from": "ow", "to": "vs", "label": "POST /videos", "kind": "req"}, {"from": "vs", "to": "pg", "label": "INSERT UPLOADING", "kind": "req"}]}, {"say": "The source is streamed to object storage with a size cap. The row becomes QUEUED.", "active": ["ow", "vs", "s3"], "packets": [{"from": "ow", "to": "vs", "label": "PUT source", "kind": "req"}, {"from": "vs", "to": "s3", "label": "src/{id}", "kind": "req"}]}, {"say": "A worker claims the row with SKIP LOCKED and a lease; it is PROCESSING.", "active": ["vs", "pg"], "packets": [{"from": "vs", "to": "pg", "label": "claim + lease", "kind": "req"}]}, {"say": "ffprobe reads the source. The ladder is built without upscaling: a 480p source gets no 1080p rendition.", "active": ["vs", "ff"], "packets": [{"from": "vs", "to": "ff", "label": "ffprobe", "kind": "req"}]}, {"say": "ffmpeg writes each rendition in 6 s segments; every rendition is uploaded.", "active": ["ff", "s3"], "packets": [{"from": "ff", "to": "s3", "label": "hls/{id}/…", "kind": "req"}]}, {"say": "The master playlist is written last, then the row becomes READY. READY therefore always means the files exist.", "active": ["vs", "s3", "pg"], "packets": [{"from": "vs", "to": "s3", "label": "master.m3u8", "kind": "req"}, {"from": "vs", "to": "pg", "label": "READY", "kind": "req"}], "ok": ["pg"]}]}, {"id": "play", "title": "Play", "summary": "Miss, then hit", "steps": [{"say": "The player asks the edge for master.m3u8.", "active": ["pl", "cdn"], "packets": [{"from": "pl", "to": "cdn", "label": "GET master.m3u8", "kind": "req"}]}, {"say": "First time: a cache MISS. The edge asks an origin node, which reads object storage.", "active": ["cdn", "vs", "s3"], "packets": [{"from": "cdn", "to": "vs", "label": "MISS", "kind": "req"}, {"from": "vs", "to": "s3", "label": "read", "kind": "req"}]}, {"say": "The player picks a rendition by bandwidth and fetches segments the same way.", "active": ["pl", "cdn"], "packets": [{"from": "pl", "to": "cdn", "label": "index.m3u8 and .ts", "kind": "req"}]}, {"say": "The next viewer gets the same files from the edge: a HIT, with no load on the nodes or storage.", "active": ["pl", "cdn"], "packets": [{"from": "cdn", "to": "pl", "label": "HIT", "kind": "res"}], "ok": ["cdn"]}]}, {"id": "crash", "title": "A worker dies mid-encode", "summary": "Lease and retries", "steps": [{"say": "A worker claims a video and dies. The row stays PROCESSING.", "active": ["vs", "pg"], "packets": [], "bad": ["vs"]}, {"say": "When lease_until passes, another worker claims it and attempts goes up by one.", "active": ["vs", "pg"], "packets": [{"from": "vs", "to": "pg", "label": "claim expired", "kind": "req"}]}, {"say": "After three attempts, or at once for an unplayable file, the row ends FAILED with the error recorded.", "active": ["pg"], "packets": [], "bad": ["pg"]}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "Video streaming", "subtitle": "Upload, encode wi
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "Video streaming", "subtitle": "Upload, encode wi
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "Video streaming", "subtitle": "Upload, encode wi
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "Video streaming", "subtitle": "Upload, encode wi
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "Video streaming", "subtitle": "Upload, encode wi
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "Video streaming", "subtitle": "Upload, encode wi
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>

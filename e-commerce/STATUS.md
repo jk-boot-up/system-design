@@ -175,7 +175,7 @@ Current progress of the e-commerce platform. Updated with every change of state;
 
 * inventory-service: no-overselling reservations, expiry job, outbox relay, cancellation safety net, REST API with problem details;
   tests prove 50 concurrent orders for 10 units reserve exactly 10.
-* Walkthrough engine: animated diagrams, light / medium / dark themes, narration on/off with a female voice, automated step check.
+* Walkthrough engine: animated diagrams, light / medium / dark themes, narration on/off with Amy's voice or another one from the list, automated step check.
 * Repository structure: `e-commerce/` self-contained, with `design/` (system), `services/` (independent projects), `deploy/`,
   `tests/` and `tools/`.
 

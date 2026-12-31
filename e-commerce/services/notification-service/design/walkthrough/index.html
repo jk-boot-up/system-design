@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "notification-service", "subtitle": "Events to emails, once, with delayed retries", "nodes": [{"id": "order", "label": "order-service", "kind": "service", "tech": "Java", "x": 110, "y": 110}, {"id": "kafka", "label": "Kafka", "kind": "queue", "tech": "order.events", "x": 330, "y": 110}, {"id": "router", "label": "router", "kind": "job", "tech": "Go", "x": 560, "y": 110}, {"id": "send", "label": "email.send", "kind": "queue", "tech": "quorum · priorities", "x": 560, "y": 300}, {"id": "worker", "label": "worker", "kind": "job", "tech": "Go · prefetch 20", "x": 820, "y": 300}, {"id": "redis", "label": "Redis", "kind": "cache", "tech": "sent log", "x": 1080, "y": 170}, {"id": "smtp", "label": "Mailpit", "kind": "external", "tech": "SMTP", "x": 1080, "y": 430}, {"id": "retry", "label": "email.retry", "kind": "queue", "tech": "30s · 2m · 10m TTL", "x": 560, "y": 500}, {"id": "dead", "label": "email.dead", "kind": "queue", "tech": "alert on depth", "x": 820, "y": 540}], "edges": [{"from": "order", "to": "kafka"}, {"from": "kafka", "to": "router"}, {"from": "router", "to": "send"}, {"from": "send", "to": "worker"}, {"from": "worker", "to": "redis"}, {"from": "worker", "to": "smtp"}, {"from": "worker", "to": "retry"}, {"from": "retry", "to": "send", "dashed": true}, {"from": "worker", "to": "dead"}], "scenarios": [{"id": "once", "title": "One event, one email", "summary": "Duplicates absorbed by the sent log", "steps": [{"say": "Ada's order is confirmed. order-service publishes OrderConfirmed with event id e-1. Its outbox relay retries after a timeout, so the same event lands on Kafka twice.", "active": ["order", "kafka"], "packets": [{"from": "order", "to": "kafka", "label": "OrderConfirmed e-1 × 2", "kind": "event"}]}, {"say": "The router turns each copy into an email job, priority eight, and waits for RabbitMQ to confirm it is stored before committing the Kafka offset. Nothing can be lost between the two.", "active": ["kafka", "router", "send"], "packets": [{"from": "router", "to": "send", "label": "job e-1 · confirmed", "kind": "req"}, {"from": "router", "to": "send", "label": "job e-1 · confirmed", "kind": "req"}], "state": {"title": "email.send", "rows": {"ready": 2, "priority": "8 (high)"}}}, {"say": "A worker takes the first copy. The sent log has no entry for e-1, so it takes a two minute claim with set if not exists, and sends.", "active": ["send", "worker", "redis", "smtp"], "packets": [{"from": "worker", "to": "redis", "label": "SET claim:e-1 NX", "kind": "req"}, {"from": "worker", "to": "smtp", "label": "To: ada · order confirmed", "kind": "req"}], "ok": ["smtp"], "state": {"title": "Redis", "rows": {"notif:claim:e-1": "held · 2 min"}}}, {"say": "Sent. The worker records notif sent e-1 for seven days, as long as Kafka keeps events, and acknowledges the job.", "active": ["worker", "redis"], "packets": [{"from": "worker", "to": "redis", "label": "SET sent:e-1 EX 7d", "kind": "req"}], "state": {"title": "Redis", "rows": {"notif:sent:e-1": "7 days"}}}, {"say": "The second copy finds the sent key and is acknowledged without sending. Ada gets exactly one email.", "active": ["send", "worker", "redis"], "packets": [{"from": "worker", "to": "redis", "label": "EXISTS sent:e-1 → 1", "kind": "req"}], "badges": [{"node": "worker", "text": "duplicate", "tone": "ok"}], "log": "notification_emails_total{result=duplicate}"}]}, {"id": "retry", "title": "Mail server says later", "summary": "Delayed retries without a scheduler", "steps": [{"say": "The mail server is overloaded and answers 451: try again later. That is a temporary failure.", "active": ["worker", "smtp"], "bad": ["smtp"], "packets": [{"from": "smtp", "to": "worker", "label": "451 try again later", "kind": "error"}]}, {"say": "The worker releases its claim and publishes the job with attempt two to the thirty second delay queue. Nobody consumes that queue.", "active": ["worker", "retry", "redis"], "packets": [{"from": "worker", "to": "redis", "label": "DEL claim:e-3", "kind": "req"}, {"from": "worker", "to": "retry", "label": "job e-3 · attempt 2", "kind": "req"}], "state": {"title": "email.retry.30s", "rows": {"waiting": "e-3", "x-message-ttl": "30 s"}}}, {"say": "After thirty seconds the message expires, and RabbitMQ dead-letters it straight back to email send. The delay costs no timer, no polling and no database.", "active": ["retry", "send"], "packets": [{"from": "retry", "to": "send", "label": "TTL expired → back", "kind": "req"}]}, {"say": "This time the server accepts it. Failures climb thirty seconds, two minutes, ten minutes; after the fifth failure the job goes to email dead.", "active": ["send", "worker", "smtp"], "ok": ["smtp"], "packets": [{"from": "worker", "to": "smtp", "label": "attempt 2", "kind": "req"}, {"from": "smtp", "to": "worker", "label": "250 OK", "kind": "res"}]}]}, {"id": "dead", "title": "Poison and outages", "summary": "Set aside what can never work; wait out what will", "steps": [{"say": "An address that does not exist: the server answers 550. Retrying cannot help, so the job goes to email dead at once, with the reason in a header. An alert fires when that queue is not empty.", "active": ["worker", "smtp", "dead"], "bad": ["dead"], "packets": [{"from": "smtp", "to": "worker", "label": "550 no such mailbox", "kind": "error"}, {"from": "worker", "to": "dead", "label": "job · x-reason 550", "kind": "req"}], "badges": [{"node": "dead", "text": "1", "tone": "bad"}]}, {"say": "An event that is not even valid JSON is sent to order events dlq by the router, so the partition keeps moving.", "active": ["kafka", "router"], "packets": [{"from": "router", "to": "kafka", "label": "→ order.events.dlq", "kind": "error"}]}, {"say": "Redis goes down. Without the sent log a worker cannot tell a duplicate from a first try, so it does not send: it parks the job in the thirty second queue and tries again later.", "active": ["worker", "redis", "retry"], "bad": ["redis"], "dim": ["smtp"], "packets": [{"from": "worker", "to": "redis", "label": "EXISTS → timeout", "kind": "error"}, {"from": "worker", "to": "retry", "label": "park · attempt unchanged", "kind": "req"}], "log": "Late is better than twice"}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "notification-service", "subtitle": "Events to em
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "notification-service", "subtitle": "Events to em
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "notification-service", "subtitle": "Events to em
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "notification-service", "subtitle": "Events to em
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "notification-service", "subtitle": "Events to em
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "notification-service", "subtitle": "Events to em
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>
