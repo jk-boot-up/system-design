@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "Web crawler", "subtitle": "Frontier, politeness and safety on one page fetch", "nodes": [{"id": "op", "label": "Operator", "kind": "client", "tech": "REST", "x": 130, "y": 80}, {"id": "api", "label": "crawler-service", "kind": "service", "tech": "API + engine", "x": 400, "y": 80}, {"id": "fr", "label": "Frontier", "kind": "queue", "tech": "per-host queues · heap", "x": 670, "y": 80}, {"id": "bl", "label": "Bloom filter", "kind": "cache", "tech": "seen URLs", "x": 670, "y": 240}, {"id": "gd", "label": "UrlGuard", "kind": "edge", "tech": "SSRF check", "x": 400, "y": 240}, {"id": "fe", "label": "Fetcher", "kind": "service", "tech": "caps · robots", "x": 400, "y": 400}, {"id": "site", "label": "Web site", "kind": "external", "tech": "test site on 19480", "x": 670, "y": 400}], "edges": [{"from": "op", "to": "api"}, {"from": "api", "to": "fr"}, {"from": "api", "to": "bl"}, {"from": "api", "to": "gd"}, {"from": "gd", "to": "fe"}, {"from": "fe", "to": "site"}], "scenarios": [{"id": "page", "title": "One page", "summary": "From frontier to new links", "steps": [{"say": "An operator starts a crawl with seed URLs; the engine puts them in the frontier.", "active": ["op", "api", "fr"], "packets": [{"from": "op", "to": "api", "label": "start crawl", "kind": "req"}, {"from": "api", "to": "fr", "label": "seeds", "kind": "req"}]}, {"say": "A worker takes the next URL whose host is not within its delay. Each host has its own queue and a ready time.", "active": ["api", "fr"], "packets": [{"from": "fr", "to": "api", "label": "next ready URL", "kind": "res"}]}, {"say": "robots.txt for the host is checked first, from a cache.", "active": ["api", "fe"], "packets": []}, {"say": "UrlGuard resolves the host and refuses private or internal addresses; each redirect is checked again.", "active": ["gd", "fe"], "packets": [{"from": "api", "to": "gd", "label": "check host", "kind": "req"}]}, {"say": "The fetch is capped in size and time and accepts only HTML.", "active": ["fe", "site"], "packets": [{"from": "fe", "to": "site", "label": "GET", "kind": "req"}]}, {"say": "Links are extracted and normalised. The Bloom filter drops the ones seen before; new ones go to the frontier and the host gets its next ready time.", "active": ["api", "bl", "fr"], "packets": [{"from": "api", "to": "bl", "label": "seen?", "kind": "req"}, {"from": "api", "to": "fr", "label": "new links", "kind": "req"}]}]}, {"id": "robots", "title": "Blocked by robots.txt", "summary": "A path that is never fetched", "steps": [{"say": "The test site disallows /p13.html in robots.txt.", "active": ["site"], "packets": []}, {"say": "The worker reads the rule and skips the URL without fetching it.", "active": ["api", "fe"], "packets": [], "dim": ["site"]}, {"say": "At the end of the smoke test 30 pages were fetched exactly once and /p13.html is among those excluded.", "active": ["api"], "packets": []}]}, {"id": "ssrf", "title": "A link to a private address", "summary": "SSRF defence", "steps": [{"say": "A page links to an internal address such as a metadata endpoint.", "active": ["fe", "site"], "packets": []}, {"say": "UrlGuard resolves the name, sees a private address and refuses it before any connection is made.", "active": ["gd"], "packets": [{"from": "fe", "to": "gd", "label": "resolve + check", "kind": "error"}], "bad": ["gd"]}, {"say": "The same check runs on every redirect target, because a public URL can redirect to a private one.", "active": ["gd", "fe"], "packets": []}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "Web crawler", "subtitle": "Frontier, politeness 
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "Web crawler", "subtitle": "Frontier, politeness 
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "Web crawler", "subtitle": "Frontier, politeness 
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "Web crawler", "subtitle": "Frontier, politeness 
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "Web crawler", "subtitle": "Frontier, politeness 
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "Web crawler", "subtitle": "Frontier, politeness 
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>

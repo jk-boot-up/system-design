@@ -52,7 +52,7 @@ consumers come after it.
 | P4 | Performance tests `tests/performance` | Gatling 3.16 simulations (Java DSL) for browse, search, add to cart and checkout, each held to its p99 budget from SPEC §2.2 after a warm-up; seeded through the public API; local and target load; regression check against a per-environment baseline (> 10 % fails); nightly CI. Browse, cart and checkout meet their budgets locally. Search indexes and answers warm requests in about 20 ms, but its simulation does not fit a 4 GB Docker VM (OpenSearch OOM-killed or starved); measure it with 6 GB+ or on staging | ✅ (search: needs 6 GB+) |
 | P5 | Observability `deploy/observability` | OpenTelemetry traces from every Java service and the storefront through Alloy to Tempo, carried across the outbox and Kafka; logs to Loki with trace ids; SLOs at the gateway with multi-window burn-rate alerts (generated), platform alerts with promtool tests, a runbook, three dashboards; Kubernetes: kube-prometheus-stack, PodMonitors, PrometheusRules, Alloy with tail sampling ([ADR 0013](adr/0013-observability-with-opentelemetry-alloy-and-slos-at-the-gateway.md)) | ✅ |
 | P6 | Documentation pipeline `tools/` | Diagrams → SVG (light + dark), Markdown → HTML, walkthrough builder and checker, link checker | ✅ |
-| P7 | Walkthrough engine | Animated diagrams, themes, narration on/off (female voice, "Amy" when available), keyboard controls, automated check | ✅ |
+| P7 | Walkthrough engine | Animated diagrams, themes, narration on/off (Amy, or another voice from the list), keyboard controls, automated check | ✅ |
 
 ## 4. Testing strategy (pyramid)
 

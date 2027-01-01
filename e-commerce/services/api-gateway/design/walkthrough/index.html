@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "api-gateway + NGINX edge", "subtitle": "One way in: cache, limit, degrade", "nodes": [{"id": "ada", "label": "Ada", "kind": "client", "tech": "signed in", "x": 110, "y": 120}, {"id": "crowd", "label": "Shoppers", "kind": "client", "tech": "flash sale", "x": 110, "y": 420}, {"id": "edge", "label": "NGINX", "kind": "edge", "tech": "TLS · micro-cache", "x": 360, "y": 270}, {"id": "gw", "label": "api-gateway", "kind": "service", "tech": "Spring Cloud Gateway", "x": 640, "y": 270}, {"id": "redis", "label": "Redis", "kind": "cache", "tech": "token buckets", "x": 640, "y": 500}, {"id": "cat", "label": "catalog-service", "kind": "service", "tech": "products", "x": 960, "y": 90}, {"id": "order", "label": "order-service", "kind": "service", "tech": "checkout", "x": 960, "y": 270}, {"id": "search", "label": "search-service", "kind": "search", "tech": "OpenSearch", "x": 960, "y": 450}], "edges": [{"from": "ada", "to": "edge"}, {"from": "crowd", "to": "edge"}, {"from": "edge", "to": "gw"}, {"from": "gw", "to": "redis"}, {"from": "gw", "to": "cat"}, {"from": "gw", "to": "order"}, {"from": "gw", "to": "search"}], "scenarios": [{"id": "spike", "title": "A spike on one product", "summary": "Micro-cache: one upstream call per 5 seconds", "steps": [{"say": "A product goes viral. Thousands of shoppers open the same page, Trail Runner 2, at the same second. None of them is signed in.", "active": ["crowd", "edge"], "packets": [{"from": "crowd", "to": "edge", "label": "GET /api/v1/products/42 × 3 000", "kind": "req"}]}, {"say": "NGINX has no copy yet. With the cache lock on, only the first request goes through; the others wait for it instead of all hitting the gateway.", "active": ["edge", "gw", "cat"], "packets": [{"from": "edge", "to": "gw", "label": "1 request · X-Request-Id", "kind": "req"}, {"from": "gw", "to": "cat", "label": "GET /api/v1/products/42", "kind": "req"}], "state": {"title": "Edge cache", "rows": {"products/42": "MISS · filling", "waiting": "2 999"}}}, {"say": "The answer is stored for five seconds and every waiting request is served from it.", "active": ["edge", "crowd"], "ok": ["edge"], "packets": [{"from": "edge", "to": "crowd", "label": "200 · X-Cache HIT", "kind": "res"}], "state": {"title": "Edge cache", "rows": {"products/42": "HIT · 5 s", "upstream calls": 1}}}, {"say": "When the five seconds are up, one request refreshes the copy in the background while everyone else still gets the old one. Ten thousand requests a second become one request every five seconds.", "active": ["edge", "gw"], "packets": [{"from": "edge", "to": "gw", "label": "background refresh", "kind": "req"}], "state": {"title": "Edge cache", "rows": {"products/42": "UPDATING · stale served", "upstream calls": "1 per 5 s"}}, "log": "Signed-in requests bypass the cache"}]}, {"id": "limit", "title": "Too many checkouts", "summary": "A token bucket per customer, shared through Redis", "steps": [{"say": "Ada's checkout script misbehaves and sends orders in a loop. Each request reaches the gateway, which checks her token and takes her subject as the key.", "active": ["ada", "edge", "gw"], "packets": [{"from": "ada", "to": "edge", "label": "POST /api/v1/orders", "kind": "req"}, {"from": "edge", "to": "gw", "label": "Bearer … · X-Real-IP", "kind": "req"}]}, {"say": "The checkout bucket holds three tokens and gains one every five seconds. One Lua script refills it and takes a token in a single step, so two gateway replicas can never both spend the last one.", "active": ["gw", "redis"], "packets": [{"from": "gw", "to": "redis", "label": "bucket rate:checkout:user:ada", "kind": "req"}], "state": {"title": "rate:checkout:user:ada", "rows": {"tokens": "3 → 2", "rate": "0.2 / s", "burst": 3}}}, {"say": "The first three orders pass and reach order-service.", "active": ["gw", "order"], "ok": ["order"], "packets": [{"from": "gw", "to": "order", "label": "POST /api/v1/orders × 3", "kind": "req"}], "state": {"title": "rate:checkout:user:ada", "rows": {"tokens": "0.4", "rate": "0.2 / s", "burst": 3}}}, {"say": "The fourth finds less than one token. The gateway answers 429 with Retry-After 3 seconds, and order-service never sees the request. Other customers have their own buckets and are not affected.", "active": ["gw", "ada"], "bad": ["ada"], "packets": [{"from": "gw", "to": "ada", "label": "429 RATE_LIMITED · Retry-After 3", "kind": "error"}], "badges": [{"node": "ada", "text": "429", "tone": "bad"}], "log": "Limits per user, per address and per hot SKU"}]}, {"id": "failure", "title": "When things break", "summary": "Redis down, search down: degrade, don't fall over", "steps": [{"say": "Redis stops answering. Every call to it has a fifty millisecond timeout, so requests are not stuck waiting.", "active": ["gw", "redis"], "bad": ["redis"], "packets": [{"from": "gw", "to": "redis", "label": "bucket · no answer in 50 ms", "kind": "error"}], "badges": [{"node": "redis", "text": "down", "tone": "bad"}]}, {"say": "Instead of refusing everyone, or letting everyone through during a sale, each gateway replica limits locally with a quarter of the normal policy. Browsing keeps working at five requests a second per shopper.", "active": ["gw", "cat"], "ok": ["gw"], "packets": [{"from": "gw", "to": "cat", "label": "allowed by local bucket", "kind": "req"}], "state": {"title": "browse limit", "rows": {"normal": "20 / s, burst 40", "degraded": "5 / s, burst 10 per replica"}}, "log": "gateway.ratelimit.degraded counts every such decision"}, {"say": "Now search-service goes down too. The search route has a two second time limit and a circuit breaker.", "active": ["gw", "search"], "bad": ["search"], "packets": [{"from": "gw", "to": "search", "label": "GET /search · refused", "kind": "error"}], "badges": [{"node": "search", "text": "down", "tone": "bad"}]}, {"say": "The fallback answers at once: 503 with code SEARCH_UNAVAILABLE and Retry-After five seconds. Once half the recent calls fail, the breaker opens and the gateway stops calling search for ten seconds.", "active": ["gw", "ada"], "packets": [{"from": "gw", "to": "ada", "label": "503 SEARCH_UNAVAILABLE", "kind": "error"}], "state": {"title": "breakers", "rows": {"search": "OPEN", "catalog": "closed", "order": "closed"}}}, {"say": "Product pages, the cart and checkout go on working. One failing service takes down its own feature, not the shop.", "active": ["ada", "gw", "cat", "order"], "ok": ["cat", "order"], "dim": ["search", "redis"], "packets": [{"from": "gw", "to": "order", "label": "POST /api/v1/orders", "kind": "req"}, {"from": "order", "to": "ada", "label": "201 Created", "kind": "res"}]}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "api-gateway + NGINX edge", "subtitle": "One way 
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "api-gateway + NGINX edge", "subtitle": "One way 
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "api-gateway + NGINX edge", "subtitle": "One way 
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "api-gateway + NGINX edge", "subtitle": "One way 
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "api-gateway + NGINX edge", "subtitle": "One way 
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "api-gateway + NGINX edge", "subtitle": "One way 
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>

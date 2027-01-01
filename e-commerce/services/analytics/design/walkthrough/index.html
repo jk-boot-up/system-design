@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "analytics (ClickHouse)", "subtitle": "Exact numbers, straight from Kafka", "nodes": [{"id": "order", "label": "order-service", "kind": "service", "tech": "events", "x": 110, "y": 140}, {"id": "kafka", "label": "Kafka", "kind": "queue", "tech": "order.events", "x": 340, "y": 140}, {"id": "queue", "label": "Kafka engine", "kind": "analytics", "tech": "analytics-orders", "x": 590, "y": 140}, {"id": "facts", "label": "order_facts", "kind": "analytics", "tech": "ReplacingMergeTree", "x": 590, "y": 330}, {"id": "errors", "label": "order_event_errors", "kind": "analytics", "tech": "30 days", "x": 860, "y": 140}, {"id": "rollup", "label": "revenue_per_minute", "kind": "analytics", "tech": "refresh 30 s", "x": 860, "y": 330}, {"id": "grafana", "label": "Grafana", "kind": "client", "tech": "dashboard", "x": 1110, "y": 330}], "edges": [{"from": "order", "to": "kafka"}, {"from": "kafka", "to": "queue"}, {"from": "queue", "to": "facts"}, {"from": "queue", "to": "errors"}, {"from": "facts", "to": "rollup", "dashed": true}, {"from": "rollup", "to": "grafana"}, {"from": "facts", "to": "grafana"}], "scenarios": [{"id": "ingest", "title": "From event to dashboard", "summary": "Exact revenue within a minute", "steps": [{"say": "Ada's order is confirmed for one hundred euros. order-service publishes the event to Kafka.", "active": ["order", "kafka"], "packets": [{"from": "order", "to": "kafka", "label": "OrderConfirmed e1 · 100.00", "kind": "event"}]}, {"say": "ClickHouse itself is the consumer. A Kafka engine table reads the topic in group analytics-orders and hands each block of messages to the views attached to it.", "active": ["kafka", "queue"], "packets": [{"from": "kafka", "to": "queue", "label": "block of messages", "kind": "event"}]}, {"say": "A materialised view parses the JSON into a fact row: event id, type, time, amount, currency. The customer id is hashed, so no personal data is stored.", "active": ["queue", "facts"], "ok": ["facts"], "packets": [{"from": "queue", "to": "facts", "label": "fact e1", "kind": "req"}], "state": {"title": "order_facts", "rows": {"e1": "Confirmed · 100.00 EUR", "customer_key": "cityHash64(…)"}}}, {"say": "Every thirty seconds a refreshable view recomputes revenue per minute for the last two days, and swaps the result in.", "active": ["facts", "rollup"], "packets": [{"from": "facts", "to": "rollup", "label": "SELECT … FINAL", "kind": "req"}], "state": {"title": "revenue_per_minute", "rows": {"10:15": "1 order · 100.00 EUR"}}}, {"say": "Grafana reads the rollup with a read-only user. The order shows up on the dashboard well within a minute.", "active": ["rollup", "grafana"], "ok": ["grafana"], "packets": [{"from": "rollup", "to": "grafana", "label": "revenue per minute", "kind": "res"}]}]}, {"id": "dupes", "title": "Duplicates and garbage", "summary": "Counted once; bad messages set aside", "steps": [{"say": "The outbox relay times out and publishes e1 a second time. A second fact row with the same key lands in the table.", "active": ["kafka", "queue", "facts"], "packets": [{"from": "kafka", "to": "queue", "label": "OrderConfirmed e1 again", "kind": "event"}, {"from": "queue", "to": "facts", "label": "fact e1 (copy)", "kind": "req"}], "state": {"title": "order_facts (raw)", "rows": {"e1": "2 rows"}}}, {"say": "Reads with FINAL collapse rows with the same key at once; a background merge removes the copy later. Because the rollup is recomputed from FINAL, revenue stays one hundred euros, not two hundred.", "active": ["facts", "rollup"], "ok": ["rollup"], "packets": [{"from": "facts", "to": "rollup", "label": "FINAL → 1 row", "kind": "req"}], "state": {"title": "revenue_per_minute", "rows": {"10:15": "1 order · 100.00 EUR"}}, "log": "An insert-triggered rollup would have counted it twice"}, {"say": "A message that is not JSON arrives. In stream error mode it becomes a row with the error text instead of stopping the consumer; it is kept for thirty days for inspection.", "active": ["queue", "errors"], "bad": ["errors"], "packets": [{"from": "queue", "to": "errors", "label": "not json · _error", "kind": "error"}], "badges": [{"node": "errors", "text": "1", "tone": "bad"}]}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "analytics (ClickHouse)", "subtitle": "Exact numb
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "analytics (ClickHouse)", "subtitle": "Exact numb
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "analytics (ClickHouse)", "subtitle": "Exact numb
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "analytics (ClickHouse)", "subtitle": "Exact numb
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "analytics (ClickHouse)", "subtitle": "Exact numb
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "analytics (ClickHouse)", "subtitle": "Exact numb
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>

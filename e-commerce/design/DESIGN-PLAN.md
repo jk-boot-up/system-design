@@ -13,7 +13,7 @@ Status: ✅ done · 🔄 in progress · ⏳ planned
 3. **Matches the code.** Names of classes, tables, endpoints and events in the documents are the names used in the code.
 4. **Two levels.** The whole system is designed in `e-commerce/design/`. Each service repeats the parts it owns in more detail in
    `services/<service>/design/`.
-5. **Animated.** Every design has an animated walkthrough with themes and optional narration (an on/off button, female voice).
+5. **Animated.** Every design has an animated walkthrough with themes and optional narration (an on/off button; Amy reads, unless another voice is chosen).
 
 ## 2. Whole-system design (`e-commerce/design/`)
 

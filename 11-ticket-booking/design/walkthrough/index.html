@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "Ticket booking", "subtitle": "Holds, payment and what happens when many buyers want the same seat", "nodes": [{"id": "by", "label": "Buyer", "kind": "client", "tech": "browser", "x": 130, "y": 80}, {"id": "wr", "label": "Waiting room", "kind": "cache", "tech": "Redis queue", "x": 400, "y": 80}, {"id": "bs", "label": "booking-service", "kind": "service", "tech": "two nodes", "x": 400, "y": 240}, {"id": "pg", "label": "PostgreSQL", "kind": "db", "tech": "seats · holds · bookings", "x": 130, "y": 400}, {"id": "py", "label": "Payment gateway", "kind": "external", "tech": "simulated", "x": 670, "y": 400}], "edges": [{"from": "by", "to": "wr"}, {"from": "by", "to": "bs"}, {"from": "wr", "to": "bs"}, {"from": "bs", "to": "pg"}, {"from": "bs", "to": "py"}], "scenarios": [{"id": "book", "title": "Hold and pay", "summary": "The seat row is the lock", "steps": [{"say": "The buyer enters the waiting room; the controller admits a limited number at a time.", "active": ["by", "wr"], "packets": [{"from": "by", "to": "wr", "label": "join queue", "kind": "req"}]}, {"say": "The buyer asks to hold seats. Rows are locked in a fixed order, so overlapping requests cannot deadlock.", "active": ["by", "bs", "pg"], "packets": [{"from": "by", "to": "bs", "label": "POST hold", "kind": "req"}, {"from": "bs", "to": "pg", "label": "lock seats in order", "kind": "req"}]}, {"say": "All seats are free, so all become HELD for a few minutes. If any is taken, none is held.", "active": ["bs", "pg"], "packets": [], "ok": ["pg"]}, {"say": "The buyer confirms. The hold becomes PAYING, protected for at least 30 s. The charge happens outside the transaction.", "active": ["bs", "py"], "packets": [{"from": "bs", "to": "py", "label": "charge", "kind": "req"}]}, {"say": "Approved: the seats become SOLD and the hold CONFIRMED in one short transaction.", "active": ["bs", "pg"], "packets": [{"from": "bs", "to": "pg", "label": "SOLD", "kind": "req"}], "ok": ["pg"]}]}, {"id": "race", "title": "Fifty buyers, one seat", "summary": "Exactly one wins", "steps": [{"say": "Fifty buyers press hold on the same seat.", "active": ["by", "bs"], "packets": []}, {"say": "The row lock serialises them, a few microseconds each. The first gets it.", "active": ["bs", "pg"], "packets": [{"from": "bs", "to": "pg", "label": "lock seat", "kind": "req"}], "ok": ["pg"]}, {"say": "The other 49 get 409 right after their turn and pick another seat. 300 buyers on 100 seats never sold a seat twice.", "active": ["bs", "by"], "packets": [{"from": "bs", "to": "by", "label": "409", "kind": "error"}]}]}, {"id": "slow", "title": "Payment finishes too late", "summary": "Refund on a lost race", "steps": [{"say": "The card is charged, but the response takes so long that the hold expired and another buyer took the seats.", "active": ["bs", "py"], "packets": [{"from": "py", "to": "bs", "label": "approved, late", "kind": "res"}], "bad": ["bs"]}, {"say": "The service sees the seats are no longer the buyer's.", "active": ["bs", "pg"], "packets": []}, {"say": "It refunds the charge, so the buyer is not charged for seats they did not get.", "active": ["bs", "py"], "packets": [{"from": "bs", "to": "py", "label": "refund", "kind": "req"}], "ok": ["py"]}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "Ticket booking", "subtitle": "Holds, payment and
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "Ticket booking", "subtitle": "Holds, payment and
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "Ticket booking", "subtitle": "Holds, payment and
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "Ticket booking", "subtitle": "Holds, payment and
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "Ticket booking", "subtitle": "Holds, payment and
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "Ticket booking", "subtitle": "Holds, payment and
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>

@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "Rate limiter", "subtitle": "One decision, one Redis round trip, and what happens when Redis is gone", "nodes": [{"id": "gw", "label": "Gateway", "kind": "edge", "tech": "any caller", "x": 130, "y": 80}, {"id": "rl", "label": "ratelimit-service", "kind": "service", "tech": "decision API", "x": 400, "y": 80}, {"id": "ru", "label": "Rules", "kind": "service", "tech": "validated at startup", "x": 670, "y": 80}, {"id": "rd", "label": "Redis", "kind": "cache", "tech": "Lua scripts · one clock", "x": 400, "y": 240}, {"id": "lf", "label": "Local fallback", "kind": "service", "tech": "in-memory algorithms", "x": 670, "y": 240}], "edges": [{"from": "gw", "to": "rl"}, {"from": "rl", "to": "ru"}, {"from": "rl", "to": "rd"}, {"from": "rl", "to": "lf"}], "scenarios": [{"id": "allow", "title": "Allowed request", "summary": "The normal path", "steps": [{"say": "The gateway asks the service whether a key may proceed for a rule, with a cost.", "active": ["gw", "rl"], "packets": [{"from": "gw", "to": "rl", "label": "check(rule, key)", "kind": "req"}]}, {"say": "The rule is resolved and the Redis key built from rule and key.", "active": ["rl", "ru"], "packets": []}, {"say": "One Lua script runs in Redis. It reads the time itself, so callers with different clocks cannot disagree.", "active": ["rl", "rd"], "packets": [{"from": "rl", "to": "rd", "label": "EVALSHA", "kind": "req"}]}, {"say": "Allowed: the answer carries the remaining quota in the IETF RateLimit headers.", "active": ["rl", "gw"], "packets": [{"from": "rl", "to": "gw", "label": "200 + RateLimit", "kind": "res"}]}]}, {"id": "deny", "title": "Over the limit", "summary": "429 with a wait time", "steps": [{"say": "The bucket is empty. The script answers denied together with the time until a token is available.", "active": ["rl", "rd"], "packets": [{"from": "rl", "to": "rd", "label": "EVALSHA", "kind": "req"}, {"from": "rd", "to": "rl", "label": "denied, retry in 2 s", "kind": "res"}]}, {"say": "The service returns 429 with Retry-After and the RateLimit headers; the gateway passes them on.", "active": ["rl", "gw"], "packets": [{"from": "rl", "to": "gw", "label": "429 + Retry-After", "kind": "error"}], "bad": ["gw"]}, {"say": "Nothing was consumed by the denied request, so a well-behaved client that waits succeeds next time.", "active": ["gw"], "packets": []}]}, {"id": "redisdown", "title": "Redis is down", "summary": "Breaker, fallback, fail-open or fail-closed", "steps": [{"say": "Calls to Redis fail. The Resilience4j breaker counts failures.", "active": ["rl", "rd"], "packets": [{"from": "rl", "to": "rd", "label": "EVALSHA", "kind": "error"}], "bad": ["rd"]}, {"say": "The breaker opens. Requests no longer wait for Redis timeouts.", "active": ["rl"], "packets": [], "bad": ["rd"]}, {"say": "Rules with a local fallback are decided in memory: limits are now per instance, not global, but still enforced.", "active": ["rl", "lf"], "packets": [{"from": "rl", "to": "lf", "label": "decide locally", "kind": "req"}]}, {"say": "Other rules follow their policy: fail-open lets the request through, fail-closed refuses it. The choice is made per rule.", "active": ["rl", "gw"], "packets": [{"from": "rl", "to": "gw", "label": "open or closed", "kind": "res"}]}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "Rate limiter", "subtitle": "One decision, one Re
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "Rate limiter", "subtitle": "One decision, one Re
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "Rate limiter", "subtitle": "One decision, one Re
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "Rate limiter", "subtitle": "One decision, one Re
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "Rate limiter", "subtitle": "One decision, one Re
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "Rate limiter", "subtitle": "One decision, one Re
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>

@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "Pastebin and key-value store", "subtitle": "A Dynamo-style ring under a paste service", "nodes": [{"id": "cl", "label": "Client", "kind": "client", "tech": "browser · curl", "x": 130, "y": 80}, {"id": "ps", "label": "paste-service", "kind": "service", "tech": "ids · expiry · failover client", "x": 400, "y": 80}, {"id": "k1", "label": "kv1", "kind": "db", "tech": "coordinator", "x": 130, "y": 240}, {"id": "k2", "label": "kv2", "kind": "db", "tech": "replica", "x": 400, "y": 240}, {"id": "k3", "label": "kv3", "kind": "db", "tech": "replica", "x": 670, "y": 240}, {"id": "k4", "label": "kv4", "kind": "db", "tech": "next on the ring", "x": 940, "y": 240}], "edges": [{"from": "cl", "to": "ps"}, {"from": "ps", "to": "k1"}, {"from": "k1", "to": "k2"}, {"from": "k1", "to": "k3"}, {"from": "k1", "to": "k4"}, {"from": "k2", "to": "k3"}, {"from": "k3", "to": "k4"}], "scenarios": [{"id": "write", "title": "Create a paste", "summary": "Any node coordinates, three replicas", "steps": [{"say": "A client posts text. paste-service makes an unguessable id and a delete token.", "active": ["cl", "ps"], "packets": [{"from": "cl", "to": "ps", "label": "POST /pastes", "kind": "req"}]}, {"say": "It sends the write to any kv node through its failover client; this node becomes the coordinator.", "active": ["ps", "k1"], "packets": [{"from": "ps", "to": "k1", "label": "PUT key", "kind": "req"}]}, {"say": "The coordinator hashes the key onto the ring and sends it to the three replicas.", "active": ["k1", "k2", "k3"], "packets": [{"from": "k1", "to": "k2", "label": "replicate", "kind": "req"}, {"from": "k1", "to": "k3", "label": "replicate", "kind": "req"}]}, {"say": "Two acknowledgements are enough (W=2 of N=3). The client gets 201.", "active": ["k1", "ps", "cl"], "packets": [{"from": "k2", "to": "k1", "label": "ack", "kind": "res"}, {"from": "ps", "to": "cl", "label": "201", "kind": "res"}]}]}, {"id": "down", "title": "A replica is down", "summary": "Sloppy quorum and hinted handoff", "steps": [{"say": "kv3 is stopped. The write for a key whose replicas include kv3 goes ahead.", "active": ["k1", "k3"], "packets": [{"from": "k1", "to": "k3", "label": "replicate", "kind": "error"}], "bad": ["k3"]}, {"say": "The coordinator hands the copy to the next node on the ring, kv4, with a hint saying whom it belongs to.", "active": ["k1", "k4"], "packets": [{"from": "k1", "to": "k4", "label": "replicate + hint", "kind": "req"}]}, {"say": "Two acknowledgements arrive, so the paste is written and readable.", "active": ["k1", "k2", "k4"], "packets": [{"from": "k2", "to": "k1", "label": "ack", "kind": "res"}, {"from": "k4", "to": "k1", "label": "ack", "kind": "res"}]}, {"say": "kv3 returns. A scheduled job on kv4 delivers the hint, and kv3 catches up.", "active": ["k4", "k3"], "packets": [{"from": "k4", "to": "k3", "label": "hinted copy", "kind": "req"}], "ok": ["k3"]}]}, {"id": "read", "title": "Read with a stale replica", "summary": "Vector clocks and read repair", "steps": [{"say": "A read goes to the replicas and waits for R=2 answers.", "active": ["ps", "k1", "k2", "k3"], "packets": [{"from": "ps", "to": "k1", "label": "GET key", "kind": "req"}, {"from": "k1", "to": "k2", "label": "read", "kind": "req"}, {"from": "k1", "to": "k3", "label": "read", "kind": "req"}]}, {"say": "Each value carries a vector clock. One replica holds an older version, which the others dominate.", "active": ["k2", "k3"], "packets": []}, {"say": "The coordinator returns the newest value and writes it back to the stale replica: read repair.", "active": ["k1", "k3"], "packets": [{"from": "k1", "to": "k3", "label": "repair", "kind": "req"}], "ok": ["k3"]}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "Pastebin and key-value store", "subtitle": "A Dy
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "Pastebin and key-value store", "subtitle": "A Dy
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "Pastebin and key-value store", "subtitle": "A Dy
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "Pastebin and key-value store", "subtitle": "A Dy
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "Pastebin and key-value store", "subtitle": "A Dy
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "Pastebin and key-value store", "subtitle": "A Dy
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>

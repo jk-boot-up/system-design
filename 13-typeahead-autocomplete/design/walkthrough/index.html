@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "Typeahead autocomplete", "subtitle": "Suggestions from an in-memory trie behind an edge cache", "nodes": [{"id": "br", "label": "Browser", "kind": "client", "tech": "debounced input", "x": 130, "y": 80}, {"id": "ed", "label": "Edge cache", "kind": "edge", "tech": "nginx · coalescing", "x": 400, "y": 80}, {"id": "n1", "label": "suggest-1", "kind": "service", "tech": "trie · ingest", "x": 400, "y": 240}, {"id": "n2", "label": "suggest-2", "kind": "service", "tech": "trie · ingest", "x": 670, "y": 240}, {"id": "pg", "label": "PostgreSQL", "kind": "db", "tech": "query_counts · blocklist", "x": 400, "y": 400}], "edges": [{"from": "br", "to": "ed"}, {"from": "ed", "to": "n1"}, {"from": "ed", "to": "n2"}, {"from": "br", "to": "n1"}, {"from": "n1", "to": "pg"}, {"from": "n2", "to": "pg"}], "scenarios": [{"id": "suggest", "title": "Typing a prefix", "summary": "Edge miss, then hit", "steps": [{"say": "The user types \"ipho\"; after a short pause the browser asks for suggestions.", "active": ["br", "ed"], "packets": [{"from": "br", "to": "ed", "label": "GET suggest?q=ipho", "kind": "req"}]}, {"say": "First request: an edge MISS. The edge asks one node; identical requests at the same moment are coalesced into one.", "active": ["ed", "n1"], "packets": [{"from": "ed", "to": "n1", "label": "MISS", "kind": "req"}]}, {"say": "The node walks the trie to the prefix and returns the precomputed top-k list. No database access.", "active": ["n1"], "packets": [{"from": "n1", "to": "ed", "label": "top 5", "kind": "res"}]}, {"say": "The response is cached for 30 to 90 s. The next user typing the same prefix gets a HIT.", "active": ["ed", "br"], "packets": [{"from": "ed", "to": "br", "label": "HIT", "kind": "res"}], "ok": ["ed"]}, {"say": "A client revalidating with the ETag gets 304, even from the other node: the ETag is the data version, identical on both.", "active": ["br", "ed", "n2"], "packets": [{"from": "br", "to": "ed", "label": "If-None-Match", "kind": "req"}, {"from": "ed", "to": "br", "label": "304", "kind": "res"}]}]}, {"id": "learn", "title": "A search becomes a suggestion", "summary": "Count, flush, rebuild, swap", "steps": [{"say": "The browser reports the search. The node normalises it, throttles and dedupes the user, and counts it in memory.", "active": ["br", "n1"], "packets": [{"from": "br", "to": "n1", "label": "POST /searches", "kind": "req"}]}, {"say": "Each second the counts are written in one batch into decayed counters in PostgreSQL.", "active": ["n1", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "batch upsert", "kind": "req"}]}, {"say": "Every 30 s each node builds a new immutable trie from the table and swaps it in atomically.", "active": ["n1", "n2", "pg"], "packets": [{"from": "pg", "to": "n1", "label": "rows", "kind": "req"}, {"from": "pg", "to": "n2", "label": "rows", "kind": "req"}]}, {"say": "The new query now ranks in suggestions, within about a minute and a half of being searched.", "active": ["n1", "n2"], "packets": [], "ok": ["n1", "n2"]}]}, {"id": "blocked", "title": "A blocked word", "summary": "Safety rules", "steps": [{"say": "An operator adds a word to the blocklist.", "active": ["n1", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "blocklist", "kind": "req"}]}, {"say": "At the next rebuild the word and its extensions are left out of the trie.", "active": ["n1", "n2"], "packets": []}, {"say": "Rarely searched queries are also left out, by a minimum-score rule, so one odd search never shows to everyone.", "active": ["n1"], "packets": [], "ok": ["n1"]}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "Typeahead autocomplete", "subtitle": "Suggestion
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "Typeahead autocomplete", "subtitle": "Suggestion
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "Typeahead autocomplete", "subtitle": "Suggestion
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "Typeahead autocomplete", "subtitle": "Suggestion
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "Typeahead autocomplete", "subtitle": "Suggestion
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "Typeahead autocomplete", "subtitle": "Suggestion
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>

@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "URL shortener", "subtitle": "Creating a link, redirecting at speed, counting clicks", "nodes": [{"id": "cli", "label": "API client", "kind": "client", "tech": "curl · app", "x": 130, "y": 80}, {"id": "vis", "label": "Visitor", "kind": "client", "tech": "browser", "x": 400, "y": 80}, {"id": "us", "label": "url-service", "kind": "service", "tech": "write path", "x": 130, "y": 240}, {"id": "rs", "label": "redirect-service", "kind": "service", "tech": "read path", "x": 400, "y": 240}, {"id": "ca", "label": "click-analytics", "kind": "service", "tech": "consumer + stats", "x": 670, "y": 240}, {"id": "pg", "label": "PostgreSQL", "kind": "db", "tech": "links · clicks_daily", "x": 130, "y": 400}, {"id": "rd", "label": "Redis", "kind": "cache", "tech": "link:{key}", "x": 400, "y": 400}, {"id": "kf", "label": "Kafka", "kind": "queue", "tech": "url-shortener.clicks", "x": 670, "y": 400}], "edges": [{"from": "cli", "to": "us"}, {"from": "vis", "to": "rs"}, {"from": "us", "to": "pg"}, {"from": "us", "to": "rd"}, {"from": "rs", "to": "rd"}, {"from": "rs", "to": "pg"}, {"from": "rs", "to": "kf"}, {"from": "kf", "to": "ca"}, {"from": "ca", "to": "pg"}, {"from": "cli", "to": "ca"}], "scenarios": [{"id": "create", "title": "Create a short link", "summary": "Key allocation and the one write path", "steps": [{"say": "A client posts a long URL. url-service normalises it and refuses private addresses and its own domain.", "active": ["cli", "us"], "packets": [{"from": "cli", "to": "us", "label": "POST /links", "kind": "req"}]}, {"say": "The id comes from a leased block of 10 000 ids held in memory, so no database call is needed per link. It is scrambled and written in Base62.", "active": ["us"], "packets": []}, {"say": "The row is inserted in PostgreSQL and committed before the answer, so a link that was returned is never lost.", "active": ["us", "pg"], "packets": [{"from": "us", "to": "pg", "label": "INSERT link", "kind": "req"}]}, {"say": "The client receives 201 with the short URL and a delete token, shown once.", "active": ["us", "cli"], "packets": [{"from": "us", "to": "cli", "label": "201 + token", "kind": "res"}]}]}, {"id": "redirect", "title": "Redirect (cache miss)", "summary": "Three cache levels, then the replica", "steps": [{"say": "A visitor opens the short link. redirect-service looks in its in-process cache first; loads for one key are coalesced.", "active": ["vis", "rs"], "packets": [{"from": "vis", "to": "rs", "label": "GET /abc123", "kind": "req"}]}, {"say": "Not there: it asks Redis for link:abc123.", "active": ["rs", "rd"], "packets": [{"from": "rs", "to": "rd", "label": "GET link:abc123", "kind": "req"}]}, {"say": "Redis has nothing either, so it reads the replica with a read-only role and fills Redis for about an hour, with jitter.", "active": ["rs", "pg", "rd"], "packets": [{"from": "rs", "to": "pg", "label": "SELECT", "kind": "req"}, {"from": "rs", "to": "rd", "label": "SET link:abc123", "kind": "req"}]}, {"say": "The visitor gets 302. The click is queued only after the response is sent.", "active": ["rs", "vis"], "packets": [{"from": "rs", "to": "vis", "label": "302 Location", "kind": "res"}]}]}, {"id": "clicks", "title": "Counting clicks", "summary": "Asynchronous, at least once", "steps": [{"say": "A bounded queue in redirect-service collects click events; when it is full events are dropped rather than slowing redirects.", "active": ["rs"], "packets": []}, {"say": "Batches go to Kafka on url-shortener.clicks with acks=1: lossy by design.", "active": ["rs", "kf"], "packets": [{"from": "rs", "to": "kf", "label": "click batch", "kind": "req"}, {"from": "rs", "to": "kf", "label": "click batch", "kind": "event"}]}, {"say": "click-analytics folds each batch by key and day and upserts clicks_daily.", "active": ["kf", "ca", "pg"], "packets": [{"from": "kf", "to": "ca", "label": "batch", "kind": "event"}, {"from": "ca", "to": "pg", "label": "upsert", "kind": "req"}]}, {"say": "The stats API reads the daily counts back.", "active": ["cli", "ca"], "packets": [{"from": "cli", "to": "ca", "label": "GET stats", "kind": "req"}, {"from": "ca", "to": "cli", "label": "counts", "kind": "res"}]}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "URL shortener", "subtitle": "Creating a link, re
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "URL shortener", "subtitle": "Creating a link, re
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "URL shortener", "subtitle": "Creating a link, re
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "URL shortener", "subtitle": "Creating a link, re
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "URL shortener", "subtitle": "Creating a link, re
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "URL shortener", "subtitle": "Creating a link, re
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>

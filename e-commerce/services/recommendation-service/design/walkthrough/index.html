@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "recommendation-service", "subtitle": "Bought together, counted once", "nodes": [{"id": "order", "label": "order-service", "kind": "service", "tech": "OrderConfirmed", "x": 120, "y": 150}, {"id": "kafka", "label": "Kafka", "kind": "queue", "tech": "order.events", "x": 360, "y": 150}, {"id": "reco", "label": "recommendation-service", "kind": "service", "tech": "Python · FastAPI", "x": 640, "y": 290}, {"id": "redis", "label": "Redis", "kind": "cache", "tech": "sorted sets", "x": 960, "y": 290}, {"id": "gw", "label": "api-gateway", "kind": "edge", "tech": "product page", "x": 360, "y": 440}, {"id": "shop", "label": "Shopper", "kind": "client", "tech": "browser", "x": 120, "y": 440}], "edges": [{"from": "order", "to": "kafka"}, {"from": "kafka", "to": "reco"}, {"from": "reco", "to": "redis"}, {"from": "shop", "to": "gw"}, {"from": "gw", "to": "reco"}], "scenarios": [{"id": "learn", "title": "Learning from orders", "summary": "Each order counts once, atomically", "steps": [{"say": "Ada buys a tent, a stove and a mug. Her order is confirmed, and the event arrives on Kafka.", "active": ["order", "kafka"], "packets": [{"from": "order", "to": "kafka", "label": "OrderConfirmed e1", "kind": "event"}]}, {"say": "Three distinct products make six ordered pairs: stove and mug go up in the tent's list, tent and mug in the stove's, and so on.", "active": ["kafka", "reco"], "packets": [{"from": "kafka", "to": "reco", "label": "TENT · STOVE · MUG", "kind": "event"}], "state": {"title": "pairs", "rows": {"TENT": "+STOVE +MUG", "STOVE": "+TENT +MUG", "MUG": "+TENT +STOVE"}}}, {"say": "One Lua script does everything. It first marks event e1 as seen with set if not exists. Only if that works does it run the six increments and trim each list to its top two hundred. Redis runs the script as one step.", "active": ["reco", "redis"], "ok": ["redis"], "packets": [{"from": "reco", "to": "redis", "label": "EVALSHA record(e1, …)", "kind": "req"}], "state": {"title": "reco:also:TENT", "rows": {"STOVE": 1, "MUG": 1}}, "log": "Offset committed after the script returns"}, {"say": "The relay delivers the same event again. Set if not exists fails, so nothing else runs. The order was counted exactly once.", "active": ["kafka", "reco", "redis"], "packets": [{"from": "reco", "to": "redis", "label": "EVALSHA record(e1) → 0", "kind": "req"}], "badges": [{"node": "reco", "text": "duplicate", "tone": "ok"}]}, {"say": "Bob buys a tent and a stove. Now the stove leads the tent's list with two.", "active": ["reco", "redis"], "packets": [{"from": "reco", "to": "redis", "label": "EVALSHA record(e2)", "kind": "req"}], "state": {"title": "reco:also:TENT", "rows": {"STOVE": 2, "MUG": 1}}}]}, {"id": "read", "title": "On the product page", "summary": "One sorted-set read, cached for 5 minutes", "steps": [{"say": "A shopper opens the tent's page. The page asks for up to three partners through the gateway.", "active": ["shop", "gw", "reco"], "packets": [{"from": "shop", "to": "gw", "label": "GET …/TENT/recommendations?limit=3", "kind": "req"}, {"from": "gw", "to": "reco", "label": "forward", "kind": "req"}]}, {"say": "One read returns the top of the sorted set, highest counts first.", "active": ["reco", "redis"], "packets": [{"from": "reco", "to": "redis", "label": "ZRANGE also:TENT 0 2 REV", "kind": "req"}, {"from": "redis", "to": "reco", "label": "STOVE 2 · MUG 1", "kind": "res"}]}, {"say": "The answer can be cached for five minutes: recommendations move slowly.", "active": ["reco", "gw", "shop"], "ok": ["shop"], "packets": [{"from": "reco", "to": "shop", "label": "200 · max-age 300", "kind": "res"}]}, {"say": "If Redis is down, the service answers 503 in milliseconds and the product page simply renders without the strip. Learning waits: the event is retried, and its offset is not committed until it counts.", "active": ["reco", "redis", "shop"], "bad": ["redis"], "packets": [{"from": "reco", "to": "shop", "label": "503 DEPENDENCY_UNAVAILABLE", "kind": "error"}], "badges": [{"node": "redis", "text": "down", "tone": "bad"}]}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "recommendation-service", "subtitle": "Bought tog
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "recommendation-service", "subtitle": "Bought tog
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "recommendation-service", "subtitle": "Bought tog
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "recommendation-service", "subtitle": "Bought tog
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "recommendation-service", "subtitle": "Bought tog
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "recommendation-service", "subtitle": "Bought tog
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>

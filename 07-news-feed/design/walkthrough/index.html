@@ -74,6 +74,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
   </div>
   <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
   <div class="seg" role="group" aria-label="Theme">
     <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
   </div>
@@ -99,6 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
   <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
 </footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
 <script>
 window.WALKTHROUGH = {"title": "News feed", "subtitle": "Hybrid fan-out: push for most authors, pull for celebrities", "nodes": [{"id": "au", "label": "Author", "kind": "client", "tech": "posts", "x": 130, "y": 80}, {"id": "rd", "label": "Reader", "kind": "client", "tech": "opens feed", "x": 670, "y": 80}, {"id": "fs", "label": "feed-service", "kind": "service", "tech": "two nodes", "x": 400, "y": 240}, {"id": "pg", "label": "PostgreSQL", "kind": "db", "tech": "posts · follows", "x": 130, "y": 400}, {"id": "rc", "label": "Redis", "kind": "cache", "tech": "timelines", "x": 670, "y": 400}], "edges": [{"from": "au", "to": "fs"}, {"from": "rd", "to": "fs"}, {"from": "fs", "to": "pg"}, {"from": "fs", "to": "rc"}], "scenarios": [{"id": "post", "title": "A normal author posts", "summary": "Push to built timelines", "steps": [{"say": "An author with a few hundred followers posts. The post gets a Snowflake id and is written to PostgreSQL.", "active": ["au", "fs", "pg"], "packets": [{"from": "au", "to": "fs", "label": "POST /posts", "kind": "req"}, {"from": "fs", "to": "pg", "label": "INSERT", "kind": "req"}]}, {"say": "The follower count is below the threshold, so the post is pushed.", "active": ["fs"], "packets": []}, {"say": "A Lua script adds it to the timeline of each follower that already has one in Redis. Inactive followers have none and cost nothing.", "active": ["fs", "rc"], "packets": [{"from": "fs", "to": "rc", "label": "push to built timelines", "kind": "req"}]}, {"say": "Fan-out runs inside the node and is best effort; a rebuild from the database repairs any gap.", "active": ["fs"], "packets": []}]}, {"id": "celebrity", "title": "Reading with a celebrity", "summary": "Pull and merge", "steps": [{"say": "A reader opens the feed. The node reads the reader's timeline from Redis.", "active": ["rd", "fs", "rc"], "packets": [{"from": "rd", "to": "fs", "label": "GET /feed", "kind": "req"}, {"from": "fs", "to": "rc", "label": "timeline", "kind": "req"}]}, {"say": "Celebrity posts were never pushed. The node fetches the recent posts of the celebrities this reader follows.", "active": ["fs", "pg"], "packets": [{"from": "fs", "to": "pg", "label": "recent posts of celebrities", "kind": "req"}]}, {"say": "The two lists are merged by Snowflake id, newest first, and the page is cut at the cursor.", "active": ["fs"], "packets": [{"from": "fs", "to": "rd", "label": "page + next cursor", "kind": "res"}]}]}, {"id": "lost", "title": "Redis is flushed", "summary": "The cache is rebuilt from the database", "steps": [{"say": "Redis loses its data. Every timeline is gone.", "active": ["rc"], "packets": [], "bad": ["rc"]}, {"say": "A reader's request finds no timeline. The node rebuilds it from follows and posts in PostgreSQL.", "active": ["fs", "pg"], "packets": [{"from": "fs", "to": "pg", "label": "rebuild", "kind": "req"}]}, {"say": "The rebuilt timeline is stored again and the reader sees the same feed as before.", "active": ["fs", "rc", "rd"], "packets": [{"from": "fs", "to": "rc", "label": "store", "kind": "req"}, {"from": "fs", "to": "rd", "label": "feed", "kind": "res"}], "ok": ["rc"]}]}]};
 </script>
@@ -111,7 +114,9 @@ window.WALKTHROUGH = {"title": "News feed", "subtitle": "Hybrid fan-out: push fo
  *   scenario: { id, title, summary, steps[] }
  *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
  *             packet kind: req | res | event | error
- * Narration uses the Web Speech API (a female voice, preferring "Amy"); it is optional and remembered per browser.
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
  */
 (function () {
   'use strict';
@@ -122,7 +127,7 @@ window.WALKTHROUGH = {"title": "News feed", "subtitle": "Hybrid fan-out: push fo
   const NODE_W = 228, NODE_H = 78;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') === 'on', timer: null, anim: [], prevRows: {} };
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
   const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
 
   // ---------- diagram ----------
@@ -284,26 +289,37 @@ window.WALKTHROUGH = {"title": "News feed", "subtitle": "Hybrid fan-out: push fo
   }
 
   // ---------- narration ----------
-  let voice = null;
-  function pickVoice() {
-    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-    const female = /(amy|samantha|karen|serena|victoria|moira|tessa|fiona|zira|aria|jenny|libby|sonia|natasha|hazel|susan|female)/i;
-    voice = vs.find(v => /amy/i.test(v.name)) || vs.find(v => female.test(v.name)) || vs[0] || null;
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
   }
-  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
 
   let speaking = false;
   function speak(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    if (!synth) return;
+    synth.cancel();
     speaking = false;
-    if (!state.narrate) return;
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.rate = Math.min(1.6, 0.95 * state.speed);
-    u.onend = () => { speaking = false; if (state.playing) schedule(true); };
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
     speaking = true;
-    speechSynthesis.speak(u);
+    synth.speak(u);
   }
 
   function setNarration(on) {
@@ -313,7 +329,7 @@ window.WALKTHROUGH = {"title": "News feed", "subtitle": "Hybrid fan-out: push fo
     b.classList.toggle('on', on);
     b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
     b.setAttribute('aria-pressed', on);
-    if (on) speak($('#say').textContent); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
   }
 
   // ---------- playback ----------
@@ -331,8 +347,13 @@ window.WALKTHROUGH = {"title": "News feed", "subtitle": "Hybrid fan-out: push fo
     else pause();
   }
 
-  function play() { state.playing = true; $('#play').textContent = '⏸ Pause'; schedule(); }
-  function pause() { state.playing = false; clearTimeout(state.timer); $('#play').textContent = '▶ Play'; }
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
 
   $('#play').onclick = () => (state.playing ? pause() : play());
   $('#prev').onclick = () => { pause(); show(state.step - 1); };
@@ -371,14 +392,16 @@ window.WALKTHROUGH = {"title": "News feed", "subtitle": "Hybrid fan-out: push fo
   $('#title').textContent = W.title;
   $('#subtitle').textContent = W.subtitle || '';
   document.title = W.title + ' — walkthrough';
-  setTheme(store('sd-theme') || 'dark');
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   setNarration(state.narrate);
   const hash = location.hash.replace('#', '');
   const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
   select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
 
   // test hook: lets automated checks walk every step
-  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show };
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
 })();
 
 </script>
