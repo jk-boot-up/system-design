@@ -21,6 +21,7 @@ reference implementation.
 | [File storage and sync](12-file-storage-sync/README.md) | Files cut into chunks, stored once, synced across devices |
 | [Typeahead](13-typeahead-autocomplete/README.md) | The ten most popular completions on every keystroke |
 | [Job scheduler](18-job-scheduler/README.md) | Jobs fired on time by exactly one node, without losing work when machines die |
+| [Metrics and monitoring](19-metrics-monitoring/README.md) | A time-series store, its queries and its alerts, written by hand and checked against Prometheus |
 | [Leaderboard](21-leaderboard/README.md) | Ranks among a million players |
 | [Hotel reservation](26-hotel-reservation/README.md) | The last room of a wanted night, sold once, with slow payments and overbooking |
 | [E-commerce platform](e-commerce/README.md) | Online store: catalogue, search, cart, checkout saga, inventory, payments, reviews, recommendations, notifications, analytics |
