@@ -1,0 +1,17 @@
+classDiagram
+  class OrdersController
+  class MarketController
+  class EngineGateway { +ask(Command) Outcome; +book(symbol) }
+  class Answers { +expect(Command); +on(Event); +unanswered() }
+  class EngineLink { one connection to the leader }
+  class PublicBook
+  class Projector { own feed connection }
+  class Projection { +apply(events) next; queries }
+  OrdersController --> EngineGateway
+  OrdersController --> Projection : history
+  MarketController --> EngineGateway
+  EngineGateway *-- Answers
+  EngineGateway *-- PublicBook
+  EngineGateway --> EngineLink
+  Projector --> EngineLink
+  Projector --> Projection

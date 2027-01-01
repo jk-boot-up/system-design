@@ -1,0 +1,14 @@
+flowchart TD
+  A[start] --> B[newest whole snapshot]
+  B --> C{journal after it in order?}
+  C -- broken end --> D[cut it off]
+  C -- broken middle --> X[stop, call a person]
+  C -- yes --> E[replay]
+  D --> E
+  E --> F{witness row?}
+  F -- none, and my journal is empty --> G[claim it, lead with epoch 1]
+  F -- none, but I have a history --> X
+  F -- another leads --> H[follow]
+  F -- I lead --> I{is this disk new?}
+  I -- yes --> H
+  I -- no --> J[lead, but keep the doors shut until the whole journal is committed]

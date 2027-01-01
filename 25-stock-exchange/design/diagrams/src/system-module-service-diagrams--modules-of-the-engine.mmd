@@ -1,0 +1,11 @@
+flowchart TB
+  main[EngineMain, Config] --> ha
+  main --> ops
+  ha[ha: node, pipeline, replication, witness] --> net[net: order port, feeds]
+  ha --> log[log: record files, snapshots]
+  ha --> ring[ring: rings, cursors, idling]
+  ha --> core
+  net --> ring
+  net --> log
+  log --> core[core: matching, risk, records]
+  load[load: load generator] --> net

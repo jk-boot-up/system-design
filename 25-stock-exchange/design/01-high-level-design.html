@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Stock exchange</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="high-level-design">High-level design</h1>
+<h2 id="1-the-idea-in-five-sentences">1. The idea in five sentences <a class="headerlink" href="#1-the-idea-in-five-sentences" title="Permanent link">#</a></h2>
+<p>All orders go through one door and get a number. One thread applies them, one after the other, to order books in memory. The numbered commands are written to a journal on two
+machines before anybody hears the outcome. Because the thread is deterministic, the journal is enough to build the same state again, after a crash or on a second
+machine. Everything that people look at, such as charts and histories, is computed from the events and may be a little late.</p>
+<h2 id="2-parts">2. Parts <a class="headerlink" href="#2-parts" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Parts diagram" src="diagrams/high-level-design--parts.light.svg" data-light="diagrams/high-level-design--parts.light.svg" data-dark="diagrams/high-level-design--parts.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Task</th>
+<th>Why it is separate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>matching-engine</code></td>
+<td>Order, check, match, store, replicate</td>
+<td>It must be predictable. No framework, one library (the database driver, used only to ask the witness)</td>
+</tr>
+<tr>
+<td><code>exchange-gateway</code></td>
+<td>HTTP, tokens, public books in memory, history tables, live stream</td>
+<td>It must be convenient, and it may be restarted or multiplied at any time</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>The witness row and the history</td>
+<td>Two small jobs in one database here; in production two databases, because they have different owners</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-the-path-of-an-order">3. The path of an order <a class="headerlink" href="#3-the-path-of-an-order" title="Permanent link">#</a></h2>
+<ol>
+<li>The gateway checks the token and the form of the request, and sends 64 bytes to the primary.</li>
+<li>The network thread takes a <strong>ticket</strong> in the door ring. From here on the place of the order is fixed.</li>
+<li>The engine thread gives the next sequence number and the time, puts the command into the journal ring, and applies it: repeated? allowed by the risk rules? matches what?</li>
+<li>The events go into the event ring. Nobody outside sees them yet.</li>
+<li>The journal thread writes the batch and forces it to the disk. The replicator sends the same bytes to the standby, which forces them too and confirms.</li>
+<li>The publisher sees that the commit number has passed the command, appends the events to the event file, and sends private reports.</li>
+<li>The feed thread sends the events to the gateways. The gateway completes the waiting HTTP request.</li>
+</ol>
+<p>Steps 2 to 4 take microseconds. Step 5 takes milliseconds and decides the latency. Since step 3 does not wait for step 5, it does not decide the throughput.</p>
+<h2 id="4-inside-the-core">4. Inside the core <a class="headerlink" href="#4-inside-the-core" title="Permanent link">#</a></h2>
+<p>One <code>MatchingEngine</code> holds all instruments:</p>
+<ul>
+<li><strong>Order pool</strong>: 524,288 slots in parallel arrays (id, account, price, open quantity, next, previous).</li>
+<li><strong>Book side</strong>: for each price the first and last slot, the total quantity and the number of orders; a bitmap of three stages that finds the best price.</li>
+<li><strong>Order index</strong>: a flat hash table from order id to slot.</li>
+<li><strong>Accounts</strong>: money and shares of each account, and how much of each is reserved.</li>
+<li><strong>Dedup window</strong>: the outcome of the last 262,144 client order ids.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add to a level</td>
+<td>constant: append to a linked queue</td>
+</tr>
+<tr>
+<td>Cancel by id</td>
+<td>constant: look up, unlink</td>
+</tr>
+<tr>
+<td>Best price after a level became empty</td>
+<td>constant: at most three bit instructions</td>
+</tr>
+<tr>
+<td>Match against <em>k</em> resting orders</td>
+<td><em>k</em> times constant</td>
+</tr>
+<tr>
+<td>Fill-or-kill check</td>
+<td>as many resting orders as are needed to fill it</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-failure-in-short">5. Failure, in short <a class="headerlink" href="#5-failure-in-short" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What breaks</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Primary process</td>
+<td>The standby hears nothing for 1.5 s, raises the epoch at the witness, and leads. Gateways find it by trying both addresses and send unanswered commands again</td>
+</tr>
+<tr>
+<td>Standby process</td>
+<td>The primary waits for 1 s, asks the witness to go on alone, and continues. Orders in that second are late, not lost</td>
+</tr>
+<tr>
+<td>The line between them</td>
+<td>As above: normally the primary wins. Only one of them can</td>
+</tr>
+<tr>
+<td>Witness</td>
+<td>Nothing, as long as both nodes are well</td>
+</tr>
+<tr>
+<td>Gateway</td>
+<td>Another gateway answers. Members repeat with the same client order id</td>
+</tr>
+<tr>
+<td>History database</td>
+<td>Orders and live prices go on. Past orders are unavailable, then late, then complete</td>
+</tr>
+<tr>
+<td>A disk write on the primary</td>
+<td>The node ends itself. A half-working node would be worse</td>
+</tr>
+<tr>
+<td>A bug that makes the nodes differ</td>
+<td>The digests differ; the standby stops and never leads</td>
+</tr>
+</tbody>
+</table>
+<p>The <a href="05-sequence-diagrams.html">sequence diagrams</a> show the first three step by step.</p>
+<h2 id="6-consistency">6. Consistency <a class="headerlink" href="#6-consistency" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Is the order of commands the same for everybody?</td>
+<td>Yes. There is one sequence, and both nodes have it</td>
+</tr>
+<tr>
+<td>May I see a trade that is later undone?</td>
+<td>No. An event is visible only after it is on both disks (or on one, if the primary officially works alone)</td>
+</tr>
+<tr>
+<td>Do I see my own order in the history at once?</td>
+<td>Usually within milliseconds. With <code>minSeq</code> from the answer, the request waits until it is there</td>
+</tr>
+<tr>
+<td>Is the live book exact?</td>
+<td>It is exact for the event number it carries. It is shown at most ten times a second</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-why-there-is-no-message-broker">7. Why there is no message broker <a class="headerlink" href="#7-why-there-is-no-message-broker" title="Permanent link">#</a></h2>
+<p>The event file already is an ordered log with positions, and the exchange cannot run without it. A broker between engine and gateways would add a second log with the
+same content, another trip and another part that can fail. When many teams want the events, one bridge can copy them to a broker. See
+<a href="adr/0006-feeds-are-positions-in-a-file.html">the decision</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Stock exchange</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="interview-guide">Interview guide</h1>
+<p>&quot;Design a stock exchange.&quot; How to lead the conversation, which numbers to give, and what follow-up questions are after.</p>
+<h2 id="1-questions-to-ask-first">1. Questions to ask first <a class="headerlink" href="#1-questions-to-ask-first" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it matters</th>
+<th>Assume if nobody answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One market or many? How many instruments?</td>
+<td>Memory and cutting</td>
+<td>One market, a few thousand</td>
+</tr>
+<tr>
+<td>Which order types?</td>
+<td>Limit and cancel are the heart; the rest is detail</td>
+<td>Limit, market, cancel</td>
+</tr>
+<tr>
+<td>How many orders a second, at the peak?</td>
+<td>One thread is enough, or not</td>
+<td>100,000</td>
+</tr>
+<tr>
+<td>Which latency, and for which share of orders?</td>
+<td>Disk, network, language</td>
+<td>99% below a few milliseconds</td>
+</tr>
+<tr>
+<td>May a confirmed order ever be lost?</td>
+<td>Decides the whole replication</td>
+<td>Never</td>
+</tr>
+<tr>
+<td>How long may trading stop when a machine dies?</td>
+<td>Standby or restart</td>
+<td>A few seconds</td>
+</tr>
+<tr>
+<td>Do we check money before the order, or does a broker?</td>
+<td>A shared account ties all books together</td>
+<td>We check</td>
+</tr>
+<tr>
+<td>Who sees the prices, and how quickly?</td>
+<td>Distribution is its own problem</td>
+<td>Everybody, a tenth of a second</td>
+</tr>
+</tbody>
+</table>
+<p>Say aloud what you leave out: clearing, opening auctions, surveillance.</p>
+<h2 id="2-a-plan-for-45-minutes">2. A plan for 45 minutes <a class="headerlink" href="#2-a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>Questions, and two sentences about what an order book is</td>
+</tr>
+<tr>
+<td>5–10</td>
+<td>Estimate: 100 million commands a day, 3,500 a second on average, 100,000 at the peak, 64 bytes each</td>
+</tr>
+<tr>
+<td>10–18</td>
+<td>The path of one order: door, sequencer, risk, match, journal, standby, answer. Draw it</td>
+</tr>
+<tr>
+<td>18–25</td>
+<td>The book: levels, queues, an index by order id. The cost of each operation</td>
+</tr>
+<tr>
+<td>25–33</td>
+<td>Why one thread. Why commands and not events. When the answer may leave</td>
+</tr>
+<tr>
+<td>33–40</td>
+<td>Failure: who leads? The two silent cases. The line that breaks</td>
+</tr>
+<tr>
+<td>40–45</td>
+<td>Market data, and what changes at ten times the load</td>
+</tr>
+</tbody>
+</table>
+<p>If time is short, leave out market data, never failure.</p>
+<h2 id="3-the-estimate-as-one-would-say-it">3. The estimate, as one would say it <a class="headerlink" href="#3-the-estimate-as-one-would-say-it" title="Permanent link">#</a></h2>
+<p>&quot;Two hundred firms, half a million messages each, is a hundred million a day. Over eight hours that is three and a half thousand a second. At news everybody is awake, so I plan for thirty times that,
+a hundred thousand. A command fits into 64 bytes, so the peak is about 6 megabytes a second. That is nothing for a disk, if I write in batches. A hundred thousand separate forced
+writes a second would be impossible. So: batches.&quot;</p>
+<p>The estimate leads to the design. Six megabytes say: one machine. Forced writes say: group commit. That is what an estimate is for.</p>
+<h2 id="4-the-core-trade-off">4. The core trade-off <a class="headerlink" href="#4-the-core-trade-off" title="Permanent link">#</a></h2>
+<p><strong>When may I tell the member that the order is accepted?</strong></p>
+<table>
+<thead>
+<tr>
+<th>Say it after</th>
+<th>Latency</th>
+<th>What can be lost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>matching in memory</td>
+<td>microseconds</td>
+<td>everything since the last write</td>
+</tr>
+<tr>
+<td>it is on my disk</td>
+<td>one forced write</td>
+<td>everything, if this machine burns</td>
+</tr>
+<tr>
+<td>it is in the standby's memory</td>
+<td>one trip</td>
+<td>orders of the last moment, if both lose power</td>
+</tr>
+<tr>
+<td><strong>it is on both disks</strong></td>
+<td>the longer of two forced writes, and one trip</td>
+<td>nothing, unless both are destroyed</td>
+</tr>
+</tbody>
+</table>
+<p>This system takes the last line: about 3.9 ms at the median here. The matching itself takes 8 µs in the calm system and 0.16 µs in a benchmark. A good answer names the line, the price and who decides it: the business, not the programmer.</p>
+<h2 id="5-deep-dives">5. Deep dives <a class="headerlink" href="#5-deep-dives" title="Permanent link">#</a></h2>
+<p><strong>What does the book look like in memory?</strong> For each side and price, a queue. I need four operations: best price, append, remove from the front, remove from the middle by order id. A linked list inside each
+level gives the last two in constant time, when a hash table leads from the id to the entry. For the best price: a tree of levels, or, when prices are bounded, an array with a bitmap. Cancels are
+more frequent than trades, so the removal from the middle matters most.</p>
+<p><strong>Why one thread? We have many cores.</strong> Because the rules are sequential. Two orders for the same share cannot both be first. With locks the threads take turns anyway and pay for it: measured here,
+one thread does 6.3 million commands a second and four threads with a lock do 3.2 million. Parallel work goes around the thread: network, disk, replication, distribution.</p>
+<p><strong>What if the one thread crashes?</strong> Then the process ends, and the standby has the same commands. The thread itself holds nothing that is not in the journal, except what nobody was told.</p>
+<p><strong>How does the standby know that it is equal?</strong> Both compute a digest over all events. At every 1,024th command the primary sends its value. Different values stop the standby. Without that, a
+small difference, such as a walk through a hash table in another order, would be found only after a takeover.</p>
+<p><strong>The standby hears nothing. Is the primary dead?</strong> It cannot know. So it asks a third place, and the answer is a conditional change: &quot;raise the epoch from 4 to 5, if it is still 4 and I was in sync.&quot; The
+primary needs the same place to go on alone. One of the two changes fails. Time decides only when they ask.</p>
+<p><strong>Why not a lease?</strong> A lease is safe only when the old leader stops in time. A program can be paused between &quot;my lease is valid&quot; and &quot;send&quot;. Here the old leader needs a confirmation from the standby for every
+answer, and a standby that took over does not confirm.</p>
+<p><strong>How do you recover?</strong> Snapshot, then commands after it. Here a node replays about 500,000 commands a second. The standby makes the snapshots, so the primary never stops for one.</p>
+<p><strong>The member's answer got lost. What now?</strong> The member repeats with the same client order id. The exchange remembers outcomes, also refusals, and that memory is part of the replicated state. Otherwise the repeat after
+a takeover would become a second order, which is the worst moment for it.</p>
+<p><strong>How do a hundred thousand people see the prices?</strong> Not from the matching engine. It writes events once. Gateways read them, keep the public book and send pictures, at most ten a second. Slow viewers skip pictures.
+Trades are never skipped.</p>
+<h2 id="6-follow-up-questions">6. Follow-up questions <a class="headerlink" href="#6-follow-up-questions" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A market order meets an empty book?</td>
+<td>It is cancelled. With few orders it stops at 10% from the last price</td>
+</tr>
+<tr>
+<td>Is a cancel always successful?</td>
+<td>No. It may arrive after the last fill. Both outcomes are correct, and the sequence decides</td>
+</tr>
+<tr>
+<td>How do you add stop orders?</td>
+<td>A second structure, sorted by trigger price. After each trade the same thread turns triggered ones into orders, in a fixed order. Everything inside the same command</td>
+</tr>
+<tr>
+<td>An opening auction?</td>
+<td>Collect orders without matching. At a timer <strong>command</strong> in the journal, find the price with the largest volume and trade all at that price</td>
+</tr>
+<tr>
+<td>Why must the timer be a command?</td>
+<td>A replay has no clock. Whatever depends on time must be in the sequence</td>
+</tr>
+<tr>
+<td>Hidden (iceberg) orders?</td>
+<td>Show a part; when it is used up, show the next part at the end of the queue</td>
+</tr>
+<tr>
+<td>How do you avoid pauses by the garbage collector?</td>
+<td>No objects on the hot path: 0 bytes for each command here, against 374 with the usual collections. A test guards it</td>
+</tr>
+<tr>
+<td>Would you use Kafka as the sequencer?</td>
+<td>For seconds or tens of milliseconds, yes: a partition is an ordered, replicated log. For less, the log belongs into the process</td>
+</tr>
+<tr>
+<td>Could the database be the sequencer?</td>
+<td>At a few hundred orders a second, yes, and I would do it</td>
+</tr>
+<tr>
+<td>How do you deploy a new version?</td>
+<td>Standby first, compare digests, let it take over. New rules only between two days</td>
+</tr>
+<tr>
+<td>How do you test it?</td>
+<td>A simple second implementation, and random streams through both. Sums of money. Kill the process for real. Cut the line</td>
+</tr>
+<tr>
+<td>Is it fair?</td>
+<td>One door, one ticket counter, one turn for each connection. Equal cable lengths in the building, if nanoseconds matter</td>
+</tr>
+<tr>
+<td>What would kernel bypass change?</td>
+<td>Tens of microseconds. First remove the disk from the path, otherwise nobody notices</td>
+</tr>
+<tr>
+<td>How do you cut the exchange in pieces?</td>
+<td>By instrument. Money is the problem: limits for each piece</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-common-mistakes">7. Common mistakes <a class="headerlink" href="#7-common-mistakes" title="Permanent link">#</a></h2>
+<ul>
+<li>Starting with services and message brokers before the order book and the sequence are clear.</li>
+<li>A lock for each price level. A trade touches several levels and two accounts.</li>
+<li>Checking money in another service before the sequencer. Two orders pass the same check.</li>
+<li>Storing prices as floating point numbers.</li>
+<li>&quot;The standby takes over after three missed heartbeats&quot;, without an answer to the broken line.</li>
+<li>Confirming before anything is safe, without saying so.</li>
+<li>Giving the average latency.</li>
+<li>Ordering by time stamps of several machines.</li>
+<li>Forgetting that cancels must be fast, and that members repeat orders.</li>
+</ul>
+<h2 id="8-what-makes-an-answer-very-good">8. What makes an answer very good <a class="headerlink" href="#8-what-makes-an-answer-very-good" title="Permanent link">#</a></h2>
+<p>Say which promise each part keeps and what it costs. Connect numbers with decisions. Name the two failures at once that stop your design, and why stopping is right. And know where your design ends:
+here at one core for all orders that share money.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

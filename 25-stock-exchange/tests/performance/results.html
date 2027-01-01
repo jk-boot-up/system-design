@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Stock exchange</a>
+  <span class="src">results.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="measured-results">Measured results</h1>
+<p>Apple M2, 8 cores, 8 GB, macOS; Docker with 4 processors and 4 GB; Java 25.0.1; 1 January 2027. No other builds were running; the desktop was in normal use. Two engines, the gateway, PostgreSQL and the load generator share the four processors and one disk.</p>
+<p>A latency runs from the moment at which an order was <em>planned</em> to the answer that is stored on both nodes, so a generator that falls behind cannot hide a delay. Half of the commands are orders, half are cancels.</p>
+<h2 id="the-whole-path">The whole path <a class="headerlink" href="#the-whole-path" title="Permanent link">#</a></h2>
+<p><code>./run.sh load</code>, on a stack that had just passed the smoke test:</p>
+<pre><code>Darwin arm64, load average 6.84 6.33 5.93, Docker: 4 CPUs, 4123820032 bytes
+--- 2000 15 4
+plan: 2000 commands/s, 4 members, 5 s of warm-up, then 15 s measured
+sent: 20400 orders + 19600 cancels in 20.0 s, warm-up included = 2000 commands/s
+answered: 20400 of 20400 orders, 6352 trade reports, 0 refused
+order until durable answer: n=14997 p50=4456.4us p95=20.4ms p99=86.0ms p99.9=142.6ms max=165.6ms
+inside the primary since its start, door to outcome quantile=&quot;0.5&quot;: 4.7 ms
+inside the primary since its start, door to outcome quantile=&quot;0.95&quot;: 163.6 ms
+inside the primary since its start, door to outcome quantile=&quot;0.99&quot;: 352.3 ms
+inside the primary since its start, door to outcome quantile=&quot;0.999&quot;: 637.5 ms
+--- 20000 15 4
+plan: 20000 commands/s, 4 members, 5 s of warm-up, then 15 s measured
+sent: 200421 orders + 199579 cancels in 20.0 s, warm-up included = 19994 commands/s
+answered: 200421 of 200421 orders, 64588 trade reports, 0 refused
+order until durable answer: n=149759 p50=14.7ms p95=327.2ms p99=385.9ms p99.9=402.7ms max=412.4ms
+inside the primary since its start, door to outcome quantile=&quot;0.5&quot;: 12.1 ms
+inside the primary since its start, door to outcome quantile=&quot;0.95&quot;: 276.8 ms
+inside the primary since its start, door to outcome quantile=&quot;0.99&quot;: 377.5 ms
+inside the primary since its start, door to outcome quantile=&quot;0.999&quot;: 402.7 ms
+--- 0 10 4
+plan: as fast as possible, 512 orders under way per member, 4 members, 5 s of warm-up, then 10 s measured
+sent: 407484 orders + 405084 cancels in 15.3 s, warm-up included = 53283 commands/s
+answered: 407484 of 407484 orders, 98847 trade reports, 0 refused
+order until durable answer: n=249966 p50=55.6ms p95=146.8ms p99=293.6ms p99.9=384.6ms max=384.6ms
+inside the primary since its start, door to outcome quantile=&quot;0.5&quot;: 38.8 ms
+inside the primary since its start, door to outcome quantile=&quot;0.95&quot;: 163.6 ms
+inside the primary since its start, door to outcome quantile=&quot;0.99&quot;: 343.9 ms
+inside the primary since its start, door to outcome quantile=&quot;0.999&quot;: 385.9 ms
+--- history: 1817073 events late when the load ended; caught up in 60.1 s = 30170 events/s
+--- both nodes after all this
+{&quot;node&quot;:&quot;engine-a&quot;,&quot;role&quot;:&quot;STANDBY&quot;,&quot;epoch&quot;:2,&quot;last&quot;:1256690,&quot;durable&quot;:1256690,&quot;committed&quot;:1256690,&quot;events&quot;:0,&quot;standbyInSync&quot;:false,&quot;waitsForStandby&quot;:false,&quot;checkpoint&quot;:1256448,&quot;digest&quot;:&quot;56e68996807cf174&quot;,&quot;recoveryMs&quot;:196,&quot;replayed&quot;:16}
+{&quot;node&quot;:&quot;engine-b&quot;,&quot;role&quot;:&quot;PRIMARY&quot;,&quot;epoch&quot;:2,&quot;last&quot;:1256690,&quot;durable&quot;:1256690,&quot;committed&quot;:1256690,&quot;events&quot;:2481616,&quot;standbyInSync&quot;:true,&quot;waitsForStandby&quot;:true,&quot;checkpoint&quot;:1256448,&quot;digest&quot;:&quot;56e68996807cf174&quot;,&quot;recoveryMs&quot;:276,&quot;replayed&quot;:0}
+--- inside the primary (engine-b), since its start
+# HELP exchange_commands_total Commands sequenced or followed
+# TYPE exchange_commands_total counter
+exchange_commands_total 1256690
+# HELP exchange_journal_batches_total Forced writes
+# TYPE exchange_journal_batches_total counter
+exchange_journal_batches_total 15847
+exchange_matching_seconds{quantile=&quot;0.5&quot;} 1.151E-6
+exchange_matching_seconds{quantile=&quot;0.95&quot;} 9.983E-6
+exchange_matching_seconds{quantile=&quot;0.99&quot;} 7.5775E-5
+exchange_matching_seconds{quantile=&quot;0.999&quot;} 0.001114111
+exchange_matching_seconds_count 1256674
+exchange_matching_max_seconds 0.090827834
+exchange_journal_force_seconds{quantile=&quot;0.5&quot;} 0.001638399
+exchange_journal_force_seconds{quantile=&quot;0.95&quot;} 0.007864319
+exchange_journal_force_seconds{quantile=&quot;0.99&quot;} 0.016777215
+exchange_journal_force_seconds{quantile=&quot;0.999&quot;} 0.041943039
+exchange_journal_force_seconds_count 15847
+exchange_journal_force_max_seconds 0.125831708
+exchange_order_seconds{quantile=&quot;0.5&quot;} 0.038797311
+exchange_order_seconds{quantile=&quot;0.95&quot;} 0.163577855
+exchange_order_seconds{quantile=&quot;0.99&quot;} 0.343932927
+exchange_order_seconds{quantile=&quot;0.999&quot;} 0.385875967
+exchange_order_seconds_count 1256674
+exchange_order_max_seconds 0.700417501
+same digest on both nodes at command 1256448
+</code></pre>
+<p>Lines with &quot;since its start&quot; also contain the first seconds after the start, when nothing is compiled yet.</p>
+<h2 id="with-and-without-the-gateway">With and without the gateway <a class="headerlink" href="#with-and-without-the-gateway" title="Permanent link">#</a></h2>
+<p>The same generator on a fresh stack. The gateway writes the history into PostgreSQL; for the last two runs it was stopped.</p>
+<pre><code>=== A warm 2000
+plan: 2000 commands/s, 4 members, 5 s of warm-up, then 15 s measured
+sent: 20400 orders + 19600 cancels in 20.0 s, warm-up included = 2000 commands/s
+answered: 20400 of 20400 orders, 6596 trade reports, 0 refused
+order until durable answer: n=14992 p50=5767.2us p95=29.9ms p99=55.6ms p99.9=79.7ms max=88.5ms
+=== B calm again, warm
+plan: 2000 commands/s, 4 members, 5 s of warm-up, then 15 s measured
+sent: 20404 orders + 19596 cancels in 20.0 s, warm-up included = 1999 commands/s
+answered: 20404 of 20404 orders, 6634 trade reports, 0 refused
+order until durable answer: n=15001 p50=3866.6us p95=16.8ms p99=32.0ms p99.9=50.3ms max=59.9ms
+exchange_commands_total 81648
+exchange_journal_batches_total 18093
+exchange_matching_seconds{quantile=&quot;0.5&quot;} 7.679E-6
+exchange_matching_seconds{quantile=&quot;0.95&quot;} 1.51551E-4
+exchange_matching_seconds{quantile=&quot;0.99&quot;} 6.71743E-4
+exchange_matching_seconds{quantile=&quot;0.999&quot;} 0.005505023
+exchange_journal_force_seconds{quantile=&quot;0.5&quot;} 0.001310719
+exchange_journal_force_seconds{quantile=&quot;0.95&quot;} 0.003932159
+exchange_journal_force_seconds{quantile=&quot;0.99&quot;} 0.008912895
+exchange_journal_force_seconds{quantile=&quot;0.999&quot;} 0.020971519
+exchange_order_seconds{quantile=&quot;0.5&quot;} 0.004718591
+exchange_order_seconds{quantile=&quot;0.95&quot;} 0.026214399
+exchange_order_seconds{quantile=&quot;0.99&quot;} 0.055574527
+exchange_order_seconds{quantile=&quot;0.999&quot;} 0.109051903
+=== C 20000 with the gateway running
+plan: 20000 commands/s, 4 members, 5 s of warm-up, then 15 s measured
+sent: 200420 orders + 199580 cancels in 20.0 s, warm-up included = 19994 commands/s
+answered: 200420 of 200420 orders, 65388 trade reports, 0 refused
+order until durable answer: n=149992 p50=15.5ms p95=620.8ms p99=838.9ms p99.9=866.3ms max=866.3ms
+exchange_commands_total 482508
+exchange_journal_batches_total 24009
+=== D 20000 without the gateway
+plan: 20000 commands/s, 4 members, 5 s of warm-up, then 15 s measured
+sent: 200421 orders + 199579 cancels in 20.0 s, warm-up included = 19997 commands/s
+answered: 200421 of 200421 orders, 65480 trade reports, 0 refused
+order until durable answer: n=149994 p50=4718.6us p95=54.5ms p99=119.5ms p99.9=172.0ms max=178.0ms
+exchange_commands_total 883370
+exchange_journal_batches_total 34405
+=== E max without the gateway
+plan: as fast as possible, 512 orders under way per member, 4 members, 5 s of warm-up, then 10 s measured
+sent: 881160 orders + 878744 cancels in 15.0 s, warm-up included = 117047 commands/s
+answered: 881160 of 881160 orders, 212495 trade reports, 0 refused
+order until durable answer: n=694515 p50=18.9ms p95=54.5ms p99=119.5ms p99.9=180.4ms max=187.8ms
+exchange_commands_total 2645710
+exchange_journal_batches_total 37943
+</code></pre>
+<p>Two later runs as fast as possible without the gateway: 217,989 and 214,895 commands a second.</p>
+<h2 id="starting-without-a-snapshot">Starting without a snapshot <a class="headerlink" href="#starting-without-a-snapshot" title="Permanent link">#</a></h2>
+<p>The snapshots of the standby were deleted and the node was started again. It replayed 2,645,710 commands in 5,321 ms, about 497,000 a second, and was in sync with the primary again. A node whose digest differs is stopped, so this also says that the replay gave the same state.</p>
+<h2 id="takeover">Takeover <a class="headerlink" href="#takeover" title="Permanent link">#</a></h2>
+<p>The primary is killed with signal 9 and an order is sent at the same moment. Time until that order was confirmed, in six smoke tests and one demo: 3,072, 2,166, 3,158, 3,070, 2,199, 3,112 and 1,474 ms. Every confirmed order was still there.</p>
+<h2 id="the-history-catches-up">The history catches up <a class="headerlink" href="#the-history-catches-up" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Events missed</th>
+<th>Time</th>
+<th>Events a second</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,817,073</td>
+<td>60 s</td>
+<td>30,170</td>
+</tr>
+<tr>
+<td>5.4 million, in a later run, timed by hand</td>
+<td>about 95 s</td>
+<td>about 55,000</td>
+</tr>
+</tbody>
+</table>
+<p>The gateway has 384 MB. With a heap of 60 percent of that it was ended by the system while it read 5 million missed events; with 45 percent it reached 288 MB and finished. With a heap of only 80 MB it read 5.9 million events too, and 26 MB were left after a full collection: nothing piles up.</p>
+<h2 id="the-core-alone">The core alone <a class="headerlink" href="#the-core-alone" title="Permanent link">#</a></h2>
+<p><code>./run.sh bench</code>, one million commands, best of six rounds, no disk and no network:</p>
+<pre><code>                                                 commands/s  ns each      p50      p99    p99.9   bytes each
+flat arrays, one thread                           6,265,918      160
+JDK collections, one thread                       1,152,401      868
+flat arrays, ring, 1 writer + 1 engine thread     5,305,536      188
+flat arrays, ring, 4 writers + 1 engine thread    3,335,552      300
+flat arrays, one lock, 1 thread                   5,550,908      180
+flat arrays, one lock, 4 threads                  3,230,599      310
+flat arrays, each command timed                   5,035,152      199      125      503      751          0.0
+JDK collections, each command timed               1,092,728      915      423     2303     3519        374.2
+</code></pre>
+<p>The last columns are the median, the 99 and the 99.9 percent mark in nanoseconds, and the bytes allocated for each command.</p>
+<p>What these numbers mean is in <a href="../../design/14-capacity-and-performance.html">document 14</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

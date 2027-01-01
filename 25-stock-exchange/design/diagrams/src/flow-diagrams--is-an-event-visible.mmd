@@ -1,0 +1,13 @@
+flowchart TD
+  A[event of command n] --> B{n forced on my disk?}
+  B -- no --> W[wait]
+  B -- yes --> C{does the witness row count the standby as in sync?}
+  C -- no --> V[visible]
+  C -- yes --> D{standby confirmed n?}
+  D -- yes --> V
+  D -- no --> E{silent for more than 1 s?}
+  E -- no --> W
+  E -- yes --> F[ask the witness: may I go alone?]
+  F -- yes --> V
+  F -- no, another epoch --> S[stop at once]
+  F -- no answer --> W

@@ -1,0 +1,2225 @@
+{
+ "title": "Stock exchange",
+ "subtitle": "An order book with one sequence, one thread, two disks, and no lost order",
+ "nodes": [
+  {
+   "id": "mem",
+   "label": "Members",
+   "kind": "client",
+   "tech": "Ada, Ben, Cleo",
+   "x": 134,
+   "y": 70
+  },
+  {
+   "id": "door",
+   "label": "Door ring",
+   "kind": "queue",
+   "tech": "16,384 places",
+   "x": 407,
+   "y": 70
+  },
+  {
+   "id": "eng",
+   "label": "Engine thread",
+   "kind": "service",
+   "tech": "number · risk · match",
+   "x": 680,
+   "y": 70
+  },
+  {
+   "id": "wit",
+   "label": "Witness row",
+   "kind": "db",
+   "tech": "who may lead?",
+   "x": 953,
+   "y": 70
+  },
+  {
+   "id": "gw",
+   "label": "Gateway",
+   "kind": "edge",
+   "tech": "HTTP · public book",
+   "x": 134,
+   "y": 240
+  },
+  {
+   "id": "pub",
+   "label": "Publisher",
+   "kind": "service",
+   "tech": "waits for commit",
+   "x": 407,
+   "y": 240
+  },
+  {
+   "id": "jr",
+   "label": "Journal thread",
+   "kind": "service",
+   "tech": "one force per batch",
+   "x": 680,
+   "y": 240
+  },
+  {
+   "id": "ef",
+   "label": "Event file",
+   "kind": "storage",
+   "tech": "80 bytes each",
+   "x": 407,
+   "y": 400
+  },
+  {
+   "id": "jf",
+   "label": "Journal file",
+   "kind": "storage",
+   "tech": "64 bytes each",
+   "x": 680,
+   "y": 400
+  },
+  {
+   "id": "sb",
+   "label": "Standby",
+   "kind": "service",
+   "tech": "same engine code",
+   "x": 953,
+   "y": 400
+  },
+  {
+   "id": "db",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "orders · candles",
+   "x": 134,
+   "y": 560
+  },
+  {
+   "id": "ppl",
+   "label": "Price watchers",
+   "kind": "client",
+   "tech": "10 pictures a second",
+   "x": 407,
+   "y": 560
+  },
+  {
+   "id": "sn",
+   "label": "Snapshot",
+   "kind": "storage",
+   "tech": "made by the standby",
+   "x": 680,
+   "y": 560
+  },
+  {
+   "id": "sd",
+   "label": "Standby's disk",
+   "kind": "storage",
+   "tech": "its own journal",
+   "x": 953,
+   "y": 560
+  }
+ ],
+ "edges": [
+  {
+   "from": "mem",
+   "to": "gw"
+  },
+  {
+   "from": "gw",
+   "to": "door"
+  },
+  {
+   "from": "door",
+   "to": "eng"
+  },
+  {
+   "from": "eng",
+   "to": "jr"
+  },
+  {
+   "from": "eng",
+   "to": "pub"
+  },
+  {
+   "from": "jr",
+   "to": "jf"
+  },
+  {
+   "from": "jf",
+   "to": "sb"
+  },
+  {
+   "from": "sb",
+   "to": "sd"
+  },
+  {
+   "from": "sb",
+   "to": "pub",
+   "dashed": true
+  },
+  {
+   "from": "pub",
+   "to": "ef"
+  },
+  {
+   "from": "ef",
+   "to": "gw"
+  },
+  {
+   "from": "gw",
+   "to": "db"
+  },
+  {
+   "from": "gw",
+   "to": "ppl"
+  },
+  {
+   "from": "sb",
+   "to": "sn"
+  },
+  {
+   "from": "eng",
+   "to": "wit",
+   "dashed": true
+  },
+  {
+   "from": "sb",
+   "to": "wit",
+   "dashed": true
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "path",
+   "title": "One order, from the door to the answer",
+   "summary": "Match at once, tell later",
+   "steps": [
+    {
+     "say": "Ben wants fifteen shares of Quillfeather Paper, for at most one hundred dollars and two cents each. He sends the order with his own number, seven. That number will matter if the answer gets lost.",
+     "active": [
+      "mem",
+      "gw"
+     ],
+     "packets": [
+      {
+       "from": "mem",
+       "to": "gw",
+       "label": "buy 15 at 100.02",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Order 41",
+      "rows": {
+       "last command": "40",
+       "stage": "on its way",
+       "forced here": "40",
+       "confirmed by standby": "40",
+       "commit number": "40"
+      }
+     }
+    },
+    {
+     "say": "The gateway turns the request into sixty-four bytes. At the door ring the order draws a ticket. This is the moment that counts: from here on, its place is fixed.",
+     "active": [
+      "gw",
+      "door"
+     ],
+     "packets": [
+      {
+       "from": "gw",
+       "to": "door",
+       "label": "64 bytes",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Order 41",
+      "rows": {
+       "last command": "40",
+       "stage": "has a ticket",
+       "forced here": "40",
+       "confirmed by standby": "40",
+       "commit number": "40"
+      }
+     }
+    },
+    {
+     "say": "One thread takes orders out of the ring. It gives this one the next number, forty-one, and the time. The number becomes the order's identity. The time is written down because a replay must see the same clock.",
+     "active": [
+      "door",
+      "eng"
+     ],
+     "packets": [
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "command",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Order 41",
+      "rows": {
+       "last command": "41",
+       "stage": "numbered",
+       "forced here": "40",
+       "confirmed by standby": "40",
+       "commit number": "40"
+      }
+     },
+     "badges": [
+      {
+       "node": "eng",
+       "text": "41",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The same thread checks Ben's money and matches the order. Five events come out. But look at the publisher: it holds them back. If the power failed now, nothing of this would be on a disk.",
+     "active": [
+      "eng",
+      "pub"
+     ],
+     "packets": [
+      {
+       "from": "eng",
+       "to": "pub",
+       "label": "5 events",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Order 41",
+      "rows": {
+       "last command": "41",
+       "stage": "matched, held back",
+       "forced here": "40",
+       "confirmed by standby": "40",
+       "commit number": "40"
+      }
+     },
+     "badges": [
+      {
+       "node": "pub",
+       "text": "waits",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Meanwhile the journal thread writes the command. As soon as it is in the file, the standby receives the same bytes. Both disks now work at the same time, so we wait for the slower one and not for the sum.",
+     "active": [
+      "eng",
+      "jr",
+      "jf",
+      "sb",
+      "sd"
+     ],
+     "packets": [
+      {
+       "from": "eng",
+       "to": "jr",
+       "label": "41",
+       "kind": "req"
+      },
+      {
+       "from": "jr",
+       "to": "jf",
+       "label": "write",
+       "kind": "req"
+      },
+      {
+       "from": "jf",
+       "to": "sb",
+       "label": "same 64 bytes",
+       "kind": "req"
+      },
+      {
+       "from": "sb",
+       "to": "sd",
+       "label": "write",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Order 41",
+      "rows": {
+       "last command": "41",
+       "stage": "being stored twice",
+       "forced here": "40",
+       "confirmed by standby": "40",
+       "commit number": "40"
+      }
+     }
+    },
+    {
+     "say": "Our disk is done, the standby confirms, and the commit number moves to forty-one. Only now may anybody hear about the order.",
+     "active": [
+      "jf",
+      "sb",
+      "pub"
+     ],
+     "packets": [
+      {
+       "from": "sb",
+       "to": "pub",
+       "label": "confirmed 41",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Order 41",
+      "rows": {
+       "last command": "41",
+       "stage": "committed",
+       "forced here": "41",
+       "confirmed by standby": "41",
+       "commit number": "41"
+      }
+     },
+     "ok": [
+      "pub",
+      "jf",
+      "sd"
+     ]
+    },
+    {
+     "say": "The publisher appends the events to the event file. The gateway reads them from there and answers Ben: filled, ten at one hundred and one cent, five at one hundred and two cents.",
+     "active": [
+      "pub",
+      "ef",
+      "gw",
+      "mem"
+     ],
+     "packets": [
+      {
+       "from": "pub",
+       "to": "ef",
+       "label": "events 118–122",
+       "kind": "event"
+      },
+      {
+       "from": "ef",
+       "to": "gw",
+       "label": "events 118–122",
+       "kind": "event"
+      },
+      {
+       "from": "gw",
+       "to": "mem",
+       "label": "FILLED",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Order 41",
+      "rows": {
+       "last command": "41",
+       "stage": "answered",
+       "forced here": "41",
+       "confirmed by standby": "41",
+       "commit number": "41"
+      }
+     },
+     "ok": [
+      "mem"
+     ]
+    },
+    {
+     "say": "Here the matching took eight microseconds at the median, and the whole way about four milliseconds. Nearly all of the rest is writing to two disks and waiting for a turn. That is why the engine never waits for them: while one batch is being stored, the next orders are already matched.",
+     "active": [
+      "eng",
+      "jr",
+      "sd"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Where the time goes",
+      "rows": {
+       "matching": "8 µs",
+       "one forced write": "1.3 ms",
+       "member to answer": "3.9 ms"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "book",
+   "title": "Price first, then time",
+   "summary": "Inside the book, share by share",
+   "steps": [
+    {
+     "say": "An order book is two lists of waiting orders. Ada sells ten shares at one hundred and two cents. Nobody buys at that price, so her order rests in the book.",
+     "active": [
+      "mem",
+      "eng"
+     ],
+     "packets": [
+      {
+       "from": "mem",
+       "to": "gw",
+       "label": "sell 10 at 100.02",
+       "kind": "req"
+      },
+      {
+       "from": "gw",
+       "to": "door",
+       "label": "command",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Order book of QFTHR",
+      "rows": {
+       "sell 100.02": "#37 Ada 10",
+       "sell 100.01": "empty",
+       "buy 99.99": "#31 Cleo 20",
+       "buy 99.98": "#29 Cleo 30"
+      }
+     }
+    },
+    {
+     "say": "A minute later Ada sells ten more, one cent cheaper. This is the better offer now. A bitmap remembers which prices have orders, so the engine finds the best one with three instructions at most.",
+     "active": [
+      "eng"
+     ],
+     "packets": [
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "sell 10 at 100.01",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Order book of QFTHR",
+      "rows": {
+       "sell 100.02": "#37 Ada 10",
+       "sell 100.01": "#38 Ada 10",
+       "buy 99.99": "#31 Cleo 20",
+       "buy 99.98": "#29 Cleo 30"
+      }
+     }
+    },
+    {
+     "say": "Cleo also sells ten at the same price. She came later, so she stands behind Ada. Inside a price, only time decides.",
+     "active": [
+      "eng"
+     ],
+     "packets": [
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "sell 10 at 100.01",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Order book of QFTHR",
+      "rows": {
+       "sell 100.02": "#37 Ada 10",
+       "sell 100.01": "#38 Ada 10 → #40 Cleo 10",
+       "buy 99.99": "#31 Cleo 20",
+       "buy 99.98": "#29 Cleo 30"
+      }
+     }
+    },
+    {
+     "say": "Cleo changes her mind and cancels. Her order is unlinked from the queue. That takes two writes, wherever in the queue it stands. Most orders end like this, so it has to be cheap.",
+     "active": [
+      "eng"
+     ],
+     "packets": [
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "cancel #40",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Order book of QFTHR",
+      "rows": {
+       "sell 100.02": "#37 Ada 10",
+       "sell 100.01": "#38 Ada 10",
+       "buy 99.99": "#31 Cleo 20",
+       "buy 99.98": "#29 Cleo 30"
+      }
+     }
+    },
+    {
+     "say": "Now Ben buys fifteen, up to one hundred and two cents. The engine begins with the best price. Ben takes all ten of order thirty-eight. He offered more, but he pays what the waiting order asked for.",
+     "active": [
+      "eng",
+      "pub"
+     ],
+     "packets": [
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "buy 15 at 100.02",
+       "kind": "req"
+      },
+      {
+       "from": "eng",
+       "to": "pub",
+       "label": "10 at 100.01",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Order book of QFTHR",
+      "rows": {
+       "sell 100.02": "#37 Ada 10",
+       "sell 100.01": "empty",
+       "buy 99.99": "#31 Cleo 20",
+       "buy 99.98": "#29 Cleo 30",
+       "Ben still wants": "5"
+      }
+     }
+    },
+    {
+     "say": "Five are missing. The next price is one hundred and two cents, still within his limit. He takes five from order thirty-seven, and five of it stay in the book, at the same place in the queue.",
+     "active": [
+      "eng",
+      "pub"
+     ],
+     "packets": [
+      {
+       "from": "eng",
+       "to": "pub",
+       "label": "5 at 100.02",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Order book of QFTHR",
+      "rows": {
+       "sell 100.02": "#37 Ada 5",
+       "sell 100.01": "empty",
+       "buy 99.99": "#31 Cleo 20",
+       "buy 99.98": "#29 Cleo 30",
+       "Ben still wants": "0"
+      }
+     },
+     "ok": [
+      "eng"
+     ]
+    },
+    {
+     "say": "Ben had reserved one thousand five hundred dollars and thirty cents. He paid ten cents less. The difference is free again at once, in the same step, so money and orders never disagree.",
+     "active": [
+      "eng"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Ben's money",
+      "rows": {
+       "reserved for the order": "1500.30",
+       "paid": "1500.20",
+       "free again": "0.10",
+       "still reserved": "0.00"
+      }
+     },
+     "ok": [
+      "eng"
+     ]
+    },
+    {
+     "say": "If Ada now asks for only three shares instead of five, she keeps her place, because nobody behind her is hurt. If she asks for more, or for another price, she goes to the end. Otherwise people would queue with one share and grow later.",
+     "active": [
+      "eng"
+     ],
+     "packets": [
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "replace #37: 3",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Order book of QFTHR",
+      "rows": {
+       "sell 100.02": "#37 Ada 3",
+       "sell 100.01": "empty",
+       "buy 99.99": "#31 Cleo 20",
+       "buy 99.98": "#29 Cleo 30"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "risk",
+   "title": "What the exchange refuses",
+   "summary": "The check stands next to the book",
+   "steps": [
+    {
+     "say": "Ada has ten thousand dollars. She sends two orders at the same moment, each for eight thousand. Alone, each one is fine. Together they are not.",
+     "active": [
+      "mem",
+      "gw"
+     ],
+     "packets": [
+      {
+       "from": "mem",
+       "to": "gw",
+       "label": "two orders",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Ada's account",
+      "rows": {
+       "money": "10000.00",
+       "reserved": "0.00",
+       "free": "10000.00",
+       "last outcome": "—"
+      }
+     }
+    },
+    {
+     "say": "If another service checked the money before the door, it could look twice before either order had arrived. Both would pass. So the check is made behind the door, in the one thread that also matches.",
+     "active": [
+      "gw",
+      "door"
+     ],
+     "packets": [
+      {
+       "from": "gw",
+       "to": "door",
+       "label": "8000.00",
+       "kind": "req"
+      },
+      {
+       "from": "gw",
+       "to": "door",
+       "label": "8000.00",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Ada's account",
+      "rows": {
+       "money": "10000.00",
+       "reserved": "0.00",
+       "free": "10000.00",
+       "last outcome": "—"
+      }
+     }
+    },
+    {
+     "say": "The first one comes out of the ring. Eight thousand are reserved. The money still belongs to Ada, but no other order can use it.",
+     "active": [
+      "door",
+      "eng"
+     ],
+     "packets": [
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "8000.00",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Ada's account",
+      "rows": {
+       "money": "10000.00",
+       "reserved": "8000.00",
+       "free": "2000.00",
+       "last outcome": "accepted"
+      }
+     },
+     "ok": [
+      "eng"
+     ]
+    },
+    {
+     "say": "The second finds two thousand free, and is refused. No lock was needed for this, and no luck.",
+     "active": [
+      "door",
+      "eng",
+      "pub"
+     ],
+     "packets": [
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "8000.00",
+       "kind": "req"
+      },
+      {
+       "from": "eng",
+       "to": "pub",
+       "label": "refused",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Ada's account",
+      "rows": {
+       "money": "10000.00",
+       "reserved": "8000.00",
+       "free": "2000.00",
+       "last outcome": "INSUFFICIENT_FUNDS"
+      }
+     },
+     "bad": [
+      "mem"
+     ]
+    },
+    {
+     "say": "Ada types six hundred and fifty instead of one hundred. The last trade was at one hundred, and the band ends ten percent above it. An order that reaches through the whole book is almost always a mistake.",
+     "active": [
+      "eng"
+     ],
+     "packets": [
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "buy at 650.00",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Ada's account",
+      "rows": {
+       "money": "10000.00",
+       "reserved": "8000.00",
+       "free": "2000.00",
+       "last outcome": "PRICE_BAND"
+      }
+     },
+     "bad": [
+      "mem"
+     ]
+    },
+    {
+     "say": "Sometimes many normal orders push the price, step by step. If a trade lies more than twenty percent from where the minute began, the instrument stops. Cancels are still allowed. An operator looks, and resumes.",
+     "active": [
+      "eng",
+      "pub"
+     ],
+     "packets": [
+      {
+       "from": "eng",
+       "to": "pub",
+       "label": "HALTED",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Price of QFTHR in this minute",
+      "rows": {
+       "minute began at": "100.00",
+       "trades": "92.00 · 85.00 · 79.00",
+       "distance": "21%",
+       "state": "HALTED"
+      }
+     },
+     "bad": [
+      "eng"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "batch",
+   "title": "A thousand orders, one forced write",
+   "summary": "How a slow disk carries a fast engine",
+   "steps": [
+    {
+     "say": "A disk needs milliseconds for a forced write. If each order had its own, and one takes one point three milliseconds, we would manage about 760 orders in a second. Let us watch what happens instead.",
+     "active": [
+      "jr",
+      "jf"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Group commit",
+      "rows": {
+       "commands matched": "0",
+       "in the journal ring": "0",
+       "being forced": "none",
+       "committed": "0"
+      }
+     }
+    },
+    {
+     "say": "The first order arrives in a quiet moment. The journal thread takes it alone and starts to force it.",
+     "active": [
+      "eng",
+      "jr",
+      "jf"
+     ],
+     "packets": [
+      {
+       "from": "eng",
+       "to": "jr",
+       "label": "1",
+       "kind": "req"
+      },
+      {
+       "from": "jr",
+       "to": "jf",
+       "label": "force 1",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Group commit",
+      "rows": {
+       "commands matched": "1",
+       "in the journal ring": "0",
+       "being forced": "command 1",
+       "committed": "0"
+      }
+     }
+    },
+    {
+     "say": "The disk is busy now. The engine does not care. It matches the next three hundred orders, and they collect in the ring.",
+     "active": [
+      "door",
+      "eng",
+      "jr"
+     ],
+     "packets": [
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "orders",
+       "kind": "req"
+      },
+      {
+       "from": "eng",
+       "to": "jr",
+       "label": "2–301",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Group commit",
+      "rows": {
+       "commands matched": "301",
+       "in the journal ring": "300",
+       "being forced": "command 1",
+       "committed": "0"
+      }
+     },
+     "badges": [
+      {
+       "node": "jr",
+       "text": "300 wait",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "The first write is done. The journal thread takes everything that has collected, three hundred commands, and writes them in one piece. One forced write, three hundred orders.",
+     "active": [
+      "jr",
+      "jf",
+      "pub"
+     ],
+     "packets": [
+      {
+       "from": "jr",
+       "to": "jf",
+       "label": "force 2–301",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Group commit",
+      "rows": {
+       "commands matched": "301",
+       "in the journal ring": "0",
+       "being forced": "commands 2–301",
+       "committed": "1"
+      }
+     },
+     "ok": [
+      "jf"
+     ]
+    },
+    {
+     "say": "This regulates itself. If the disk is slow, more orders collect, and each write carries more. A thousand and twenty-four is the most for one write. The latency grows a little; the throughput stays.",
+     "active": [
+      "eng",
+      "jr",
+      "jf"
+     ],
+     "packets": [
+      {
+       "from": "eng",
+       "to": "jr",
+       "label": "302–1325",
+       "kind": "req"
+      },
+      {
+       "from": "jr",
+       "to": "jf",
+       "label": "force",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Group commit",
+      "rows": {
+       "commands matched": "1325",
+       "in the journal ring": "0",
+       "being forced": "commands 302–1325",
+       "committed": "301"
+      }
+     }
+    },
+    {
+     "say": "And if the disk stops? The rings fill up, the network thread no longer reads, and the senders' own connections become full. Everybody slows down. Nobody's order is thrown away.",
+     "active": [
+      "mem",
+      "gw",
+      "door",
+      "eng",
+      "jr"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Group commit",
+      "rows": {
+       "commands matched": "17709",
+       "in the journal ring": "16384",
+       "being forced": "commands 302–1325",
+       "committed": "301"
+      }
+     },
+     "bad": [
+      "jf"
+     ],
+     "badges": [
+      {
+       "node": "door",
+       "text": "full",
+       "tone": "bad"
+      },
+      {
+       "node": "jr",
+       "text": "full",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "On this computer the whole path carried fifty three thousand commands in a second. Without the history writer beside it, it was more than twice as many, and about five hundred commands shared each forced write. Every answer was on two disks.",
+     "active": [
+      "eng",
+      "jr",
+      "jf",
+      "sb",
+      "sd"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Measured here",
+      "rows": {
+       "commands a second": "53,283",
+       "without the history writer": "117,047",
+       "then, commands for each force": "498",
+       "one force, median": "1.3 ms",
+       "lost": "0"
+      }
+     },
+     "ok": [
+      "jf",
+      "sd"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fair",
+   "title": "One member floods the door",
+   "summary": "A turn for each connection",
+   "steps": [
+    {
+     "say": "Ada's program has gone wild. It sends sixty thousand orders as fast as the cable allows. In the same moment Cleo sends one.",
+     "active": [
+      "mem",
+      "gw"
+     ],
+     "packets": [
+      {
+       "from": "mem",
+       "to": "gw",
+       "label": "60,000 orders",
+       "kind": "error"
+      },
+      {
+       "from": "mem",
+       "to": "gw",
+       "label": "1 order",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Who is next?",
+      "rows": {
+       "Ada has sent": "60,000",
+       "Cleo has sent": "1",
+       "taken in this round": "—",
+       "Cleo's place": "?"
+      }
+     },
+     "bad": [
+      "mem"
+     ]
+    },
+    {
+     "say": "If the exchange read one connection until it is empty, Cleo would stand behind sixty thousand orders. She did nothing wrong, and the price would be gone.",
+     "active": [
+      "gw",
+      "door"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Who is next?",
+      "rows": {
+       "Ada has sent": "60,000",
+       "Cleo has sent": "1",
+       "taken in this round": "all of Ada",
+       "Cleo's place": "60,001"
+      }
+     },
+     "bad": [
+      "door"
+     ]
+    },
+    {
+     "say": "So the network thread takes turns. At most thirty-two commands from one connection, then the next one. Ada gets thirty-two places.",
+     "active": [
+      "gw",
+      "door"
+     ],
+     "packets": [
+      {
+       "from": "gw",
+       "to": "door",
+       "label": "32 of Ada",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Who is next?",
+      "rows": {
+       "Ada has sent": "60,000",
+       "Cleo has sent": "1",
+       "taken in this round": "32 of Ada",
+       "Cleo's place": "?"
+      }
+     }
+    },
+    {
+     "say": "Then it is Cleo's turn. Her single order is the thirty-third. A few microseconds later than without the flood.",
+     "active": [
+      "gw",
+      "door",
+      "eng"
+     ],
+     "packets": [
+      {
+       "from": "gw",
+       "to": "door",
+       "label": "1 of Cleo",
+       "kind": "req"
+      },
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "33 commands",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Who is next?",
+      "rows": {
+       "Ada has sent": "59,968 left",
+       "Cleo has sent": "0 left",
+       "taken in this round": "32 of Ada, 1 of Cleo",
+       "Cleo's place": "33"
+      }
+     },
+     "ok": [
+      "door"
+     ]
+    },
+    {
+     "say": "Ada's other orders wait in her own connection, not in our memory. When its buffer is full, her program cannot send any more. She slows down herself and nobody else.",
+     "active": [
+      "mem",
+      "gw"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Who is next?",
+      "rows": {
+       "Ada has sent": "59,968 left",
+       "Cleo has sent": "answered",
+       "taken in this round": "32 of Ada",
+       "Cleo's place": "done"
+      }
+     },
+     "ok": [
+      "eng"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failover",
+   "title": "The primary dies",
+   "summary": "About two seconds, and no order lost",
+   "steps": [
+    {
+     "say": "Engine A leads, and engine B follows. B has the same commands on its disk and the same books in memory, because it runs the same code. The witness row says: epoch one, A leads, in sync.",
+     "active": [
+      "eng",
+      "sb",
+      "wit"
+     ],
+     "packets": [
+      {
+       "from": "jf",
+       "to": "sb",
+       "label": "commands",
+       "kind": "event"
+      },
+      {
+       "from": "sb",
+       "to": "pub",
+       "label": "confirmed",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "leads, command 1202",
+       "engine b": "follows, command 1202",
+       "witness": "epoch 1 · A · in sync"
+      }
+     },
+     "ok": [
+      "sb"
+     ]
+    },
+    {
+     "say": "Engine A is killed, in the middle of its work. Ben had just sent an order. He gets no answer. The gateway keeps the order in its list.",
+     "active": [
+      "gw"
+     ],
+     "packets": [
+      {
+       "from": "gw",
+       "to": "door",
+       "label": "order of Ben",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "dead",
+       "engine b": "hears nothing",
+       "witness": "epoch 1 · A · in sync"
+      }
+     },
+     "bad": [
+      "door",
+      "eng",
+      "pub",
+      "jr"
+     ],
+     "dim": [
+      "jf",
+      "ef"
+     ]
+    },
+    {
+     "say": "B hears nothing. Silence can mean two things: A is dead, or only the line is broken. B cannot tell which, so it may not decide alone. It waits one and a half seconds.",
+     "active": [
+      "sb"
+     ],
+     "packets": [],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "dead",
+       "engine b": "silence for 1.5 s",
+       "witness": "epoch 1 · A · in sync"
+      }
+     },
+     "bad": [
+      "eng"
+     ],
+     "dim": [
+      "door",
+      "pub",
+      "jr",
+      "jf",
+      "ef"
+     ]
+    },
+    {
+     "say": "Then it asks the witness for one careful change: if the epoch is still one, and B was in sync, make it two, and B leads. In sync means that B has everything anybody was ever told.",
+     "active": [
+      "sb",
+      "wit"
+     ],
+     "packets": [
+      {
+       "from": "sb",
+       "to": "wit",
+       "label": "epoch 1 → 2?",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "dead",
+       "engine b": "asks",
+       "witness": "epoch 2 · B · alone"
+      }
+     },
+     "ok": [
+      "wit"
+     ],
+     "dim": [
+      "door",
+      "eng",
+      "pub",
+      "jr",
+      "jf",
+      "ef"
+     ]
+    },
+    {
+     "say": "B leads. It has nothing to load, because its books are already in memory. The gateway tries both addresses, and only B lets it in. It sends Ben's order again.",
+     "active": [
+      "gw",
+      "sb"
+     ],
+     "packets": [
+      {
+       "from": "sb",
+       "to": "wit",
+       "label": "epoch 2",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "dead",
+       "engine b": "leads, command 1203",
+       "witness": "epoch 2 · B · alone"
+      }
+     },
+     "ok": [
+      "sb"
+     ],
+     "dim": [
+      "door",
+      "eng",
+      "pub",
+      "jr",
+      "jf",
+      "ef"
+     ]
+    },
+    {
+     "say": "In seven tests on this computer, an order sent at the moment of the kill was confirmed after one and a half to three seconds. Ben noticed a slow answer and nothing else. His order was sent twice, and his own number made sure that it counts once.",
+     "active": [
+      "mem",
+      "gw",
+      "sb"
+     ],
+     "packets": [
+      {
+       "from": "gw",
+       "to": "mem",
+       "label": "ACCEPTED",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "dead",
+       "engine b": "leads, command 1203",
+       "witness": "epoch 2 · B · alone",
+       "Ben waited": "1.5 to 3.2 s"
+      }
+     },
+     "ok": [
+      "mem",
+      "sb"
+     ],
+     "dim": [
+      "door",
+      "eng",
+      "pub",
+      "jr",
+      "jf",
+      "ef"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "split",
+   "title": "The line breaks, and both are alive",
+   "summary": "Two leaders would be worse than none",
+   "steps": [
+    {
+     "say": "This is the dangerous case. Both engines are healthy, but the line between them is cut. If both led, each would sell the same shares.",
+     "active": [
+      "eng",
+      "sb"
+     ],
+     "packets": [
+      {
+       "from": "jf",
+       "to": "sb",
+       "label": "lost",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "leads, hears nothing",
+       "engine b": "healthy, hears nothing",
+       "witness": "epoch 1 · A · in sync"
+      }
+     },
+     "bad": [
+      "sb"
+     ]
+    },
+    {
+     "say": "A goes on matching, but the results pile up. As long as the witness says in sync, A may not tell anybody anything without B's confirmation. This rule protects us, and not a clock.",
+     "active": [
+      "eng",
+      "pub"
+     ],
+     "packets": [
+      {
+       "from": "eng",
+       "to": "pub",
+       "label": "held back",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "results wait",
+       "engine b": "silence",
+       "witness": "epoch 1 · A · in sync"
+      }
+     },
+     "badges": [
+      {
+       "node": "pub",
+       "text": "waits",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "After one second A asks the witness: if I still lead in epoch one, write down that B is no longer in sync. B would ask half a second later. So normally the healthy leader wins.",
+     "active": [
+      "eng",
+      "wit"
+     ],
+     "packets": [
+      {
+       "from": "eng",
+       "to": "wit",
+       "label": "may I go alone?",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "asks",
+       "engine b": "silence for 1.0 s",
+       "witness": "epoch 1 · A · alone"
+      }
+     },
+     "ok": [
+      "wit"
+     ]
+    },
+    {
+     "say": "The row has changed. A releases its results and works alone. The members saw one slow second.",
+     "active": [
+      "eng",
+      "pub",
+      "ef",
+      "gw"
+     ],
+     "packets": [
+      {
+       "from": "pub",
+       "to": "ef",
+       "label": "released",
+       "kind": "event"
+      },
+      {
+       "from": "ef",
+       "to": "gw",
+       "label": "events",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "leads alone",
+       "engine b": "silence for 1.1 s",
+       "witness": "epoch 1 · A · alone"
+      }
+     },
+     "ok": [
+      "eng",
+      "pub"
+     ]
+    },
+    {
+     "say": "Now B asks. The row says that it may have missed something. So B does not take over, however long the silence lasts. It waits for A to come back.",
+     "active": [
+      "sb",
+      "wit"
+     ],
+     "packets": [
+      {
+       "from": "sb",
+       "to": "wit",
+       "label": "may I lead?",
+       "kind": "req"
+      },
+      {
+       "from": "wit",
+       "to": "sb",
+       "label": "not in sync",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "leads alone",
+       "engine b": "stays standby",
+       "witness": "epoch 1 · A · alone"
+      }
+     },
+     "bad": [
+      "sb"
+     ]
+    },
+    {
+     "say": "What if both ask in the same instant? Each request changes the row only if it still looks as expected. The database lets one succeed, and the other one fails. We tried it forty times in a row: always exactly one.",
+     "active": [
+      "eng",
+      "sb",
+      "wit"
+     ],
+     "packets": [
+      {
+       "from": "eng",
+       "to": "wit",
+       "label": "alone?",
+       "kind": "req"
+      },
+      {
+       "from": "sb",
+       "to": "wit",
+       "label": "lead?",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The two nodes",
+      "rows": {
+       "engine a": "wins or loses",
+       "engine b": "loses or wins",
+       "witness": "one change only",
+       "both win": "never"
+      }
+     },
+     "ok": [
+      "wit"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rejoin",
+   "title": "An order nobody confirmed disappears",
+   "summary": "The old leader comes home with too much",
+   "steps": [
+    {
+     "say": "Engine A had lost its line and the witness, but it was still running. It took one more order from Cleo, number one thousand two hundred and three, and wrote it into its journal. It could not get a confirmation, so Cleo never got an answer.",
+     "active": [
+      "eng",
+      "jr",
+      "jf"
+     ],
+     "packets": [
+      {
+       "from": "jr",
+       "to": "jf",
+       "label": "1203",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Two journals",
+      "rows": {
+       "engine a": "1202 [1] · 1203 [1]",
+       "engine b": "1202 [1]",
+       "Cleo": "no answer"
+      }
+     },
+     "badges": [
+      {
+       "node": "pub",
+       "text": "waits",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Meanwhile B took over, with epoch two. Its own command one thousand two hundred and three is a different one. The same number, two different orders. That must not stay like this.",
+     "active": [
+      "sb",
+      "sd",
+      "wit"
+     ],
+     "packets": [
+      {
+       "from": "sb",
+       "to": "sd",
+       "label": "1203 in epoch 2",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Two journals",
+      "rows": {
+       "engine a": "1202 [1] · 1203 [1]",
+       "engine b": "1202 [1] · 1203 [2] · 1204 [2]",
+       "Cleo": "no answer"
+      }
+     },
+     "bad": [
+      "jf"
+     ]
+    },
+    {
+     "say": "A wakes up and asks to go on alone. Epoch one is over, says the witness. So A ends itself, at once and without a farewell. It starts again and reads its disk.",
+     "active": [
+      "eng",
+      "wit"
+     ],
+     "packets": [
+      {
+       "from": "eng",
+       "to": "wit",
+       "label": "alone in epoch 1?",
+       "kind": "req"
+      },
+      {
+       "from": "wit",
+       "to": "eng",
+       "label": "no, epoch 2",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Two journals",
+      "rows": {
+       "engine a": "ends itself",
+       "engine b": "1202 [1] · 1203 [2] · 1204 [2]",
+       "Cleo": "no answer"
+      }
+     },
+     "bad": [
+      "eng"
+     ]
+    },
+    {
+     "say": "A introduces itself to B: I have one thousand two hundred and three commands, the last from epoch one. B looks into its own journal. Its last command from epoch one is one thousand two hundred and two. That is where both agree.",
+     "active": [
+      "jf",
+      "sb"
+     ],
+     "packets": [
+      {
+       "from": "jf",
+       "to": "sb",
+       "label": "1203, epoch 1",
+       "kind": "req"
+      },
+      {
+       "from": "sb",
+       "to": "jf",
+       "label": "keep up to 1202",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Two journals",
+      "rows": {
+       "engine a": "1202 [1] · 1203 [1]",
+       "engine b": "1202 [1] · 1203 [2] · 1204 [2]",
+       "common": "1202"
+      }
+     }
+    },
+    {
+     "say": "A cuts off what follows, and builds its state again. The lost order hurts nobody: Cleo was never told that it was accepted. She sends it again, and now it gets a proper place.",
+     "active": [
+      "jf",
+      "sb",
+      "sd"
+     ],
+     "packets": [
+      {
+       "from": "sb",
+       "to": "jf",
+       "label": "1203, 1204",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Two journals",
+      "rows": {
+       "engine a": "1202 [1] · 1203 [2] · 1204 [2]",
+       "engine b": "1202 [1] · 1203 [2] · 1204 [2]",
+       "common": "1204"
+      }
+     },
+     "ok": [
+      "jf",
+      "sd"
+     ]
+    },
+    {
+     "say": "Every one thousand and twenty-four commands, both compare a fingerprint of everything they ever said. If one bit differed, the follower would stop, and would never lead. Trust is good; a digest is cheap.",
+     "active": [
+      "eng",
+      "sb"
+     ],
+     "packets": [
+      {
+       "from": "jf",
+       "to": "sb",
+       "label": "digest at 1024",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Two journals",
+      "rows": {
+       "engine a": "digest equal",
+       "engine b": "digest equal",
+       "witness": "epoch 2 · B · in sync"
+      }
+     },
+     "ok": [
+      "eng",
+      "sb"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "repeat",
+   "title": "The answer gets lost",
+   "summary": "The same order twice is one order",
+   "steps": [
+    {
+     "say": "Ben sends an order with his number seven. It is accepted as order forty-one, and stored on two disks. But on the way back, the connection breaks.",
+     "active": [
+      "mem",
+      "gw",
+      "eng"
+     ],
+     "packets": [
+      {
+       "from": "mem",
+       "to": "gw",
+       "label": "number 7",
+       "kind": "req"
+      },
+      {
+       "from": "gw",
+       "to": "mem",
+       "label": "lost",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Memory of client order ids",
+      "rows": {
+       "Ben · 7": "order 41",
+       "orders of Ben in the book": "1",
+       "Ben knows": "nothing"
+      }
+     },
+     "bad": [
+      "mem"
+     ]
+    },
+    {
+     "say": "Was it accepted? Ben cannot know. If he does nothing, he may miss his trade. If he sends it again, he may buy twice. This question comes up in every system where a message costs money.",
+     "active": [
+      "mem"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Memory of client order ids",
+      "rows": {
+       "Ben · 7": "order 41",
+       "orders of Ben in the book": "1",
+       "Ben knows": "nothing"
+      }
+     },
+     "badges": [
+      {
+       "node": "mem",
+       "text": "?",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "So he sends exactly the same order, with the same number. The engine looks at its memory first. Ben and seven: known, order forty-one. Nothing changes in the book.",
+     "active": [
+      "mem",
+      "gw",
+      "door",
+      "eng"
+     ],
+     "packets": [
+      {
+       "from": "mem",
+       "to": "gw",
+       "label": "number 7 again",
+       "kind": "req"
+      },
+      {
+       "from": "gw",
+       "to": "door",
+       "label": "command",
+       "kind": "req"
+      },
+      {
+       "from": "door",
+       "to": "eng",
+       "label": "command",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Memory of client order ids",
+      "rows": {
+       "Ben · 7": "order 41",
+       "orders of Ben in the book": "1",
+       "Ben knows": "nothing"
+      }
+     },
+     "ok": [
+      "eng"
+     ]
+    },
+    {
+     "say": "The gateway answers with the order as it stands now, and marks it as repeated. Ben has his answer, and one order.",
+     "active": [
+      "ef",
+      "gw",
+      "mem"
+     ],
+     "packets": [
+      {
+       "from": "ef",
+       "to": "gw",
+       "label": "repeated, #41",
+       "kind": "event"
+      },
+      {
+       "from": "gw",
+       "to": "mem",
+       "label": "order 41",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Memory of client order ids",
+      "rows": {
+       "Ben · 7": "order 41",
+       "orders of Ben in the book": "1",
+       "Ben knows": "order 41"
+      }
+     },
+     "ok": [
+      "mem"
+     ]
+    },
+    {
+     "say": "Refusals are remembered too. And the memory belongs to the state that the standby has. Otherwise the repeat after a takeover would count twice, just when everybody is repeating.",
+     "active": [
+      "eng",
+      "sb"
+     ],
+     "packets": [
+      {
+       "from": "jf",
+       "to": "sb",
+       "label": "same commands",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Memory of client order ids",
+      "rows": {
+       "Ben · 7": "order 41, on both nodes",
+       "orders of Ben in the book": "1",
+       "Ben knows": "order 41"
+      }
+     },
+     "ok": [
+      "sb"
+     ]
+    },
+    {
+     "say": "The memory holds the last two hundred and sixty-two thousand one hundred and forty-four numbers. It forgets by count and never by time, because both nodes must forget the same one in the same step.",
+     "active": [
+      "eng",
+      "sb"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Memory of client order ids",
+      "rows": {
+       "places": "262,144",
+       "forgets": "the oldest, at each new one",
+       "depends on a clock": "no"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "market",
+   "title": "What everybody sees",
+   "summary": "Prices for many, history for ever",
+   "steps": [
+    {
+     "say": "A trade has happened. Now others want to know: thousands of people who watch the price, and the history of each member. None of them may slow down the engine.",
+     "active": [
+      "ef",
+      "gw"
+     ],
+     "packets": [
+      {
+       "from": "pub",
+       "to": "ef",
+       "label": "trade",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Readers of the event file",
+      "rows": {
+       "newest event": "122",
+       "gateway": "117",
+       "history": "60",
+       "engine waits for them": "never"
+      }
+     }
+    },
+    {
+     "say": "Events always have eighty bytes. So event one hundred and twenty-two begins at byte nine thousand six hundred and eighty. A reader is only a number: where am I? That costs the exchange nothing.",
+     "active": [
+      "ef",
+      "gw"
+     ],
+     "packets": [
+      {
+       "from": "ef",
+       "to": "gw",
+       "label": "118–122",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Readers of the event file",
+      "rows": {
+       "newest event": "122",
+       "gateway": "122",
+       "history": "60",
+       "engine waits for them": "never"
+      }
+     },
+     "ok": [
+      "gw"
+     ]
+    },
+    {
+     "say": "The gateway keeps the public book in memory. Each event carries the new total at a price, not the change. So hearing something twice does no harm.",
+     "active": [
+      "gw"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Order book of QFTHR",
+      "rows": {
+       "sell 100.02": "5 in 1 order",
+       "sell 100.01": "empty",
+       "buy 99.99": "20 in 1 order",
+       "buy 99.98": "30 in 1 order"
+      }
+     },
+     "ok": [
+      "gw"
+     ]
+    },
+    {
+     "say": "Viewers get at most ten pictures in a second. Whoever is slow skips some. Nobody needs the book of two seconds ago. Trades are different: each one counts, and comes in a list.",
+     "active": [
+      "gw",
+      "ppl"
+     ],
+     "packets": [
+      {
+       "from": "gw",
+       "to": "ppl",
+       "label": "book + trades",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "A slow viewer",
+      "rows": {
+       "pictures made": "10 a second",
+       "pictures received": "3 a second",
+       "waiting in a queue": "0"
+      }
+     },
+     "ok": [
+      "ppl"
+     ]
+    },
+    {
+     "say": "The history goes into tables. The rows and the position in the feed change in one transaction. If the gateway dies in between, neither has happened, and it reads the same events again. Each one counts once.",
+     "active": [
+      "gw",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "gw",
+       "to": "db",
+       "label": "rows + position",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Readers of the event file",
+      "rows": {
+       "newest event": "122",
+       "gateway": "122",
+       "history": "122",
+       "engine waits for them": "never"
+      }
+     },
+     "ok": [
+      "db"
+     ]
+    },
+    {
+     "say": "If the database is away for ten minutes, trading goes on, and so do the live prices. The history is late, and then it catches up. It can even be built again from event number one.",
+     "active": [
+      "gw",
+      "ef",
+      "ppl"
+     ],
+     "packets": [
+      {
+       "from": "gw",
+       "to": "db",
+       "label": "later",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Readers of the event file",
+      "rows": {
+       "newest event": "9000",
+       "gateway": "9000",
+       "history": "122",
+       "engine waits for them": "never"
+      }
+     },
+     "ok": [
+      "ppl"
+     ],
+     "bad": [
+      "db"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "grow",
+   "title": "Recovery, and the way to ten times more",
+   "summary": "Snapshots, then cutting by instrument",
+   "steps": [
+    {
+     "say": "After a day the journal holds a hundred million commands. Starting from the first one would take minutes. So from time to time the whole state is saved.",
+     "active": [
+      "jf",
+      "sb"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Starting a node",
+      "rows": {
+       "commands in the journal": "100,000,000",
+       "snapshot at": "none",
+       "to replay": "100,000,000"
+      }
+     }
+    },
+    {
+     "say": "Saving means standing still, for the books must not move meanwhile. Therefore the standby does it. It falls a little behind, and then catches up. No member notices.",
+     "active": [
+      "sb",
+      "sn"
+     ],
+     "packets": [
+      {
+       "from": "sb",
+       "to": "sn",
+       "label": "whole state",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Starting a node",
+      "rows": {
+       "commands in the journal": "100,000,000",
+       "snapshot at": "99,750,000",
+       "to replay": "250,000"
+      }
+     },
+     "ok": [
+      "sn"
+     ]
+    },
+    {
+     "say": "A node that starts loads the snapshot and applies the rest. The same commands in the same order give the same books, the same numbers and the same events. The snapshot saves time, and the journal is the truth.",
+     "active": [
+      "jf",
+      "sb",
+      "sn"
+     ],
+     "packets": [
+      {
+       "from": "sn",
+       "to": "sb",
+       "label": "state",
+       "kind": "req"
+      },
+      {
+       "from": "sd",
+       "to": "sb",
+       "label": "250,000 commands",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Starting a node",
+      "rows": {
+       "snapshot at": "99,750,000",
+       "to replay": "250,000",
+       "replay speed here": "497,000 commands/s"
+      }
+     },
+     "ok": [
+      "sb"
+     ]
+    },
+    {
+     "say": "How much can one thread do? The matching alone did six point three million commands in a second on this laptop. Four threads that share a lock did three point two million. Orders for the same share cannot be served in parallel, so more threads only wait.",
+     "active": [
+      "eng"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Matching alone, commands a second",
+      "rows": {
+       "one thread, flat arrays": "6,265,918",
+       "one thread, JDK collections": "1,152,401",
+       "four threads, one lock": "3,230,599"
+      }
+     },
+     "ok": [
+      "eng"
+     ]
+    },
+    {
+     "say": "For ten times more, we cut by instrument. Each group gets its own sequencer, its own journal and its own standby. Two instruments do not need a common order.",
+     "active": [
+      "door",
+      "eng",
+      "jr",
+      "jf"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Four groups",
+      "rows": {
+       "group 1": "A–F, own sequencer",
+       "group 2": "G–M, own sequencer",
+       "group 3": "N–S, own sequencer",
+       "group 4": "T–Z, own sequencer"
+      }
+     }
+    },
+    {
+     "say": "One thing ties them together: money. An account cannot spend the same dollar in two groups. So each group gets a part of the limit, and moving it is a command as well. That is the price of growing, and it should be said aloud.",
+     "active": [
+      "eng",
+      "wit"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Ada's limit of 10000.00",
+      "rows": {
+       "group 1": "4000.00",
+       "group 2": "2000.00",
+       "group 3": "3000.00",
+       "group 4": "1000.00"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

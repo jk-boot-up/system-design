@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant A as engine-a (has commands up to 1203, epoch 1)
+  participant B as engine-b (primary, epoch 2 from 1203 on)
+  A->>A: load snapshot, replay the journal
+  A->>B: I have 1203 commands, the last one from epoch 1
+  Note over B: my last command of epoch 1 is 1202
+  B-->>A: forget everything after 1202
+  A->>A: cut the journal, drop later snapshots, rebuild the state
+  A->>B: I have 1202
+  B-->>A: digest at 1024, then 1203, 1204, …
+  A-->>B: confirmed
+  B->>B: wait for confirmations from now on
+  Note over B: then tell the witness: in sync

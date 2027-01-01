@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stock exchange</title>
+<link rel="stylesheet" href="app.css">
+<header><h1>Stock exchange</h1><select id="symbol" aria-label="Instrument"></select><b id="last"></b><span id="halt" hidden>halted</span><span id="live">connecting</span></header>
+<main>
+  <section><h2>Order book</h2><div id="book" role="table"></div></section>
+  <section class="wide"><h2>One-minute candles</h2><svg id="chart" viewBox="0 0 720 320" role="img" aria-label="Candles of the last hour"></svg></section>
+  <section><h2>Trades</h2><ol id="trades"></ol></section>
+  <section><h2>Your order</h2>
+    <form id="form">
+      <label>Account <input name="account" type="number" value="501" min="1" max="9999" required></label>
+      <label>Side <select name="side"><option>BUY<option>SELL</select></label>
+      <label>Type <select name="type"><option>LIMIT<option>POST_ONLY<option>IOC<option>FOK<option>MARKET</select></label>
+      <label>Price <input name="price" inputmode="decimal"></label>
+      <label>Quantity <input name="quantity" type="number" value="10" min="1" required></label>
+      <button>Send</button> <button type="button" id="fund">Fund this account</button>
+    </form>
+    <p id="answer" role="status"></p>
+  </section>
+  <section class="wide"><h2>Your orders</h2><table id="mine"></table><p id="money"></p></section>
+</main>
+<script src="app.js"></script>
+</html>

@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> STARTING: load and replay
+  STARTING --> STANDBY: somebody else leads
+  STARTING --> PRIMARY_CLOSED: I lead
+  STANDBY --> PRIMARY_CLOSED: silence, and the witness says yes
+  PRIMARY_CLOSED --> PRIMARY: the whole journal is committed
+  PRIMARY --> FAILED: another epoch exists, or the disk fails
+  STANDBY --> FAILED: digest differs, or the disk fails
+  FAILED --> [*]: the process ends and is started again

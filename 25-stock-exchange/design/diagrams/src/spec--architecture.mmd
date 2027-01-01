@@ -1,0 +1,10 @@
+flowchart LR
+  M[Members] -->|HTTPS| G[exchange-gateway]
+  G -->|commands, 64 bytes| A[engine-a primary]
+  A -->|events, 80 bytes| G
+  A -->|journal| B[engine-b standby]
+  B -->|confirmations| A
+  A -.->|only at a change| W[(witness row)]
+  B -.->|only at a change| W
+  G --> H[(history tables)]
+  G -->|book and trades, live| P[Everybody]

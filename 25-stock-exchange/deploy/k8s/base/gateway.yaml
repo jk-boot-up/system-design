@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels: { app.kubernetes.io/name: gateway }
+spec:
+  replicas: 3
+  selector: { matchLabels: { app.kubernetes.io/name: gateway } }
+  strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: gateway }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      terminationGracePeriodSeconds: 40
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: gateway } }
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: gateway
+          image: stock-exchange/exchange-gateway:0.1.0
+          ports: [ { name: http, containerPort: 8080 } ]
+          envFrom: [ { configMapRef: { name: exchange } } ]
+          env:
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: exchange-secrets, key: db-username } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: exchange-secrets, key: db-password } } }
+            - { name: EXCHANGE_SECRET, valueFrom: { secretKeyRef: { name: exchange-secrets, key: engine-secret } } }
+            - { name: EXCHANGE_TOKEN_SECRET, valueFrom: { secretKeyRef: { name: exchange-secrets, key: token-secret } } }
+          resources:
+            requests: { cpu: 500m, memory: 768Mi }
+            limits: { memory: 768Mi }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 2, failureThreshold: 60 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 10, failureThreshold: 6 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5 }
+          lifecycle: { preStop: { sleep: { seconds: 10 } } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: {} } ]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: gateway, labels: { app.kubernetes.io/name: gateway } }
+spec:
+  selector: { app.kubernetes.io/name: gateway }
+  ports: [ { name: http, port: 80, targetPort: http } ]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: gateway }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: gateway }
+  minReplicas: 3
+  maxReplicas: 12
+  metrics: [ { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 55 } } } ]
+  behavior: { scaleDown: { stabilizationWindowSeconds: 300 } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: gateway }
+spec:
+  minAvailable: 2
+  selector: { matchLabels: { app.kubernetes.io/name: gateway } }

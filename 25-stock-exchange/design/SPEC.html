@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Stock exchange</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification">Specification</h1>
+<p>What the exchange promises, in which words, and with which limits. Numbers marked &quot;measured&quot; are in
+<a href="../tests/performance/results.html">results.md</a>; the others are goals or arithmetic.</p>
+<h2 id="1-purpose">1. Purpose <a class="headerlink" href="#1-purpose" title="Permanent link">#</a></h2>
+<p>Members send orders to buy or sell shares of an invented company. The exchange keeps the open orders of each instrument in an <strong>order book</strong>, brings matching orders together,
+tells both sides, and shows everybody the prices. It must be fair, it must never lose a confirmed order, and its answer must come quickly, above all for the slowest of a
+hundred orders and not only for the average one.</p>
+<h3 id="in-scope">In scope <a class="headerlink" href="#in-scope" title="Permanent link">#</a></h3>
+<ul>
+<li>Limit, market, immediate-or-cancel, fill-or-kill and post-only orders; cancel and replace.</li>
+<li>Price-time priority, trade at the price of the waiting order.</li>
+<li>A check of money and shares before each order.</li>
+<li>Protection against mistakes: price band, size limits, a halt after a fast move, no trade with oneself.</li>
+<li>A journal, recovery by replay, snapshots, a hot standby with automatic takeover.</li>
+<li>Market data: public book, trades, one-minute candles, a live stream.</li>
+<li>A history of orders and holdings for each member.</li>
+</ul>
+<h3 id="out-of-scope">Out of scope <a class="headerlink" href="#out-of-scope" title="Permanent link">#</a></h3>
+<ul>
+<li>Clearing and settlement with other companies. Money and shares move at the moment of the trade, inside the exchange.</li>
+<li>Selling what one does not own, and credit.</li>
+<li>Opening and closing auctions, hidden and stop orders. The interview guide says how they would fit.</li>
+<li>Real members, real companies, rules of any real market.</li>
+</ul>
+<h2 id="2-words">2. Words <a class="headerlink" href="#2-words" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Instrument</td>
+<td>What is traded. Four are built in: <code>QFTHR</code> Quillfeather Paper, <code>MSGTE</code> Mossgate Power, <code>KTHBR</code> Kiteharbour Foods, <code>ZNTHL</code> Zanthel Robotics</td>
+</tr>
+<tr>
+<td>Bid, ask</td>
+<td>The best buy price and the best sell price</td>
+</tr>
+<tr>
+<td>Resting order, maker</td>
+<td>An order that waits in the book</td>
+</tr>
+<tr>
+<td>Incoming order, taker</td>
+<td>An order that trades at once with a resting one</td>
+</tr>
+<tr>
+<td>Level</td>
+<td>All orders of one side at one price</td>
+</tr>
+<tr>
+<td>Command</td>
+<td>An instruction: new, cancel, replace, deposit, halt, resume</td>
+</tr>
+<tr>
+<td>Event</td>
+<td>What happened because of a command</td>
+</tr>
+<tr>
+<td>Sequencer</td>
+<td>The place where commands get their number, and with it their order</td>
+</tr>
+<tr>
+<td>Epoch</td>
+<td>The number of a leadership; it grows with each change of the leading node</td>
+</tr>
+<tr>
+<td>Commit number</td>
+<td>The last command whose outcome may be told to anybody</td>
+</tr>
+<tr>
+<td>Witness</td>
+<td>One database row that decides which of two nodes may lead</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-instruments">3. Instruments <a class="headerlink" href="#3-instruments" title="Permanent link">#</a></h2>
+<p>Prices are whole cents from 1 to 65,535 (0.01 to 655.35). Quantities are whole shares from 1 to 1,000,000. Price times quantity is at most 100 million (10,000,000,000 cents).</p>
+<h2 id="4-order-types">4. Order types <a class="headerlink" href="#4-order-types" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Takes from the book</th>
+<th>Rests in the book</th>
+<th>If it cannot</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LIMIT</code></td>
+<td>up to its price</td>
+<td>the remainder</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>POST_ONLY</code></td>
+<td>never</td>
+<td>all</td>
+<td>refused with <code>WOULD_CROSS</code> if it would trade</td>
+</tr>
+<tr>
+<td><code>IOC</code> immediate or cancel</td>
+<td>up to its price</td>
+<td>never</td>
+<td>the remainder is cancelled</td>
+</tr>
+<tr>
+<td><code>FOK</code> fill or kill</td>
+<td>all of it, up to its price</td>
+<td>never</td>
+<td>refused with <code>CANNOT_FILL</code>, and nothing is traded</td>
+</tr>
+<tr>
+<td><code>MARKET</code></td>
+<td>up to the edge of the price band</td>
+<td>never</td>
+<td>the remainder is cancelled</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-rules-of-matching">5. Rules of matching <a class="headerlink" href="#5-rules-of-matching" title="Permanent link">#</a></h2>
+<ol>
+<li>A better price trades before a worse one. For a buy order, the lowest sell price is the best.</li>
+<li>At the same price, the order that came first trades first.</li>
+<li>A trade happens at the price of the resting order. A buyer who offered more gets the difference back at once.</li>
+<li>An order that meets a resting order of the same account stops there; its remainder is cancelled with <code>SELF_TRADE</code>. The older order stays.</li>
+<li>A replace at the same price with a smaller quantity keeps its place. Any other replace goes to the end of the queue at its price, and may trade at once.</li>
+</ol>
+<h2 id="6-rules-of-risk">6. Rules of risk <a class="headerlink" href="#6-rules-of-risk" title="Permanent link">#</a></h2>
+<ol>
+<li>A buy order reserves price × quantity in cents. A sell order reserves the shares. What is reserved cannot back another order.</li>
+<li>An order may not reach more than 10% through the last trade price (<code>PRICE_BAND</code>). A far-away order on the harmless side is allowed.</li>
+<li>When a trade is more than 20% away from the price at the beginning of the current 60-second window, the instrument is halted. New orders are refused, cancels are allowed, and an operator resumes trading.</li>
+</ol>
+<h2 id="7-repeats">7. Repeats <a class="headerlink" href="#7-repeats" title="Permanent link">#</a></h2>
+<p><code>clientOrderId</code> is a positive number that a member uses once. The exchange remembers the last 262,144 of them, for all members together, with the outcome. The same number again changes nothing
+and returns the earlier order, or the earlier refusal. A member whose order was refused therefore uses a new number to try again.</p>
+<h2 id="8-guarantees">8. Guarantees <a class="headerlink" href="#8-guarantees" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Guarantee</th>
+<th>How it is checked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A confirmed order survives the loss of either node</td>
+<td><code>FailoverTest</code>, <code>KilledProcessTest</code>, smoke test</td>
+</tr>
+<tr>
+<td>Nothing is confirmed by two nodes</td>
+<td><code>anIsolatedPrimaryConfirmsNothing…</code>, <code>goingSoloAndTakingOverAtTheSameMomentHaveOneWinner</code></td>
+</tr>
+<tr>
+<td>Equal commands give equal states and events</td>
+<td><code>PropertiesTest</code>, digest at every 1,024th command</td>
+</tr>
+<tr>
+<td>Money and shares are neither made nor lost by trading</td>
+<td><code>moneyAndSharesAreNeverMadeOrLost…</code></td>
+</tr>
+<tr>
+<td>A book is never crossed: the best bid is below the best ask</td>
+<td>same test</td>
+</tr>
+<tr>
+<td>Each event is counted once in the history</td>
+<td><code>ProjectionIT</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-goals-for-speed-and-availability">9. Goals for speed and availability <a class="headerlink" href="#9-goals-for-speed-and-availability" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Time from arrival until the outcome is published, 99 of 100 orders, at 2,000 commands a second on a local stack</td>
+<td>below 50 ms</td>
+</tr>
+<tr>
+<td>Commands a second through the whole path on a local stack</td>
+<td>at least 20,000</td>
+</tr>
+<tr>
+<td>Takeover after the death of the primary</td>
+<td>below 5 s</td>
+</tr>
+<tr>
+<td>Memory of the default stack</td>
+<td>1,216 MB, limit of this repository 2,200 MB</td>
+</tr>
+</tbody>
+</table>
+<h2 id="10-architecture">10. Architecture <a class="headerlink" href="#10-architecture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Architecture diagram" src="diagrams/spec--architecture.light.svg" data-light="diagrams/spec--architecture.light.svg" data-dark="diagrams/spec--architecture.dark.svg" loading="lazy"></figure>
+<p>The details are in the <a href="01-high-level-design.html">high-level design</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interfaces</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Stock exchange</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="interfaces">Interfaces</h1>
+<h2 id="1-http-for-members-and-operators">1. HTTP, for members and operators <a class="headerlink" href="#1-http-for-members-and-operators" title="Permanent link">#</a></h2>
+<p>Base: <code>http://127.0.0.1:21501/api/v1</code>. Prices and amounts of money are text, such as <code>&quot;101.25&quot;</code>. Errors are problem details (RFC 9457) with an additional field <code>code</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Who</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /orders</code></td>
+<td>member</td>
+<td>New order. 201 with the outcome; 200 if the <code>clientOrderId</code> was used before</td>
+</tr>
+<tr>
+<td><code>PUT /orders/{id}</code></td>
+<td>member</td>
+<td>New price and new open quantity; needs its own new <code>clientOrderId</code></td>
+</tr>
+<tr>
+<td><code>DELETE /orders/{id}</code></td>
+<td>member</td>
+<td>Cancel. Repeating it is harmless</td>
+</tr>
+<tr>
+<td><code>GET /orders/{id}?minSeq=</code></td>
+<td>member</td>
+<td>One order</td>
+</tr>
+<tr>
+<td><code>GET /orders?open=&amp;before=&amp;limit=&amp;minSeq=</code></td>
+<td>member</td>
+<td>Newest first; <code>before</code> is the last order id of the page before</td>
+</tr>
+<tr>
+<td><code>GET /account?minSeq=</code></td>
+<td>member</td>
+<td>Money, what of it is reserved, shares</td>
+</tr>
+<tr>
+<td><code>GET /market</code></td>
+<td>all</td>
+<td>Instruments</td>
+</tr>
+<tr>
+<td><code>GET /market/{symbol}/book?depth=</code></td>
+<td>all</td>
+<td>Live book, with the event number it belongs to</td>
+</tr>
+<tr>
+<td><code>GET /market/{symbol}/trades?before=&amp;limit=</code></td>
+<td>all</td>
+<td>Trades</td>
+</tr>
+<tr>
+<td><code>GET /market/{symbol}/candles?interval=1m|5m|1h&amp;count=</code></td>
+<td>all</td>
+<td>Candles; spans without a trade are left out</td>
+</tr>
+<tr>
+<td><code>GET /market/{symbol}/stream</code></td>
+<td>all</td>
+<td>Server-sent events <code>book</code> and <code>trades</code>, at most ten a second</td>
+</tr>
+<tr>
+<td><code>POST /admin/accounts/{account}/deposits</code></td>
+<td>operator</td>
+<td>Money or shares; <code>reference</code> makes it repeatable</td>
+</tr>
+<tr>
+<td><code>POST /admin/market/{symbol}/halt</code> and <code>/resume</code></td>
+<td>operator</td>
+<td>Stop and continue an instrument</td>
+</tr>
+<tr>
+<td><code>POST /dev/token</code></td>
+<td>local only</td>
+<td>A token for any account</td>
+</tr>
+</tbody>
+</table>
+<h3 id="an-order-and-its-answer">An order and its answer <a class="headerlink" href="#an-order-and-its-answer" title="Permanent link">#</a></h3>
+<pre><code class="language-http">POST /api/v1/orders
+Authorization: Bearer 501.member.1900000000.…
+
+{&quot;clientOrderId&quot;: 7, &quot;symbol&quot;: &quot;QFTHR&quot;, &quot;side&quot;: &quot;BUY&quot;, &quot;type&quot;: &quot;LIMIT&quot;, &quot;price&quot;: &quot;100.02&quot;, &quot;quantity&quot;: 15}
+</code></pre>
+<pre><code class="language-http">HTTP/1.1 201 Created
+
+{&quot;orderId&quot;: 41, &quot;status&quot;: &quot;FILLED&quot;, &quot;quantity&quot;: 15, &quot;filled&quot;: 15, &quot;open&quot;: 0, &quot;averagePrice&quot;: &quot;100.0133&quot;, &quot;reason&quot;: null,
+ &quot;fills&quot;: [{&quot;price&quot;: &quot;100.01&quot;, &quot;quantity&quot;: 10}, {&quot;price&quot;: &quot;100.02&quot;, &quot;quantity&quot;: 5}], &quot;repeated&quot;: false, &quot;eventSeq&quot;: 122}
+</code></pre>
+<p><code>eventSeq</code> is the key to reading one's own writes: <code>GET /account?minSeq=122</code> waits up to two seconds until the history contains event 122.</p>
+<h3 id="codes">Codes <a class="headerlink" href="#codes" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Code</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td><code>BAD_REQUEST</code></td>
+<td>Correct the request</td>
+</tr>
+<tr>
+<td>401, 403</td>
+<td><code>UNAUTHENTICATED</code>, <code>FORBIDDEN</code></td>
+<td>New token; or you may not do this</td>
+</tr>
+<tr>
+<td>404</td>
+<td><code>UNKNOWN_SYMBOL</code>, <code>UNKNOWN_ORDER</code></td>
+<td></td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>HALTED</code></td>
+<td>Wait until trading resumes, then use a new <code>clientOrderId</code></td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>IN_FLIGHT</code></td>
+<td>The same request is under way; wait for its answer</td>
+</tr>
+<tr>
+<td>422</td>
+<td><code>INSUFFICIENT_FUNDS</code>, <code>INSUFFICIENT_SHARES</code>, <code>PRICE_BAND</code>, <code>WOULD_CROSS</code>, <code>CANNOT_FILL</code>, <code>TOO_LARGE</code></td>
+<td>A rule said no. Nothing changed</td>
+</tr>
+<tr>
+<td>503</td>
+<td><code>OUTCOME_UNKNOWN</code></td>
+<td>Send the same request with the <strong>same</strong> <code>clientOrderId</code> again</td>
+</tr>
+<tr>
+<td>503</td>
+<td><code>HISTORY_LATE</code>, <code>HISTORY_UNAVAILABLE</code></td>
+<td>Trading goes on; ask again later</td>
+</tr>
+<tr>
+<td>503</td>
+<td><code>BOOK_FULL</code>, <code>TOO_MANY_STREAMS</code></td>
+<td>A limit is reached</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-binary-for-the-gateway-and-for-members-with-their-own-line">2. Binary, for the gateway and for members with their own line <a class="headerlink" href="#2-binary-for-the-gateway-and-for-members-with-their-own-line" title="Permanent link">#</a></h2>
+<p>TCP, little-endian, fixed sizes. First the caller sends 64 bytes:</p>
+<table>
+<thead>
+<tr>
+<th>Byte</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td><code>0x4A4B5845</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>role: 1 orders of one account, 2 gateway, 3 feed, 4 standby</td>
+</tr>
+<tr>
+<td>8</td>
+<td>account (role 1)</td>
+</tr>
+<tr>
+<td>16</td>
+<td>first event wanted (role 3); last command known (role 4)</td>
+</tr>
+<tr>
+<td>24</td>
+<td>epoch of that command in the high half (role 4)</td>
+</tr>
+<tr>
+<td>32</td>
+<td>milliseconds since 1970; accepted within 30 seconds</td>
+</tr>
+<tr>
+<td>40</td>
+<td>the first 24 bytes of HMAC-SHA-256 over bytes 0 to 39 with the shared secret</td>
+</tr>
+</tbody>
+</table>
+<p>The answer is one event record: <code>WELCOME</code> (30) with the epoch and the newest visible event, or <code>REFUSED</code> (31) with <code>NOT_PRIMARY</code> or <code>BAD_LOGIN</code>. Then:</p>
+<ul>
+<li>Roles 1 and 2 send <a href="04-database-design.html">commands of 64 bytes</a>. Role 1 may use new, cancel and replace for its own account; anything else closes the connection.</li>
+<li>Role 1 receives the events of its own orders. In trades, the other side is set to zero.</li>
+<li>Role 2 receives nothing; it reads the answers from a feed.</li>
+<li>Role 3 receives all events from the wanted number on, without end.</li>
+</ul>
+<p>A second login with role 1 for the same account closes the first one.</p>
+<h2 id="3-admin-port-of-an-engine">3. Admin port of an engine <a class="headerlink" href="#3-admin-port-of-an-engine" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /health/live</code></td>
+<td>200, unless the node has failed</td>
+</tr>
+<tr>
+<td><code>GET /health/ready</code></td>
+<td>200 for an open primary, or a standby that hears its primary</td>
+</tr>
+<tr>
+<td><code>GET /state</code></td>
+<td>Role, epoch, last, durable and committed command, newest digest</td>
+</tr>
+<tr>
+<td><code>GET /metrics</code></td>
+<td>Prometheus text</td>
+</tr>
+<tr>
+<td><code>POST /snapshot</code></td>
+<td>Writes a snapshot on the primary. Needs the machine secret as bearer token. Trading stands still meanwhile</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

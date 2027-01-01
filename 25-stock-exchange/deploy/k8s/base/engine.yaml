@@ -1,0 +1,75 @@
+# Two engines with their own disks. Not a Deployment: a pod must come back with the same name and the same journal.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: engine
+  labels: { app.kubernetes.io/name: engine }
+spec:
+  serviceName: engine
+  replicas: 2                               # exactly two: one leads, one follows, and the witness row decides which
+  podManagementPolicy: Parallel
+  selector: { matchLabels: { app.kubernetes.io/name: engine } }
+  updateStrategy: { type: OnDelete }        # an operator restarts the standby first, then the primary, outside trading hours
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: engine }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /metrics, prometheus.io/port: "9100" }
+    spec:
+      terminationGracePeriodSeconds: 15
+      automountServiceAccountToken: false
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector: { matchLabels: { app.kubernetes.io/name: engine } }
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: engine
+          image: stock-exchange/matching-engine:0.1.0
+          command: ["sh", "-c"]
+          # The peer is the other of engine-0 and engine-1.
+          args: ['export NODE_ID=$(hostname); case $NODE_ID in *-0) P=1;; *) P=0;; esac; export PEER_HOST=engine-$P.engine; exec java -cp "/app/lib/*" com.jkbootup.exchange.EngineMain']
+          ports:
+            - { name: orders, containerPort: 9000 }
+            - { name: replication, containerPort: 9001 }
+            - { name: admin, containerPort: 9100 }
+          envFrom: [ { configMapRef: { name: exchange } } ]
+          env:
+            - { name: WITNESS_USER, valueFrom: { secretKeyRef: { name: exchange-secrets, key: db-username } } }
+            - { name: WITNESS_PASSWORD, valueFrom: { secretKeyRef: { name: exchange-secrets, key: db-password } } }
+            - { name: EXCHANGE_SECRET, valueFrom: { secretKeyRef: { name: exchange-secrets, key: engine-secret } } }
+          resources:                        # whole CPUs with requests equal to limits: with the static CPU manager these cores belong to the engine alone
+            requests: { cpu: "4", memory: 2Gi }
+            limits: { cpu: "4", memory: 2Gi }
+          startupProbe: { httpGet: { path: /health/live, port: admin }, periodSeconds: 2, failureThreshold: 150 }
+          livenessProbe: { httpGet: { path: /health/live, port: admin }, periodSeconds: 5, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /health/ready, port: admin }, periodSeconds: 2 }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes: [ { name: tmp, emptyDir: {} } ]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 50Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: engine, labels: { app.kubernetes.io/name: engine } }
+spec:
+  clusterIP: None                           # clients try both names; only the primary accepts a login
+  publishNotReadyAddresses: true            # the two nodes must find each other before either is ready
+  selector: { app.kubernetes.io/name: engine }
+  ports:
+    - { name: orders, port: 9000 }
+    - { name: replication, port: 9001 }
+    - { name: admin, port: 9100 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: engine }
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: engine } }

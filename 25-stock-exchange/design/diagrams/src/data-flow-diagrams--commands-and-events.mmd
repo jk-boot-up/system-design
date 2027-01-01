@@ -1,0 +1,11 @@
+flowchart LR
+  C((member)) -->|JSON order| V[check form and token]
+  V -->|64-byte command| S[number and time]
+  S -->|command| J[(journal)]
+  S -->|command| X[risk and matching]
+  X <--> ST[(books, accounts, repeats in memory)]
+  X -->|events, held back| R{committed?}
+  J -->|forced here| R
+  J -->|same bytes| J2[(journal of the standby)]
+  J2 -->|forced there| R
+  R -->|80-byte events| E[(event file)]

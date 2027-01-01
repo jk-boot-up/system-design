@@ -1,0 +1,7 @@
+flowchart TB
+  api[api: controllers, tokens, problems] --> wire
+  api --> store
+  store[store: projection, projector] --> wire[wire: records, link to the leader, answers]
+  wire --> core[core: money, candles, public book]
+  store --> core
+  api --> core

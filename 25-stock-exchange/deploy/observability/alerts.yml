@@ -1,0 +1,32 @@
+groups:
+  - name: exchange
+    rules:
+      - alert: ExchangeHasNoPrimary
+        expr: (sum(exchange_primary) or vector(0)) < 1
+        for: 10s
+        labels: { severity: page }
+        annotations: { summary: "Nobody takes orders", runbook: "design/15-runbooks.md#nobody-takes-orders" }
+      - alert: ExchangeHasTwoPrimaries
+        expr: sum(exchange_primary) > 1
+        for: 5s
+        labels: { severity: page }
+        annotations: { summary: "Two nodes say they lead; only one can confirm orders", runbook: "design/15-runbooks.md#two-nodes-say-they-lead" }
+      - alert: StandbyNotInSync
+        expr: max(exchange_standby_in_sync) < 1
+        for: 1m
+        labels: { severity: page }
+        annotations: { summary: "The primary works alone: a second failure stops trading", runbook: "design/15-runbooks.md#the-primary-works-alone" }
+      - alert: StandbyDiverged
+        expr: max(exchange_diverged) > 0 or changes(exchange_recovery_milliseconds[10m]) > 3
+        labels: { severity: page }
+        annotations: { summary: "The standby computed something else, or it restarts again and again", runbook: "design/15-runbooks.md#the-standby-computed-something-else" }
+      - alert: OrdersSlow
+        expr: max(exchange_order_seconds{quantile="0.99"} and on (instance) exchange_primary == 1) > 0.05
+        for: 2m
+        labels: { severity: ticket }
+        annotations: { summary: "One order in a hundred waits longer than 50 ms", runbook: "design/15-runbooks.md#orders-are-slow" }
+      - alert: HistoryLate
+        expr: max(exchange_events_visible_total) - max(exchange_projector_next_event) > 100000
+        for: 1m
+        labels: { severity: ticket }
+        annotations: { summary: "The history is more than 100,000 events behind the exchange", runbook: "design/15-runbooks.md#the-history-is-late" }

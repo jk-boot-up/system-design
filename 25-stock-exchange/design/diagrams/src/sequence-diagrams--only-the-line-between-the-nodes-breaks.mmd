@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant A as engine-a (epoch 1)
+  participant W as Witness row
+  participant B as engine-b
+  A-xB: commands do not arrive
+  Note over A: results wait, 1 s without confirmation
+  A->>W: if epoch is 1 and a leads: not in sync
+  W-->>A: done
+  Note over A: results no longer wait for the standby
+  Note over B: 1.5 s of silence
+  B->>W: read
+  W-->>B: epoch 1, a leads, not in sync
+  Note over B: I may lack something. I stay standby

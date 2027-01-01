@@ -1,0 +1,12 @@
+flowchart LR
+  subgraph host[127.0.0.1]
+    P1[21501]; P2[21511, 21512]; P3[21521, 21522]; P4[21532]
+  end
+  P1 --> G[gateway, 384 MB]
+  P2 --> EA[engine-a, 320 MB] & EB[engine-b, 320 MB]
+  P3 --> EA & EB
+  P4 --> D[(postgres, 192 MB)]
+  G --> EA & EB
+  G --> D
+  EA <--> EB
+  EA & EB -.-> D

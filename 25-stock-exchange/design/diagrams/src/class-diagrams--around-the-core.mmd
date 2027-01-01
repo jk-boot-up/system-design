@@ -1,0 +1,23 @@
+classDiagram
+  class ExchangeNode { role; recover(); lead(); follow() }
+  class Pipeline { engine, journal and publisher thread }
+  class Replicator { sends the journal, asks the witness }
+  class Commit { durable, acked, standbyRequired; +committed() }
+  class OrderServer { network thread, feed thread }
+  class RecordFile { append, force, read, transfer, truncate }
+  class Snapshots
+  class Witness { <<interface>> goSolo; inSync; promote }
+  class JdbcWitness
+  class MpscRing
+  class SpscRing
+  ExchangeNode *-- RecordFile : journal and events
+  ExchangeNode *-- Snapshots
+  ExchangeNode *-- OrderServer
+  ExchangeNode o-- Pipeline : while it leads
+  ExchangeNode o-- Replicator : while it leads
+  Pipeline *-- MpscRing : door
+  Pipeline *-- "2" SpscRing
+  Pipeline --> Commit
+  Replicator --> Commit
+  Replicator --> Witness
+  Witness <|.. JdbcWitness

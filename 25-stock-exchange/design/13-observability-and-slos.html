@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observability</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Stock exchange</a>
+  <span class="src">13-observability-and-slos.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="observability">Observability</h1>
+<h2 id="1-the-four-questions">1. The four questions <a class="headerlink" href="#1-the-four-questions" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Signal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Does anybody take orders?</td>
+<td><code>sum(exchange_primary)</code> is exactly 1</td>
+</tr>
+<tr>
+<td>How long does an order wait?</td>
+<td><code>exchange_order_seconds</code>: from the arrival at the door until the outcome is published</td>
+</tr>
+<tr>
+<td>Would we survive a failure now?</td>
+<td><code>exchange_standby_in_sync</code></td>
+</tr>
+<tr>
+<td>Is what people see up to date?</td>
+<td>events visible minus <code>exchange_projector_next_event</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-service-level-objectives">2. Service level objectives <a class="headerlink" href="#2-service-level-objectives" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Objective</th>
+<th>Measured as</th>
+<th>Goal</th>
+<th>Budget for 30 days of 8 trading hours</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Orders are answered</td>
+<td>share of orders with an answer other than <code>OUTCOME_UNKNOWN</code></td>
+<td>99.99%</td>
+<td>1 of 10,000 orders</td>
+</tr>
+<tr>
+<td>Orders are answered quickly</td>
+<td>share below 50 ms from door to outcome</td>
+<td>99%</td>
+<td>1 of 100 orders</td>
+</tr>
+<tr>
+<td>Somebody takes orders</td>
+<td>share of seconds with one primary</td>
+<td>99.99%</td>
+<td>86 seconds</td>
+</tr>
+<tr>
+<td>The standby is in sync</td>
+<td>share of minutes</td>
+<td>99.9%</td>
+<td>14 minutes</td>
+</tr>
+<tr>
+<td>History is fresh</td>
+<td>share of minutes in which it is less than 5 s late</td>
+<td>99.5%</td>
+<td>72 minutes</td>
+</tr>
+</tbody>
+</table>
+<p>One takeover costs about two seconds of the 86. Losing a confirmed order has no budget: it is a failure of the design and not of the month.</p>
+<h2 id="3-metrics-of-the-engine">3. Metrics of the engine <a class="headerlink" href="#3-metrics-of-the-engine" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Meaning</th>
+<th>What to look for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>exchange_matching_seconds</code></td>
+<td>Numbering and matching one command</td>
+<td>A jump means a pause of the thread</td>
+</tr>
+<tr>
+<td><code>exchange_journal_force_seconds</code></td>
+<td>One forced write</td>
+<td>The disk. It is the floor of the latency</td>
+</tr>
+<tr>
+<td><code>exchange_order_seconds</code></td>
+<td>Door to outcome</td>
+<td>What members feel, without the network</td>
+</tr>
+<tr>
+<td><code>exchange_ring_depth{ring=…}</code></td>
+<td>How much waits in front of each stage</td>
+<td>The stage behind a full ring is the slow one</td>
+</tr>
+<tr>
+<td><code>exchange_replication_lag_commands</code></td>
+<td>Stored here, not confirmed there</td>
+<td>Grows when the line or the other disk is slow</td>
+</tr>
+<tr>
+<td><code>exchange_commands_total</code>, <code>…_durable_total</code>, <code>…_committed_total</code></td>
+<td>How far each stage is</td>
+<td>The differences between them</td>
+</tr>
+<tr>
+<td><code>exchange_journal_batches_total</code></td>
+<td>Forced writes</td>
+<td>Commands divided by batches is the batch size</td>
+</tr>
+<tr>
+<td><code>exchange_waits_for_standby</code></td>
+<td>1 while results need the standby</td>
+<td></td>
+</tr>
+<tr>
+<td><code>exchange_diverged</code>, <code>exchange_epoch</code>, <code>exchange_recovery_milliseconds</code></td>
+<td>Health of the pair</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Quantiles come from a histogram with 32 buckets for each doubling, so they are at most about 3% too high. They cover the time since the start of the process. A
+mean is not offered, because a mean hides exactly the orders that people complain about.</p>
+<p>Quantiles of two nodes cannot be averaged or added. Look at the primary alone.</p>
+<h2 id="4-alerts">4. Alerts <a class="headerlink" href="#4-alerts" title="Permanent link">#</a></h2>
+<p>They are in <code>deploy/observability/alerts.yml</code>, and each one names its <a href="15-runbooks.html">runbook</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Alert</th>
+<th>When</th>
+<th>Wakes somebody up?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ExchangeHasNoPrimary</code></td>
+<td>10 s</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>ExchangeHasTwoPrimaries</code></td>
+<td>5 s</td>
+<td>yes. Only one can confirm orders, but the other still holds connections</td>
+</tr>
+<tr>
+<td><code>StandbyNotInSync</code></td>
+<td>1 min</td>
+<td>yes, during trading hours</td>
+</tr>
+<tr>
+<td><code>StandbyDiverged</code></td>
+<td>at once</td>
+<td>yes: there is a bug</td>
+</tr>
+<tr>
+<td><code>OrdersSlow</code></td>
+<td>2 min</td>
+<td>no, a ticket</td>
+</tr>
+<tr>
+<td><code>HistoryLate</code></td>
+<td>1 min</td>
+<td>no, a ticket</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-logs">5. Logs <a class="headerlink" href="#5-logs" title="Permanent link">#</a></h2>
+<p>The engine logs only what happens rarely: recovery, a change of role, standby lost or in sync, going alone, a cut journal. One JSON object a line. There is no log line for an order: the
+journal is that log, and it is complete and ordered. The gateway writes structured logs in the format of the Elastic Common Schema.</p>
+<p>To follow one order, take its id. It is the number of its command, so its record is at byte 64 × (id − 1) of the journal, and every event about it names it.</p>
+<h2 id="6-measuring-latency-without-fooling-oneself">6. Measuring latency without fooling oneself <a class="headerlink" href="#6-measuring-latency-without-fooling-oneself" title="Permanent link">#</a></h2>
+<ul>
+<li>The load generator plans each order for a moment and counts from the plan. If the exchange stands still for 50 ms, all orders of those 50 ms are late. A generator that waits
+for an answer before it sends the next order would send nothing in the bad moment, and report a fine result.</li>
+<li>Maximum and 99.9th percentile are shown beside the median.</li>
+<li>The time inside the exchange and the time seen from outside are two different numbers; both are reported.</li>
+</ul>
+<h2 id="7-trying-it">7. Trying it <a class="headerlink" href="#7-trying-it" title="Permanent link">#</a></h2>
+<p><code>docker compose -f deploy/compose/compose.yaml --profile metrics up -d prometheus</code> starts Prometheus on port 21590 with these rules (192 MB more).</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>
