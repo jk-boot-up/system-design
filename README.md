@@ -26,6 +26,7 @@ reference implementation.
 | [Metrics and monitoring](19-metrics-monitoring/README.md) | A time-series store, its queries and its alerts, written by hand and checked against Prometheus |
 | [Leaderboard](21-leaderboard/README.md) | Ranks among a million players |
 | [Collaborative editor](23-collaborative-editor/README.md) | Several people type into one text at the same time, also without a connection, and all end with the same text |
+| [Object storage](24-object-storage/README.md) | Files of any size on seven disks, cut and coded so that two of them may die |
 | [Stock exchange](25-stock-exchange/README.md) | Orders matched by price and time on one thread, and nothing confirmed is lost when a node dies |
 | [Hotel reservation](26-hotel-reservation/README.md) | The last room of a wanted night, sold once, with slow payments and overbooking |
 | [Distributed lock service](28-distributed-lock-service/README.md) | One holder at a time, agreed by five nodes, and safe even when a holder freezes |
