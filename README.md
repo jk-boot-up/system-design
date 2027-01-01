@@ -27,6 +27,7 @@ reference implementation.
 | [Leaderboard](21-leaderboard/README.md) | Ranks among a million players |
 | [Stock exchange](25-stock-exchange/README.md) | Orders matched by price and time on one thread, and nothing confirmed is lost when a node dies |
 | [Hotel reservation](26-hotel-reservation/README.md) | The last room of a wanted night, sold once, with slow payments and overbooking |
+| [Distributed lock service](28-distributed-lock-service/README.md) | One holder at a time, agreed by five nodes, and safe even when a holder freezes |
 | [E-commerce platform](e-commerce/README.md) | Online store: catalogue, search, cart, checkout saga, inventory, payments, reviews, recommendations, notifications, analytics |
 
 More systems are being added as sibling folders.
