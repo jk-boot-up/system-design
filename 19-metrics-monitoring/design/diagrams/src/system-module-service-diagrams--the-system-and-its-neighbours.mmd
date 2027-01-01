@@ -1,0 +1,8 @@
+flowchart LR
+  DEV[Teams: write metrics and rules] --> SYS
+  OPS[People on call] <--> SYS
+  SYS[Metrics and monitoring]
+  TG[Every service of the company] --> SYS
+  SYS --> PAG[Paging service]
+  SYS --> HB[Outside heartbeat service]
+  GR[Grafana] --> SYS

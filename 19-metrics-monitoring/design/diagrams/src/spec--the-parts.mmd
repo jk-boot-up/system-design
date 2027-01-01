@@ -1,0 +1,10 @@
+flowchart LR
+  T[Targets<br/>GET /metrics] -->|scrape every 15 s| A[metrics-server a]
+  T -->|scrape every 15 s| B[metrics-server b]
+  J[Short jobs] -->|POST /api/v1/push| A
+  A <-->|scrape each other| B
+  A -->|alerts, replica=a| R[alert-router]
+  B -->|alerts, replica=b| R
+  R -->|one message| P[Pager, tickets]
+  R -->|Watchdog| D[Heartbeat service<br/>outside]
+  V[People, Grafana] -->|queries| A

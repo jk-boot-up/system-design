@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metrics server</title>
+<style>
+:root{--page:#f9f9f9;--surface:#fff;--ink:#191919;--soft:#666;--grid:#e7e7e7;--axis:#c2c2c2;--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--c7:#6a4ce2;--c8:#ec4647;--bad:#dc3c3d;--good:#0aac23;--warn:#fbb315}
+@media (prefers-color-scheme:dark){:root{--page:#0b0b0b;--surface:#191919;--ink:#efefef;--soft:#9c9c9c;--grid:#303030;--axis:#474747;--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;--c7:#9887ef;--c8:#eb6263}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:20px}
+h1{font-size:20px;margin:0 0 14px}h2{font-size:15px;margin:0 0 8px}
+section{background:var(--surface);border:1px solid var(--grid);border-radius:10px;padding:16px;margin-bottom:16px;overflow-x:auto}
+form{display:flex;gap:8px;flex-wrap:wrap}
+input,select,button{font:inherit;color:inherit;background:var(--page);border:1px solid var(--axis);border-radius:7px;padding:7px 10px}
+#q{flex:1;min-width:280px;font-family:ui-monospace,Menlo,monospace}
+button{cursor:pointer}button.go{background:var(--c1);color:#fff;border-color:var(--c1)}
+.examples{margin:10px 0 0;display:flex;gap:6px;flex-wrap:wrap}.examples button{font-size:13px;padding:3px 9px;color:var(--soft)}
+#plot{position:relative;margin-top:14px}svg{display:block;width:100%;height:320px}
+#tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--axis);border-radius:7px;padding:7px 10px;font-size:13px;display:none;max-width:460px;box-shadow:0 3px 12px #0003}
+.legend{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin-top:8px}
+.key{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}th{color:var(--soft);font-weight:500;text-align:left}td,th{padding:5px 10px 5px 0;border-bottom:1px solid var(--grid);vertical-align:top}td.n{font-variant-numeric:tabular-nums;text-align:right}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}.two section{margin:0}
+.error{color:var(--bad)}.soft{color:var(--soft)}
+</style>
+</head>
+<body><main>
+<h1>Metrics server</h1>
+<section>
+  <form id="f"><input id="q" aria-label="Query" spellcheck="false"><select id="r" aria-label="Range"><option value="300">5 minutes<option value="900" selected>15 minutes<option value="3600">1 hour<option value="21600">6 hours</select><button class="go">Draw</button></form>
+  <div class="examples" id="ex"></div>
+  <div id="plot"><svg id="svg" role="img" aria-label="Graph of the query"></svg><div id="tip"></div></div>
+  <div class="legend" id="legend"></div>
+  <details><summary class="soft">Newest values as a table</summary><table id="values"></table></details>
+</section>
+<section><h2>Alerts</h2><table id="alerts"></table></section>
+<div class="two">
+  <section><h2>Targets</h2><table id="targets"></table></section>
+  <section><h2>Where the series come from</h2><table id="card"></table></section>
+</div>
+<section style="margin-top:16px"><h2>Blocks on disk</h2><table id="blocks"></table></section>
+</main>
+<script>
+const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const EX = {
+  'Requests by route': 'sum by (route) (rate(http_requests_total[1m]))',
+  'Share of errors': 'sum(rate(http_requests_total{code="500"}[1m])) / sum(rate(http_requests_total[1m]))',
+  '95% of requests are faster than': 'histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket[1m])))',
+  'Targets that answer': 'sum by (job) (up)', 'Series in memory': 'store_head_series'};
+const get = async p => { const r = await fetch(p), j = await r.json(); if (!r.ok) throw new Error(j.detail || r.status); return j.data; };
+const name = m => { const l = Object.entries(m).filter(([k]) => k !== '__name__').map(([k, v]) => `${k}=${v}`).join(', '); return (m.__name__ || '') + (l && m.__name__ ? ' ' : '') + l || 'value'; };
+const fmt = v => !isFinite(v) ? String(v) : Math.abs(v) >= 1e4 ? v.toLocaleString('en', {maximumFractionDigits: 0}) : String(+(+v).toPrecision(4));
+for (const [k, v] of Object.entries(EX)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; b.onclick = () => { $('#q').value = v; draw(); }; $('#ex').append(b); }
+let shown = null;
+async function draw() {
+  const span = +$('#r').value, step = Math.max(1, Math.round(span / 240)), end = Math.floor(Date.now() / 1000 / step) * step;
+  try {
+    const d = await get(`/api/v1/query_range?query=${encodeURIComponent($('#q').value)}&start=${end - span}&end=${end}&step=${step}`);
+    shown = {start: end - span, end, step, series: d.result.slice(0, 8), more: d.result.length - 8};
+    paint();
+  } catch (e) { shown = null; $('#svg').innerHTML = ''; $('#values').innerHTML = ''; $('#legend').innerHTML = `<span class="error">✕ ${esc(e.message)}</span>`; }
+}
+function paint() {
+  const W = $('#plot').clientWidth, H = 320, L = 62, R = 12, T = 10, B = 26, s = shown;
+  const all = s.series.flatMap(x => x.values.map(p => +p[1])).filter(isFinite);
+  let lo = Math.min(0, ...all), hi = Math.max(...all, lo + 1e-9);
+  const raw = (hi - lo) / 5, mag = 10 ** Math.floor(Math.log10(raw)), tick = [1, 2, 5, 10].map(k => k * mag).find(k => k >= raw);
+  hi = Math.ceil(hi / tick) * tick; lo = Math.floor(lo / tick) * tick;
+  const x = t => L + (t - s.start) / (s.end - s.start) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  let o = '';
+  for (let v = lo; v <= hi + tick / 2; v += tick) o += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--soft)">${fmt(Math.abs(v) < tick / 1e6 ? 0 : v)}</text>`;
+  for (let k = 0; k <= 5; k++) { const t = s.start + (s.end - s.start) * k / 5; o += `<text x="${x(t)}" y="${H - 6}" text-anchor="${k === 0 ? 'start' : k === 5 ? 'end' : 'middle'}" font-size="12" fill="var(--soft)">${new Date(t * 1000).toLocaleTimeString()}</text>`; }
+  s.series.forEach((g, i) => {                       // a gap in the data is a gap in the line
+    let d = '', last = null;
+    for (const [t, v] of g.values) { if (!isFinite(+v)) { last = null; continue; } d += `${last !== null && t - last <= s.step * 1.5 ? 'L' : 'M'}${x(t).toFixed(1)} ${y(+v).toFixed(1)}`; last = t; }
+    o += `<path d="${d}" fill="none" stroke="var(--c${i + 1})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  });
+  $('#svg').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  $('#svg').innerHTML = o + `<line id="hair" y1="${T}" y2="${H - B}" stroke="var(--axis)" visibility="hidden"/>`;
+  $('#legend').innerHTML = s.series.length ? (s.series.length > 1 ? s.series.map((g, i) => `<span><i class="key" style="background:var(--c${i + 1})"></i>${esc(name(g.metric))}</span>`).join('') : esc(name(s.series[0].metric))) + (s.more > 0 ? `<span>and ${s.more} more that are not drawn; narrow the query or use topk</span>` : '') : 'No series match.';
+  $('#values').innerHTML = s.series.map(g => `<tr><td>${esc(name(g.metric))}<td class="n">${fmt(+g.values.at(-1)[1])}`).join('');
+  $('#svg').onmousemove = e => {
+    const box = $('#plot').getBoundingClientRect(), px = e.clientX - box.left, t = Math.round(((px - L) / (W - L - R) * (s.end - s.start)) / s.step) * s.step + s.start;
+    if (t < s.start || t > s.end) return leave();
+    $('#hair').setAttribute('x1', x(t)); $('#hair').setAttribute('x2', x(t)); $('#hair').setAttribute('visibility', 'visible');
+    const rows = s.series.map((g, i) => { const p = g.values.find(p => Math.abs(p[0] - t) < s.step / 2); return p ? `<div><i class="key" style="background:var(--c${i + 1})"></i><b>${fmt(+p[1])}</b> ${esc(name(g.metric))}</div>` : ''; }).join('');
+    const tip = $('#tip'); tip.innerHTML = `<div class="soft">${new Date(t * 1000).toLocaleTimeString()}</div>${rows || 'no value'}`; tip.style.display = 'block';
+    tip.style.left = Math.min(px + 14, W - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.max(0, e.clientY - box.top - tip.offsetHeight - 10) + 'px';
+  };
+  const leave = () => { $('#tip').style.display = 'none'; $('#hair')?.setAttribute('visibility', 'hidden'); };
+  $('#svg').onmouseleave = leave;
+}
+const mark = {up: '<span style="color:var(--good)">●</span> up', degraded: '<span style="color:var(--warn)">▲</span> degraded', down: '<span style="color:var(--bad)">✕</span> down', firing: '<span style="color:var(--bad)">✕</span> firing', pending: '<span style="color:var(--warn)">▲</span> pending', resolved: '<span style="color:var(--good)">●</span> resolved'};
+const head = (...h) => '<tr>' + h.map(x => `<th>${x}`).join('');
+async function refresh() {
+  try {
+    const [al, ta, ca, st] = await Promise.all(['alerts', 'targets', 'status/cardinality', 'status/store'].map(p => get('/api/v1/' + p)));
+    $('#alerts').innerHTML = al.length ? head('State', 'Alert', 'What', 'Since') + al.map(a => `<tr><td>${mark[a.state]}<td>${esc(a.labels.alertname)}<td>${esc(a.annotations.summary || name(a.labels))}<td>${new Date(a.activeSince).toLocaleTimeString()}`).join('') : '<tr><td class="soft">Nothing is active.';
+    $('#targets').innerHTML = head('Job', 'Instance', 'State', 'Samples') + ta.slice(0, 12).map(t => `<tr><td>${esc(t.job)}<td>${esc(t.instance)}<td>${mark[t.health] || esc(t.health)}${t.error ? `<br><span class="soft">${esc(t.error)}</span>` : ''}<td class="n">${t.samples}`).join('') + (ta.length > 12 ? `<tr><td colspan="4" class="soft">and ${ta.length - 12} more` : '');
+    $('#card').innerHTML = head('Metric', 'Series') + ca.seriesByMetric.map(c => `<tr><td>${esc(c.name)}<td class="n">${c.count.toLocaleString('en')}`).join('');
+    $('#blocks').innerHTML = head('Block', 'Series', 'Samples', 'Bytes', 'Bytes a sample') + st.blocks.map(b => `<tr><td>${esc(b.name)}<td class="n">${b.series}<td class="n">${b.samples.toLocaleString('en')}<td class="n">${b.bytes.toLocaleString('en')}<td class="n">${(b.bytes / b.samples).toFixed(2)}`).join('');
+  } catch (e) { $('#alerts').innerHTML = `<tr><td class="error">✕ ${esc(e.message)}`; }
+}
+$('#f').onsubmit = e => { e.preventDefault(); draw(); };
+$('#r').onchange = draw; onresize = () => shown && paint();
+$('#q').value = EX['Requests by route']; draw(); refresh(); setInterval(() => { if (shown) draw(); refresh(); }, 5000);
+</script></body></html>

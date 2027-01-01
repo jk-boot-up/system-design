@@ -1,0 +1,16 @@
+classDiagram
+  class Parser { +parse(text)$ Expr }
+  class Expr { <<sealed>> }
+  class Engine { +instant(query, t); +range(query, from, to, step) }
+  class Value { <<sealed>> Scalar or Vector }
+  class RuleEngine { +evaluate(now); +restore(now) }
+  class AlertRule { +evaluate(now, rows); +alerts() }
+  class AlertSender { +send(alerts, now) }
+  Parser --> Expr
+  Engine --> Expr
+  Engine --> Value
+  Engine --> Tsdb
+  RuleEngine --> Engine
+  RuleEngine --> "many" AlertRule
+  Main --> RuleEngine
+  Main --> AlertSender

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0008 Coarse copies with seven numbers a window</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Metrics and monitoring</a>
+  <span class="src">0008-seven-numbers-a-window.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0008-coarse-copies-with-seven-numbers-a-window">0008 Coarse copies with seven numbers a window</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>A graph over 90 days reads 518 400 raw samples a series to draw about 1 000 points. It is slow, and keeping raw samples for years is expensive. What do we keep of a window of five minutes or an hour, so that later questions still have right answers?</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it gives</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Keep raw samples only</td>
+<td>always exact</td>
+<td>measured: 196 ms to read 90 days of 10 series</td>
+</tr>
+<tr>
+<td>Every n-th sample</td>
+<td>simple</td>
+<td>a peak between two kept samples is gone</td>
+</tr>
+<tr>
+<td>The average of each window</td>
+<td>small</td>
+<td>an average of averages is wrong; peaks are flat; the increase of a counter cannot be found</td>
+</tr>
+<tr>
+<td>Count, sum, min, max, first, last, increase</td>
+<td>every function has a right answer</td>
+<td>seven chunks a series instead of one</td>
+</tr>
+</tbody>
+</table>
+<p>Reading the same 90 days takes 40 ms from five-minute windows and 6 ms from hourly ones.</p>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p><code>Downsampler</code> stores seven numbers a window. The engine tells the store what it is going to compute (<code>Want</code>), and the store answers with the fitting ones:</p>
+<ul>
+<li><code>avg_over_time</code> is SUM over COUNT, each added up first.</li>
+<li><code>max_over_time</code> reads MAX, so a peak of one scrape is visible after two years.</li>
+<li><code>rate</code> gets a small set of points built from FIRST, LAST and INCREASE. They have the same increase as the raw samples, also when the counter restarted inside the window, and they join up with raw samples on both sides. A test compares both on a counter that restarts every 25 samples on average.</li>
+</ul>
+<p>The coarsest window that is not longer than the step of the graph is used, and for functions over a range at least two windows must fit into the range.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>The five-minute copy is <strong>not</strong> small: seven numbers a window are 42 % of the bytes of the raw counters it was made from. The hourly copy takes 6 %. The gain of the first is time, the gain of the second is both.</li>
+<li>Stale markers are lost in coarse copies. The end of a series is only known to within a window.</li>
+<li><code>histogram_quantile</code> works on coarse copies without any extra code, because buckets are counters.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>Recording rules, when only a few known questions are asked about the past: they store the answer of one query and nothing else. Raw data in object storage, when an exact value from last year may be needed as evidence.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 Delta of delta for time, XOR for values, 120 samples a chunk</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Metrics and monitoring</a>
+  <span class="src">0003-bits-chunks-and-their-length.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0003-delta-of-delta-for-time-xor-for-values-120-samples-a-chunk">0003 Delta of delta for time, XOR for values, 120 samples a chunk</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>A sample is 16 bytes: a time and a double. At 66 667 a second that is 92 GB a day. General compression needs large blocks to work well, and then a query for one value unpacks a large block.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Size</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>16 bytes as they are</td>
+<td>16</td>
+<td>disk, page cache and network, eight times too much</td>
+</tr>
+<tr>
+<td>Blocks compressed with a general method</td>
+<td>about 3 to 5, depending on the data</td>
+<td>the open block is not readable while it is being filled; every read unpacks kilobytes</td>
+</tr>
+<tr>
+<td>Delta of delta and XOR, bit by bit</td>
+<td>measured: 0.42 for a constant, 2.23 for a counter, 6.08 for a gauge with one decimal, 7.44 for random numbers</td>
+<td>samples can only be read from the start of a chunk; time must grow</td>
+</tr>
+</tbody>
+</table>
+<p>The length of a chunk, measured with a counter (<code>StoreBench</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Samples</th>
+<th>Bytes a sample</th>
+<th>Time to read the last one</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30</td>
+<td>2.87</td>
+<td>0.8 µs</td>
+</tr>
+<tr>
+<td>120</td>
+<td>2.27</td>
+<td>3.1 µs</td>
+</tr>
+<tr>
+<td>480</td>
+<td>2.10</td>
+<td>12.3 µs</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p><code>XorChunk</code> with 120 samples. Beyond that the size hardly falls while the time to enter a chunk grows in step with its length.</p>
+<p>Two more choices make the common case cheap:</p>
+<ul>
+<li>The scraper writes the <strong>planned</strong> time of a scrape when it was at most 1 % of the interval late. The distance between samples is then exactly constant and costs one bit instead of nine. Measured: 2.23 bytes a sample without jitter, 3.19 with up to 20 ms of it.</li>
+<li>A chunk ends where a block will end. A block is then written by copying chunks, without encoding anything again.</li>
+</ul>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>Random numbers hardly compress: 7.44 of 8 bytes for the value. A gauge with one decimal is nearly as bad, because 0.1 has no short form in binary. Exporting such a value in whole units (milliseconds, bytes) helps more than any setting here.</li>
+<li>The time in a graph may be up to 150 ms away from the truth at an interval of 15 s. Nobody can see that in a graph with one dot every 15 s.</li>
+<li>One wrong bit makes the rest of a chunk unreadable. Each chunk has a checksum, and a query that meets a bad one fails instead of drawing nonsense.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>Longer chunks for cold data that is only ever read as a whole. An encoding for whole numbers when all values are integers. A columnar file format (Parquet) when a data team wants to read the history with its own tools.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 Storage design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Metrics and monitoring</a>
+  <span class="src">04-database-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="04-storage-design">04 Storage design</h1>
+<p>There is no database in this system. This document describes the files that take its place. The code is in <code>wal</code>, <code>chunk</code>, <code>index</code> and <code>storage</code>.</p>
+<h2 id="the-folder-of-a-server">The folder of a server <a class="headerlink" href="#the-folder-of-a-server" title="Permanent link">#</a></h2>
+<pre><code>/data
+├── wal
+│   ├── 00000012.checkpoint      what is still needed from files up to 12
+│   ├── 00000013.wal             records since then
+│   └── 00000014.wal             open for writing
+└── blocks
+    ├── raw-1767225600000-1767232800000      two hours of raw samples
+    │   ├── meta     plain text: times, counts, parents
+    │   ├── index    symbols, series, posting lists
+    │   └── chunks   compressed samples
+    ├── 300s-1767225600000-1767232800000     the same hours, one window for 5 minutes
+    └── 3600s-…
+</code></pre>
+<h2 id="the-log">The log <a class="headerlink" href="#the-log" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Bytes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>length</td>
+<td>4</td>
+<td>of the payload</td>
+</tr>
+<tr>
+<td>checksum</td>
+<td>4</td>
+<td>CRC-32C of the payload</td>
+</tr>
+<tr>
+<td>payload</td>
+<td>length</td>
+<td>type 1: new series (number and labels); type 2: samples (series number, time as difference, 8 bytes of value)</td>
+</tr>
+</tbody>
+</table>
+<p>Samples name their series by number, so a record of samples only makes sense when the record with the series was read before. That is the reason why replay stops at the first damaged record instead of jumping over it. Files behind it are set aside with the ending <code>.damaged</code>.</p>
+<p><strong>Checkpoint.</strong> After a block was cut, the head is written into a checkpoint, and older log files are deleted. While the checkpoint is being written, scrapes go on into a new log file. Some samples are then in both. Replay meets them twice and skips the second, because its time is not newer. No lock is needed for this.</p>
+<h2 id="a-chunk">A chunk <a class="headerlink" href="#a-chunk" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="A chunk diagram" src="diagrams/database-design--a-chunk.light.svg" data-light="diagrams/database-design--a-chunk.light.svg" data-dark="diagrams/database-design--a-chunk.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Change of the distance</th>
+<th>Bits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none</td>
+<td><code>0</code></td>
+</tr>
+<tr>
+<td>−64 to 63 ms</td>
+<td><code>10</code> + 7</td>
+</tr>
+<tr>
+<td>± 8 s</td>
+<td><code>110</code> + 14</td>
+</tr>
+<tr>
+<td>± 2 h</td>
+<td><code>1110</code> + 24</td>
+</tr>
+<tr>
+<td>anything</td>
+<td><code>1111</code> + 64</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Bits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the same</td>
+<td><code>0</code></td>
+</tr>
+<tr>
+<td>the changed bits fit in the window of the sample before</td>
+<td><code>10</code> + window</td>
+</tr>
+<tr>
+<td>new window</td>
+<td><code>11</code> + 5 (zeros in front) + 6 (length) + window</td>
+</tr>
+</tbody>
+</table>
+<p>Example, from the animation: 1000, 1010, 1020 at a distance of 15 s take 128, then 45, then 7 bits.</p>
+<h2 id="the-index-of-a-block">The index of a block <a class="headerlink" href="#the-index-of-a-block" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>symbols</td>
+<td>every label name and value once; the other parts name them by number</td>
+</tr>
+<tr>
+<td>series</td>
+<td>in label order: the symbol numbers of the labels, then for each chunk its kind, times, number of samples, place and length</td>
+</tr>
+<tr>
+<td>posting lists</td>
+<td>for each pair of label and value the sorted series numbers, each stored as the distance to the one before</td>
+</tr>
+<tr>
+<td>directory</td>
+<td>for each label and value, where its list begins</td>
+</tr>
+<tr>
+<td>offsets, checksum</td>
+<td>where the parts begin; CRC-32C over everything</td>
+</tr>
+</tbody>
+</table>
+<p>Index and chunks are mapped into memory. The operating system keeps what is used and drops the rest. On the heap are only the label texts and the directory.</p>
+<h2 id="the-chunks-of-a-coarse-block">The chunks of a coarse block <a class="headerlink" href="#the-chunks-of-a-coarse-block" title="Permanent link">#</a></h2>
+<p>One series has seven chunks where a raw one has one: COUNT, SUM, MIN, MAX, FIRST, LAST, INCREASE. FIRST carries the time of the first sample of its window, all others the time of the last one.</p>
+<h2 id="what-a-block-costs-beside-its-samples">What a block costs beside its samples <a class="headerlink" href="#what-a-block-costs-beside-its-samples" title="Permanent link">#</a></h2>
+<p>Labels and posting lists are stored once per block, so a short block is expensive. Measured in the local stack: a raw block with 13 samples a series takes 7 bytes a sample, and the first block after a start, with 2 samples a series, takes 27. A block of two hours from <code>PostgresYardstickIT</code> holds 480 a series and takes 2.25. This is the reason for two hours, and for merging.</p>
+<h2 id="who-may-write-what">Who may write what <a class="headerlink" href="#who-may-write-what" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Writer</th>
+<th>Protection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>log, head</td>
+<td>everyone who appends</td>
+<td>one append lock</td>
+</tr>
+<tr>
+<td>blocks</td>
+<td>maintenance, one at a time</td>
+<td>written beside, forced, renamed</td>
+</tr>
+<tr>
+<td>list of visible blocks</td>
+<td>maintenance</td>
+<td>read-write lock; readers hold it while they collect samples</td>
+</tr>
+</tbody>
+</table>
+<h2 id="retention">Retention <a class="headerlink" href="#retention" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Resolution</th>
+<th>Kept</th>
+<th>Deleted by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>raw</td>
+<td>15 days, or less when <code>retentionBytes</code> is reached</td>
+<td>whole blocks</td>
+</tr>
+<tr>
+<td>5 minutes</td>
+<td>90 days</td>
+<td>whole blocks</td>
+</tr>
+<tr>
+<td>1 hour</td>
+<td>2 years</td>
+<td>whole blocks</td>
+</tr>
+</tbody>
+</table>
+<p>Age is counted from the newest sample in the store and not from the clock. A machine that starts with a wrong date must not delete a year of history. For the same reason a sample more than ten minutes in the future is refused. A merged block may span at most a third of its retention, or it would keep old samples far too long.</p>
+<h2 id="the-state-of-the-router">The state of the router <a class="headerlink" href="#the-state-of-the-router" title="Permanent link">#</a></h2>
+<p>One JSON file with alerts, groups and silences. It is replaced as a whole: written beside, forced, renamed. A few hundred alerts are a few hundred kilobytes, and only changes are written.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

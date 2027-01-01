@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Metrics and monitoring</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="14-capacity-and-performance">14 Capacity and performance</h1>
+<h2 id="the-estimate">The estimate <a class="headerlink" href="#the-estimate" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Arithmetic</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Active series</td>
+<td>2 000 targets × 500 series</td>
+<td>1 000 000</td>
+</tr>
+<tr>
+<td>Samples a second</td>
+<td>1 000 000 ÷ 15 s</td>
+<td>66 667</td>
+</tr>
+<tr>
+<td>Scrapes a second</td>
+<td>2 000 ÷ 15 s</td>
+<td>133</td>
+</tr>
+<tr>
+<td>Samples a day</td>
+<td>66 667 × 86 400</td>
+<td>5.76 billion</td>
+</tr>
+<tr>
+<td>Without compression</td>
+<td>5.76 billion × 16 bytes</td>
+<td>92 GB a day</td>
+</tr>
+<tr>
+<td>With 1.97 bytes a sample (a mix, see below)</td>
+<td>5.76 billion × 1.97</td>
+<td>11.3 GB a day</td>
+</tr>
+<tr>
+<td>Raw, 15 days</td>
+<td>15 × 11.3 GB</td>
+<td>170 GB</td>
+</tr>
+<tr>
+<td>Text over the network</td>
+<td>1 000 000 lines × 56 bytes ÷ 15 s</td>
+<td>3.7 MB a second, about a tenth of it compressed</td>
+</tr>
+<tr>
+<td>Log for three hours</td>
+<td>66 667 × 10 800 s × 11 bytes</td>
+<td>7.9 GB</td>
+</tr>
+<tr>
+<td>Heap</td>
+<td>1 000 000 × (950 bytes for labels, index and objects + 720 samples × 2.3 bytes)</td>
+<td>2.6 GB, plus room for queries</td>
+</tr>
+</tbody>
+</table>
+<p>The mix: half of the series do not change (1/2 × 0.42), a third are counters (1/3 × 2.23), a sixth are gauges (1/6 × 6.08).</p>
+<p><strong>Coarse copies, 5 minutes.</strong> 288 windows a day × 7 numbers = 2 016 numbers a series, against 5 760 raw samples. That is 35 % of the raw numbers; measured on 90 days of counters it is 42 % of the raw bytes, and not almost nothing, as one might expect. The gain is in reading: a query reads one or three of the seven, so 288 to 864 numbers instead of 5 760. <strong>One hour:</strong> 24 × 7 = 168 numbers a day, 3 % of the raw samples, measured 6 % of the bytes.</p>
+<p><strong>One server is enough.</strong> Everything but the heap is far from a limit, and the heap fits into one machine. Two servers are for safety, not for load.</p>
+<h2 id="measured-on-this-computer">Measured on this computer <a class="headerlink" href="#measured-on-this-computer" title="Permanent link">#</a></h2>
+<p>Apple M2 (8 cores, 8 GB), macOS 26.3; Docker Desktop with 4 cores and 3.8 GB; Java 25.0.1; 1 January 2027. The commands are in <a href="../tests/performance/results.html">results</a>.</p>
+<h3 id="the-store-alone-in-one-process">The store alone, in one process <a class="headerlink" href="#the-store-alone-in-one-process" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Append, one thread, batches of 500, log included</td>
+<td>2.8 million samples a second</td>
+</tr>
+<tr>
+<td>Heap in use with 100 000 series of 500 samples</td>
+<td>212 MB: 117 MB of chunks and about 950 bytes a series for everything else</td>
+</tr>
+<tr>
+<td>Replay of 50 million samples at the start</td>
+<td>23 s</td>
+</tr>
+<tr>
+<td>Graph with 241 steps over 2 000 series, summed by instance</td>
+<td>97 ms</td>
+</tr>
+<tr>
+<td>Select 1 of a million series by name and instance</td>
+<td>15 µs</td>
+</tr>
+<tr>
+<td>Select 200 by name and job</td>
+<td>97 µs</td>
+</tr>
+<tr>
+<td>Select by name and a pattern on 2 000 instances</td>
+<td>29 000 µs: the pattern is tried on every value and 1 111 lists are united</td>
+</tr>
+</tbody>
+</table>
+<h3 id="one-server-over-http">One server over HTTP <a class="headerlink" href="#one-server-over-http" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Count</th>
+<th>p50 ms</th>
+<th>p95 ms</th>
+<th>p99 ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>graph: one number, 1 machine</td>
+<td>75</td>
+<td>3.7</td>
+<td>150.0</td>
+<td>171.1</td>
+</tr>
+<tr>
+<td>graph: rate of 1 machine, summed</td>
+<td>75</td>
+<td>9.1</td>
+<td>147.3</td>
+<td>185.5</td>
+</tr>
+<tr>
+<td>graph: rate of all machines, summed</td>
+<td>75</td>
+<td>931.4</td>
+<td>1680.9</td>
+<td>1965.6</td>
+</tr>
+<tr>
+<td>push of 500 samples</td>
+<td>36500</td>
+<td>1.9</td>
+<td>7.3</td>
+<td>164.2</td>
+</tr>
+</tbody>
+</table>
+<p>The load generator and the server each had two cores and 384 MB, in the same Docker network.</p>
+<h3 id="against-others-with-the-same-samples">Against others with the same samples <a class="headerlink" href="#against-others-with-the-same-samples" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Bytes a sample</th>
+<th>960 000 samples written in</th>
+<th>5 minutes of 100 series summed in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ours</td>
+<td>2.25</td>
+<td>4 646 ms</td>
+<td>3.37 ms</td>
+</tr>
+<tr>
+<td>PostgreSQL 18, table with primary key</td>
+<td>93.5</td>
+<td>6 276 ms</td>
+<td>5.44 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Read this with care. PostgreSQL gives transactions, updates and joins for its bytes; its durability was the default for the container; the query times are single values of the last of 30 rounds and include the driver.</p>
+<h2 id="the-bottleneck">The bottleneck <a class="headerlink" href="#the-bottleneck" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Memory, by the number of series.</strong> It grows with labels, not with time. This is the limit that is hit first, and nearly always by accident.</li>
+<li><strong>The append lock.</strong> All writes go through one lock. The benchmark shows what one thread can do behind it: about 40 times what a million series need. More threads do not help, and are not needed.</li>
+<li><strong>Over HTTP the text is the work, not the store.</strong> Over HTTP we measured 304 166 samples a second against 2.8 million in the process. Most of the difference is parsing numbers and building label sets for each push; the graphs that were drawn meanwhile took their share. A scrape is cheaper than a push, because it recognises its lines from the last time.</li>
+<li><strong>Queries.</strong> A selector that reads 20 million samples needs 320 MB for the numbers alone. That is why the limit exists, why it is lower in a small heap (one query may fill a quarter of it), and why only four run at a time.</li>
+<li><strong>The start.</strong> Three hours of log are read before the server is ready. With 720 million samples and the measured speed that takes about 330 s. The other server covers this time.</li>
+</ol>
+<h2 id="at-ten-times-10-million-series">At ten times: 10 million series <a class="headerlink" href="#at-ten-times-10-million-series" title="Permanent link">#</a></h2>
+<p>One heap of 26 GB would work badly: long pauses, almost an hour of replay. So the targets are split.</p>
+<figure class="diagram"><img alt="At ten times: 10 million series diagram" src="diagrams/capacity-and-performance--at-ten-times-10-million-series.light.svg" data-light="diagrams/capacity-and-performance--at-ten-times-10-million-series.light.svg" data-dark="diagrams/capacity-and-performance--at-ten-times-10-million-series.dark.svg" loading="lazy"></figure>
+<ul>
+<li>Each pair scrapes a tenth. Nothing else about it changes.</li>
+<li>Rules about one target stay in its pair. Rules over all targets move to the query layer, or work on recorded sums.</li>
+<li>The query layer asks all pairs and adds up. <code>sum</code>, <code>count</code>, <code>min</code>, <code>max</code> combine; <code>avg</code> is asked as sum and count; quantiles are asked as buckets.</li>
+<li>Adding an eleventh pair moves most targets to another one with a plain modulo. Their old samples stay where they were, which is no problem as long as every query asks everybody.</li>
+</ul>
+<h2 id="at-a-hundred-times-100-million-series">At a hundred times: 100 million series <a class="headerlink" href="#at-a-hundred-times-100-million-series" title="Permanent link">#</a></h2>
+<ul>
+<li>Blocks go to object storage after two hours; the servers keep only a day. Blocks never change, so this is a copy and nothing more.</li>
+<li>Query servers without state read index and chunks from there, with a cache. Merging and coarse copies become a job of their own.</li>
+<li>6.7 million samples a second are about 370 MB of text a second. Scraping happens near the targets, in each region, and only sums travel between regions.</li>
+<li>Teams get limits of their own, because now somebody is always about to explode.</li>
+<li>This is the point at which running it yourself has to be compared with buying it.</li>
+</ul>
+<h2 id="what-would-make-one-server-faster">What would make one server faster <a class="headerlink" href="#what-would-make-one-server-faster" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Gain</th>
+<th>Why it was not done</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Append locks per group of series</td>
+<td>more writing threads</td>
+<td>order between log and memory gets difficult; one thread is enough</td>
+</tr>
+<tr>
+<td>A binary format for pushes</td>
+<td>parsing almost gone</td>
+<td>every client would need a library; text can be read with <code>curl</code></td>
+</tr>
+<tr>
+<td>Chunks outside of the Java heap</td>
+<td>shorter pauses at millions of series</td>
+<td>more code with addresses; not needed at this size</td>
+</tr>
+<tr>
+<td>Reading chunks in parallel for one query</td>
+<td>big graphs faster</td>
+<td>four queries at a time already use the cores</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

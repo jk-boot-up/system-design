@@ -1,0 +1,14 @@
+flowchart TD
+  A[sample arrives] --> B{more than 10 min<br/>in the future?}
+  B -->|yes| X1[whole batch refused]
+  B -->|no| C{before the lower<br/>limit of the head?}
+  C -->|yes| X2[OUT_OF_BOUNDS]
+  C -->|no| D{series known?}
+  D -->|no| E{below maxSeries?}
+  E -->|no| X3[SERIES_LIMIT]
+  E -->|yes| F[new series]
+  D -->|yes| G{newer than the last one?}
+  F --> S
+  G -->|yes| S[log, then memory: STORED]
+  G -->|"same time, same value"| X4[DUPLICATE, harmless]
+  G -->|no| X5[OUT_OF_ORDER]

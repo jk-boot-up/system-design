@@ -1,0 +1,5 @@
+flowchart LR
+  T[20 000 targets] --> H{hash of the address<br/>mod 10}
+  H --> P0[pair 0] & P1[pair 1] & P9[pair 9]
+  Q[query layer] --> P0 & P1 & P9
+  P0 & P1 & P9 --> R[alert-router]

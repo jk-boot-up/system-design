@@ -1,0 +1,9 @@
+flowchart LR
+  Q[query text] --> P[tree]
+  P --> S[selector: labels, time, purpose]
+  S --> X[(index)]
+  X -->|series numbers| R[read chunks]
+  M[(head)] --> R
+  K[(blocks)] --> R
+  R -->|times and values per series| F[functions, sums]
+  F --> J[JSON]

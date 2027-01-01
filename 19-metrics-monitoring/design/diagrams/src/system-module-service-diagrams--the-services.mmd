@@ -1,0 +1,6 @@
+flowchart LR
+  A[metrics-server a] -->|HTTP| R[alert-router]
+  B[metrics-server b] -->|HTTP| R
+  A <-->|HTTP| B
+  A & B -->|HTTP| S[demo-shop]
+  R -->|HTTP| S

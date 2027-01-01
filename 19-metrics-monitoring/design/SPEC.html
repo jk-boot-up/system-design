@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification: metrics and monitoring</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Metrics and monitoring</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification-metrics-and-monitoring">Specification: metrics and monitoring</h1>
+<h2 id="1-the-problem">1. The problem <a class="headerlink" href="#1-the-problem" title="Permanent link">#</a></h2>
+<p>A company runs a few hundred services on about 2 000 machines and containers. When something breaks, people want to know within a minute or two <em>that</em> it is broken, and then find out <em>where</em>. This system collects numbers from every process, keeps them, draws them as graphs, and wakes somebody when a rule says so.</p>
+<p>It is built by hand, down to the bits on the disk, because here the infrastructure is the problem: the interesting questions are how a million slowly changing numbers are stored cheaply, how they are found again, and how an alert reaches one person exactly when it should.</p>
+<h2 id="2-words-used-here">2. Words used here <a class="headerlink" href="#2-words-used-here" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Metric</strong>: something that is measured, such as <code>http_requests_total</code>.</li>
+<li><strong>Label</strong>: a name and a value that tell measurements of the same metric apart, such as <code>route=&quot;/cart&quot;</code>.</li>
+<li><strong>Series</strong>: one metric with one set of labels. <code>http_requests_total{route=&quot;/cart&quot;,code=&quot;500&quot;}</code> is a series.</li>
+<li><strong>Sample</strong>: one value of a series at one time.</li>
+<li><strong>Counter</strong>: a number that only grows and begins at zero when its process starts. <strong>Gauge</strong>: a number that goes up and down.</li>
+<li><strong>Histogram</strong>: counters for &quot;how many took at most this long&quot;, one for each limit.</li>
+<li><strong>Target</strong>: a process that exposes its metrics over HTTP. <strong>Scrape</strong>: reading them once.</li>
+<li><strong>Head</strong>: the newest samples, in memory. <strong>Block</strong>: a folder with the samples of two hours or more, never changed again.</li>
+<li><strong>Cardinality</strong>: the number of series, and so the number of different label values.</li>
+</ul>
+<h2 id="3-what-it-must-do">3. What it must do <a class="headerlink" href="#3-what-it-must-do" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Nr</th>
+<th>Requirement</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Scrape targets on a schedule; know when one does not answer</td>
+<td><code>Scraper</code>, <code>Target</code></td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Accept pushes from jobs that end too early to be scraped; a repeated push changes nothing</td>
+<td><code>HttpApi.push</code>, <code>Head.append</code></td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Store samples compressed; survive a kill of the process</td>
+<td><code>XorChunk</code>, <code>Wal</code>, <code>Head</code>, <code>BlockWriter</code></td>
+</tr>
+<tr>
+<td>F4</td>
+<td>Find series by any combination of labels, with regular expressions</td>
+<td><code>LabelIndex</code>, <code>Postings</code></td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Answer queries: rates, sums over labels, quantiles, for one moment or as a graph</td>
+<td><code>Parser</code>, <code>Engine</code></td>
+</tr>
+<tr>
+<td>F6</td>
+<td>Record the results of costly queries under a new name</td>
+<td><code>RuleEngine</code></td>
+</tr>
+<tr>
+<td>F7</td>
+<td>Alert rules with a waiting time, and an end that does not flutter</td>
+<td><code>AlertRule</code></td>
+</tr>
+<tr>
+<td>F8</td>
+<td>One message for many alerts; silences; causes that hide their symptoms</td>
+<td><code>Router</code></td>
+</tr>
+<tr>
+<td>F9</td>
+<td>Keep coarse copies for years and delete by age</td>
+<td><code>Downsampler</code>, <code>Compactor</code>, <code>Tsdb.expire</code></td>
+</tr>
+<tr>
+<td>F10</td>
+<td>Show who causes many series, and refuse an explosion</td>
+<td><code>/api/v1/status/cardinality</code>, limits</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-how-well-it-must-do-it">4. How well it must do it <a class="headerlink" href="#4-how-well-it-must-do-it" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Quality</th>
+<th>Goal</th>
+<th>Shown by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Write rate</td>
+<td>66 667 samples a second for a million series at 15 s</td>
+<td>benchmark and load test, document 14</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>under 3 bytes a sample on disk for typical data</td>
+<td><code>StoreBench</code>, <code>PostgresYardstickIT</code></td>
+</tr>
+<tr>
+<td>Loss</td>
+<td>nothing when the process is killed; at most one second after a power cut</td>
+<td>smoke test; <code>WalTest</code></td>
+</tr>
+<tr>
+<td>Freshness</td>
+<td>a sample can be queried as soon as its scrape is stored</td>
+<td><code>ServerTest</code></td>
+</tr>
+<tr>
+<td>Alert delay</td>
+<td>waiting time of the rule + one round + time to gather company</td>
+<td>smoke test</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td>one of two servers may be down without a gap in alerts</td>
+<td>smoke test</td>
+</tr>
+<tr>
+<td>Right answers</td>
+<td>the same numbers as Prometheus for the supported language</td>
+<td><code>PrometheusYardstickIT</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-what-it-does-not-do">5. What it does not do <a class="headerlink" href="#5-what-it-does-not-do" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Logs and traces.</strong> They have other sizes and other questions. A label with a request number is a log in disguise.</li>
+<li><strong>Billing.</strong> Between two scrapes a restart can hide a few events. Money needs every event.</li>
+<li><strong>Discovery of targets</strong> through a cloud or Kubernetes API. Targets come from the configuration file.</li>
+<li><strong>One view over many servers.</strong> Ten pairs of servers would need a component that asks all of them. The design is described in document 14, not built.</li>
+<li><strong>User accounts.</strong> One token protects the interface; people and roles belong in front of it.</li>
+</ul>
+<h2 id="6-the-parts">6. The parts <a class="headerlink" href="#6-the-parts" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The parts diagram" src="diagrams/spec--the-parts.light.svg" data-light="diagrams/spec--the-parts.light.svg" data-dark="diagrams/spec--the-parts.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Language and libraries</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>metrics-server</code></td>
+<td>Java 25, JDK HTTP server, Jackson</td>
+<td>its own folder: log and blocks</td>
+</tr>
+<tr>
+<td><code>alert-router</code></td>
+<td>Java 25, JDK HTTP server, Jackson</td>
+<td>one JSON file</td>
+</tr>
+<tr>
+<td><code>demo-shop</code></td>
+<td>Java 25, nothing else</td>
+<td>none; it plays the shop, a fleet of machines, and the pager</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-rules-that-always-hold">7. Rules that always hold <a class="headerlink" href="#7-rules-that-always-hold" title="Permanent link">#</a></h2>
+<p>These are the invariants; each has a test.</p>
+<ol>
+<li>The samples of a series have strictly growing times.</li>
+<li>A sample is in the log before it can be seen.</li>
+<li>A query sees each accepted sample exactly once, also while blocks are cut and merged.</li>
+<li>A block is complete or it does not exist.</li>
+<li>What a chunk returns is bit for bit what was put in, NaN included.</li>
+<li>The increase of a counter from coarse blocks equals the increase from raw samples.</li>
+<li>Two servers that report the same alert cause one message.</li>
+<li>A rule that cannot be evaluated leaves its alerts as they are.</li>
+</ol>
+<h2 id="8-how-it-is-accepted">8. How it is accepted <a class="headerlink" href="#8-how-it-is-accepted" title="Permanent link">#</a></h2>
+<p>All unit and container tests pass, <code>tests/e2e/smoke.sh</code> passes on the compose stack, and the numbers of the load test are written down with the machine on which they were measured. <code>STATUS.md</code> says which of these were really run.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

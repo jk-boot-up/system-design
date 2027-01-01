@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> Head: scraped
+  Head --> Closed: lower limit raised
+  Closed --> Block: written and renamed
+  Block --> Merged: with its neighbours
+  Merged --> Merged: next level
+  Block --> [*]: too old
+  Merged --> [*]: too old
