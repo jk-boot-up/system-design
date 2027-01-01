@@ -1,0 +1,16 @@
+flowchart LR
+  P([Players]) -->|runs, scores| S
+  V([Viewers]) -->|head, rank, neighbours| S
+  subgraph S [leaderboard-service, all nodes equal]
+    W[Write side<br/>ScoreService]
+    J[Jobs<br/>relay, filling, closing]
+    Q[Read side<br/>BoardService]
+    M[[Memory<br/>head 500 ms, summary 5 s]]
+  end
+  W -->|one transaction| D[(PostgreSQL<br/>scores, bests, outbox,<br/>final standings)]
+  D -->|outbox, bests| J
+  J --> R[(Redis<br/>sorted sets, 4 shards)]
+  W -.->|at once, if possible| R
+  Q --> M
+  Q --> R
+  Q -.->|a shard is missing| D

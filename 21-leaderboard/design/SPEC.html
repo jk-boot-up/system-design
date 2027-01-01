@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification: leaderboard</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Leaderboard</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification-leaderboard">Specification: leaderboard</h1>
+<p>The game in all examples is <strong>Kite Harbour</strong>, invented for this repository: a player keeps a kite in the air and collects points. A round takes from a few seconds to half an hour and ends with one score.</p>
+<h2 id="1-the-problem">1. The problem <a class="headerlink" href="#1-the-problem" title="Permanent link">#</a></h2>
+<p>Show who is best, and show every player where they stand, while scores keep arriving. The first part is easy. The second is the reason why this is an interview question: <em>&quot;you are 512,340th&quot;</em> means counting half a million people, for everybody who asks.</p>
+<h2 id="2-what-it-must-do">2. What it must do <a class="headerlink" href="#2-what-it-must-do" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Take scores</td>
+<td>one score per round; repeating a request must not count twice</td>
+</tr>
+<tr>
+<td>Three boards</td>
+<td>day, ISO week, season of 28 days, all in UTC; a score counts for all three</td>
+</tr>
+<tr>
+<td>Order</td>
+<td>higher score first; of equal scores, the one reached earlier; within the same second a fixed order by id</td>
+</tr>
+<tr>
+<td>One place per player</td>
+<td>the best score counts, worse ones are ignored</td>
+</tr>
+<tr>
+<td>Head</td>
+<td>the best 10 to 100</td>
+</tr>
+<tr>
+<td>Rank</td>
+<td>the place of any player; exact near the top, estimated with a stated margin in the tail</td>
+</tr>
+<tr>
+<td>Neighbours</td>
+<td>up to 25 players above and below any player</td>
+</tr>
+<tr>
+<td>End of a board</td>
+<td>final places and medals for three, exactly once; still readable afterwards</td>
+</tr>
+<tr>
+<td>False scores</td>
+<td>impossible ones are set aside; moderators approve, reject and ban</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-how-well-it-must-do-it">3. How well it must do it <a class="headerlink" href="#3-how-well-it-must-do-it" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Quality</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Durability</td>
+<td>an accepted score survives the crash of any process and of all Redis servers</td>
+</tr>
+<tr>
+<td>Freshness</td>
+<td>visible on every node within one second</td>
+</tr>
+<tr>
+<td>Speed</td>
+<td>head under 100 ms, rank and neighbours under 200 ms, for 99 % of the requests</td>
+</tr>
+<tr>
+<td>Scale for the design</td>
+<td>100 million registered players, 10 million a day, 5 rounds each</td>
+</tr>
+<tr>
+<td>Scale on this computer</td>
+<td>one million players on the season board, in less than 2.2 GB of memory</td>
+</tr>
+<tr>
+<td>Failure</td>
+<td>without Redis: scores are taken and boards are shown. Without PostgreSQL: boards are shown, scores are refused and can be sent again</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-what-it-does-not-do">4. What it does not do <a class="headerlink" href="#4-what-it-does-not-do" title="Permanent link">#</a></h2>
+<ul>
+<li>Points that add up over many rounds. The board ranks by the best round. <a href="adr/0003-ledger-and-outbox.html">ADR 0003</a> says what would change.</li>
+<li>An all-time board. The sort key reaches 48.5 days (<a href="adr/0002-score-and-time-in-one-number.html">ADR 0002</a>).</li>
+<li>Boards among friends. A friends' board has at most a few hundred names: fetch their keys and sort them when asked. No structure of this system is needed for it.</li>
+<li>Sign-in, payments, prizes, rate limits per client. They belong to other services or to the gateway.</li>
+<li>Running or replaying the game.</li>
+</ul>
+<h2 id="5-invariants">5. Invariants <a class="headerlink" href="#5-invariants" title="Permanent link">#</a></h2>
+<p>These hold at every moment and are checked by tests.</p>
+<ol>
+<li>A run is counted at most once.</li>
+<li>The key of a player on a board never falls, except by a ban.</li>
+<li>After the outbox is empty, every warm shard equals <code>board_best</code> for its players.</li>
+<li>A shard that has lost data never answers as if it were empty.</li>
+<li>The rank from the shards, the rank by counting in SQL and the place in the sorted list are the same number.</li>
+<li>An estimated rank is within ε/2 (1 %) of the true rank at the time of the summary.</li>
+<li>A board is closed once, with all its places or none.</li>
+<li>A banned player does not come back through a late or repeated delivery.</li>
+</ol>
+<h2 id="6-how-the-requirements-map-to-the-code">6. How the requirements map to the code <a class="headerlink" href="#6-how-the-requirements-map-to-the-code" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Code</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Order and ties</td>
+<td><code>RankKey</code>, <code>Standing</code></td>
+<td><code>RankKeyTest</code>, <code>RankedSkipListTest</code></td>
+</tr>
+<tr>
+<td>Boards by name</td>
+<td><code>BoardWindows</code></td>
+<td><code>BoardWindowsTest</code></td>
+</tr>
+<tr>
+<td>Counting once</td>
+<td><code>ScoreService.submit</code></td>
+<td><code>LeaderboardIT</code>: retries, twenty at the same moment</td>
+</tr>
+<tr>
+<td>Delivery</td>
+<td><code>Projector</code></td>
+<td><code>LeaderboardIT</code>: lost delivery, late note, two relays</td>
+</tr>
+<tr>
+<td>Shards</td>
+<td><code>ShardStore</code> and both implementations</td>
+<td><code>ShardStoreContract</code> on each</td>
+</tr>
+<tr>
+<td>Estimate</td>
+<td><code>RankSummary</code></td>
+<td><code>ShardMathTest</code>: every one of 100,000 players</td>
+</tr>
+<tr>
+<td>Filling again</td>
+<td><code>Rebuilder</code></td>
+<td><code>LeaderboardIT</code>: Redis loses everything</td>
+</tr>
+<tr>
+<td>Closing</td>
+<td><code>BoardCloser</code></td>
+<td><code>LeaderboardIT</code>: six nodes at once, crash in the middle</td>
+</tr>
+<tr>
+<td>Trust</td>
+<td><code>ScoreRule</code>, <code>SignedTokens</code></td>
+<td><code>TrustTest</code>, <code>LeaderboardIT</code></td>
+</tr>
+<tr>
+<td>HTTP</td>
+<td><code>LeaderboardController</code>, <code>Problems</code></td>
+<td><code>HttpIT</code></td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

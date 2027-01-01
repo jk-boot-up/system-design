@@ -1,0 +1,5 @@
+stateDiagram-v2
+  [*] --> Open: its time begins
+  Open --> Grace: its time ends
+  Grace --> Closed: 60 s later, final standings written
+  Closed --> [*]

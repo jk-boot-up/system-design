@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant A as Node one
+  participant D as PostgreSQL
+  participant B as Node two
+  participant R as Redis
+  A->>D: COMMIT (score and outbox row)
+  Note over A: process dies
+  loop every 200 ms
+    B->>D: take up to 500 rows, FOR UPDATE SKIP LOCKED
+    B->>R: raise
+    B->>D: delete the rows, COMMIT
+  end
+  Note over B,R: applying before deleting means at least once.<br/>A maximum does not mind being applied twice.

@@ -1,0 +1,12 @@
+flowchart LR
+  V([Viewer]) --> E[Edge cache<br/>1 s for the head]
+  E --> S[leaderboard-service]
+  S --> C{What is asked?}
+  C -->|head of the board| H[Head in memory<br/>500 ms]
+  H --> R[(all shards)]
+  C -->|rank| Q[Summary in memory<br/>5 s]
+  Q -->|estimate up to 10,000| R
+  Q -->|estimate beyond| A([answer from memory])
+  C -->|neighbours| R
+  R -. shard cold or gone .-> D[(PostgreSQL)]
+  C -->|board is over| F[(final_standing)]

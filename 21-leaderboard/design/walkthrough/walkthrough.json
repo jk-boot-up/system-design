@@ -1,0 +1,2050 @@
+{
+ "title": "Leaderboard",
+ "subtitle": "Where am I among a million? Order, counting, shards, and what happens when things break",
+ "nodes": [
+  {
+   "id": "player",
+   "label": "Player",
+   "kind": "client",
+   "tech": "the game on a phone",
+   "x": 130,
+   "y": 90
+  },
+  {
+   "id": "viewer",
+   "label": "Viewer",
+   "kind": "client",
+   "tech": "web page",
+   "x": 130,
+   "y": 330
+  },
+  {
+   "id": "mod",
+   "label": "Moderator",
+   "kind": "client",
+   "tech": "looks at doubts",
+   "x": 130,
+   "y": 520
+  },
+  {
+   "id": "n1",
+   "label": "Node one",
+   "kind": "service",
+   "tech": "leaderboard-service",
+   "x": 440,
+   "y": 150
+  },
+  {
+   "id": "n2",
+   "label": "Node two",
+   "kind": "service",
+   "tech": "leaderboard-service",
+   "x": 440,
+   "y": 330
+  },
+  {
+   "id": "mem",
+   "label": "Memory",
+   "kind": "cache",
+   "tech": "head and summary",
+   "x": 440,
+   "y": 520
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "scores, bests, outbox",
+   "x": 800,
+   "y": 520
+  },
+  {
+   "id": "s0",
+   "label": "Shard 0",
+   "kind": "cache",
+   "tech": "redis-a",
+   "x": 1040,
+   "y": 80
+  },
+  {
+   "id": "s1",
+   "label": "Shard 1",
+   "kind": "cache",
+   "tech": "redis-b",
+   "x": 1040,
+   "y": 200
+  },
+  {
+   "id": "s2",
+   "label": "Shard 2",
+   "kind": "cache",
+   "tech": "redis-a",
+   "x": 1040,
+   "y": 320
+  },
+  {
+   "id": "s3",
+   "label": "Shard 3",
+   "kind": "cache",
+   "tech": "redis-b",
+   "x": 1040,
+   "y": 430
+  }
+ ],
+ "edges": [
+  {
+   "from": "player",
+   "to": "n1"
+  },
+  {
+   "from": "player",
+   "to": "n2",
+   "dashed": true
+  },
+  {
+   "from": "viewer",
+   "to": "n2"
+  },
+  {
+   "from": "mod",
+   "to": "n2"
+  },
+  {
+   "from": "n1",
+   "to": "pg"
+  },
+  {
+   "from": "n2",
+   "to": "pg"
+  },
+  {
+   "from": "n2",
+   "to": "mem"
+  },
+  {
+   "from": "n1",
+   "to": "s0"
+  },
+  {
+   "from": "n1",
+   "to": "s1"
+  },
+  {
+   "from": "n1",
+   "to": "s2"
+  },
+  {
+   "from": "n1",
+   "to": "s3"
+  },
+  {
+   "from": "n2",
+   "to": "s0"
+  },
+  {
+   "from": "n2",
+   "to": "s1"
+  },
+  {
+   "from": "n2",
+   "to": "s2"
+  },
+  {
+   "from": "n2",
+   "to": "s3"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "score",
+   "title": "A score becomes a place",
+   "summary": "From the end of a round to the board, and why equal scores are fair",
+   "steps": [
+    {
+     "say": "Mira is about to play Kite Harbour. Before the round starts, the phone asks for a run. The server signs a ticket with the player, a run number and the start time. That is how we know later how long the round took.",
+     "active": [
+      "player",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "player",
+       "to": "n1",
+       "label": "start a run",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "player",
+       "label": "signed ticket",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Mira's score",
+      "rows": {
+       "run": "started 10:14:20",
+       "score": "-",
+       "sort key": "-",
+       "durable": "no",
+       "on the board": "no"
+      }
+     }
+    },
+    {
+     "say": "The round lasts fifty seconds and ends with 840 points. The phone sends the ticket and the score. It sends no time, because a time from a phone can be made up. Only the clock of the server counts.",
+     "active": [
+      "player",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "player",
+       "to": "n1",
+       "label": "ticket, 840",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Mira's score",
+      "rows": {
+       "run": "started 10:14:20",
+       "score": "840, received 10:15:10",
+       "sort key": "-",
+       "durable": "no",
+       "on the board": "no"
+      }
+     }
+    },
+    {
+     "say": "Is that possible? The game gives at most 500 points a second, plus a bonus of a thousand. In fifty seconds that is 26,000. Mira has 840, so the score is believable.",
+     "active": [
+      "n1"
+     ],
+     "packets": [],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "possible",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "Mira's score",
+      "rows": {
+       "run": "played 50 s",
+       "score": "840 of 26,000 possible",
+       "sort key": "-",
+       "durable": "no",
+       "on the board": "no"
+      }
+     }
+    },
+    {
+     "say": "Now the trick. Score and time become one number. The score fills the upper 31 bits. The lower 22 bits hold the seconds that are left. Otto had 840 five seconds earlier, so Otto's number is larger by five.",
+     "active": [
+      "n1"
+     ],
+     "packets": [],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "one number",
+       "tone": "info"
+      }
+     ],
+     "state": {
+      "title": "Mira's score",
+      "rows": {
+       "run": "played 50 s",
+       "score": "840",
+       "sort key": "3,527,372,753",
+       "Otto's sort key": "3,527,372,758",
+       "on the board": "no"
+      }
+     }
+    },
+    {
+     "say": "One transaction writes three things to PostgreSQL. The score itself, Mira's best on the boards of the day, the week and the season, and a note that Redis has to hear about it. After the commit the score is safe, whatever happens next.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "one transaction",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "pg"
+     ],
+     "badges": [
+      {
+       "node": "pg",
+       "text": "committed",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "Mira's score",
+      "rows": {
+       "run": "used",
+       "score": "840",
+       "sort key": "3,527,372,753",
+       "durable": "yes, committed",
+       "on the board": "not yet"
+      }
+     }
+    },
+    {
+     "say": "Then node one tells Redis. Mira's home is shard zero, on every board. So three boards change with one short script on one server, and nobody ever sees half of it.",
+     "active": [
+      "n1",
+      "s0"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "s0",
+       "label": "raise mira on 3 boards",
+       "kind": "event"
+      }
+     ],
+     "ok": [
+      "s0",
+      "pg"
+     ],
+     "badges": [
+      {
+       "node": "s0",
+       "text": "mira 840",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "Mira's score",
+      "rows": {
+       "run": "used",
+       "score": "840",
+       "sort key": "3,527,372,753",
+       "durable": "yes",
+       "on the board": "yes, shard 0"
+      }
+     }
+    },
+    {
+     "say": "Mira is third. Zuri has more points, and Otto was earlier with the same. No rule about ties had to run. A larger number is simply ahead, in Redis, in PostgreSQL and in our own code.",
+     "active": [
+      "player",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "player",
+       "label": "201, three boards",
+       "kind": "res"
+      }
+     ],
+     "badges": [
+      {
+       "node": "player",
+       "text": "place 3",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "The board of the day",
+      "rows": {
+       "1": "zuri 910",
+       "2": "otto 840, at 10:15:05",
+       "3": "mira 840, at 10:15:10",
+       "4": "noor 780",
+       "5": "lena 700"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "inside",
+   "title": "Inside the sorted list",
+   "summary": "How a list can count without walking over everybody",
+   "steps": [
+    {
+     "say": "Why can Redis tell a rank so fast? Let us open a sorted list with eight players. A plain list is in order, but to count who is ahead of Kenji you would have to visit every one of them. With a million players that is far too slow.",
+     "active": [
+      "s3"
+     ],
+     "packets": [],
+     "badges": [
+      {
+       "node": "s3",
+       "text": "8 players",
+       "tone": "info"
+      }
+     ],
+     "state": {
+      "title": "Only the bottom lane",
+      "rows": {
+       "lane 1": "head -1-> zuri -1-> otto -1-> mira -1-> noor -1-> lena -1-> wren -1-> kenji -1-> tao",
+       "ahead of kenji": "?"
+      }
+     }
+    },
+    {
+     "say": "So we add express lanes. Every player gets a random height when they come in. One in four also stands in the second lane, one in sixteen in the third. That is called a skip list. No balancing is ever needed.",
+     "active": [
+      "s3"
+     ],
+     "packets": [],
+     "state": {
+      "title": "With express lanes",
+      "rows": {
+       "lane 3": "head -4-> noor",
+       "lane 2": "head -2-> otto -2-> noor -2-> wren",
+       "lane 1": "head -1-> zuri -1-> otto -1-> mira -1-> noor -1-> lena -1-> wren -1-> kenji -1-> tao",
+       "ahead of kenji": "?"
+      }
+     }
+    },
+    {
+     "say": "The numbers on the links are the real secret. Each link remembers how many places it jumps. Without them the list could find Kenji quickly, but it could not say how many players were skipped.",
+     "active": [
+      "s3"
+     ],
+     "packets": [],
+     "badges": [
+      {
+       "node": "s3",
+       "text": "spans",
+       "tone": "info"
+      }
+     ],
+     "state": {
+      "title": "Every link knows its length",
+      "rows": {
+       "lane 3": "head -4-> noor",
+       "lane 2": "head -2-> otto -2-> noor -2-> wren",
+       "lane 1": "head -1-> zuri -1-> otto -1-> mira -1-> noor -1-> lena -1-> wren -1-> kenji -1-> tao",
+       "ahead of kenji": "?"
+      }
+     }
+    },
+    {
+     "say": "We look for Kenji with 620 points and begin at the top lane. The next stop is Noor with 780, still ahead of Kenji, so we jump. That was four places at once. After Noor the top lane ends, so we go one lane down.",
+     "active": [
+      "s3"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Looking for kenji",
+      "rows": {
+       "lane 3": "head -4-> noor",
+       "lane 2": "head -2-> otto -2-> noor -2-> wren",
+       "lane 1": "head -1-> zuri -1-> otto -1-> mira -1-> noor -1-> lena -1-> wren -1-> kenji -1-> tao",
+       "walked so far": "4, at noor"
+      }
+     }
+    },
+    {
+     "say": "In the second lane the next stop is Wren with 655, two places further. We jump again. Then the bottom lane shows Kenji right behind. Four plus two is six. Six players are ahead, so Kenji is seventh. Two jumps instead of six.",
+     "active": [
+      "s3"
+     ],
+     "packets": [],
+     "ok": [
+      "s3"
+     ],
+     "badges": [
+      {
+       "node": "s3",
+       "text": "6 ahead",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "Looking for kenji",
+      "rows": {
+       "lane 3": "head -4-> noor",
+       "lane 2": "head -2-> otto -2-> noor -2-> wren",
+       "lane 1": "head -1-> zuri -1-> otto -1-> mira -1-> noor -1-> lena -1-> wren -1-> kenji -1-> tao",
+       "walked so far": "4 + 2 = 6, at wren"
+      }
+     }
+    },
+    {
+     "say": "Kenji plays again and reaches 800. The old entry is taken out and a new one goes in between Mira and Noor. Only the links around those two places change, and their lengths. Everybody else stays untouched.",
+     "active": [
+      "s3"
+     ],
+     "packets": [],
+     "badges": [
+      {
+       "node": "s3",
+       "text": "kenji 800",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "Kenji improves to 800",
+      "rows": {
+       "lane 3": "head -5-> noor",
+       "lane 2": "head -2-> otto -2-> kenji -1-> noor -2-> wren",
+       "lane 1": "head -1-> zuri -1-> otto -1-> mira -1-> kenji -1-> noor -1-> lena -1-> wren -1-> tao",
+       "ahead of kenji": "3"
+      }
+     }
+    },
+    {
+     "say": "In our own measurement a rank among a million players takes about one and a half microseconds. A sorted set of the Java library needs nineteen milliseconds, because it is in order but does not count. That is ten thousand times slower.",
+     "active": [
+      "s3"
+     ],
+     "packets": [],
+     "ok": [
+      "s3"
+     ],
+     "badges": [
+      {
+       "node": "s3",
+       "text": "log n",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "Rank among a million players, measured",
+      "rows": {
+       "skip list with lengths": "1.6 microseconds",
+       "tree set, walks": "19,407 microseconds",
+       "moving a player, skip list": "2.5 microseconds"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "shards",
+   "title": "One board in four pieces",
+   "summary": "Adding up ranks and merging heads",
+   "steps": [
+    {
+     "say": "One Redis works on one thread. For a very big board we cut it into four shards. Where a player lives is decided by a checksum of the name. So the load is even, and every score touches one shard only.",
+     "active": [
+      "s0",
+      "s1",
+      "s2",
+      "s3"
+     ],
+     "packets": [],
+     "badges": [
+      {
+       "node": "s0",
+       "text": "mira",
+       "tone": "info"
+      },
+      {
+       "node": "s3",
+       "text": "otto",
+       "tone": "info"
+      }
+     ],
+     "state": {
+      "title": "Who lives where",
+      "rows": {
+       "shard 0": "mira 840, tao 560",
+       "shard 1": "zuri 910",
+       "shard 2": "lena 700, wren 655",
+       "shard 3": "otto 840, noor 780, kenji 620"
+      }
+     }
+    },
+    {
+     "say": "A viewer opens the page of Lena. First, node two asks Lena's home, shard two, for her number. It stands for 700 points and the second in which she reached them.",
+     "active": [
+      "viewer",
+      "n2",
+      "s2"
+     ],
+     "packets": [
+      {
+       "from": "viewer",
+       "to": "n2",
+       "label": "where is lena?",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "s2",
+       "label": "key of lena",
+       "kind": "req"
+      },
+      {
+       "from": "s2",
+       "to": "n2",
+       "label": "2,940,170,193",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Where is lena?",
+      "rows": {
+       "shard 0": "mira 840, tao 560",
+       "shard 1": "zuri 910",
+       "shard 2": "lena 700, wren 655",
+       "shard 3": "otto 840, noor 780, kenji 620",
+       "rank": "?"
+      }
+     }
+    },
+    {
+     "say": "Now the same question goes to all four shards at the same time. How many of yours are ahead of this number? No shard needs to know the others, and we wait only as long as the slowest one takes.",
+     "active": [
+      "n2",
+      "s0",
+      "s1",
+      "s2",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "s0",
+       "label": "ahead of 700?",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "s1",
+       "label": "ahead of 700?",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "s2",
+       "label": "ahead of 700?",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "s3",
+       "label": "ahead of 700?",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Ahead of lena",
+      "rows": {
+       "shard 0": "?",
+       "shard 1": "?",
+       "shard 2": "?",
+       "shard 3": "?",
+       "rank": "?"
+      }
+     }
+    },
+    {
+     "say": "One, one, none and two. The sum is four, so Lena is fifth. That is exact. Everybody ahead of her lives in one shard and in no other, so nobody is forgotten and nobody is counted twice.",
+     "active": [
+      "n2",
+      "s0",
+      "s1",
+      "s2",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "s0",
+       "to": "n2",
+       "label": "1",
+       "kind": "res"
+      },
+      {
+       "from": "s1",
+       "to": "n2",
+       "label": "1",
+       "kind": "res"
+      },
+      {
+       "from": "s2",
+       "to": "n2",
+       "label": "0",
+       "kind": "res"
+      },
+      {
+       "from": "s3",
+       "to": "n2",
+       "label": "2",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "n2"
+     ],
+     "badges": [
+      {
+       "node": "n2",
+       "text": "rank 5",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "Ahead of lena",
+      "rows": {
+       "shard 0": "1: mira",
+       "shard 1": "1: zuri",
+       "shard 2": "0",
+       "shard 3": "2: otto, noor",
+       "rank": "1 + 1 + 0 + 2 + 1 = 5"
+      }
+     }
+    },
+    {
+     "say": "In the same answer each shard names its closest players on both sides. Node two sorts these few names. Noor is right above Lena, Wren is right below. The cost is the same with eight players or a hundred million.",
+     "active": [
+      "n2",
+      "viewer"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "viewer",
+       "label": "noor, lena, wren",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "viewer"
+     ],
+     "state": {
+      "title": "Neighbours of lena",
+      "rows": {
+       "4": "noor 780, from shard 3",
+       "5": "lena 700",
+       "6": "wren 655, from shard 2"
+      }
+     }
+    },
+    {
+     "say": "For the top three, every shard sends its own best three, and we merge. Three each is enough. Whoever is among the best three of all has fewer than three players ahead anywhere, so also at home.",
+     "active": [
+      "n2",
+      "s0",
+      "s1",
+      "s2",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "s0",
+       "to": "n2",
+       "label": "best 3",
+       "kind": "res"
+      },
+      {
+       "from": "s1",
+       "to": "n2",
+       "label": "best 3",
+       "kind": "res"
+      },
+      {
+       "from": "s2",
+       "to": "n2",
+       "label": "best 3",
+       "kind": "res"
+      },
+      {
+       "from": "s3",
+       "to": "n2",
+       "label": "best 3",
+       "kind": "res"
+      }
+     ],
+     "badges": [
+      {
+       "node": "n2",
+       "text": "merge",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "The best three",
+      "rows": {
+       "shard 0": "mira, tao",
+       "shard 1": "zuri",
+       "shard 2": "lena, wren",
+       "shard 3": "otto, noor, kenji",
+       "merged": "zuri, otto, mira"
+      }
+     }
+    },
+    {
+     "say": "Why not cut by score, with the best players in one shard? We measured it. Low scores are common, so one shard of four took 48 percent of the writes. And every third improvement had to move a player between two shards.",
+     "active": [
+      "s0",
+      "s1",
+      "s2",
+      "s3"
+     ],
+     "packets": [],
+     "badges": [
+      {
+       "node": "s0",
+       "text": "48 %",
+       "tone": "bad"
+      }
+     ],
+     "state": {
+      "title": "A million results, two ways to cut",
+      "rows": {
+       "by player, writes": "25 / 25 / 25 / 25 %",
+       "by score, writes": "48 / 21 / 17 / 14 %",
+       "by player, moves": "none",
+       "by score, moves": "33.5 % of improvements"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "crash",
+   "title": "The answer that never came",
+   "summary": "A retry, a crash after the commit, and why both are harmless",
+   "steps": [
+    {
+     "say": "Noor finishes a round with 905 points, on a train. The phone sends the score to node one, and the train enters a tunnel.",
+     "active": [
+      "player",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "player",
+       "to": "n1",
+       "label": "run 7f3, 905",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Noor's run 7f3",
+      "rows": {
+       "submission": "-",
+       "best of the day": "780",
+       "outbox": "empty",
+       "shard 3": "780"
+      }
+     }
+    },
+    {
+     "say": "Node one commits. The score, the new best and the note in the outbox are now on disk, all three together or none of them.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "one transaction",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "pg"
+     ],
+     "badges": [
+      {
+       "node": "pg",
+       "text": "committed",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "Noor's run 7f3",
+      "rows": {
+       "submission": "905, ranked",
+       "best of the day": "905",
+       "outbox": "raise noor, 905",
+       "shard 3": "780"
+      }
+     }
+    },
+    {
+     "say": "At this very moment node one dies. Redis has heard nothing. The phone has heard nothing. If we had written to Redis and PostgreSQL one after the other, without a note, they would now differ for ever and nobody would know.",
+     "active": [
+      "n1"
+     ],
+     "packets": [],
+     "bad": [
+      "n1"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "down",
+       "tone": "bad"
+      }
+     ],
+     "state": {
+      "title": "Noor's run 7f3",
+      "rows": {
+       "submission": "905, ranked",
+       "best of the day": "905",
+       "outbox": "raise noor, 905",
+       "shard 3": "780, out of date"
+      }
+     }
+    },
+    {
+     "say": "But the note is there. Every node looks into the outbox five times a second. Node two takes the note and locks it, so no other node takes it as well.",
+     "active": [
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "what is waiting?",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "n2",
+       "label": "raise noor, 905",
+       "kind": "event"
+      }
+     ],
+     "bad": [
+      "n1"
+     ],
+     "state": {
+      "title": "Noor's run 7f3",
+      "rows": {
+       "submission": "905, ranked",
+       "best of the day": "905",
+       "outbox": "taken by node two",
+       "shard 3": "780"
+      }
+     }
+    },
+    {
+     "say": "It applies the note first and deletes it afterwards. If node two died in between, another node would apply it again. That is fine. Raising Noor to 905 twice is the same as once, because the board keeps the maximum.",
+     "active": [
+      "n2",
+      "s3",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "s3",
+       "label": "raise noor",
+       "kind": "event"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "delete the note",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "s3"
+     ],
+     "bad": [
+      "n1"
+     ],
+     "badges": [
+      {
+       "node": "s3",
+       "text": "noor 905",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "Noor's run 7f3",
+      "rows": {
+       "submission": "905, ranked",
+       "best of the day": "905",
+       "outbox": "empty",
+       "shard 3": "905"
+      }
+     }
+    },
+    {
+     "say": "The train leaves the tunnel. The phone never got an answer, so it sends the same run again. This time it reaches node two.",
+     "active": [
+      "player",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "player",
+       "to": "n2",
+       "label": "run 7f3, 905",
+       "kind": "req"
+      }
+     ],
+     "bad": [
+      "n1"
+     ],
+     "state": {
+      "title": "Noor's run 7f3",
+      "rows": {
+       "submission": "905, ranked",
+       "request": "arrives again",
+       "shard 3": "905"
+      }
+     }
+    },
+    {
+     "say": "The run number is the key of the table, so node two finds the earlier result and returns it. Nothing is counted twice. If the phone had sent another score for the same run, the answer would have been a refusal.",
+     "active": [
+      "player",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "run 7f3?",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "n2",
+       "label": "known",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "player",
+       "label": "200, 905",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "player"
+     ],
+     "bad": [
+      "n1"
+     ],
+     "badges": [
+      {
+       "node": "n2",
+       "text": "counted once",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "Noor's run 7f3",
+      "rows": {
+       "submission": "905, ranked",
+       "request": "same run, same answer",
+       "another score": "409, refused",
+       "shard 3": "905"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "empty",
+   "title": "Redis comes back empty",
+   "summary": "An empty board must never look like the truth",
+   "steps": [
+    {
+     "say": "Redis b restarts. It has no disk here, so shards one and three come back empty. This is a dangerous moment. An empty sorted set looks exactly like a board where nobody has played.",
+     "active": [
+      "s1",
+      "s3"
+     ],
+     "packets": [],
+     "bad": [
+      "s1",
+      "s3"
+     ],
+     "badges": [
+      {
+       "node": "s1",
+       "text": "empty",
+       "tone": "bad"
+      },
+      {
+       "node": "s3",
+       "text": "empty",
+       "tone": "bad"
+      }
+     ],
+     "state": {
+      "title": "The shards",
+      "rows": {
+       "shard 0": "warm",
+       "shard 1": "empty",
+       "shard 2": "warm",
+       "shard 3": "empty",
+       "answers come from": "shards"
+      }
+     }
+    },
+    {
+     "say": "That is why every shard carries a marker that says: I am warm. The script that reads the board looks at the marker in the same step. Shards one and three have none, so they answer: I do not know.",
+     "active": [
+      "n2",
+      "s1",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "s1",
+       "label": "best 10",
+       "kind": "req"
+      },
+      {
+       "from": "s1",
+       "to": "n2",
+       "label": "not filled",
+       "kind": "error"
+      },
+      {
+       "from": "s3",
+       "to": "n2",
+       "label": "not filled",
+       "kind": "error"
+      }
+     ],
+     "bad": [
+      "s1",
+      "s3"
+     ],
+     "state": {
+      "title": "The shards",
+      "rows": {
+       "shard 0": "warm",
+       "shard 1": "no marker",
+       "shard 2": "warm",
+       "shard 3": "no marker",
+       "answers come from": "?"
+      }
+     }
+    },
+    {
+     "say": "Two good shards are not enough. Without Zuri and Otto the top three would be wrong. So node two asks PostgreSQL for the whole head. An index has the bests in order, and reading the first hundred is quick.",
+     "active": [
+      "viewer",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "best 100",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "n2",
+       "label": "zuri, otto, mira",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "viewer",
+       "label": "the right board",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "pg"
+     ],
+     "bad": [
+      "s1",
+      "s3"
+     ],
+     "badges": [
+      {
+       "node": "pg",
+       "text": "takes over",
+       "tone": "warn"
+      }
+     ],
+     "state": {
+      "title": "The shards",
+      "rows": {
+       "shard 0": "warm",
+       "shard 1": "no marker",
+       "shard 2": "warm",
+       "shard 3": "no marker",
+       "answers come from": "PostgreSQL"
+      }
+     }
+    },
+    {
+     "say": "Within a second node one notices the cold shards. It takes a lock, so that only one node does the work. Then it leaves a token in each cold shard and loads the banned names, before any score.",
+     "active": [
+      "n1",
+      "s1",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "s1",
+       "label": "token, bans",
+       "kind": "event"
+      },
+      {
+       "from": "n1",
+       "to": "s3",
+       "label": "token, bans",
+       "kind": "event"
+      }
+     ],
+     "bad": [
+      "s1",
+      "s3"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "filling",
+       "tone": "info"
+      }
+     ],
+     "state": {
+      "title": "The shards",
+      "rows": {
+       "shard 1": "loading, token c41",
+       "shard 3": "loading, token c41",
+       "banned names": "loaded first",
+       "answers come from": "PostgreSQL"
+      }
+     }
+    },
+    {
+     "say": "The bests stream out of PostgreSQL, five hundred at a time. New scores keep arriving in the same shards. Does the order matter? No. Both only raise a player, and the larger number wins, whoever comes first.",
+     "active": [
+      "pg",
+      "n1",
+      "s1",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "n1",
+       "label": "bests",
+       "kind": "event"
+      },
+      {
+       "from": "n1",
+       "to": "s1",
+       "label": "raise 500",
+       "kind": "event"
+      },
+      {
+       "from": "n1",
+       "to": "s3",
+       "label": "raise 500",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "The shards",
+      "rows": {
+       "shard 1": "loading",
+       "shard 3": "loading",
+       "otto, from the table": "840",
+       "otto, live": "870, stays",
+       "answers come from": "PostgreSQL"
+      }
+     }
+    },
+    {
+     "say": "At the end each shard is asked: do you still have my token? If Redis had restarted again half way, the token would be gone, and so would half of the board. Only with the token is the shard declared warm.",
+     "active": [
+      "n1",
+      "s1",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "s1",
+       "label": "still c41?",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "s3",
+       "label": "still c41?",
+       "kind": "req"
+      },
+      {
+       "from": "s1",
+       "to": "n1",
+       "label": "yes, warm",
+       "kind": "res"
+      },
+      {
+       "from": "s3",
+       "to": "n1",
+       "label": "yes, warm",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "s1",
+      "s3"
+     ],
+     "badges": [
+      {
+       "node": "s1",
+       "text": "warm",
+       "tone": "ok"
+      },
+      {
+       "node": "s3",
+       "text": "warm",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "The shards",
+      "rows": {
+       "shard 1": "warm",
+       "shard 3": "warm",
+       "otto": "870",
+       "answers come from": "shards"
+      }
+     }
+    },
+    {
+     "say": "We measured it. One million four hundred thousand entries were back in eleven seconds. Meanwhile new scores are safe in PostgreSQL, and the head of the board is read from there. This is why Redis needs no disk here. There is one way to recover, and it is used after every kind of loss.",
+     "active": [
+      "n1",
+      "s0",
+      "s1",
+      "s2",
+      "s3"
+     ],
+     "packets": [],
+     "ok": [
+      "s0",
+      "s1",
+      "s2",
+      "s3"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "recovered",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "Filling all four shards, measured",
+      "rows": {
+       "entries": "1,400,030",
+       "time": "11.0 seconds",
+       "new scores meanwhile": "safe in PostgreSQL",
+       "answers come from": "shards"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "cheat",
+   "title": "A score that cannot be true",
+   "summary": "Setting aside, banning, and a late score that must not return",
+   "steps": [
+    {
+     "say": "Ivo has written a script. It asks for a run and two seconds later sends two million points. The ticket is genuine, and so is the player. Only the score is not.",
+     "active": [
+      "player",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "player",
+       "to": "n1",
+       "label": "ticket, 2,000,000",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The case of ivo",
+      "rows": {
+       "played": "2 s",
+       "score": "2,000,000",
+       "possible": "2,000",
+       "status": "-",
+       "on the board": "no"
+      }
+     }
+    },
+    {
+     "say": "In two seconds at most 2,000 points are possible. The score is stored, but set aside. It does not touch any board. The answer is friendly and gives no reason, because a reason would be a manual for the next attempt.",
+     "active": [
+      "n1",
+      "pg",
+      "player"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "set aside",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "player",
+       "label": "202, thank you",
+       "kind": "res"
+      }
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "impossible",
+       "tone": "bad"
+      }
+     ],
+     "state": {
+      "title": "The case of ivo",
+      "rows": {
+       "played": "2 s",
+       "score": "2,000,000",
+       "possible": "2,000",
+       "status": "waiting for review",
+       "on the board": "no"
+      }
+     }
+    },
+    {
+     "say": "Why not simply refuse? Because the rule can be wrong. If the game gets a new bonus and nobody changed the limit, honest players would lose their best round. A person decides, and an approved score counts from when it was reached.",
+     "active": [
+      "mod",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "mod",
+       "to": "n2",
+       "label": "what is waiting?",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "mod",
+       "label": "ivo, 2,000,000",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The case of ivo",
+      "rows": {
+       "score": "2,000,000",
+       "status": "waiting for review",
+       "approve": "counts from 10:20",
+       "reject": "never appears"
+      }
+     }
+    },
+    {
+     "say": "Ivo also sent smaller, believable scores before, and has 890 points on the board. The moderator has seen enough and bans the player. PostgreSQL removes the bests and writes a note for the shard.",
+     "active": [
+      "mod",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "mod",
+       "to": "n2",
+       "label": "ban ivo",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "ban, remove, note",
+       "kind": "req"
+      }
+     ],
+     "badges": [
+      {
+       "node": "pg",
+       "text": "banned",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "The case of ivo",
+      "rows": {
+       "status": "banned",
+       "best in PostgreSQL": "removed",
+       "shard 3": "890",
+       "outbox": "ban ivo"
+      }
+     }
+    },
+    {
+     "say": "But one more score of Ivo is on its way. It was committed a moment before the ban and has not reached Redis. If we only deleted the entry, that late score would put Ivo right back.",
+     "active": [
+      "n1",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "s3",
+       "label": "raise ivo, 895",
+       "kind": "event"
+      }
+     ],
+     "badges": [
+      {
+       "node": "s3",
+       "text": "race",
+       "tone": "warn"
+      }
+     ],
+     "state": {
+      "title": "The case of ivo",
+      "rows": {
+       "status": "banned",
+       "shard 3": "890",
+       "on its way": "895",
+       "danger": "back on the board"
+      }
+     }
+    },
+    {
+     "say": "So the shard keeps a list of banned names. Adding the name and removing the entry is one script. The script that raises scores looks at the list first. Ivo's late score arrives and is ignored, however often it is delivered.",
+     "active": [
+      "n2",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "s3",
+       "label": "ban ivo",
+       "kind": "event"
+      }
+     ],
+     "ok": [
+      "s3"
+     ],
+     "badges": [
+      {
+       "node": "s3",
+       "text": "stays out",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "The case of ivo",
+      "rows": {
+       "status": "banned",
+       "shard 3, banned": "ivo",
+       "shard 3, board": "no entry",
+       "late score 895": "ignored"
+      }
+     }
+    },
+    {
+     "say": "Can the order be the other way round? Yes, and the result is the same. First the score and then the ban, or first the ban and then the score. In both cases Ivo is gone. Nothing here depends on lucky timing.",
+     "active": [
+      "n2",
+      "s3"
+     ],
+     "packets": [],
+     "ok": [
+      "s3"
+     ],
+     "state": {
+      "title": "The case of ivo",
+      "rows": {
+       "score, then ban": "gone",
+       "ban, then score": "gone",
+       "after filling the shard again": "gone"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "million",
+   "title": "A million players",
+   "summary": "Exact at the top, honest estimates in the tail, and a crowd at the head",
+   "steps": [
+    {
+     "say": "The season now has a million players. Someone far down asks for a rank. In PostgreSQL the rank is the number of rows ahead, and each of them has to be touched. At rank 500,000 that took about 38 milliseconds of pure computing. One core can answer only 26 such questions a second.",
+     "active": [
+      "viewer",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "count all ahead",
+       "kind": "req"
+      }
+     ],
+     "badges": [
+      {
+       "node": "pg",
+       "text": "counting",
+       "tone": "warn"
+      }
+     ],
+     "state": {
+      "title": "Counting in PostgreSQL, measured",
+      "rows": {
+       "rank 100": "0.2 ms",
+       "rank 100,000": "10.9 ms",
+       "rank 500,000": "37.7 ms",
+       "rank 990,000": "97.0 ms"
+      }
+     }
+    },
+    {
+     "say": "The shards count quickly, but every rank asks all of them. With four shards that is fine. With a hundred, a thousand questions a second become a hundred thousand, and each waits for the slowest answer.",
+     "active": [
+      "n2",
+      "s0",
+      "s1",
+      "s2",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "s0",
+       "label": "ahead?",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "s1",
+       "label": "ahead?",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "s2",
+       "label": "ahead?",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "s3",
+       "label": "ahead?",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Calls for 1,000 ranks a second",
+      "rows": {
+       "4 shards": "4,000",
+       "100 shards": "100,000",
+       "waits for": "the slowest shard"
+      }
+     }
+    },
+    {
+     "say": "So each node keeps a summary. Every five seconds each shard sends the numbers at places zero, one, two and so on. From place one hundred on, the steps grow by two percent. That makes about five hundred numbers per shard, however long the board is.",
+     "active": [
+      "n2",
+      "mem",
+      "s0",
+      "s1",
+      "s2",
+      "s3"
+     ],
+     "packets": [
+      {
+       "from": "s0",
+       "to": "n2",
+       "label": "samples",
+       "kind": "event"
+      },
+      {
+       "from": "s1",
+       "to": "n2",
+       "label": "samples",
+       "kind": "event"
+      },
+      {
+       "from": "s2",
+       "to": "n2",
+       "label": "samples",
+       "kind": "event"
+      },
+      {
+       "from": "s3",
+       "to": "n2",
+       "label": "samples",
+       "kind": "event"
+      },
+      {
+       "from": "n2",
+       "to": "mem",
+       "label": "keep",
+       "kind": "event"
+      }
+     ],
+     "badges": [
+      {
+       "node": "mem",
+       "text": "summary",
+       "tone": "info"
+      }
+     ],
+     "state": {
+      "title": "The summary",
+      "rows": {
+       "places kept": "0, 1, 2 ... 99, 100, 102, 104 ...",
+       "numbers in total": "2,040",
+       "memory": "33 kilobytes",
+       "age": "up to 5 s"
+      }
+     }
+    },
+    {
+     "say": "A number that falls between two kept places is given the middle. The gap is at most two percent of the place, so the middle is wrong by at most one percent. Adding up the shards does not make it worse.",
+     "active": [
+      "mem"
+     ],
+     "packets": [],
+     "badges": [
+      {
+       "node": "mem",
+       "text": "1 % at most",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "One shard, my number falls between",
+      "rows": {
+       "kept place": "125,000",
+       "next kept place": "127,500",
+       "answer": "the middle, 126,250",
+       "wrong by at most": "1,250, one percent"
+      }
+     }
+    },
+    {
+     "say": "The answer says: about 512,000, and it is marked as an estimate. Nobody at that place needs the last digit. It is out of date before it is on the screen. For the best ten thousand we count exactly.",
+     "active": [
+      "viewer",
+      "n2",
+      "mem"
+     ],
+     "packets": [
+      {
+       "from": "mem",
+       "to": "n2",
+       "label": "estimate",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "viewer",
+       "label": "about 512,000",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "viewer"
+     ],
+     "state": {
+      "title": "What the viewer gets",
+      "rows": {
+       "rank": "about 512,000",
+       "exact": "no, within 1 %",
+       "shards asked": "one, for the key",
+       "best 10,000": "counted exactly"
+      }
+     }
+    },
+    {
+     "say": "And when the whole world looks at the top ten? They all look at the same page. Each node keeps it for half a second. One request refreshes it, and the others take the copy. The shards see two reads a second per node.",
+     "active": [
+      "viewer",
+      "n2",
+      "mem"
+     ],
+     "packets": [
+      {
+       "from": "viewer",
+       "to": "n2",
+       "label": "top 10",
+       "kind": "req"
+      },
+      {
+       "from": "mem",
+       "to": "n2",
+       "label": "page",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "viewer",
+       "label": "top 10",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "mem"
+     ],
+     "badges": [
+      {
+       "node": "mem",
+       "text": "one page",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "The head of the board",
+      "rows": {
+       "viewers": "any number",
+       "kept in the node": "0.5 s",
+       "kept at the edge": "1 s",
+       "reads per shard and node": "2 a second"
+      }
+     }
+    },
+    {
+     "say": "Here is what one computer reached, with everything on it, even the load generator. About two thousand ranks and nearly five hundred whole games a second. Games are slower because each one waits twice for the disk. Reads are limited by the processor, not by the shards.",
+     "active": [
+      "n1",
+      "n2"
+     ],
+     "packets": [],
+     "ok": [
+      "n1",
+      "n2"
+     ],
+     "state": {
+      "title": "Measured on one computer, a million players",
+      "rows": {
+       "head of the board": "1,701 a second",
+       "rank, all shards": "1,176 a second",
+       "rank, auto": "2,250 a second",
+       "whole games": "479 a second"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "midnight",
+   "title": "Midnight",
+   "summary": "A new board without a reset, and medals exactly once",
+   "steps": [
+    {
+     "say": "It is one second before midnight on the last day of the year. Thousands of players are busy. Many systems now run a job that empties the board, at the worst possible second. We run nothing at all.",
+     "active": [
+      "player",
+      "n1",
+      "n2"
+     ],
+     "packets": [],
+     "state": {
+      "title": "The clock, UTC",
+      "rows": {
+       "time": "23:59:59",
+       "board of the day": "daily-2026-12-31",
+       "board of the week": "weekly-2026-W53",
+       "season": "season-12"
+      }
+     }
+    },
+    {
+     "say": "The name of a board is computed from the time of the score. Tao's score arrives one second later, and the function gives another name for the day. The week and the season go on, because Friday is still in the same week.",
+     "active": [
+      "player",
+      "n1",
+      "s0"
+     ],
+     "packets": [
+      {
+       "from": "player",
+       "to": "n1",
+       "label": "tao, 610",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "s0",
+       "label": "raise tao",
+       "kind": "event"
+      }
+     ],
+     "ok": [
+      "s0"
+     ],
+     "badges": [
+      {
+       "node": "s0",
+       "text": "new board",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "The clock, UTC",
+      "rows": {
+       "time": "00:00:00",
+       "board of the day": "daily-2027-01-01",
+       "board of the week": "weekly-2026-W53",
+       "season": "season-12"
+      }
+     }
+    },
+    {
+     "say": "The old board is not touched. But it is not final yet. A score that was stamped just before midnight may still be on its way to the disk. A transaction may take five seconds at most. We wait sixty, to be sure.",
+     "active": [
+      "pg"
+     ],
+     "packets": [],
+     "badges": [
+      {
+       "node": "pg",
+       "text": "waiting",
+       "tone": "info"
+      }
+     ],
+     "state": {
+      "title": "daily-2026-12-31",
+      "rows": {
+       "state": "over, in its grace time",
+       "new scores": "none can arrive after 5 s",
+       "closes at": "00:01:00",
+       "read from": "PostgreSQL"
+      }
+     }
+    },
+    {
+     "say": "At one minute past, both nodes want to close the board. Both ask PostgreSQL for a board that is over. Node one gets the row and locks it. Node two skips the locked row and finds nothing to do.",
+     "active": [
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "close?",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "close?",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "n1",
+       "label": "yours",
+       "kind": "res"
+      },
+      {
+       "from": "pg",
+       "to": "n2",
+       "label": "nothing",
+       "kind": "res"
+      }
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "has the lock",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "daily-2026-12-31",
+      "rows": {
+       "state": "locked by node one",
+       "node one": "closing",
+       "node two": "goes back to sleep"
+      }
+     }
+    },
+    {
+     "say": "In one transaction node one writes the final places, the medals and the mark that says closed. If it dies in the middle, nothing of it exists, and another node starts again. So a medal is never given twice.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "places, medals, closed",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "pg"
+     ],
+     "badges": [
+      {
+       "node": "pg",
+       "text": "closed",
+       "tone": "ok"
+      }
+     ],
+     "state": {
+      "title": "daily-2026-12-31",
+      "rows": {
+       "1, gold": "zuri 910",
+       "2, silver": "noor 905",
+       "3, bronze": "otto 870",
+       "state": "closed at 00:01:00"
+      }
+     }
+    },
+    {
+     "say": "The count was done in PostgreSQL and not in Redis. A copy is good enough to look at, but prizes are given from the truth. The sorted sets of yesterday disappear by themselves an hour after midnight.",
+     "active": [
+      "pg",
+      "s0",
+      "s1",
+      "s2",
+      "s3"
+     ],
+     "packets": [],
+     "ok": [
+      "pg"
+     ],
+     "state": {
+      "title": "Yesterday",
+      "rows": {
+       "final places": "kept in PostgreSQL",
+       "sorted sets": "expire at 01:00",
+       "read as": "daily-2026-12-31"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

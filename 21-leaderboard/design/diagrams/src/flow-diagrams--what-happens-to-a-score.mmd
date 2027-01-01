@@ -1,0 +1,16 @@
+flowchart TD
+  A[Score arrives with a ticket] --> B{Ticket genuine<br/>and not expired?}
+  B -- no --> X1[422 run-invalid]
+  B -- yes --> C{Handed out to<br/>this player?}
+  C -- no --> X2[403 run-of-somebody-else]
+  C -- yes --> D[Lock the player's row]
+  D --> E{Run handed in before?}
+  E -- same score --> R1[200, the earlier result]
+  E -- another score --> X3[409 run-already-used]
+  E -- no --> F{Player banned?}
+  F -- yes --> X4[403 player-banned]
+  F -- no --> G{Still the newest run?}
+  G -- no --> X5[409 run-superseded]
+  G -- yes --> H{Possible in the time played?}
+  H -- no --> Q[202, set aside for a moderator]
+  H -- yes --> I[201, raise the best on three boards]

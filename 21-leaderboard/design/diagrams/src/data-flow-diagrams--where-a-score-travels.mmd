@@ -1,0 +1,8 @@
+flowchart LR
+  P([Player]) -->|1 start run| S[leaderboard-service]
+  S -->|2 signed run ticket| P
+  P -->|3 ticket and score| S
+  S -->|4 one transaction| L[(PostgreSQL<br/>submission, board_best, outbox)]
+  S -->|5 after the commit| R[(Redis<br/>home shard of the player)]
+  L -.->|6 outbox relay, 200 ms| R
+  R -->|rebuild after loss| S

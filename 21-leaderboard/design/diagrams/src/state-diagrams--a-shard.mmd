@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> Cold: Redis starts
+  Cold --> Loading: a node wins the advisory lock
+  Loading --> Warm: loading token still there
+  Loading --> Cold: Redis restarted meanwhile, token gone
+  Warm --> Cold: Redis restarted or warm marker deleted
+  Warm --> Unreachable: no answer
+  Unreachable --> Warm: the network is back, data kept
+  Unreachable --> Cold: it had restarted

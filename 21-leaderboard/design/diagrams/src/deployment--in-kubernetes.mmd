@@ -1,0 +1,14 @@
+flowchart TB
+  subgraph edge [namespace leaderboard-edge]
+    I[Ingress]
+  end
+  subgraph app [namespace leaderboard-prod]
+    D[Deployment leaderboard-service<br/>3 to 20 pods]
+    R[(StatefulSet redis<br/>2 pods, no volume)]
+  end
+  subgraph data [namespace leaderboard-data]
+    P[(PostgreSQL primary<br/>and standby)]
+  end
+  I --> D
+  D --> R
+  D --> P

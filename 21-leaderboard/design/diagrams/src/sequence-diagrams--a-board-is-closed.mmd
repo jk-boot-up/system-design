@@ -1,0 +1,11 @@
+sequenceDiagram
+  participant A as Node one
+  participant D as PostgreSQL
+  participant B as Node two
+  Note over A,B: midnight + 60 s
+  A->>D: lock one board that is over and not closed
+  B->>D: the same question
+  D-->>B: nothing (row is locked, skipped)
+  A->>D: insert final_standing, medals for three
+  A->>D: board.closed_at = now
+  A->>D: COMMIT

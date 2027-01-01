@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Leaderboard</a>
+  <span class="src">STATUS.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="status">Status</h1>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>What was really run</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit tests</td>
+<td>69 tests of the core, the skip-list shards and the admission limit</td>
+<td>passed</td>
+</tr>
+<tr>
+<td>Container tests</td>
+<td>35 tests on PostgreSQL 18.7 and Redis 8.4.8: both stores under one contract, lost delivery, frozen and emptied Redis, closing by six nodes at once, the HTTP contract</td>
+<td>passed</td>
+</tr>
+<tr>
+<td>Compose stack</td>
+<td>two nodes, PostgreSQL, two Redis servers; 1,488 MB of limits</td>
+<td>started and healthy</td>
+</tr>
+<tr>
+<td>Smoke test and demo</td>
+<td><code>./run.sh smoke</code>, <code>./run.sh demo</code>, with one Redis stopped and both emptied</td>
+<td>passed</td>
+</tr>
+<tr>
+<td>Web page</td>
+<td>a whole game played in a browser against the stack</td>
+<td>passed</td>
+</tr>
+<tr>
+<td>Load test</td>
+<td><code>./run.sh load</code> with a million players</td>
+<td><a href="tests/performance/results.html">results</a></td>
+</tr>
+<tr>
+<td>Micro-benchmark</td>
+<td><code>./gradlew bench</code></td>
+<td>in the results</td>
+</tr>
+<tr>
+<td>Kubernetes</td>
+<td>both overlays rendered with <code>kubectl kustomize</code></td>
+<td>never applied to a cluster</td>
+</tr>
+<tr>
+<td>Workflow</td>
+<td><code>.github/workflows/leaderboard-leaderboard-service.yml</code></td>
+<td>written, not run</td>
+</tr>
+<tr>
+<td>Animation</td>
+<td>8 scenarios, 55 steps, played in a browser without errors, screenshots looked at in light and dark</td>
+<td>good</td>
+</tr>
+</tbody>
+</table>
+<h2 id="known-weaknesses">Known weaknesses <a class="headerlink" href="#known-weaknesses" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Overload.</strong> At three times its capacity the whole set-up serves very little: most requests fail at the client before the service can refuse them. It recovers within seconds. Load must also be shed at the edge, which is not part of this folder.</li>
+<li>The containers of the service come close to their limit of 384 MB under load (368 MB seen). They were not killed in any run.</li>
+<li>The behaviour without PostgreSQL follows from the code but has no test.</li>
+</ul>
+<h2 id="open">Open <a class="headerlink" href="#open" title="Permanent link">#</a></h2>
+<ul>
+<li>Undoing a ban; deleting a person's data by an endpoint.</li>
+<li>Partitions for <code>submission</code>, and removing <code>board_best</code> rows of closed boards.</li>
+<li>Replaying rounds to find believable false scores.</li>
+<li>A regular comparison of Redis with PostgreSQL; today a doubtful shard is filled again by hand (see the runbooks).</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

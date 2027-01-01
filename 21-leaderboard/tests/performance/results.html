@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Leaderboard</a>
+  <span class="src">results.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="measured-results">Measured results</h1>
+<p><strong>Machine:</strong> 8 cores, 8 GB of memory, macOS; Docker's virtual machine has 4 GB. PostgreSQL, both Redis servers, both service nodes and the load generator share it. Other builds were running at the same time: the load average was 6.27 when the test ended. Treat the numbers as a floor for this computer, not as the limit of the design.</p>
+<p><strong>Command:</strong> <code>./run.sh load</code>. It fills the boards with 1.4 million results (<code>seed.sql</code>, fixed seed), empties both Redis servers so that the shards are filled again, times SQL ranks, then runs <code>Load.java</code> for about a minute and a half.</p>
+<p><strong>Method.</strong> &quot;As fast as possible&quot; means 32 clients, each sending its next request when the last one is answered. In the steady parts requests are sent at fixed times, whether or not earlier ones are back, and the latency counts from the moment a request was due. So a pause of the server is not hidden.</p>
+<h2 id="requests">Requests <a class="headerlink" href="#requests" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Load</th>
+<th>A second</th>
+<th>p50</th>
+<th>p95</th>
+<th>p99</th>
+<th>Served</th>
+<th>Refused</th>
+<th>Failed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>head of the board</td>
+<td>1,701</td>
+<td>13.5 ms</td>
+<td>51.9 ms</td>
+<td>113.7 ms</td>
+<td>10,225</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>rank, counted in all shards</td>
+<td>1,176</td>
+<td>21.4 ms</td>
+<td>64.5 ms</td>
+<td>109.0 ms</td>
+<td>7,074</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>rank, auto (mostly estimated)</td>
+<td>2,250</td>
+<td>9.9 ms</td>
+<td>38.4 ms</td>
+<td>62.7 ms</td>
+<td>13,530</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>five neighbours each way</td>
+<td>1,031</td>
+<td>21.9 ms</td>
+<td>82.2 ms</td>
+<td>184.2 ms</td>
+<td>6,210</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>whole game (run and score)</td>
+<td>479</td>
+<td>57.4 ms</td>
+<td>145.0 ms</td>
+<td>236.5 ms</td>
+<td>3,843</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>mixed, as fast as possible</td>
+<td>1,551</td>
+<td>11.1 ms</td>
+<td>73.3 ms</td>
+<td>120.9 ms</td>
+<td>12,436</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>mixed, steady at half of that</td>
+<td>775</td>
+<td>1.5 ms</td>
+<td>11.0 ms</td>
+<td>32.4 ms</td>
+<td>11,625</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>mixed, overloaded</td>
+<td>66</td>
+<td>14158.3 ms</td>
+<td>16948.8 ms</td>
+<td>17295.0 ms</td>
+<td>1,279</td>
+<td>3,098</td>
+<td>18,873</td>
+</tr>
+<tr>
+<td>mixed, steady again</td>
+<td>681</td>
+<td>8.7 ms</td>
+<td>221.5 ms</td>
+<td>484.4 ms</td>
+<td>3,405</td>
+<td>470</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><em>Head</em>: ten rows of the season. <em>Rank</em> and <em>neighbours</em>: a random one of a million players.</li>
+<li><em>Whole game</em>: two requests and two transactions, each with a commit to disk.</li>
+<li><em>Overloaded</em>: three times what was reached before. <em>Refused</em> is a 503 from the service, <em>failed</em> is no answer within 10 seconds or no connection. The line after it starts three seconds later and shows whether the service recovered.</li>
+<li>Rates and latencies count served requests only.</li>
+</ul>
+<h2 id="filling-the-shards">Filling the shards <a class="headerlink" href="#filling-the-shards" title="Permanent link">#</a></h2>
+<p>1,400,030 entries from PostgreSQL into four shards on two Redis servers: <strong>11.0 seconds</strong>. Memory of both servers afterwards: 133 MB, which is 100 bytes per entry.</p>
+<h2 id="the-rank-by-counting-in-postgresql">The rank by counting in PostgreSQL <a class="headerlink" href="#the-rank-by-counting-in-postgresql" title="Permanent link">#</a></h2>
+<p>Season board with a million players, <code>EXPLAIN (ANALYZE, TIMING OFF)</code>, the later of two runs:</p>
+<table>
+<thead>
+<tr>
+<th>Rank</th>
+<th>100</th>
+<th>10,000</th>
+<th>100,000</th>
+<th>500,000</th>
+<th>990,000</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Time</td>
+<td>0.2 ms</td>
+<td>1.2 ms</td>
+<td>10.9 ms</td>
+<td>37.7 ms</td>
+<td>97.0 ms</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-core-alone">The core alone <a class="headerlink" href="#the-core-alone" title="Permanent link">#</a></h2>
+<p><code>cd services/leaderboard-service &amp;&amp; ./gradlew bench</code>, Java 25.0.1, seed 42, best of five rounds after a warm-up. A million players:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Skip list: rank of a player</td>
+<td>1,628 ns</td>
+</tr>
+<tr>
+<td>Skip list: move a player</td>
+<td>2,478 ns</td>
+</tr>
+<tr>
+<td>Skip list: ten players from a random place on</td>
+<td>1,707 ns</td>
+</tr>
+<tr>
+<td>Tree set: rank of a player</td>
+<td>19,407,117 ns</td>
+</tr>
+<tr>
+<td>Sorted array: rank / move</td>
+<td>1,113 ns / 174,025 ns</td>
+</tr>
+<tr>
+<td>Estimated rank from a summary with ε = 0.02</td>
+<td>453 ns</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-limits-it">What limits it <a class="headerlink" href="#what-limits-it" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Whole games: the commit.</strong> Each game is two transactions, and each waits for the disk. 479 games a second are about 958 commits.</li>
+<li><strong>Reads: processor time of the whole computer.</strong> A head comes from memory and still reaches only 1,701 a second, in the same range as ranks that ask every shard. So the stores are not the limit. HTTP, JSON, Docker's port forwarding and the load generator are, all on the same cores.</li>
+<li><strong>Noise.</strong> Other builds ran beside the test. Differences of a third between two lines mean nothing here; the estimate (&quot;auto&quot;) and the count in all shards differ by nearly two.</li>
+<li><strong>Overload, three times too much: bad, and worth knowing.</strong> Of 23,250 requests 1,279 were served, 3,098 refused at once, and 18,873 failed at the client, mostly by its own limit of 10 seconds. The limit of 32 requests per node protects the database and the memory. It cannot help requests that wait for a connection in front of the service, in Docker's port forwarding and in the generator, which opens thousands of connections from one process. Load has to be shed at the edge as well. Nothing crashed, and in the five seconds after the overload the service again answered 681 of 775 requests a second and refused the rest.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

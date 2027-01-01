@@ -1,0 +1,48 @@
+# The shards. No volume and no replica: a pod that comes back empty is filled from PostgreSQL by the service. The names redis-0, redis-1 ... are stable,
+# which is what the list of nodes in the ConfigMap needs.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  labels: { app.kubernetes.io/name: redis }
+spec:
+  serviceName: redis
+  replicas: 2
+  podManagementPolicy: Parallel
+  selector: { matchLabels: { app.kubernetes.io/name: redis } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: redis }
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm: { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app.kubernetes.io/name: redis } } }
+      containers:
+        - name: redis
+          image: redis:8.4.8-alpine
+          args: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "3gb", "--maxmemory-policy", "noeviction"]
+          env: [ { name: LC_ALL, value: C } ]
+          ports: [ { name: redis, containerPort: 6379 } ]
+          resources:
+            requests: { cpu: "1", memory: 4Gi }
+            limits: { memory: 4Gi }
+          readinessProbe: { exec: { command: [redis-cli, ping] }, periodSeconds: 5 }
+          livenessProbe: { exec: { command: [redis-cli, ping] }, periodSeconds: 10, failureThreshold: 6 }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels: { app.kubernetes.io/name: redis }
+spec:
+  clusterIP: None
+  selector: { app.kubernetes.io/name: redis }
+  ports: [ { name: redis, port: 6379 } ]

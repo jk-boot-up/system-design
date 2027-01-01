@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: leaderboard }
+resources: [deployment.yaml, service.yaml, redis.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: leaderboard-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.leaderboard-data:5432/leaderboard
+      - REDIS_NODES=redis-0.redis:6379,redis-1.redis:6379
+      - LEADERBOARD_SHARDS=16
+      - LOG_FORMAT=ecs
+# Secret "leaderboard-service-secrets" (db-username, db-password, token-secret) is created by the platform, never committed.
+# LEADERBOARD_SHARDS decides where every player lives. Changing it, or the number of nodes, is the procedure "Add a Redis node" in the runbooks.

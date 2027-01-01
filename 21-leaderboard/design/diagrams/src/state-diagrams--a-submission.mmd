@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> RANKED: possible in the time played
+  [*] --> QUARANTINED: too many points
+  QUARANTINED --> RANKED: moderator approves
+  QUARANTINED --> REJECTED: moderator rejects
+  RANKED --> [*]
+  REJECTED --> [*]

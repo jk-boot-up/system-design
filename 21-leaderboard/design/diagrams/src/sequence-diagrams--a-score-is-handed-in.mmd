@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant P as Player
+  participant S as leaderboard-service
+  participant D as PostgreSQL
+  participant R as Redis (home shard)
+  P->>S: POST /runs
+  S->>D: player.current_run = new id
+  S-->>P: signed ticket (run id, start time, player)
+  Note over P: plays
+  P->>S: POST /scores (ticket, score)
+  S->>S: signature, owner
+  S->>D: BEGIN, lock the player's row
+  S->>D: was this run handed in before?
+  S->>S: score possible in this time?
+  S->>D: submission, best on three boards, outbox
+  S->>D: COMMIT
+  S->>R: apply.lua: raise on three boards
+  S-->>P: 201 and the boards that improved

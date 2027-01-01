@@ -1,0 +1,44 @@
+erDiagram
+  player ||--o{ submission : "hands in"
+  board ||--o{ board_best : has
+  board ||--o{ final_standing : "ends with"
+  player {
+    text id PK
+    uuid current_run
+    timestamptz banned_at
+  }
+  submission {
+    uuid run_id PK
+    text player_id FK
+    bigint score
+    timestamptz started_at
+    timestamptz accepted_at
+    text status
+    text reason
+  }
+  board {
+    text id PK
+    timestamptz starts_at
+    timestamptz ends_at
+    timestamptz closed_at
+  }
+  board_best {
+    text board_id PK
+    text player_id PK
+    bigint sort_key
+  }
+  projection_outbox {
+    bigint id PK
+    int shard
+    text kind
+    text player_id
+    bigint score
+    timestamptz achieved_at
+  }
+  final_standing {
+    text board_id PK
+    int place PK
+    text player_id
+    bigint sort_key
+    text medal
+  }

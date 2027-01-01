@@ -1,0 +1,15 @@
+flowchart TB
+  subgraph docker [Docker, project leaderboard, 1,488 MB at most]
+    S1[leaderboard-1<br/>384 MB]
+    S2[leaderboard-2<br/>384 MB]
+    PG[(postgres 18.7<br/>400 MB)]
+    RA[(redis-a 8.4<br/>160 MB)]
+    RB[(redis-b 8.4<br/>160 MB)]
+  end
+  H([Host, 127.0.0.1 only]) -->|21181| S1
+  H -->|21182| S2
+  H -.->|21132| PG
+  H -.->|21178| RA
+  H -.->|21179| RB
+  S1 & S2 --> PG
+  S1 & S2 --> RA & RB
