@@ -7,7 +7,7 @@ name: e-commerce / container image
 on:
   workflow_call:
     inputs:
-      name:    { description: image name, e.g. order-service, required: true, type: string }
+      name:    { description: "image name, e.g. order-service", required: true, type: string }
       context: { description: build context relative to the repository root, required: true, type: string }
 
 permissions: {}
