@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Hotel reservation</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="high-level-design">High-level design</h1>
+<h2 id="the-idea-in-five-sentences">The idea in five sentences <a class="headerlink" href="#the-idea-in-five-sentences" title="Permanent link">#</a></h2>
+<p>There is one counter row per room type and night. Taking a room means adding one to the counter of every night of the stay, in one transaction, and only
+if every counter is still below its limit. The room is held while the guest pays, and the payment is made outside any transaction. If the
+provider does not answer, the room stays taken until the provider has said what happened. Everything else — search, messages, refunds — may be a little late.</p>
+<h2 id="parts">Parts <a class="headerlink" href="#parts" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Parts diagram" src="diagrams/high-level-design--parts.light.svg" data-light="diagrams/high-level-design--parts.light.svg" data-dark="diagrams/high-level-design--parts.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Does</th>
+<th>Does not</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search</td>
+<td>Reads cached counters for all room types of a city, filters, prices, sorts</td>
+<td>Promise anything</td>
+</tr>
+<tr>
+<td>Booking</td>
+<td>Runs the life of a reservation</td>
+<td>Keep a transaction open while talking to the provider</td>
+</tr>
+<tr>
+<td>Inventory</td>
+<td>The only code that takes rooms</td>
+<td>Know who the guest is</td>
+</tr>
+<tr>
+<td>Jobs</td>
+<td>Finish what was left half done</td>
+<td>Need a leader: each node runs all of them</td>
+</tr>
+<tr>
+<td>Events</td>
+<td>Carry committed facts out of the database</td>
+<td>Decide anything</td>
+</tr>
+</tbody>
+</table>
+<h2 id="a-booking-step-by-step">A booking, step by step <a class="headerlink" href="#a-booking-step-by-step" title="Permanent link">#</a></h2>
+<ol>
+<li>The guest searches. Redis answers for most nights; PostgreSQL fills the gaps. The price is worked out from the nightly prices.</li>
+<li><code>POST /reservations</code> arrives with an <code>Idempotency-Key</code>. The node checks the dates against the <em>hotel's</em> date.</li>
+<li>In one transaction: lock the guest, look for the key, count open holds, read the prices, insert the reservation and the key, and <strong>last</strong> take the nights.</li>
+<li>If a night is full: roll back, end overdue holds that overlap, try once more, and otherwise answer <code>409</code> with the full nights.</li>
+<li>After the commit, delete the nights from the cache.</li>
+<li><code>POST …/confirm</code> sets <code>PAYING</code>, calls the provider, and writes the result in a second transaction.</li>
+<li>The event <code>ReservationConfirmed</code> was written in the same transaction. A relay sends it within about a second.</li>
+</ol>
+<h2 id="why-the-order-inside-the-transaction-matters">Why the order inside the transaction matters <a class="headerlink" href="#why-the-order-inside-the-transaction-matters" title="Permanent link">#</a></h2>
+<p>A row lock lasts until the commit. If the nights were taken first, everybody who wants the same night would also wait for the inserts that follow. With the nights last, the
+lock lasts for one round trip and the commit. On a wanted night this decides the throughput; nothing else in the code matters as much.</p>
+<h2 id="when-a-part-fails">When a part fails <a class="headerlink" href="#when-a-part-fails" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>What guests notice</th>
+<th>What the system does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A node dies</td>
+<td>One failed request; the same key can be sent again</td>
+<td>The other nodes go on; a payment in progress is finished by the reconciler</td>
+</tr>
+<tr>
+<td>Redis is down</td>
+<td>Search is slower</td>
+<td>Reads PostgreSQL with at most six searches at once per node; events wait in the outbox</td>
+</tr>
+<tr>
+<td>Payment provider is down</td>
+<td>&quot;Your payment is being checked&quot;</td>
+<td>Status stays <code>PAYING</code>, rooms stay taken, the reconciler repeats</td>
+</tr>
+<tr>
+<td>PostgreSQL is down</td>
+<td><code>503</code>; search still answers when the nights are cached and the hotel list is known</td>
+<td>Nothing is sold; clients repeat with the same key</td>
+</tr>
+<tr>
+<td>The sweeper stands still</td>
+<td>Nothing</td>
+<td>The next booking ends the overdue holds itself</td>
+</tr>
+<tr>
+<td>A message is sent twice</td>
+<td>Nothing</td>
+<td>The event id is the primary key of the message</td>
+</tr>
+</tbody>
+</table>
+<h2 id="alternatives-that-were-not-taken">Alternatives that were not taken <a class="headerlink" href="#alternatives-that-were-not-taken" title="Permanent link">#</a></h2>
+<p>Rooms instead of counters (<a href="adr/0002-count-rooms-per-night.html">0002</a>), other kinds of locking (<a href="adr/0001-conditional-update-per-night.html">0001</a>), more services
+(<a href="adr/0006-one-service-one-database.html">0006</a>). A stream processor per hotel would remove all locks, but every booking would then wait for an answer from a log, and at eight bookings a second there is
+nothing to win.</p>
+<h2 id="technology">Technology <a class="headerlink" href="#technology" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Java 25, Spring Boot 4.2</td>
+<td>Virtual threads make blocking code cheap; transactions, metrics and shutdown come with it</td>
+</tr>
+<tr>
+<td>PostgreSQL 18</td>
+<td>Row locks, <code>CHECK</code>, exclusion constraints on date ranges, partial indexes: four of the rules live in the database</td>
+</tr>
+<tr>
+<td>Plain SQL through <code>JdbcClient</code></td>
+<td>The exact statement decides about locks, so it must be visible</td>
+</tr>
+<tr>
+<td>Redis 8</td>
+<td>Key expiry per night, and a stream that is enough for these events</td>
+</tr>
+<tr>
+<td>JDK <code>HttpServer</code> for the payment simulator</td>
+<td>Five endpoints need no framework</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

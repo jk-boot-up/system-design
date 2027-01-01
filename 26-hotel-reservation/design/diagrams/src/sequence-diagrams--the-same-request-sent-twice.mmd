@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant G as Phone
+  participant A as Node 1
+  participant B as Node 2
+  participant D as PostgreSQL
+  G->>A: POST, key k1
+  G->>B: POST, key k1 again
+  A->>D: lock guest "anna"
+  B->>D: lock guest "anna" (waits)
+  A->>D: k1 unknown: insert, take nights, COMMIT
+  D-->>B: lock granted
+  B->>D: k1 is known, same request
+  B-->>G: 200, the same reservation, Idempotent-Replay
+  A-->>G: 201

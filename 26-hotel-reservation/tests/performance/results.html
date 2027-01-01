@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Hotel reservation</a>
+  <span class="src">results.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="results">Results</h1>
+<p>Measured on 1 January 2027, by one run of <code>./run.sh load</code> on the stack of <code>deploy/compose/compose.yaml</code>.</p>
+<ul>
+<li><strong>Machine:</strong> Apple M2, 8 cores, 8 GB. Docker's virtual machine had 4 processors and 4 GB. Load generator, both nodes, PostgreSQL, Redis and the payment simulator shared this one computer.</li>
+<li><strong>Method:</strong> closed loop. 32 guests, about 12 seconds per part after 8 seconds of warm-up; each guest sends the next request when the last answer has arrived. Each hold uses a new guest and a new key; the request for the guest's token comes before it and is not counted, but it takes time in the loop. Half of the guests, at random, use each node.</li>
+</ul>
+<h2 id="over-http-two-nodes">Over HTTP, two nodes <a class="headerlink" href="#over-http-two-nodes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Requests a second</th>
+<th>p50</th>
+<th>p95</th>
+<th>p99</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Searching only</td>
+<td>1,252</td>
+<td>19.6 ms</td>
+<td>59.3 ms</td>
+<td>97.7 ms</td>
+</tr>
+<tr>
+<td>Booking, 20 room types and 100 nights: hold</td>
+<td>190</td>
+<td>53.0 ms</td>
+<td>138.2 ms</td>
+<td>184.2 ms</td>
+</tr>
+<tr>
+<td>… the payment that follows</td>
+<td>190</td>
+<td>79.3 ms</td>
+<td>195.4 ms</td>
+<td>249.1 ms</td>
+</tr>
+<tr>
+<td>Booking, everybody wants the same two nights: hold</td>
+<td>166</td>
+<td>70.5 ms</td>
+<td>195.9 ms</td>
+<td>331.6 ms</td>
+</tr>
+<tr>
+<td>… the payment that follows</td>
+<td>166</td>
+<td>90.9 ms</td>
+<td>222.8 ms</td>
+<td>332.3 ms</td>
+</tr>
+<tr>
+<td>Usual mix: search</td>
+<td>1,020</td>
+<td>19.8 ms</td>
+<td>68.2 ms</td>
+<td>139.4 ms</td>
+</tr>
+<tr>
+<td>Usual mix: hold</td>
+<td>20</td>
+<td>67.0 ms</td>
+<td>144.9 ms</td>
+<td>208.2 ms</td>
+</tr>
+<tr>
+<td>Usual mix: pay</td>
+<td>20</td>
+<td>87.4 ms</td>
+<td>166.1 ms</td>
+<td>211.7 ms</td>
+</tr>
+</tbody>
+</table>
+<p>No request failed. In the part with the same two nights all 2,000 rooms were sold, and the last 4 guests got <code>409 SOLD_OUT</code>: not one room more, not one less. The audit at the end found no difference between counters and reservations.</p>
+<h2 id="the-strategies-inside-one-node">The strategies, inside one node <a class="headerlink" href="#the-strategies-inside-one-node" title="Permanent link">#</a></h2>
+<p>3,000 attempts for the same three nights, 8 at a time, without HTTP, on the laboratory's tables.</p>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Rooms</th>
+<th>Attempts a second</th>
+<th>p50</th>
+<th>p99</th>
+<th>Retries</th>
+<th>Promised</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pessimistic</td>
+<td>plenty</td>
+<td>911</td>
+<td>4.1 ms</td>
+<td>53.6 ms</td>
+<td>0</td>
+<td>3,000</td>
+</tr>
+<tr>
+<td>Optimistic</td>
+<td>plenty</td>
+<td>1,145</td>
+<td>0.8 ms</td>
+<td>163.4 ms</td>
+<td>1,106</td>
+<td>3,000</td>
+</tr>
+<tr>
+<td>Conditional</td>
+<td>plenty</td>
+<td>2,180</td>
+<td>2.8 ms</td>
+<td>14.5 ms</td>
+<td>0</td>
+<td>3,000</td>
+</tr>
+<tr>
+<td>Pessimistic</td>
+<td>100</td>
+<td>6,493</td>
+<td>1.2 ms</td>
+<td>5.2 ms</td>
+<td>0</td>
+<td>100</td>
+</tr>
+<tr>
+<td>Optimistic</td>
+<td>100</td>
+<td>13,888</td>
+<td>0.2 ms</td>
+<td>5.2 ms</td>
+<td>50</td>
+<td>100</td>
+</tr>
+<tr>
+<td>Conditional</td>
+<td>100</td>
+<td>10,714</td>
+<td>0.6 ms</td>
+<td>5.2 ms</td>
+<td>0</td>
+<td>100</td>
+</tr>
+</tbody>
+</table>
+<p>One run, always in this order, so the pessimistic strategy went first on colder code; and runs of one to three seconds vary. Read the table for the shape: the optimistic strategy repeated 1,106 of its tries and has the longest tail, and the conditional
+update needs no repetition. A comparison to a few percent would need many runs in changing order.</p>
+<h2 id="what-limits-them">What limits them <a class="headerlink" href="#what-limits-them" title="Permanent link">#</a></h2>
+<p>One hot night costs 13 % of the bookings (190 → 166), although all of them then stand in line for the same two rows. So the row is not the main limit at this load. A booking is two HTTP requests, three commits and a payment that the simulator
+writes to disk; and everything shares one processor. How much each of these takes was not separated.</p>
+<h2 id="memory-after-the-load">Memory after the load <a class="headerlink" href="#memory-after-the-load" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Container</th>
+<th>Used</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>node-1, node-2</td>
+<td>344 MB, 341 MB</td>
+<td>384 MB each</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>156 MB</td>
+<td>320 MB</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>12 MB</td>
+<td>160 MB</td>
+</tr>
+<tr>
+<td>Payment simulator</td>
+<td>88 MB</td>
+<td>128 MB</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

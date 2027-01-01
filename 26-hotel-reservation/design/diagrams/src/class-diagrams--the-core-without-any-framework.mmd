@@ -1,0 +1,11 @@
+classDiagram
+  class Stay { checkIn; checkOut; nights(); nightsFrom(date); overlaps(other) }
+  class HotelTime { zone; checkInTime; businessDate(now); cancelBy(stay, days) }
+  class RatePlan { <<enum>> FLEX; SAVER; refund(total, first, inTime) }
+  class Pricing { quote(nightly, plan, rooms)$ }
+  class Overbooking { sellLimit(rooms, pct)$; outcome(rooms, limit, showRate)$; advise(...)$ }
+  class RoomPlanner { plan(stays, rooms)$; peak(stays)$ }
+  class Status { <<enum>> next(); isHeld(); isSold(); to(target) }
+  Pricing ..> RatePlan
+  HotelTime ..> Stay
+  RoomPlanner ..> Stay

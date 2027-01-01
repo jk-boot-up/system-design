@@ -1,0 +1,5 @@
+flowchart LR
+  RS[reservation-service<br/>Java, Spring Boot] -->|HTTP form, 3 s limit| PS[payment-simulator<br/>plain JDK]
+  RS -->|JDBC, 12 connections| PG[(PostgreSQL)]
+  RS -->|MGET, SET, DEL, streams| RD[(Redis)]
+  PS --> F[(ledger file)]

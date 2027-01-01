@@ -1,0 +1,7 @@
+flowchart TD
+  A[Guest arrives] --> B{Business date within<br/>the stay?}
+  B -- no --> X[409 NOT_THE_DAY]
+  B -- yes --> C[Lock the room type]
+  C --> D{Enough rooms free<br/>until check-out?}
+  D -- yes --> E[Assign rooms: CHECKED_IN]
+  D -- no --> F[WALKED: full refund,<br/>remaining nights freed]

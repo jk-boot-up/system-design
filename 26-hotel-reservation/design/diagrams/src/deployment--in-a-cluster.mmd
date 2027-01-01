@@ -1,0 +1,12 @@
+flowchart TB
+  I[Ingress · TLS · rate limits] --> S[Service]
+  subgraph ns [namespace hotel-reservation-prod]
+    S --> A[pod, zone a] & B[pod, zone b] & C[pod, zone c]
+  end
+  subgraph data [namespace hotel-reservation-data]
+    P[(PostgreSQL primary)] -- synchronous --> Q[(standby, other zone)]
+    R[(Redis with a replica)]
+  end
+  A & B & C --> P
+  A & B & C --> R
+  A & B & C --> X[Payment provider]

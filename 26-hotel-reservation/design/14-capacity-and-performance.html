@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Hotel reservation</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="capacity-and-performance">Capacity and performance</h1>
+<h2 id="from-hotels-to-requests">From hotels to requests <a class="headerlink" href="#from-hotels-to-requests" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Arithmetic</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rooms</td>
+<td>20,000 hotels × 150</td>
+<td>3,000,000</td>
+</tr>
+<tr>
+<td>Occupied each night</td>
+<td>× 70 %</td>
+<td>2,100,000</td>
+</tr>
+<tr>
+<td>Bookings a day</td>
+<td>÷ 3 nights per stay</td>
+<td>700,000</td>
+</tr>
+<tr>
+<td>Bookings a second</td>
+<td>÷ 86,400</td>
+<td>8.1; at the peak, five times that: 40</td>
+</tr>
+<tr>
+<td>Searches a second</td>
+<td>100 per booking</td>
+<td>810; at the peak 4,050</td>
+</tr>
+<tr>
+<td>Changes of a night</td>
+<td>40 bookings × 3 nights × 2 (held, then sold)</td>
+<td>240 a second at the peak</td>
+</tr>
+<tr>
+<td>Values read by search</td>
+<td>4,050 × 90 (30 room types × 3 nights)</td>
+<td>364,500 a second</td>
+</tr>
+</tbody>
+</table>
+<p>Two conclusions. Writing is small enough for one PostgreSQL. Reading is not, unless most of it is answered by memory: hence the cache.</p>
+<h2 id="storage">Storage <a class="headerlink" href="#storage" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Arithmetic</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nights</td>
+<td>20,000 × 5 types × 365 × 100 bytes ÷ 0.7</td>
+<td>5.2 GB, plus 1.1 GB for the key</td>
+</tr>
+<tr>
+<td>Reservations</td>
+<td>255.5 million a year × 400 bytes</td>
+<td>102 GB a year</td>
+</tr>
+<tr>
+<td>Cache, if every night of the next 180 days is asked for</td>
+<td>18 million × about 100 bytes in Redis</td>
+<td>1.8 GB</td>
+</tr>
+<tr>
+<td>Outbox, kept for 7 days</td>
+<td>700,000 × 1.1 × 7 × 500 bytes</td>
+<td>2.7 GB</td>
+</tr>
+</tbody>
+</table>
+<p>The nights, which are needed all day, fit into the memory of one ordinary server. Reservations grow, but old ones are rarely read.</p>
+<h2 id="bandwidth">Bandwidth <a class="headerlink" href="#bandwidth" title="Permanent link">#</a></h2>
+<p>A search answer with 30 offers is about 6 kB. At the peak: 4,050 × 6 kB = 24 MB a second, or 195 Mbit/s before compression. Between the nodes and Redis: 364,500 values × about 40 bytes with the keys = 15 MB a second.</p>
+<h2 id="machines">Machines <a class="headerlink" href="#machines" title="Permanent link">#</a></h2>
+<p>Measured here: 1,252 searches a second on two nodes, so 626 per node, on a shared laptop. For 4,050 searches: 4,050 ÷ 626 = 6.5, so 7 pods, and 10 with a zone lost. The manifests allow 3 to 12.
+For bookings, the two nodes reached 190 a second with every step; 40 are needed. One PostgreSQL primary and its standby are enough.</p>
+<h2 id="measured-on-this-computer">Measured on this computer <a class="headerlink" href="#measured-on-this-computer" title="Permanent link">#</a></h2>
+<p>One run of <code>./run.sh load</code> on an Apple M2 with 8 GB; Docker had 4 processors and 4 GB, and the load generator ran on the same computer. Method and details: <a href="../tests/performance/results.html">results</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Requests a second</th>
+<th>p50</th>
+<th>p95</th>
+<th>p99</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Searching only</td>
+<td>1,252</td>
+<td>19.6 ms</td>
+<td>59.3 ms</td>
+<td>97.7 ms</td>
+</tr>
+<tr>
+<td>Booking, 20 room types and 100 nights: hold</td>
+<td>190</td>
+<td>53.0 ms</td>
+<td>138.2 ms</td>
+<td>184.2 ms</td>
+</tr>
+<tr>
+<td>… the payment that follows</td>
+<td>190</td>
+<td>79.3 ms</td>
+<td>195.4 ms</td>
+<td>249.1 ms</td>
+</tr>
+<tr>
+<td>Booking, everybody wants the same two nights: hold</td>
+<td>166</td>
+<td>70.5 ms</td>
+<td>195.9 ms</td>
+<td>331.6 ms</td>
+</tr>
+<tr>
+<td>… the payment that follows</td>
+<td>166</td>
+<td>90.9 ms</td>
+<td>222.8 ms</td>
+<td>332.3 ms</td>
+</tr>
+<tr>
+<td>Usual mix: search</td>
+<td>1,020</td>
+<td>19.8 ms</td>
+<td>68.2 ms</td>
+<td>139.4 ms</td>
+</tr>
+<tr>
+<td>Usual mix: hold</td>
+<td>20</td>
+<td>67.0 ms</td>
+<td>144.9 ms</td>
+<td>208.2 ms</td>
+</tr>
+<tr>
+<td>Usual mix: pay</td>
+<td>20</td>
+<td>87.4 ms</td>
+<td>166.1 ms</td>
+<td>211.7 ms</td>
+</tr>
+</tbody>
+</table>
+<p>The same race inside one node, 3,000 attempts for the same three nights, 8 at a time:</p>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Rooms</th>
+<th>Attempts a second</th>
+<th>p50</th>
+<th>p99</th>
+<th>Retries</th>
+<th>Promised</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pessimistic</td>
+<td>plenty</td>
+<td>911</td>
+<td>4.1 ms</td>
+<td>53.6 ms</td>
+<td>0</td>
+<td>3,000</td>
+</tr>
+<tr>
+<td>Optimistic</td>
+<td>plenty</td>
+<td>1,145</td>
+<td>0.8 ms</td>
+<td>163.4 ms</td>
+<td>1,106</td>
+<td>3,000</td>
+</tr>
+<tr>
+<td>Conditional</td>
+<td>plenty</td>
+<td>2,180</td>
+<td>2.8 ms</td>
+<td>14.5 ms</td>
+<td>0</td>
+<td>3,000</td>
+</tr>
+<tr>
+<td>Pessimistic</td>
+<td>100</td>
+<td>6,493</td>
+<td>1.2 ms</td>
+<td>5.2 ms</td>
+<td>0</td>
+<td>100</td>
+</tr>
+<tr>
+<td>Optimistic</td>
+<td>100</td>
+<td>13,888</td>
+<td>0.2 ms</td>
+<td>5.2 ms</td>
+<td>50</td>
+<td>100</td>
+</tr>
+<tr>
+<td>Conditional</td>
+<td>100</td>
+<td>10,714</td>
+<td>0.6 ms</td>
+<td>5.2 ms</td>
+<td>0</td>
+<td>100</td>
+</tr>
+</tbody>
+</table>
+<p>One run, always in this order, so the pessimistic strategy went first on colder code; and runs of one to three seconds vary. Read the table for the shape: the optimistic strategy repeated 1,106 of its tries and has the longest tail, and the conditional
+update needs no repetition. A comparison to a few percent would need many runs in changing order.</p>
+<p><strong>Against the goals</strong> of the <a href="SPEC.html">specification</a>: search stays below 200 ms at p99 in both parts. Hold stays below 300 ms when bookings are spread (184 ms), and misses it with 32 guests on the same two nights (332 ms). That part sends bookings at four times
+the expected peak of the whole platform to a single night of a single room type.</p>
+<h2 id="the-bottleneck">The bottleneck <a class="headerlink" href="#the-bottleneck" title="Permanent link">#</a></h2>
+<p>Not where one would look first. Putting every booking on the same two nights lowers the rate only from 190 to 166 a second. The row lock is held for one round trip and a commit, and the rest of a booking happens outside it. What takes the time is the
+sum of two requests, three commits and a payment written to disk, all on one shared processor; the parts were not measured separately.</p>
+<p>The laboratory shows how far the row itself goes: 2,180 stays of three nights a second on one node, one after the other on the same rows. In production, the round trip between node and database would be longer, and the lock with it: with 1 ms for
+the round trip and 1 ms for the commit, about 500 a second per night. That is arithmetic, not a measurement.</p>
+<h2 id="at-ten-times-the-size">At ten times the size <a class="headerlink" href="#at-ten-times-the-size" title="Permanent link">#</a></h2>
+<p>4,000 → 40,000 searches and 40 → 400 bookings a second.</p>
+<ul>
+<li><strong>Search</strong> grows first. More nodes, and Redis split by key over several servers; each night is one key, so they spread by themselves. Search becomes its own service with its own release.</li>
+<li><strong>PostgreSQL</strong> takes 2,400 small changes a second. One primary still does this, with fast disks; the log is written once per commit, and group commit helps when many arrive together. Reports move to a standby.</li>
+<li><strong>Connections</strong>: a pooler in front, because 65 nodes (40,500 ÷ 626) × 10 would be 650.</li>
+</ul>
+<h2 id="at-a-hundred-times">At a hundred times <a class="headerlink" href="#at-a-hundred-times" title="Permanent link">#</a></h2>
+<ul>
+<li>4,000 bookings a second and 24,000 changed nights a second. Split by <code>hotel_id</code>: 16 parts carry 250 bookings each. No transaction crosses a border.</li>
+<li>&quot;My reservations&quot; is answered by a table from guest to reservation, split by guest and filled from the events.</li>
+<li>Cities are searched in an index that is fed by the events; the counters of the first page are still read from Redis.</li>
+<li>One night in one hotel is <strong>not</strong> faster than before. It does not have to be: a hotel has at most some hundreds of rooms of one type, and once a night is full, the condition is false before any lock is taken: a refusal waits for nobody.</li>
+</ul>
+<h2 id="what-was-not-measured">What was not measured <a class="headerlink" href="#what-was-not-measured" title="Permanent link">#</a></h2>
+<p>The size of production tables, a network between the parts, and hours of load. The load generator ran on the same processor as the system. The numbers show proportions, such as one hot night against many, better than they show a limit.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

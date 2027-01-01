@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant C as Clerk
+  participant N as Node
+  participant D as PostgreSQL
+  participant P as Provider
+  C->>N: check-in of reservation 11
+  N->>D: lock the reservation, then the room type
+  N->>D: rooms with no overlapping assignment?
+  D-->>N: none of 10
+  N->>D: WALKED, refund PENDING, event, sold − 1, COMMIT
+  N-->>C: WALKED
+  N->>P: refund (job, repeated until confirmed)
+  P-->>N: REFUNDED
+  N->>D: refund DONE

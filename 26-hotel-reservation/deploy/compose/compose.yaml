@@ -1,0 +1,68 @@
+# Hotel reservation on one computer: two booking nodes behind no balancer (so a test can choose the node), PostgreSQL, Redis and a payment provider.
+# Memory limits add up to 1376 MB.
+name: hotel-reservation
+
+x-node: &node
+  image: hotel-reservation/reservation-service:0.1.0
+  mem_limit: 384m
+  stop_grace_period: 25s
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    payments: { condition: service_started }
+  environment: &env
+    DB_URL: jdbc:postgresql://postgres:5432/hotel?connectTimeout=3&socketTimeout=20
+    DB_USER: hotel
+    DB_PASSWORD: hotel
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    PAYMENTS_URL: http://payments:8090
+    HOTEL_TOKEN_SECRET: local-development-secret-local-development-secret
+    HOTEL_DEV_MODE: "true"                  # local only: token endpoint, invented hotels, race laboratory
+    HOTEL_HOLD_TTL: ${HOTEL_HOLD_TTL:-10m}
+    HOTEL_PAY_WINDOW: ${HOTEL_PAY_WINDOW:-5s}
+    HOTEL_STRATEGY: ${HOTEL_STRATEGY:-CONDITIONAL}
+  # The Java image has neither curl nor wget, but bash can open a connection itself.
+  healthcheck:
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\r\n\r\n' >&3 && head -1 <&3 | grep -q ' 200'"]
+    interval: 5s
+    timeout: 4s
+    retries: 60
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    mem_limit: 320m
+    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=60"]
+    environment: { POSTGRES_DB: hotel, POSTGRES_USER: hotel, POSTGRES_PASSWORD: hotel }
+    ports: ["127.0.0.1:21632:5432"]
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U hotel -h 127.0.0.1"], interval: 3s, timeout: 3s, retries: 30 }
+
+  redis:
+    image: redis:8.4.8-alpine
+    mem_limit: 160m
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "volatile-lru", "--appendonly", "yes"]
+    ports: ["127.0.0.1:21679:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, timeout: 3s, retries: 30 }
+
+  payments:
+    build: ../../services/payment-simulator
+    image: hotel-reservation/payment-simulator:0.1.0
+    mem_limit: 128m
+    environment: { SLOW_ANSWER: PT6S }
+    ports: ["127.0.0.1:21690:8090"]
+    volumes: ["ledger:/data"]
+
+  node-1:
+    <<: *node
+    build: ../../services/reservation-service      # node-2 runs the same image, so it is built once
+    ports: ["127.0.0.1:21681:8080"]
+
+  node-2:
+    <<: *node
+    ports: ["127.0.0.1:21682:8080"]
+
+volumes:
+  db:
+  ledger:

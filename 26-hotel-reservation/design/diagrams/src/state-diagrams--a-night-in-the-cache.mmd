@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> Absent
+  Absent --> Fresh: a search fills it
+  Fresh --> Absent: a booking deletes it, or 30 s are over
+  Absent --> Stale: a slow reader writes an old value after the delete
+  Stale --> Absent: 30 s, the next booking, or a refusal

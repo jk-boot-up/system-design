@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#141b2e;--panel2:#1b243d;--line:#2a3554;--fg:#e8edf7;--mut:#93a0bd;--accent:#6d8cff;--req:#6d8cff;--res:#2fc46b;--evt:#f5a524;--err:#f0525b;--node:#18213a;--glow:rgba(109,140,255,.55)}
+[data-theme="medium"]{--bg:#283041;--panel:#333b50;--panel2:#3d465c;--line:#56607a;--fg:#eef1f7;--mut:#b7bfd2;--accent:#8aa5ff;--req:#8aa5ff;--res:#4fd88a;--evt:#ffb84d;--err:#ff7078;--node:#2f3850;--glow:rgba(138,165,255,.55)}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d3d9e8;--fg:#18202f;--mut:#5b6780;--accent:#3d63f2;--req:#3d63f2;--res:#138a45;--evt:#c77700;--err:#cc2b35;--node:#ffffff;--glow:rgba(61,99,242,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sub{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{background:var(--panel);color:var(--mut);border:0;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.btn{border:1px solid var(--line);border-radius:10px}
+.btn:hover,.seg button:hover{color:var(--fg)}
+.btn.on{border-color:var(--accent);color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside.left{display:none}}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+aside.right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.scn{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.scn small{display:block;color:var(--mut);font-size:12px}
+.scn.on{background:var(--panel2);border-color:var(--accent)}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px}
+.stage svg{width:100%;height:100%;max-height:calc(100vh - 150px)}
+.edge{stroke:var(--line);stroke-width:2;fill:none}
+.edge.dashed{stroke-dasharray:6 6}
+.edge.hot{stroke:var(--accent);stroke-width:3}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node text{fill:var(--fg);font-size:21px;font-weight:650}
+.node text.tech{fill:var(--mut);font-size:16px;font-weight:500}
+.node text.icon{font-size:28px}
+.node.active rect{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 10px var(--glow))}
+.node.ok rect{stroke:var(--res);stroke-width:3}
+.node.bad rect{stroke:var(--err);stroke-width:3}
+.node.dim{opacity:.35}
+.badge rect{rx:9}
+.badge text{font-size:14px;font-weight:700;fill:#fff}
+.pkt circle{stroke:#fff;stroke-width:2}
+.pkt text{font-size:17px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--fg)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.say{font-size:16px;min-height:5.5em}
+.kv{width:100%;border-collapse:collapse;font-size:13px}
+.kv td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:first-child{color:var(--mut);white-space:nowrap}
+.kv tr.changed td{color:var(--evt);font-weight:600}
+.log{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:220px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log .req{color:var(--req)}.log .res{color:var(--res)}.log .event{color:var(--evt)}.log .error{color:var(--err)}
+footer{display:flex;gap:10px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.progress{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:120px;cursor:pointer}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.count{color:var(--mut);font-size:13px;min-width:90px;text-align:right}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div class="grow"></div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--req)"></i>request</span><span><i style="background:var(--res)"></i>response</span>
+    <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
+  </div>
+  <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
+  </div>
+  <a class="btn" href="../README.html" title="Back to the design document">⟵ Design</a>
+</header>
+<main>
+  <aside class="left"><div id="scenarios" role="list" aria-label="Scenarios"></div></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="right">
+    <div class="card"><h3>Narration</h3><div class="say" id="say" aria-live="polite"></div></div>
+    <div class="card"><h3 id="stateTitle">State</h3><table class="kv"><tbody id="state"></tbody></table></div>
+    <div class="card"><h3>Message log</h3><ul class="log" id="log"></ul></div>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="restart" title="Restart scenario">⟲</button>
+  <button class="btn" id="prev" title="Previous step (←)">◀</button>
+  <button class="btn" id="play" title="Play / pause (space)">▶ Play</button>
+  <button class="btn" id="next" title="Next step (→)">▶|</button>
+  <div class="progress" id="progress" title="Jump to a step"><div id="bar"></div></div>
+  <span class="count" id="count"></span>
+  <label class="sub">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
+  <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
+</footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
+<script>
+window.WALKTHROUGH = {"title": "Hotel reservation", "subtitle": "The last room of a wanted night, slow payments, and guests who never arrive", "nodes": [{"id": "g", "label": "Guests", "kind": "client", "tech": "browsers and apps", "x": 135, "y": 80}, {"id": "d", "label": "Front desk", "kind": "client", "tech": "hotel staff", "x": 135, "y": 420}, {"id": "n1", "label": "Node 1", "kind": "service", "tech": "reservation-service", "x": 490, "y": 80}, {"id": "n2", "label": "Node 2", "kind": "service", "tech": "reservation-service", "x": 490, "y": 250}, {"id": "j", "label": "Jobs", "kind": "job", "tech": "on every node", "x": 490, "y": 420}, {"id": "r", "label": "Redis", "kind": "cache", "tech": "free rooms · events", "x": 870, "y": 80}, {"id": "pg", "label": "PostgreSQL", "kind": "db", "tech": "nights · stays", "x": 870, "y": 250}, {"id": "p", "label": "Provider", "kind": "external", "tech": "takes the payment", "x": 870, "y": 420}, {"id": "m", "label": "Messages", "kind": "queue", "tech": "to the guests", "x": 490, "y": 570}], "edges": [{"from": "g", "to": "n1"}, {"from": "g", "to": "n2"}, {"from": "d", "to": "n2"}, {"from": "n1", "to": "r"}, {"from": "n2", "to": "r"}, {"from": "n1", "to": "pg"}, {"from": "n2", "to": "pg"}, {"from": "n1", "to": "p"}, {"from": "n2", "to": "p"}, {"from": "j", "to": "pg"}, {"from": "j", "to": "p"}, {"from": "d", "to": "j"}, {"from": "j", "to": "m"}], "scenarios": [{"id": "journey", "title": "From search to a paid stay", "summary": "The whole way, when nothing goes wrong", "steps": [{"say": "Anna looks for a double room in Lindenau, from Thursday to Sunday. That is three nights: Thursday, Friday and Saturday. Sunday is only the day she leaves, so nobody has to pay for it, and the next guest can arrive.", "active": ["g", "n1"], "packets": [{"from": "g", "to": "n1", "label": "search Lindenau", "kind": "req"}], "state": {"title": "The stay", "rows": {"Check-in": "Thu 13 May", "Check-out": "Sun 16 May", "Nights": "13, 14, 15"}}}, {"say": "The node asks Redis for thirty room types and three nights: ninety small values in one request. Search happens about a hundred times for each booking, so it must not lean on the database that sells the rooms.", "active": ["n1", "r"], "packets": [{"from": "n1", "to": "r", "label": "MGET 90 keys", "kind": "req"}, {"from": "r", "to": "n1", "label": "4:11000 …", "kind": "res"}], "state": {"title": "Redis · free rooms : price", "rows": {"av:1:05-13": "4:11000", "av:1:05-14": "2:13200", "av:1:05-15": "3:13200", "Free for the whole stay": "2, the smallest"}}}, {"say": "A stay is only as free as its fullest night, so two rooms are left. Thursday costs one hundred ten euros, Friday and Saturday one hundred thirty-two. Together that is three hundred seventy-four euros.", "active": ["n1", "g"], "packets": [{"from": "n1", "to": "g", "label": "374.00 EUR, 2 left", "kind": "res"}], "state": {"title": "The price", "rows": {"Thu 13 May": "110.00", "Fri 14 May": "132.00", "Sat 15 May": "132.00", "FLEX, total": "374.00", "SAVER, total": "329.12"}}, "ok": ["g"]}, {"say": "Anna books. The database does the deciding now, not the cache. In one transaction the node writes the reservation and then adds one to the counter of each night. The nights come last, so that others wait as short a time as possible.", "active": ["g", "n1", "pg"], "packets": [{"from": "g", "to": "n1", "label": "POST + key", "kind": "req"}, {"from": "n1", "to": "pg", "label": "held + 1, three times", "kind": "req"}], "state": {"title": "room_nights · Double, Heron Lindenau", "rows": {"Thu 13 May": "held 1 · sold 37 · limit 42", "Fri 14 May": "held 1 · sold 39 · limit 42", "Sat 15 May": "held 1 · sold 38 · limit 42", "Anna": "HELD for 10 minutes"}}}, {"say": "After the commit the node deletes these three nights from Redis. The next search will read the new numbers. If this delete is lost, the old values end by themselves after thirty seconds.", "active": ["n1", "r"], "packets": [{"from": "n1", "to": "r", "label": "DEL 3 keys", "kind": "req"}], "state": {"title": "Redis · free rooms : price", "rows": {"av:1:05-13": "deleted", "av:1:05-14": "deleted", "av:1:05-15": "deleted"}}}, {"say": "Anna pays. The status becomes paying and is committed. Only then is the provider called, with no transaction open, because a slow provider must never keep a night locked.", "active": ["n1", "p"], "packets": [{"from": "g", "to": "n1", "label": "pay", "kind": "req"}, {"from": "n1", "to": "p", "label": "charge, key …:1", "kind": "req"}, {"from": "p", "to": "n1", "label": "approved", "kind": "res"}], "state": {"title": "Reservation of Anna", "rows": {"Status": "PAYING", "Payment key": "0b6f…:1", "Open transactions": "none"}}}, {"say": "Approved. A second short transaction moves the room from held to sold and writes an event into the outbox. All of it is committed together, so there is never a sale without its message, or a message without its sale.", "active": ["n1", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "held − 1, sold + 1", "kind": "req"}, {"from": "n1", "to": "g", "label": "CONFIRMED", "kind": "res"}], "state": {"title": "room_nights · Double, Heron Lindenau", "rows": {"Thu 13 May": "held 0 · sold 38 · limit 42", "Fri 14 May": "held 0 · sold 40 · limit 42", "Sat 15 May": "held 0 · sold 39 · limit 42", "Anna": "CONFIRMED", "Free cancellation": "until Tue 11 May, 15:00"}}, "ok": ["g", "pg"]}]}, {"id": "race", "title": "One room, two guests, no protection", "summary": "The double booking in slow motion", "steps": [{"say": "Five rooms, four are taken. Alba asks node one, and Boris asks node two, within the same millisecond. This is the oldest mistake in booking systems, and we let it happen on purpose, in tables made for it.", "active": ["g", "n1", "n2"], "packets": [{"from": "g", "to": "n1", "label": "Alba: a room", "kind": "req"}, {"from": "g", "to": "n2", "label": "Boris: a room", "kind": "req"}], "state": {"title": "One night, 5 rooms", "rows": {"held in the table": "4", "Node 1 believes": "–", "Node 2 believes": "–", "Promised to guests": "4"}}}, {"say": "Both nodes read the counter. Both read four. Neither has done anything wrong yet: four was the truth when they looked.", "active": ["n1", "n2", "pg"], "packets": [{"from": "pg", "to": "n1", "label": "held = 4", "kind": "res"}, {"from": "pg", "to": "n2", "label": "held = 4", "kind": "res"}], "state": {"title": "One night, 5 rooms", "rows": {"held in the table": "4", "Node 1 believes": "4, one is free", "Node 2 believes": "4, one is free", "Promised to guests": "4"}}}, {"say": "Both compare in their own memory: four is less than five, so there is room. From this moment each of them works with a number that is about to be out of date.", "active": ["n1", "n2"], "packets": [], "state": {"title": "One night, 5 rooms", "rows": {"held in the table": "4", "Node 1 believes": "I write 5", "Node 2 believes": "I write 5", "Promised to guests": "4"}}, "badges": [{"node": "n1", "text": "4 < 5: yes", "tone": "warn"}, {"node": "n2", "text": "4 < 5: yes", "tone": "warn"}]}, {"say": "Node one writes five. Then node two writes five. The second write replaces the first, and one guest disappears from the count. This is called a lost update.", "active": ["n1", "n2", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "held = 5", "kind": "req"}, {"from": "n2", "to": "pg", "label": "held = 5", "kind": "error"}], "state": {"title": "One night, 5 rooms", "rows": {"held in the table": "5", "Node 1 believes": "done", "Node 2 believes": "done", "Promised to guests": "6"}}, "bad": ["pg"]}, {"say": "Look at the table: five of five, a perfect number. No constraint on this counter can complain, because it is too small, not too big. Yet six guests have a promise for five rooms.", "active": ["pg", "g"], "packets": [{"from": "n1", "to": "g", "label": "booked!", "kind": "res"}, {"from": "n2", "to": "g", "label": "booked!", "kind": "error"}], "state": {"title": "One night, 5 rooms", "rows": {"held in the table": "5, looks right", "Promised to guests": "6", "Rooms that exist": "5"}}, "bad": ["g", "pg"]}, {"say": "The race laboratory repeats this with a hundred guests at once. In one run, twenty-one guests were promised three rooms, and the counter still said three. That is why the service refuses to start with this strategy.", "active": ["n1", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "100 racers", "kind": "error"}], "state": {"title": "Laboratory, 3 rooms, 100 guests", "rows": {"Promised": "21", "Counter says": "3", "Rooms that exist": "3"}}, "bad": ["pg"]}]}, {"id": "guarded", "title": "The same race, with protection", "summary": "One statement that asks and writes", "steps": [{"say": "The same evening again: five rooms, four taken, Alba and Boris at the same moment. This time the nodes do not read first. They send the question and the change as one statement.", "active": ["g", "n1", "n2"], "packets": [{"from": "g", "to": "n1", "label": "Alba: a room", "kind": "req"}, {"from": "g", "to": "n2", "label": "Boris: a room", "kind": "req"}], "state": {"title": "One night, 5 rooms", "rows": {"held": "4", "Row lock": "free", "Promised to guests": "4"}}}, {"say": "Add one, but only where held plus sold plus one is not above the limit. Node one is a little earlier and gets the lock of the row. Node two has to wait at the door.", "active": ["n1", "n2", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "+1 if below limit", "kind": "req"}, {"from": "n2", "to": "pg", "label": "+1 if below limit", "kind": "req"}], "state": {"title": "One night, 5 rooms", "rows": {"held": "5, not committed", "Row lock": "node 1", "Waiting": "node 2"}}, "badges": [{"node": "n2", "text": "waits", "tone": "warn"}]}, {"say": "Node one commits. The wait was short, because the night is the last thing a transaction touches: one round trip and the commit. If the night were locked first, everybody would also wait for the inserts.", "active": ["n1", "pg", "g"], "packets": [{"from": "n1", "to": "g", "label": "HELD", "kind": "res"}], "state": {"title": "One night, 5 rooms", "rows": {"held": "5", "Row lock": "node 2", "Promised to guests": "5"}}, "ok": ["n1"]}, {"say": "Now node two gets the lock, and PostgreSQL checks the condition again on the new row. Five plus one is above five, so no row is changed. Zero rows is a clear answer: sold out.", "active": ["n2", "pg", "g"], "packets": [{"from": "pg", "to": "n2", "label": "0 rows", "kind": "res"}, {"from": "n2", "to": "g", "label": "409, night is full", "kind": "error"}], "state": {"title": "One night, 5 rooms", "rows": {"held": "5", "Row lock": "free", "Promised to guests": "5"}}, "ok": ["pg"]}, {"say": "Now a longer stay. Carla wants Thursday, Friday and Saturday, and Friday is full. The nights are locked by date. Thursday and Saturday would work, Friday says no.", "active": ["n1", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "Thu ✓ Fri ✗ Sat ✓", "kind": "req"}], "state": {"title": "room_nights, limit 5", "rows": {"Thu 13 May": "4, now 5", "Fri 14 May": "5, full", "Sat 15 May": "3, now 4", "Carla": "not decided"}}, "bad": ["n1"]}, {"say": "So the whole transaction is rolled back, and the other two nights are given back with it. Nobody wants two thirds of a holiday. Carla is told exactly which night is full, so she can move her trip.", "active": ["n1", "pg", "g"], "packets": [{"from": "n1", "to": "pg", "label": "ROLLBACK", "kind": "error"}, {"from": "n1", "to": "g", "label": "409 full: 14 May", "kind": "error"}], "state": {"title": "room_nights, limit 5", "rows": {"Thu 13 May": "4", "Fri 14 May": "5, full", "Sat 15 May": "3", "Carla": "refused, nothing taken"}}, "ok": ["pg"]}, {"say": "Why by date? If Carla locked Thursday first and Dario locked Saturday first, each could wait for the other for ever. When all go in the same direction, somebody is always at the front, and the line keeps moving.", "active": ["n1", "n2", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "Thu → Fri → Sat", "kind": "req"}, {"from": "n2", "to": "pg", "label": "Fri → Sat → Sun", "kind": "req"}], "state": {"title": "Lock order", "rows": {"Carla": "13, 14, 15", "Dario": "14, 15, 16", "They meet at": "14, one waits", "Deadlock": "impossible"}}, "ok": ["pg"]}]}, {"id": "counting", "title": "Why counting is enough", "summary": "Room numbers come last", "steps": [{"say": "The system sells a number of rooms, not room two hundred fourteen. Is that safe? Could every night have a free room, and still nobody can stay two nights in one of them? Let us try, with two rooms.", "active": ["d", "pg"], "packets": [], "state": {"title": "Two rooms", "rows": {"Room 1": "Mon – · Tue –", "Room 2": "Mon – · Tue –", "Taken": "Mon 0 · Tue 0"}}}, {"say": "First the tempting way: give out room numbers when guests book. Alba has room one on Monday. Boris is promised room two for Tuesday.", "active": ["g", "n1", "pg"], "packets": [{"from": "g", "to": "n1", "label": "Alba Mon, Boris Tue", "kind": "req"}], "state": {"title": "Rooms promised early", "rows": {"Room 1": "Mon Alba · Tue –", "Room 2": "Mon – · Tue Boris", "Taken": "Mon 1 · Tue 1"}}}, {"say": "Now Carla wants Monday and Tuesday. One room is free each night, but it is not the same room. She would have to move her suitcase, so she is refused. The gap cannot be sold.", "active": ["g", "n1"], "packets": [{"from": "g", "to": "n1", "label": "Carla Mon + Tue", "kind": "req"}, {"from": "n1", "to": "g", "label": "no room for both", "kind": "error"}], "state": {"title": "Rooms promised early", "rows": {"Room 1": "Mon Alba · Tue –", "Room 2": "Mon – · Tue Boris", "Carla": "refused", "Taken": "Mon 1 · Tue 1"}}, "bad": ["n1"]}, {"say": "Now with counters only. Monday would have two of two, Tuesday two of two. Both fit, so Carla is accepted. Nobody has a room number yet.", "active": ["g", "n1", "pg"], "packets": [{"from": "g", "to": "n1", "label": "Carla Mon + Tue", "kind": "req"}, {"from": "n1", "to": "pg", "label": "held + 1, twice", "kind": "req"}], "state": {"title": "Counted, no numbers", "rows": {"Mon": "2 of 2", "Tue": "2 of 2", "Carla": "accepted"}}, "ok": ["n1"]}, {"say": "On Monday the front desk gives out keys: Alba room one, Carla room two. On Tuesday Alba leaves, and Boris takes room one. Everybody has one room for the whole stay.", "active": ["d", "n2", "pg"], "packets": [{"from": "d", "to": "n2", "label": "check in", "kind": "req"}, {"from": "n2", "to": "pg", "label": "assign rooms", "kind": "req"}], "state": {"title": "Rooms given at arrival", "rows": {"Room 1": "Mon Alba · Tue Boris", "Room 2": "Mon Carla · Tue Carla", "Walked": "nobody"}}, "ok": ["d"]}, {"say": "This always works. A guest who arrives can only be left without a room if all rooms are occupied that night, and then the night was above its count. The tests check it against three thousand random hotels.", "active": ["pg", "d"], "packets": [], "state": {"title": "The rule", "rows": {"If no night has more than": "R stays", "then all stays fit in": "R rooms", "as long as numbers are given": "at arrival"}}, "ok": ["pg", "d"]}, {"say": "At the desk a second lock waits. An exclusion constraint in PostgreSQL refuses two stays in one room whose dates overlap. So even a mistake in our code cannot put two families into one bed.", "active": ["n2", "pg"], "packets": [{"from": "n2", "to": "pg", "label": "Eva: room 1", "kind": "error"}, {"from": "pg", "to": "n2", "label": "refused", "kind": "res"}], "state": {"title": "room_assignments, room 1", "rows": {"Alba": "Mon to Tue", "Boris": "Tue to Wed: fine", "Eva": "Tue to Thu: refused"}}, "ok": ["pg"]}]}, {"id": "lost", "title": "The money moved, the answer did not", "summary": "Silence is not a no", "steps": [{"say": "Ben has a hold and pays. The node first writes its intention: paying, with the key ending in one. If the node dies in the next second, somebody else can read this and go on.", "active": ["g", "n1", "pg"], "packets": [{"from": "g", "to": "n1", "label": "pay", "kind": "req"}, {"from": "n1", "to": "pg", "label": "PAYING, key …:1", "kind": "req"}], "state": {"title": "Reservation of Ben", "rows": {"Status": "PAYING", "Room": "taken", "Provider's book": "–", "Ben sees": "please wait"}}}, {"say": "The charge reaches the provider, and the money moves. But the answer gets lost on the way back. After three seconds the node gives up waiting.", "active": ["n1", "p"], "packets": [{"from": "n1", "to": "p", "label": "charge …:1", "kind": "req"}, {"from": "p", "to": "n1", "label": "approved … lost", "kind": "error"}], "state": {"title": "Reservation of Ben", "rows": {"Status": "PAYING", "Room": "taken", "Provider's book": "…:1 APPROVED", "Ben sees": "please wait"}}, "bad": ["n1"], "badges": [{"node": "n1", "text": "3 s, no answer", "tone": "bad"}]}, {"say": "What should the node think now? If it says declined, the room is sold to somebody else although Ben has paid. If it says approved, some guests stay for free. The only honest word is unknown.", "active": ["n1", "g"], "packets": [{"from": "n1", "to": "g", "label": "202, being checked", "kind": "res"}], "state": {"title": "Reservation of Ben", "rows": {"Status": "PAYING", "Room": "still taken", "Provider's book": "…:1 APPROVED", "Ben sees": "being checked"}}}, {"say": "The sweeper passes by. Ben's ten minutes may be over, but it leaves him alone. There is no way from paying to expired, and that missing arrow is the most important one in the whole design.", "active": ["j", "pg"], "packets": [{"from": "j", "to": "pg", "label": "overdue HELD only", "kind": "req"}], "state": {"title": "Allowed from PAYING", "rows": {"to CONFIRMED": "yes", "to HELD": "yes", "to EXPIRED": "never"}}}, {"say": "The reconciler finds the open payment. It does not ask, was this paid? A no could be wrong a moment later. It says: settle this key. If it was never charged, close it for ever.", "active": ["j", "p", "pg"], "packets": [{"from": "pg", "to": "j", "label": "past its window", "kind": "res"}, {"from": "j", "to": "p", "label": "settle …:1", "kind": "req"}], "state": {"title": "Reservation of Ben", "rows": {"Status": "PAYING", "Question to the provider": "settle …:1", "Provider's book": "…:1 APPROVED"}}}, {"say": "The provider answers: it was charged. The reservation becomes confirmed, and Ben, who has asked again in the meantime, sees his room. He paid once.", "active": ["p", "j", "pg", "g"], "packets": [{"from": "p", "to": "j", "label": "approved", "kind": "res"}, {"from": "j", "to": "pg", "label": "CONFIRMED", "kind": "req"}, {"from": "n1", "to": "g", "label": "CONFIRMED", "kind": "res"}], "state": {"title": "Reservation of Ben", "rows": {"Status": "CONFIRMED", "Room": "sold", "Provider's book": "…:1 APPROVED", "Charged": "once"}}, "ok": ["pg", "g"]}, {"say": "And if the charge had never arrived? Then the key is closed, Ben gets his hold back for at least two minutes, and may try again with a new key. The old request, should it still turn up, is refused.", "active": ["j", "p", "g"], "packets": [{"from": "j", "to": "p", "label": "settle …:1", "kind": "req"}, {"from": "p", "to": "j", "label": "closed, not charged", "kind": "res"}], "state": {"title": "If it was never charged", "rows": {"Key …:1": "VOIDED", "Status": "HELD, 2 more minutes", "Next key": "…:2", "Late charge …:1": "refused"}}, "ok": ["p"]}]}, {"id": "expiry", "title": "A guest closes the laptop", "summary": "Holds that end by themselves", "steps": [{"say": "The last suite for one night. Hanna holds it, gets a phone call, and closes her laptop. Nobody tells the server. It only knows a time: ten past ten.", "active": ["g", "n1", "pg"], "packets": [{"from": "g", "to": "n1", "label": "hold the suite", "kind": "req"}, {"from": "n1", "to": "pg", "label": "held 1", "kind": "req"}], "state": {"title": "Suite, 1 room", "rows": {"held": "1 of 1", "Hanna": "HELD until 10:10", "Clock": "10:00"}}}, {"say": "At nine minutes past ten Ivo asks for the same suite. It is taken. Hanna could still come back, and a hold is a promise.", "active": ["g", "n2", "pg"], "packets": [{"from": "g", "to": "n2", "label": "Ivo: the suite", "kind": "req"}, {"from": "n2", "to": "g", "label": "409 SOLD_OUT", "kind": "error"}], "state": {"title": "Suite, 1 room", "rows": {"held": "1 of 1", "Hanna": "HELD until 10:10", "Clock": "10:09"}}}, {"say": "Every two seconds a sweeper on each node looks for holds that are over. But suppose the sweepers stand still. Must the suite stay empty tonight?", "active": ["j"], "packets": [], "state": {"title": "Suite, 1 room", "rows": {"held": "1 of 1", "Hanna": "overdue, not swept", "Clock": "10:11"}}, "bad": ["j"]}, {"say": "No. Ivo tries again. The night is full, so before refusing him, the node looks for overdue holds on exactly these nights. It finds Hanna's and ends it, after checking under the row lock that she is not paying right now.", "active": ["n2", "pg"], "packets": [{"from": "g", "to": "n2", "label": "Ivo again", "kind": "req"}, {"from": "n2", "to": "pg", "label": "end overdue holds", "kind": "req"}], "state": {"title": "Suite, 1 room", "rows": {"held": "0 of 1", "Hanna": "EXPIRED", "Clock": "10:11"}}}, {"say": "Then it tries once more, and Ivo has the suite. The sweeper only keeps things tidy; no sale depends on it. A background job that must be on time is a failure waiting for its day.", "active": ["n2", "pg", "g"], "packets": [{"from": "n2", "to": "pg", "label": "held + 1", "kind": "req"}, {"from": "n2", "to": "g", "label": "HELD", "kind": "res"}], "state": {"title": "Suite, 1 room", "rows": {"held": "1 of 1", "Hanna": "EXPIRED", "Ivo": "HELD until 10:21", "Clock": "10:11"}}, "ok": ["g"]}, {"say": "Hanna returns and presses pay. She gets a clear answer, four hundred ten, the time is over, and her card is not touched, because the check comes before the charge.", "active": ["g", "n1"], "packets": [{"from": "g", "to": "n1", "label": "Hanna pays", "kind": "req"}, {"from": "n1", "to": "g", "label": "410 HOLD_EXPIRED", "kind": "error"}], "state": {"title": "Suite, 1 room", "rows": {"held": "1 of 1", "Hanna": "EXPIRED, not charged", "Ivo": "HELD until 10:21"}}, "ok": ["n1"]}]}, {"id": "cache", "title": "The cache is late, then it is gone", "summary": "Search may be wrong, booking may not", "steps": [{"say": "Two things happen at once. A slow search has just read one room left from the database, and has not written it to Redis yet. At this very moment Dora books that room.", "active": ["n1", "n2", "pg"], "packets": [{"from": "pg", "to": "n1", "label": "1 left", "kind": "res"}, {"from": "g", "to": "n2", "label": "Dora books", "kind": "req"}], "state": {"title": "One night", "rows": {"PostgreSQL": "1 left", "Redis": "empty", "Search holds in memory": "1 left"}}}, {"say": "Dora's booking commits and deletes the night from Redis. There was nothing to delete. Then the slow search writes its old value. Now Redis promises a room that is gone.", "active": ["n2", "pg", "r", "n1"], "packets": [{"from": "n2", "to": "r", "label": "DEL", "kind": "req"}, {"from": "n1", "to": "r", "label": "SET 1 left, 30 s", "kind": "error"}], "state": {"title": "One night", "rows": {"PostgreSQL": "0 left", "Redis": "1 left, wrong", "Ends in": "30 s at most"}}, "bad": ["r"]}, {"say": "Emil believes the search and wants to book. The booking never looks at the cache. The database says zero rows, and Emil is refused. He is disappointed, but nobody sleeps in the lobby.", "active": ["g", "n1", "pg"], "packets": [{"from": "g", "to": "n1", "label": "Emil books", "kind": "req"}, {"from": "pg", "to": "n1", "label": "0 rows", "kind": "res"}, {"from": "n1", "to": "g", "label": "409 SOLD_OUT", "kind": "error"}], "state": {"title": "One night", "rows": {"PostgreSQL": "0 left", "Redis": "1 left, wrong", "Emil": "refused, not charged"}}, "ok": ["pg"]}, {"say": "The refusal also deletes the wrong value, so Emil is the last one who saw it. Being wrong is allowed here, as long as it is short and always corrected by the one who knows.", "active": ["n1", "r"], "packets": [{"from": "n1", "to": "r", "label": "DEL", "kind": "req"}], "state": {"title": "One night", "rows": {"PostgreSQL": "0 left", "Redis": "empty", "Next search": "reads the truth"}}, "ok": ["r"]}, {"say": "Now Redis fails completely. The node waits a quarter of a second at most, then leaves Redis alone for two seconds, so that not every guest has to wait for the same silence.", "active": ["n1", "n2", "r"], "packets": [{"from": "n1", "to": "r", "label": "MGET … no answer", "kind": "error"}], "state": {"title": "Without Redis", "rows": {"Search": "reads PostgreSQL", "Pause after a failure": "2 s", "Booking": "as usual"}}, "bad": ["r"], "badges": [{"node": "r", "text": "down", "tone": "bad"}]}, {"say": "All searches would now fall on PostgreSQL. So only six per node may do that at once, of twelve connections. The other six belong to guests with a credit card in their hand. Selling is more important than looking.", "active": ["n1", "pg", "g"], "packets": [{"from": "n1", "to": "pg", "label": "max 6 searches", "kind": "req"}, {"from": "g", "to": "n1", "label": "a booking", "kind": "req"}], "state": {"title": "Connections of one node", "rows": {"For searches": "at most 6", "Always left for booking": "6", "Too many searches": "503 SEARCH_BUSY"}}, "ok": ["pg"], "dim": ["r"]}]}, {"id": "overbook", "title": "Eleven guests, ten rooms", "summary": "Overbooking on purpose", "steps": [{"say": "Some guests never arrive. A hotel with forty rooms, where seven of a hundred stay away, would have almost three empty beds every night. So hotels sell a little more than they have, on purpose.", "active": ["d", "n2"], "packets": [{"from": "d", "to": "n2", "label": "advice for 40 rooms", "kind": "req"}], "state": {"title": "40 rooms, 93 % arrive", "rows": {"Sell 40": "2.8 empty rooms", "Cost per night": "308"}}}, {"say": "How much more? With one hundred ten for an empty room and three hundred for a guest without one, the arithmetic says forty-two. With forty-three, the unhappy guests cost more than the empty beds.", "active": ["n2", "d"], "packets": [{"from": "n2", "to": "d", "label": "sell 42", "kind": "res"}], "state": {"title": "Expected cost per night", "rows": {"Limit 40": "308", "Limit 41": "227", "Limit 42": "204, the lowest", "Limit 43": "265"}}, "ok": ["n2"]}, {"say": "So each night has two numbers: the rooms, and the sell limit. Take a smaller house: ten rooms, ten percent, limit eleven. Eleven guests book, and the twelfth is refused. This is a plan, not a double booking.", "active": ["g", "n1", "pg"], "packets": [{"from": "g", "to": "n1", "label": "guests 1 to 11", "kind": "req"}, {"from": "n1", "to": "g", "label": "guest 12: 409", "kind": "error"}], "state": {"title": "Tonight", "rows": {"Rooms": "10", "Sell limit": "11", "Sold": "11", "Keys given out": "0"}}}, {"say": "In the evening the guests arrive, one after the other. Ten get a key. The front desk uses the real rooms, not the limit, and takes turns, so two clerks never give out the same room.", "active": ["d", "n2", "pg"], "packets": [{"from": "d", "to": "n2", "label": "10 arrivals", "kind": "req"}, {"from": "n2", "to": "pg", "label": "10 rooms assigned", "kind": "req"}], "state": {"title": "Tonight", "rows": {"Rooms": "10", "Sell limit": "11", "Sold": "11", "Keys given out": "10"}}}, {"say": "Tonight all of them came. The eleventh guest is walked: another hotel, a full refund, an apology. For the program this is an ordinary status and not an error, because the hotel chose this risk.", "active": ["d", "n2", "pg"], "packets": [{"from": "d", "to": "n2", "label": "guest 11 arrives", "kind": "req"}, {"from": "n2", "to": "d", "label": "WALKED, full refund", "kind": "error"}], "state": {"title": "Tonight", "rows": {"Rooms": "10", "Sold": "10", "Keys given out": "10", "Walked": "1"}}, "bad": ["d"]}, {"say": "On another evening one guest does not come. The day of the hotel ends at six in the morning, in its own time zone. Then the guest is a no-show: the first night stays paid, and the later nights go back on sale.", "active": ["j", "pg"], "packets": [{"from": "j", "to": "pg", "label": "night audit, 06:00", "kind": "req"}], "state": {"title": "No-show, 3 nights", "rows": {"Night 1": "sold, it has passed", "Night 2": "free again", "Night 3": "free again", "Whose 06:00?": "the hotel's"}}, "ok": ["pg"]}]}, {"id": "growth", "title": "Ten times and a hundred times", "summary": "What breaks first, and what does not", "steps": [{"say": "Twenty thousand hotels, three million rooms. Seventy percent are occupied, for three nights each. That makes seven hundred thousand bookings a day, and only eight a second. The writes are surprisingly few.", "active": ["g", "n1", "pg"], "packets": [], "state": {"title": "The size", "rows": {"Rooms": "3,000,000", "Bookings a day": "700,000", "Bookings a second": "8, at the peak 40", "Searches a second": "810, at the peak 4,000"}}}, {"say": "On this laptop, two nodes and one small PostgreSQL were measured. A hundred ninety bookings a second over many nights, a hundred sixty-six when everybody wants the same two. Forty are needed. That is the reason for one database instead of eight services.", "active": ["n1", "n2", "pg"], "packets": [{"from": "g", "to": "n1", "label": "load test", "kind": "req"}, {"from": "g", "to": "n2", "label": "load test", "kind": "req"}], "state": {"title": "Measured here", "rows": {"Holds a second, many nights": "190", "Holds a second, one hot night": "166", "Needed at the peak": "40"}}, "ok": ["pg"]}, {"say": "At ten times the traffic, search grows first: forty thousand a second. Nodes are added, because they keep nothing that matters. Redis gets replicas, and search could become a service of its own.", "active": ["n1", "n2", "r"], "packets": [{"from": "n1", "to": "r", "label": "reads", "kind": "req"}, {"from": "n2", "to": "r", "label": "reads", "kind": "req"}], "state": {"title": "Ten times", "rows": {"Searches a second": "40,000", "Bookings a second": "400", "What grows": "nodes, Redis replicas", "PostgreSQL": "still one primary"}}}, {"say": "At a hundred times, the database is split. By what? By hotel. Every lock and every transaction of a stay stays inside one hotel, so no booking ever needs two databases.", "active": ["n1", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "hotel 4711 → part 7", "kind": "req"}], "state": {"title": "A hundred times", "rows": {"Bookings a second": "4,000", "Split by": "hotel", "Crosses the parts": "only: my reservations"}}}, {"say": "What does not grow with more machines is one night in one hotel. Those guests stand in one line, however many nodes there are. For a hotel the line is quick enough, because after a few hundred guests the night is full.", "active": ["pg", "n1", "n2"], "packets": [{"from": "n1", "to": "pg", "label": "same night", "kind": "req"}, {"from": "n2", "to": "pg", "label": "same night", "kind": "req"}], "state": {"title": "One hot night", "rows": {"More nodes": "do not help", "Shorter lock": "helps", "Two regions writing": "would bring back the race"}}}, {"say": "And through all of it one question is asked every minute: do the counters still equal what the reservations add up to? Speed can be repaired later. Being wrong about a room cannot.", "active": ["j", "pg"], "packets": [{"from": "j", "to": "pg", "label": "compare", "kind": "req"}, {"from": "pg", "to": "j", "label": "0 differences", "kind": "res"}], "state": {"title": "The audit", "rows": {"Counters": "= sum of reservations", "Nights that differ": "0", "If not 0": "wake somebody"}}, "ok": ["pg", "j"]}]}]};
+</script>
+<script>
+/*
+ * Walkthrough engine: animates a system diagram step by step.
+ * Data (window.WALKTHROUGH) = { title, subtitle, nodes[], edges[], scenarios[] }
+ *   node:     { id, label, kind, tech, x, y }          kind: client | edge | service | db | cache | queue | search | external | job
+ *   edge:     { from, to, dashed }
+ *   scenario: { id, title, summary, steps[] }
+ *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
+ *             packet kind: req | res | event | error
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
+ */
+(function () {
+  'use strict';
+  const W = window.WALKTHROUGH;
+  const $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICONS = { client: '👤', edge: '🛡', service: '⚙', db: '🛢', cache: '⚡', queue: '📨', search: '🔎', external: '🌐', job: '⏱', analytics: '📊', storage: '🗂' };
+  const NODE_W = 228, NODE_H = 78;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
+  const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
+
+  // ---------- diagram ----------
+  const svg = document.createElementNS(NS, 'svg');
+  const maxX = Math.max(...W.nodes.map(n => n.x)) + NODE_W / 2 + 20, maxY = Math.max(...W.nodes.map(n => n.y)) + NODE_H / 2 + 30;
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', W.title + ' architecture diagram');
+  const gEdges = el('g'), gNodes = el('g'), gPkts = el('g');
+  svg.append(gEdges, gNodes, gPkts);
+  $('#stage').append(svg);
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  const edgeEls = {};
+  for (const e of W.edges || []) {
+    const a = nodesById[e.from], b = nodesById[e.to];
+    if (!a || !b) { console.error('edge with unknown node', e); continue; }
+    const line = el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'edge' + (e.dashed ? ' dashed' : '') });
+    gEdges.append(line);
+    edgeEls[e.from + '>' + e.to] = edgeEls[e.to + '>' + e.from] = line;
+  }
+  const nodeEls = {};
+  for (const n of W.nodes) {
+    const g = el('g', { class: 'node', transform: `translate(${n.x - NODE_W / 2},${n.y - NODE_H / 2})` });
+    g.append(el('rect', { width: NODE_W, height: NODE_H, rx: n.kind === 'db' || n.kind === 'cache' ? 18 : 12 }));
+    g.append(el("text", { x: 16, y: 48, class: "icon" }, ICONS[n.kind] || "■"));
+    g.append(el("text", { x: 56, y: 34 }, n.label));
+    if (n.tech) g.append(el("text", { x: 56, y: 57, class: "tech" }, n.tech));
+    const title = el('title', {}, `${n.label}${n.tech ? ' — ' + n.tech : ''}`);
+    g.append(title);
+    gNodes.append(g);
+    nodeEls[n.id] = g;
+  }
+
+  // ---------- scenario list ----------
+  W.scenarios.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'scn';
+    b.innerHTML = `${esc(s.title)}<small>${esc(s.summary || '')}</small>`;
+    b.onclick = () => { pause(); select(i); };
+    $('#scenarios').append(b);
+  });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- rendering a step ----------
+  function scenario() { return W.scenarios[state.scenario]; }
+
+  function select(i) {
+    state.scenario = i;
+    state.step = -1;
+    state.prevRows = {};
+    document.querySelectorAll('.scn').forEach((b, j) => b.classList.toggle('on', j === i));
+    $('#log').innerHTML = '';
+    show(0);
+  }
+
+  function show(i) {
+    const steps = scenario().steps;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i <= state.step) {          // going back, or the same step again: rebuild the log up to this step
+      $('#log').innerHTML = '';
+      state.prevRows = {};
+      for (let k = 0; k < i; k++) appendLog(steps[k]);
+    }
+    state.step = i;
+    const st = steps[i];
+    clearAnimations();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle('active', (st.active || []).includes(id));
+      g.classList.toggle('ok', (st.ok || []).includes(id));
+      g.classList.toggle('bad', (st.bad || []).includes(id));
+      g.classList.toggle('dim', (st.dim || []).includes(id));
+      g.querySelectorAll('.badge').forEach(b => b.remove());
+    }
+    Object.values(edgeEls).forEach(l => l.classList.remove('hot'));
+    for (const b of st.badges || []) badge(b);
+    $('#say').textContent = st.say;
+    renderState(currentState(steps, i));
+    appendLog(st);
+    $('#count').textContent = `Step ${i + 1} / ${steps.length}`;
+    $('#bar').style.width = `${((i + 1) / steps.length) * 100}%`;
+    animatePackets(st.packets || []);
+    speak(st.say);
+    if (state.playing) schedule();
+  }
+
+  function badge({ node, text, tone }) {
+    const g = nodeEls[node];
+    if (!g) return;
+    const color = { ok: 'var(--res)', bad: 'var(--err)', warn: 'var(--evt)' }[tone] || 'var(--accent)';
+    const w = Math.max(34, text.length * 8.5 + 18);
+    const b = el('g', { class: 'badge', transform: `translate(${NODE_W - w + 8},-10)` });
+    b.append(el('rect', { width: w, height: 24, rx: 12, style: `fill:${color}` }), el('text', { x: w / 2, y: 17, 'text-anchor': 'middle' }, text));
+    g.append(b);
+  }
+
+  // the most recent state at or before step i, so the panel keeps showing the latest known values
+  function currentState(steps, i) {
+    for (let k = i; k >= 0; k--) if (steps[k].state) return steps[k].state;
+    return null;
+  }
+
+  function renderState(s) {
+    const box = $('#state'), card = box.closest('.card');
+    if (!s) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    $('#stateTitle').textContent = s.title || 'State';
+    box.innerHTML = Object.entries(s.rows || {}).map(([k, v]) => {
+      const changed = state.prevRows[k] !== undefined && state.prevRows[k] !== String(v);
+      return `<tr class="${changed ? 'changed' : ''}"><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    }).join('');
+    state.prevRows = Object.fromEntries(Object.entries(s.rows || {}).map(([k, v]) => [k, String(v)]));
+  }
+
+  function appendLog(st) {
+    const lines = [];
+    for (const p of st.packets || []) lines.push([p.kind || 'req', `${nodesById[p.from]?.label} → ${nodesById[p.to]?.label}: ${p.label}`]);
+    if (st.log) lines.push(['', st.log]);
+    for (const [cls, text] of lines) {
+      const li = document.createElement('li');
+      li.className = cls;
+      li.textContent = text;
+      $('#log').append(li);
+    }
+    $('#log').scrollTop = $('#log').scrollHeight;
+  }
+
+  // ---------- packets ----------
+  function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
+
+  // Where the line from one box to another leaves the first one, with room for the dot: a message never covers the name of a box.
+  function border(from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const t = Math.min(0.5, (NODE_W / 2 + 14) / Math.abs(dx || 1e-9), (NODE_H / 2 + 14) / Math.abs(dy || 1e-9));
+    return { x: from.x + dx * t, y: from.y + dy * t };
+  }
+
+  function animatePackets(packets) {
+    const dur = 900 / state.speed;
+    packets.forEach((p, k) => {
+      const from = nodesById[p.from], to = nodesById[p.to];
+      if (!from || !to) { console.error('packet with unknown node', p); return; }
+      const a = border(from, to), b = border(to, from);
+      const line = edgeEls[p.from + '>' + p.to];
+      if (line) line.classList.add('hot');
+      const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
+      const g = el('g', { class: 'pkt', opacity: 0 });
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', to.x > from.x ? { x: -8, y: -16, 'text-anchor': 'end' } : { x: 8, y: -16 }, p.label));
+      gPkts.append(g);
+      const start = performance.now() + k * dur * 0.6;
+      const frame = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e},${a.y + (b.y - a.y) * e})`);
+        g.setAttribute('opacity', now < start ? 0 : 1);
+        if (t < 1) state.anim.push(requestAnimationFrame(frame));
+      };
+      state.anim.push(requestAnimationFrame(frame));
+    });
+  }
+
+  // ---------- narration ----------
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
+  }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
+
+  let speaking = false;
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    speaking = false;
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
+    speaking = true;
+    synth.speak(u);
+  }
+
+  function setNarration(on) {
+    state.narrate = on;
+    store('wt-narrate', on ? 'on' : 'off');
+    const b = $('#narrate');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
+    b.setAttribute('aria-pressed', on);
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
+  }
+
+  // ---------- playback ----------
+  function schedule(afterSpeech) {
+    clearTimeout(state.timer);
+    if (state.narrate && speaking && !afterSpeech) return;     // wait for the sentence to finish
+    const delay = state.narrate ? 600 : Math.max(1800, 2600 / state.speed);
+    state.timer = setTimeout(next, delay);
+  }
+
+  function next() {
+    const steps = scenario().steps;
+    if (state.step < steps.length - 1) show(state.step + 1);
+    else if (state.scenario < W.scenarios.length - 1 && $('#autoNext').checked) select(state.scenario + 1);
+    else pause();
+  }
+
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
+
+  $('#play').onclick = () => (state.playing ? pause() : play());
+  $('#prev').onclick = () => { pause(); show(state.step - 1); };
+  $('#next').onclick = () => { pause(); show(state.step + 1); };
+  $('#restart').onclick = () => { pause(); select(state.scenario); };
+  $('#narrate').onclick = () => setNarration(!state.narrate);
+  $('#speed').value = String(state.speed);
+  $('#speed').onchange = e => { state.speed = +e.target.value; store('wt-speed', state.speed); };
+  $('#progress').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pause();
+    show(Math.floor(((e.clientX - r.left) / r.width) * scenario().steps.length));
+  };
+
+  // ---------- themes ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store('sd-theme', t);
+    document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('on', b.dataset.setTheme === t));
+  }
+  document.querySelectorAll('[data-set-theme]').forEach(b => (b.onclick = () => setTheme(b.dataset.setTheme)));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); show(state.step + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); show(state.step - 1); }
+    else if (e.key.toLowerCase() === 'n') setNarration(!state.narrate);
+    else if (e.key.toLowerCase() === 't') {
+      const order = ['light', 'medium', 'dark'];
+      setTheme(order[(order.indexOf(document.documentElement.dataset.theme) + 1) % 3]);
+    }
+  });
+
+  // ---------- start ----------
+  $('#title').textContent = W.title;
+  $('#subtitle').textContent = W.subtitle || '';
+  document.title = W.title + ' — walkthrough';
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  setNarration(state.narrate);
+  const hash = location.hash.replace('#', '');
+  const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
+  select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
+
+  // test hook: lets automated checks walk every step
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
+})();
+
+</script>
+</body>
+</html>

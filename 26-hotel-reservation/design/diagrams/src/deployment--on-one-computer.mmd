@@ -1,0 +1,6 @@
+flowchart LR
+  T[smoke and load tests] --> N1[node-1<br/>:21681 · 384 MB]
+  T --> N2[node-2<br/>:21682 · 384 MB]
+  N1 & N2 --> PG[(postgres<br/>:21632 · 320 MB)]
+  N1 & N2 --> R[(redis<br/>:21679 · 160 MB)]
+  N1 & N2 --> P[payments<br/>:21690 · 128 MB]

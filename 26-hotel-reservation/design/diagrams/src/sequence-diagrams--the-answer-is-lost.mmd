@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant G as Guest
+  participant A as Node 1
+  participant D as PostgreSQL
+  participant P as Provider
+  participant B as Reconciler, any node
+  A->>P: charge id:1
+  Note over P: the money moves
+  A--xP: 3 seconds, no answer
+  A-->>G: 202 PAYING, Retry-After 5
+  B->>D: which payments are past their window?
+  B->>P: settle id:1
+  P-->>B: approved, ch_…
+  B->>D: PAYING to CONFIRMED
+  G->>A: GET /reservations/{id}
+  A-->>G: CONFIRMED

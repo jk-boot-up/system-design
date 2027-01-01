@@ -1,0 +1,16 @@
+stateDiagram-v2
+  state "counted in held" as H {
+    HELD --> PAYING: confirm
+    PAYING --> HELD: declined, or key closed
+  }
+  state "counted in sold" as S {
+    CONFIRMED --> CHECKED_IN: room assigned
+  }
+  [*] --> HELD
+  PAYING --> CONFIRMED: approved
+  HELD --> EXPIRED
+  HELD --> RELEASED
+  CONFIRMED --> CANCELLED
+  CONFIRMED --> NO_SHOW
+  CONFIRMED --> WALKED
+  CHECKED_IN --> CHECKED_OUT

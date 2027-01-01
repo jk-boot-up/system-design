@@ -1,0 +1,18 @@
+flowchart LR
+  Guest --> A((Search))
+  A <-- free rooms and price --> C[(Redis: av keys)]
+  A -- misses --> N[(room_nights)]
+  Guest --> B((Hold))
+  B --> N
+  B --> R[(reservations)]
+  B --> K[(idempotency_keys)]
+  B -- delete nights --> C
+  Guest --> P((Pay))
+  P --> R
+  P --> N
+  P --> O[(outbox)]
+  P <--> X[Provider]
+  O --> L((Relay))
+  L --> T[(Redis stream)]
+  T --> M((Mailer))
+  M --> G[(guest_messages)]

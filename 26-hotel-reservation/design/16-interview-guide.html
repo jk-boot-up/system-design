@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Hotel reservation</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="interview-guide">Interview guide</h1>
+<h2 id="questions-to-ask-at-the-beginning">Questions to ask at the beginning <a class="headerlink" href="#questions-to-ask-at-the-beginning" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it matters</th>
+<th>Answer used here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Do guests book a room or a room type?</td>
+<td>Decides what is counted and locked</td>
+<td>A type; the room is given at check-in</td>
+</tr>
+<tr>
+<td>One chain or many hotels?</td>
+<td>Size</td>
+<td>20,000 hotels, 3 million rooms</td>
+</tr>
+<tr>
+<td>Is the stay paid at once?</td>
+<td>Is a hold needed?</td>
+<td>Yes, within ten minutes</td>
+</tr>
+<tr>
+<td>Is overbooking wanted?</td>
+<td>&quot;Never more than the rooms&quot; would be the wrong rule</td>
+<td>Yes, by a percentage</td>
+</tr>
+<tr>
+<td>May a search result be a little old?</td>
+<td>Cache or not</td>
+<td>Yes, 30 seconds</td>
+</tr>
+<tr>
+<td>May the system say &quot;sold out&quot; in error? Or &quot;booked&quot; in error?</td>
+<td>Shows which mistake is worse</td>
+<td>A refusal is a pity; a double booking is a disaster</td>
+</tr>
+<tr>
+<td>Who runs payments?</td>
+<td>Unknown answers</td>
+<td>An outside provider</td>
+</tr>
+</tbody>
+</table>
+<h2 id="a-plan-for-45-minutes">A plan for 45 minutes <a class="headerlink" href="#a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>Do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>Questions, and one sentence on what is hard: <em>many people, one row, slow payment</em></td>
+</tr>
+<tr>
+<td>5–10</td>
+<td>The estimate below. Its result: writes are few</td>
+</tr>
+<tr>
+<td>10–18</td>
+<td>API and tables. Draw <code>room_nights</code> early, everything hangs on it</td>
+</tr>
+<tr>
+<td>18–25</td>
+<td>The picture: search with a cache, booking with the database</td>
+</tr>
+<tr>
+<td>25–38</td>
+<td>The core: race, all nights or none, hold, lost payment answer</td>
+</tr>
+<tr>
+<td>38–43</td>
+<td>Failures, growth, overbooking</td>
+</tr>
+<tr>
+<td>43–45</td>
+<td>What you left out, and what you would measure</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-estimate">The estimate <a class="headerlink" href="#the-estimate" title="Permanent link">#</a></h2>
+<p>3 million rooms × 70 % occupied ÷ 3 nights per stay = <strong>700,000 bookings a day</strong>, 8 a second on average, about 40 at the peak. A hundred searches per booking:
+70 million a day, 810 a second, about 4,000 at the peak. Each booking changes three nights twice (hold, then sale): 240 small updates a second at the peak.</p>
+<p>Say it aloud: <em>one PostgreSQL does this. The problem is not size. It is being right about one row, and being quick in search.</em> Many candidates split into eight services at this point and then
+spend the rest of the time repairing the consistency they gave away.</p>
+<h2 id="the-core-trade-off">The core trade-off <a class="headerlink" href="#the-core-trade-off" title="Permanent link">#</a></h2>
+<p><strong>Where do you check that a room is free?</strong> The nearer the check is to the write, the safer. A cache is far away; a read in the same transaction is near but still not safe; a condition inside the update is
+at the same place as the write. The price is waiting: all bookings of one night stand in one line. So the skill is to keep the line short by touching the night last and never waiting for a network inside the transaction.</p>
+<h2 id="deep-dives">Deep dives <a class="headerlink" href="#deep-dives" title="Permanent link">#</a></h2>
+<p><strong>Show me the race.</strong> Five rooms, four taken. Alba and Boris both read 4. Both compute 5, both write 5. The counter is 5, which looks fine, and six people have a reservation. Note that a <code>CHECK</code> does not help: the
+counter is too small, not too big. Run <code>./run.sh demo</code> to see it.</p>
+<p><strong>Why not just count rooms? Will the stays really fit into the rooms?</strong> Yes, if no night has more stays than rooms and nobody has a room number yet. Assign in order of arrival: a guest could only be left over if all rooms
+are occupied that night, and then the night was above its count. If rooms are promised early, gaps appear and this is no longer true.</p>
+<p><strong>Can two overlapping stays deadlock?</strong> Only if they lock nights in different orders. All writers go by date. A single <code>UPDATE</code> over a range does not promise an order, so there is one statement per night, sent as a batch.</p>
+<p><strong>Pessimistic or optimistic?</strong> Optimistic is good when collisions are rare. In a hotel they are rare on most nights and constant on the few that matter, and that is where retries hurt. The conditional update has the
+short lock and no retry. <a href="14-capacity-and-performance.html">Chapter 14</a> has measured numbers for all three.</p>
+<p><strong>The provider does not answer.</strong> Not paid? Unknown. Keep the room, tell the guest &quot;being checked&quot;, and later <em>close</em> the payment key at the provider. The answer is then final: charged, or never to be charged. Only
+asking is not enough, because the charge can arrive one moment after the answer &quot;no&quot;.</p>
+<p><strong>The process dies between charge and commit.</strong> The intention was committed before the charge, so the status is <code>PAYING</code>. Another node's reconciler settles it like a lost answer. One mechanism, two failures.</p>
+<p><strong>How do you invalidate the cache?</strong> Delete after the commit, and let every entry end after 30 seconds. Name the remaining race yourself: a slow reader can write an old value after the delete. It is harmless, since booking never reads the cache.</p>
+<p><strong>Whose today?</strong> The hotel's. Store dates for nights, instants for deadlines, and the zone's name for the hotel.</p>
+<h2 id="follow-up-questions">Follow-up questions <a class="headerlink" href="#follow-up-questions" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A guest wants to change the dates</td>
+<td>One transaction: take the new nights, give back the old ones, in date order over both. Take first, so a refusal leaves the old stay alone</td>
+</tr>
+<tr>
+<td>Two room types in one booking</td>
+<td>The same, with nights sorted by type and then by date</td>
+</tr>
+<tr>
+<td>&quot;No arrival on Saturday for one night&quot;</td>
+<td>A rule table read inside the transaction; the pessimistic strategy is more comfortable</td>
+</tr>
+<tr>
+<td>100 times the traffic</td>
+<td>Split by hotel; search in its own service on replicas and a search index</td>
+</tr>
+<tr>
+<td>Two regions</td>
+<td>One home region per hotel, where its nights are written. Search anywhere. Two writers for one night would bring the race back, with 80 ms between them</td>
+</tr>
+<tr>
+<td>Other websites sell the same rooms</td>
+<td>They get either a fixed share of rooms, or a hold on your side for each sale. Copies of the counter in two systems oversell</td>
+</tr>
+<tr>
+<td>Why not Kafka in front of bookings?</td>
+<td>The guest needs a yes or no now. A log per hotel would be right, but you would build request and answer on top of it</td>
+</tr>
+<tr>
+<td>How do you test it?</td>
+<td>Many threads and few rooms, then compare the counters with the reservations. The comparison finds errors nobody thought of</td>
+</tr>
+<tr>
+<td>What if Redis is used as the lock?</td>
+<td>A lock with a time limit can end while its holder is paused. The database must check anyway, so the lock adds only a failure</td>
+</tr>
+</tbody>
+</table>
+<h2 id="common-mistakes">Common mistakes <a class="headerlink" href="#common-mistakes" title="Permanent link">#</a></h2>
+<ul>
+<li>Reading the free rooms in one statement and writing in the next, &quot;inside a transaction&quot;. <code>READ COMMITTED</code> does not prevent it.</li>
+<li>A transaction that is open during the payment.</li>
+<li>A timeout taken as &quot;declined&quot;.</li>
+<li>One row per reservation and <code>COUNT(*)</code> with overlapping dates as the check: two transactions do not see each other's new rows.</li>
+<li>&quot;Never more reservations than rooms&quot; as a rule, when the hotel wants to overbook.</li>
+<li>UTC midnight as the change of day for every hotel.</li>
+<li>An hour on services, and not a minute on the row that everybody wants.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+classDiagram
+  class BookingService { hold(); confirm(); cancel(); reconcile(); payRefunds(); expireOverdue() }
+  class FrontDesk { checkIn(); checkOut(); nightAudit(); plan() }
+  class NightCounters { take(strategy, type, nights, rooms); move(type, nights, held, sold) }
+  class Strategy { <<enum>> UNPROTECTED; PESSIMISTIC; OPTIMISTIC; CONDITIONAL }
+  class Payments { <<interface>> charge(); settle(); refund() }
+  class HttpPayments
+  class SearchService { search(city, stay, guests, rooms) }
+  class AvailabilityCache { get(types, nights); forget(type, nights) }
+  class Outbox { add(type, reservation) }
+  class Jobs
+  BookingService --> NightCounters
+  BookingService --> Payments
+  BookingService --> AvailabilityCache
+  BookingService --> Outbox
+  FrontDesk --> NightCounters
+  NightCounters ..> Strategy
+  Payments <|.. HttpPayments
+  SearchService --> AvailabilityCache
+  Jobs --> BookingService
+  Jobs --> FrontDesk

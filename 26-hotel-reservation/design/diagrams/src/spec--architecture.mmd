@@ -1,0 +1,8 @@
+flowchart LR
+  G[Guest] --> LB[Load balancer]
+  D[Front desk] --> LB
+  LB --> N1[reservation-service<br/>node 1]
+  LB --> N2[reservation-service<br/>node 2]
+  N1 & N2 --> PG[(PostgreSQL<br/>nights · reservations · outbox)]
+  N1 & N2 <--> R[(Redis<br/>availability · event stream)]
+  N1 & N2 --> P[Payment provider]

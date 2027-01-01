@@ -1,0 +1,15 @@
+flowchart TD
+  A[Request] --> B{Dates valid for the<br/>hotel's own today?}
+  B -- no --> X1[400]
+  B -- yes --> C{Key seen before?}
+  C -- same request --> X2[200, the first answer]
+  C -- other request --> X3[422]
+  C -- new --> D{Three open holds?}
+  D -- yes --> X4[409 TOO_MANY_HOLDS]
+  D -- no --> E[Insert reservation, take nights in date order]
+  E --> F{Every night<br/>changed?}
+  F -- yes --> G[Commit, delete from cache: 201]
+  F -- no --> H[Roll back]
+  H --> I{Overdue holds on these<br/>nights, not yet tried?}
+  I -- ended some --> E
+  I -- none --> X5[409 SOLD_OUT, full nights]

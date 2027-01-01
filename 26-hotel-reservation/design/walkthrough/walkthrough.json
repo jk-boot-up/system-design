@@ -1,0 +1,1935 @@
+{
+ "title": "Hotel reservation",
+ "subtitle": "The last room of a wanted night, slow payments, and guests who never arrive",
+ "nodes": [
+  {
+   "id": "g",
+   "label": "Guests",
+   "kind": "client",
+   "tech": "browsers and apps",
+   "x": 135,
+   "y": 80
+  },
+  {
+   "id": "d",
+   "label": "Front desk",
+   "kind": "client",
+   "tech": "hotel staff",
+   "x": 135,
+   "y": 420
+  },
+  {
+   "id": "n1",
+   "label": "Node 1",
+   "kind": "service",
+   "tech": "reservation-service",
+   "x": 490,
+   "y": 80
+  },
+  {
+   "id": "n2",
+   "label": "Node 2",
+   "kind": "service",
+   "tech": "reservation-service",
+   "x": 490,
+   "y": 250
+  },
+  {
+   "id": "j",
+   "label": "Jobs",
+   "kind": "job",
+   "tech": "on every node",
+   "x": 490,
+   "y": 420
+  },
+  {
+   "id": "r",
+   "label": "Redis",
+   "kind": "cache",
+   "tech": "free rooms · events",
+   "x": 870,
+   "y": 80
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "nights · stays",
+   "x": 870,
+   "y": 250
+  },
+  {
+   "id": "p",
+   "label": "Provider",
+   "kind": "external",
+   "tech": "takes the payment",
+   "x": 870,
+   "y": 420
+  },
+  {
+   "id": "m",
+   "label": "Messages",
+   "kind": "queue",
+   "tech": "to the guests",
+   "x": 490,
+   "y": 570
+  }
+ ],
+ "edges": [
+  {
+   "from": "g",
+   "to": "n1"
+  },
+  {
+   "from": "g",
+   "to": "n2"
+  },
+  {
+   "from": "d",
+   "to": "n2"
+  },
+  {
+   "from": "n1",
+   "to": "r"
+  },
+  {
+   "from": "n2",
+   "to": "r"
+  },
+  {
+   "from": "n1",
+   "to": "pg"
+  },
+  {
+   "from": "n2",
+   "to": "pg"
+  },
+  {
+   "from": "n1",
+   "to": "p"
+  },
+  {
+   "from": "n2",
+   "to": "p"
+  },
+  {
+   "from": "j",
+   "to": "pg"
+  },
+  {
+   "from": "j",
+   "to": "p"
+  },
+  {
+   "from": "d",
+   "to": "j"
+  },
+  {
+   "from": "j",
+   "to": "m"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "journey",
+   "title": "From search to a paid stay",
+   "summary": "The whole way, when nothing goes wrong",
+   "steps": [
+    {
+     "say": "Anna looks for a double room in Lindenau, from Thursday to Sunday. That is three nights: Thursday, Friday and Saturday. Sunday is only the day she leaves, so nobody has to pay for it, and the next guest can arrive.",
+     "active": [
+      "g",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "search Lindenau",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The stay",
+      "rows": {
+       "Check-in": "Thu 13 May",
+       "Check-out": "Sun 16 May",
+       "Nights": "13, 14, 15"
+      }
+     }
+    },
+    {
+     "say": "The node asks Redis for thirty room types and three nights: ninety small values in one request. Search happens about a hundred times for each booking, so it must not lean on the database that sells the rooms.",
+     "active": [
+      "n1",
+      "r"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "r",
+       "label": "MGET 90 keys",
+       "kind": "req"
+      },
+      {
+       "from": "r",
+       "to": "n1",
+       "label": "4:11000 …",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Redis · free rooms : price",
+      "rows": {
+       "av:1:05-13": "4:11000",
+       "av:1:05-14": "2:13200",
+       "av:1:05-15": "3:13200",
+       "Free for the whole stay": "2, the smallest"
+      }
+     }
+    },
+    {
+     "say": "A stay is only as free as its fullest night, so two rooms are left. Thursday costs one hundred ten euros, Friday and Saturday one hundred thirty-two. Together that is three hundred seventy-four euros.",
+     "active": [
+      "n1",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "374.00 EUR, 2 left",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The price",
+      "rows": {
+       "Thu 13 May": "110.00",
+       "Fri 14 May": "132.00",
+       "Sat 15 May": "132.00",
+       "FLEX, total": "374.00",
+       "SAVER, total": "329.12"
+      }
+     },
+     "ok": [
+      "g"
+     ]
+    },
+    {
+     "say": "Anna books. The database does the deciding now, not the cache. In one transaction the node writes the reservation and then adds one to the counter of each night. The nights come last, so that others wait as short a time as possible.",
+     "active": [
+      "g",
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "POST + key",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "held + 1, three times",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "room_nights · Double, Heron Lindenau",
+      "rows": {
+       "Thu 13 May": "held 1 · sold 37 · limit 42",
+       "Fri 14 May": "held 1 · sold 39 · limit 42",
+       "Sat 15 May": "held 1 · sold 38 · limit 42",
+       "Anna": "HELD for 10 minutes"
+      }
+     }
+    },
+    {
+     "say": "After the commit the node deletes these three nights from Redis. The next search will read the new numbers. If this delete is lost, the old values end by themselves after thirty seconds.",
+     "active": [
+      "n1",
+      "r"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "r",
+       "label": "DEL 3 keys",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Redis · free rooms : price",
+      "rows": {
+       "av:1:05-13": "deleted",
+       "av:1:05-14": "deleted",
+       "av:1:05-15": "deleted"
+      }
+     }
+    },
+    {
+     "say": "Anna pays. The status becomes paying and is committed. Only then is the provider called, with no transaction open, because a slow provider must never keep a night locked.",
+     "active": [
+      "n1",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "pay",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "p",
+       "label": "charge, key …:1",
+       "kind": "req"
+      },
+      {
+       "from": "p",
+       "to": "n1",
+       "label": "approved",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Reservation of Anna",
+      "rows": {
+       "Status": "PAYING",
+       "Payment key": "0b6f…:1",
+       "Open transactions": "none"
+      }
+     }
+    },
+    {
+     "say": "Approved. A second short transaction moves the room from held to sold and writes an event into the outbox. All of it is committed together, so there is never a sale without its message, or a message without its sale.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "held − 1, sold + 1",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "CONFIRMED",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "room_nights · Double, Heron Lindenau",
+      "rows": {
+       "Thu 13 May": "held 0 · sold 38 · limit 42",
+       "Fri 14 May": "held 0 · sold 40 · limit 42",
+       "Sat 15 May": "held 0 · sold 39 · limit 42",
+       "Anna": "CONFIRMED",
+       "Free cancellation": "until Tue 11 May, 15:00"
+      }
+     },
+     "ok": [
+      "g",
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "race",
+   "title": "One room, two guests, no protection",
+   "summary": "The double booking in slow motion",
+   "steps": [
+    {
+     "say": "Five rooms, four are taken. Alba asks node one, and Boris asks node two, within the same millisecond. This is the oldest mistake in booking systems, and we let it happen on purpose, in tables made for it.",
+     "active": [
+      "g",
+      "n1",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "Alba: a room",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n2",
+       "label": "Boris: a room",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "One night, 5 rooms",
+      "rows": {
+       "held in the table": "4",
+       "Node 1 believes": "–",
+       "Node 2 believes": "–",
+       "Promised to guests": "4"
+      }
+     }
+    },
+    {
+     "say": "Both nodes read the counter. Both read four. Neither has done anything wrong yet: four was the truth when they looked.",
+     "active": [
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "n1",
+       "label": "held = 4",
+       "kind": "res"
+      },
+      {
+       "from": "pg",
+       "to": "n2",
+       "label": "held = 4",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "One night, 5 rooms",
+      "rows": {
+       "held in the table": "4",
+       "Node 1 believes": "4, one is free",
+       "Node 2 believes": "4, one is free",
+       "Promised to guests": "4"
+      }
+     }
+    },
+    {
+     "say": "Both compare in their own memory: four is less than five, so there is room. From this moment each of them works with a number that is about to be out of date.",
+     "active": [
+      "n1",
+      "n2"
+     ],
+     "packets": [],
+     "state": {
+      "title": "One night, 5 rooms",
+      "rows": {
+       "held in the table": "4",
+       "Node 1 believes": "I write 5",
+       "Node 2 believes": "I write 5",
+       "Promised to guests": "4"
+      }
+     },
+     "badges": [
+      {
+       "node": "n1",
+       "text": "4 < 5: yes",
+       "tone": "warn"
+      },
+      {
+       "node": "n2",
+       "text": "4 < 5: yes",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Node one writes five. Then node two writes five. The second write replaces the first, and one guest disappears from the count. This is called a lost update.",
+     "active": [
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "held = 5",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "held = 5",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "One night, 5 rooms",
+      "rows": {
+       "held in the table": "5",
+       "Node 1 believes": "done",
+       "Node 2 believes": "done",
+       "Promised to guests": "6"
+      }
+     },
+     "bad": [
+      "pg"
+     ]
+    },
+    {
+     "say": "Look at the table: five of five, a perfect number. No constraint on this counter can complain, because it is too small, not too big. Yet six guests have a promise for five rooms.",
+     "active": [
+      "pg",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "booked!",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "g",
+       "label": "booked!",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "One night, 5 rooms",
+      "rows": {
+       "held in the table": "5, looks right",
+       "Promised to guests": "6",
+       "Rooms that exist": "5"
+      }
+     },
+     "bad": [
+      "g",
+      "pg"
+     ]
+    },
+    {
+     "say": "The race laboratory repeats this with a hundred guests at once. In one run, twenty-one guests were promised three rooms, and the counter still said three. That is why the service refuses to start with this strategy.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "100 racers",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Laboratory, 3 rooms, 100 guests",
+      "rows": {
+       "Promised": "21",
+       "Counter says": "3",
+       "Rooms that exist": "3"
+      }
+     },
+     "bad": [
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "guarded",
+   "title": "The same race, with protection",
+   "summary": "One statement that asks and writes",
+   "steps": [
+    {
+     "say": "The same evening again: five rooms, four taken, Alba and Boris at the same moment. This time the nodes do not read first. They send the question and the change as one statement.",
+     "active": [
+      "g",
+      "n1",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "Alba: a room",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n2",
+       "label": "Boris: a room",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "One night, 5 rooms",
+      "rows": {
+       "held": "4",
+       "Row lock": "free",
+       "Promised to guests": "4"
+      }
+     }
+    },
+    {
+     "say": "Add one, but only where held plus sold plus one is not above the limit. Node one is a little earlier and gets the lock of the row. Node two has to wait at the door.",
+     "active": [
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "+1 if below limit",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "+1 if below limit",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "One night, 5 rooms",
+      "rows": {
+       "held": "5, not committed",
+       "Row lock": "node 1",
+       "Waiting": "node 2"
+      }
+     },
+     "badges": [
+      {
+       "node": "n2",
+       "text": "waits",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Node one commits. The wait was short, because the night is the last thing a transaction touches: one round trip and the commit. If the night were locked first, everybody would also wait for the inserts.",
+     "active": [
+      "n1",
+      "pg",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "HELD",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "One night, 5 rooms",
+      "rows": {
+       "held": "5",
+       "Row lock": "node 2",
+       "Promised to guests": "5"
+      }
+     },
+     "ok": [
+      "n1"
+     ]
+    },
+    {
+     "say": "Now node two gets the lock, and PostgreSQL checks the condition again on the new row. Five plus one is above five, so no row is changed. Zero rows is a clear answer: sold out.",
+     "active": [
+      "n2",
+      "pg",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "n2",
+       "label": "0 rows",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "g",
+       "label": "409, night is full",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "One night, 5 rooms",
+      "rows": {
+       "held": "5",
+       "Row lock": "free",
+       "Promised to guests": "5"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "Now a longer stay. Carla wants Thursday, Friday and Saturday, and Friday is full. The nights are locked by date. Thursday and Saturday would work, Friday says no.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "Thu ✓ Fri ✗ Sat ✓",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "room_nights, limit 5",
+      "rows": {
+       "Thu 13 May": "4, now 5",
+       "Fri 14 May": "5, full",
+       "Sat 15 May": "3, now 4",
+       "Carla": "not decided"
+      }
+     },
+     "bad": [
+      "n1"
+     ]
+    },
+    {
+     "say": "So the whole transaction is rolled back, and the other two nights are given back with it. Nobody wants two thirds of a holiday. Carla is told exactly which night is full, so she can move her trip.",
+     "active": [
+      "n1",
+      "pg",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "ROLLBACK",
+       "kind": "error"
+      },
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "409 full: 14 May",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "room_nights, limit 5",
+      "rows": {
+       "Thu 13 May": "4",
+       "Fri 14 May": "5, full",
+       "Sat 15 May": "3",
+       "Carla": "refused, nothing taken"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "Why by date? If Carla locked Thursday first and Dario locked Saturday first, each could wait for the other for ever. When all go in the same direction, somebody is always at the front, and the line keeps moving.",
+     "active": [
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "Thu → Fri → Sat",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "Fri → Sat → Sun",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Lock order",
+      "rows": {
+       "Carla": "13, 14, 15",
+       "Dario": "14, 15, 16",
+       "They meet at": "14, one waits",
+       "Deadlock": "impossible"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "counting",
+   "title": "Why counting is enough",
+   "summary": "Room numbers come last",
+   "steps": [
+    {
+     "say": "The system sells a number of rooms, not room two hundred fourteen. Is that safe? Could every night have a free room, and still nobody can stay two nights in one of them? Let us try, with two rooms.",
+     "active": [
+      "d",
+      "pg"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Two rooms",
+      "rows": {
+       "Room 1": "Mon – · Tue –",
+       "Room 2": "Mon – · Tue –",
+       "Taken": "Mon 0 · Tue 0"
+      }
+     }
+    },
+    {
+     "say": "First the tempting way: give out room numbers when guests book. Alba has room one on Monday. Boris is promised room two for Tuesday.",
+     "active": [
+      "g",
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "Alba Mon, Boris Tue",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Rooms promised early",
+      "rows": {
+       "Room 1": "Mon Alba · Tue –",
+       "Room 2": "Mon – · Tue Boris",
+       "Taken": "Mon 1 · Tue 1"
+      }
+     }
+    },
+    {
+     "say": "Now Carla wants Monday and Tuesday. One room is free each night, but it is not the same room. She would have to move her suitcase, so she is refused. The gap cannot be sold.",
+     "active": [
+      "g",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "Carla Mon + Tue",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "no room for both",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Rooms promised early",
+      "rows": {
+       "Room 1": "Mon Alba · Tue –",
+       "Room 2": "Mon – · Tue Boris",
+       "Carla": "refused",
+       "Taken": "Mon 1 · Tue 1"
+      }
+     },
+     "bad": [
+      "n1"
+     ]
+    },
+    {
+     "say": "Now with counters only. Monday would have two of two, Tuesday two of two. Both fit, so Carla is accepted. Nobody has a room number yet.",
+     "active": [
+      "g",
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "Carla Mon + Tue",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "held + 1, twice",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Counted, no numbers",
+      "rows": {
+       "Mon": "2 of 2",
+       "Tue": "2 of 2",
+       "Carla": "accepted"
+      }
+     },
+     "ok": [
+      "n1"
+     ]
+    },
+    {
+     "say": "On Monday the front desk gives out keys: Alba room one, Carla room two. On Tuesday Alba leaves, and Boris takes room one. Everybody has one room for the whole stay.",
+     "active": [
+      "d",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "d",
+       "to": "n2",
+       "label": "check in",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "assign rooms",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Rooms given at arrival",
+      "rows": {
+       "Room 1": "Mon Alba · Tue Boris",
+       "Room 2": "Mon Carla · Tue Carla",
+       "Walked": "nobody"
+      }
+     },
+     "ok": [
+      "d"
+     ]
+    },
+    {
+     "say": "This always works. A guest who arrives can only be left without a room if all rooms are occupied that night, and then the night was above its count. The tests check it against three thousand random hotels.",
+     "active": [
+      "pg",
+      "d"
+     ],
+     "packets": [],
+     "state": {
+      "title": "The rule",
+      "rows": {
+       "If no night has more than": "R stays",
+       "then all stays fit in": "R rooms",
+       "as long as numbers are given": "at arrival"
+      }
+     },
+     "ok": [
+      "pg",
+      "d"
+     ]
+    },
+    {
+     "say": "At the desk a second lock waits. An exclusion constraint in PostgreSQL refuses two stays in one room whose dates overlap. So even a mistake in our code cannot put two families into one bed.",
+     "active": [
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "Eva: room 1",
+       "kind": "error"
+      },
+      {
+       "from": "pg",
+       "to": "n2",
+       "label": "refused",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "room_assignments, room 1",
+      "rows": {
+       "Alba": "Mon to Tue",
+       "Boris": "Tue to Wed: fine",
+       "Eva": "Tue to Thu: refused"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lost",
+   "title": "The money moved, the answer did not",
+   "summary": "Silence is not a no",
+   "steps": [
+    {
+     "say": "Ben has a hold and pays. The node first writes its intention: paying, with the key ending in one. If the node dies in the next second, somebody else can read this and go on.",
+     "active": [
+      "g",
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "pay",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "PAYING, key …:1",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Reservation of Ben",
+      "rows": {
+       "Status": "PAYING",
+       "Room": "taken",
+       "Provider's book": "–",
+       "Ben sees": "please wait"
+      }
+     }
+    },
+    {
+     "say": "The charge reaches the provider, and the money moves. But the answer gets lost on the way back. After three seconds the node gives up waiting.",
+     "active": [
+      "n1",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "p",
+       "label": "charge …:1",
+       "kind": "req"
+      },
+      {
+       "from": "p",
+       "to": "n1",
+       "label": "approved … lost",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Reservation of Ben",
+      "rows": {
+       "Status": "PAYING",
+       "Room": "taken",
+       "Provider's book": "…:1 APPROVED",
+       "Ben sees": "please wait"
+      }
+     },
+     "bad": [
+      "n1"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "3 s, no answer",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "What should the node think now? If it says declined, the room is sold to somebody else although Ben has paid. If it says approved, some guests stay for free. The only honest word is unknown.",
+     "active": [
+      "n1",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "202, being checked",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Reservation of Ben",
+      "rows": {
+       "Status": "PAYING",
+       "Room": "still taken",
+       "Provider's book": "…:1 APPROVED",
+       "Ben sees": "being checked"
+      }
+     }
+    },
+    {
+     "say": "The sweeper passes by. Ben's ten minutes may be over, but it leaves him alone. There is no way from paying to expired, and that missing arrow is the most important one in the whole design.",
+     "active": [
+      "j",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "j",
+       "to": "pg",
+       "label": "overdue HELD only",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Allowed from PAYING",
+      "rows": {
+       "to CONFIRMED": "yes",
+       "to HELD": "yes",
+       "to EXPIRED": "never"
+      }
+     }
+    },
+    {
+     "say": "The reconciler finds the open payment. It does not ask, was this paid? A no could be wrong a moment later. It says: settle this key. If it was never charged, close it for ever.",
+     "active": [
+      "j",
+      "p",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "j",
+       "label": "past its window",
+       "kind": "res"
+      },
+      {
+       "from": "j",
+       "to": "p",
+       "label": "settle …:1",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Reservation of Ben",
+      "rows": {
+       "Status": "PAYING",
+       "Question to the provider": "settle …:1",
+       "Provider's book": "…:1 APPROVED"
+      }
+     }
+    },
+    {
+     "say": "The provider answers: it was charged. The reservation becomes confirmed, and Ben, who has asked again in the meantime, sees his room. He paid once.",
+     "active": [
+      "p",
+      "j",
+      "pg",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "j",
+       "label": "approved",
+       "kind": "res"
+      },
+      {
+       "from": "j",
+       "to": "pg",
+       "label": "CONFIRMED",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "CONFIRMED",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Reservation of Ben",
+      "rows": {
+       "Status": "CONFIRMED",
+       "Room": "sold",
+       "Provider's book": "…:1 APPROVED",
+       "Charged": "once"
+      }
+     },
+     "ok": [
+      "pg",
+      "g"
+     ]
+    },
+    {
+     "say": "And if the charge had never arrived? Then the key is closed, Ben gets his hold back for at least two minutes, and may try again with a new key. The old request, should it still turn up, is refused.",
+     "active": [
+      "j",
+      "p",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "j",
+       "to": "p",
+       "label": "settle …:1",
+       "kind": "req"
+      },
+      {
+       "from": "p",
+       "to": "j",
+       "label": "closed, not charged",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "If it was never charged",
+      "rows": {
+       "Key …:1": "VOIDED",
+       "Status": "HELD, 2 more minutes",
+       "Next key": "…:2",
+       "Late charge …:1": "refused"
+      }
+     },
+     "ok": [
+      "p"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "expiry",
+   "title": "A guest closes the laptop",
+   "summary": "Holds that end by themselves",
+   "steps": [
+    {
+     "say": "The last suite for one night. Hanna holds it, gets a phone call, and closes her laptop. Nobody tells the server. It only knows a time: ten past ten.",
+     "active": [
+      "g",
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "hold the suite",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "held 1",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Suite, 1 room",
+      "rows": {
+       "held": "1 of 1",
+       "Hanna": "HELD until 10:10",
+       "Clock": "10:00"
+      }
+     }
+    },
+    {
+     "say": "At nine minutes past ten Ivo asks for the same suite. It is taken. Hanna could still come back, and a hold is a promise.",
+     "active": [
+      "g",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n2",
+       "label": "Ivo: the suite",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "g",
+       "label": "409 SOLD_OUT",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Suite, 1 room",
+      "rows": {
+       "held": "1 of 1",
+       "Hanna": "HELD until 10:10",
+       "Clock": "10:09"
+      }
+     }
+    },
+    {
+     "say": "Every two seconds a sweeper on each node looks for holds that are over. But suppose the sweepers stand still. Must the suite stay empty tonight?",
+     "active": [
+      "j"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Suite, 1 room",
+      "rows": {
+       "held": "1 of 1",
+       "Hanna": "overdue, not swept",
+       "Clock": "10:11"
+      }
+     },
+     "bad": [
+      "j"
+     ]
+    },
+    {
+     "say": "No. Ivo tries again. The night is full, so before refusing him, the node looks for overdue holds on exactly these nights. It finds Hanna's and ends it, after checking under the row lock that she is not paying right now.",
+     "active": [
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n2",
+       "label": "Ivo again",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "end overdue holds",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Suite, 1 room",
+      "rows": {
+       "held": "0 of 1",
+       "Hanna": "EXPIRED",
+       "Clock": "10:11"
+      }
+     }
+    },
+    {
+     "say": "Then it tries once more, and Ivo has the suite. The sweeper only keeps things tidy; no sale depends on it. A background job that must be on time is a failure waiting for its day.",
+     "active": [
+      "n2",
+      "pg",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "held + 1",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "g",
+       "label": "HELD",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Suite, 1 room",
+      "rows": {
+       "held": "1 of 1",
+       "Hanna": "EXPIRED",
+       "Ivo": "HELD until 10:21",
+       "Clock": "10:11"
+      }
+     },
+     "ok": [
+      "g"
+     ]
+    },
+    {
+     "say": "Hanna returns and presses pay. She gets a clear answer, four hundred ten, the time is over, and her card is not touched, because the check comes before the charge.",
+     "active": [
+      "g",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "Hanna pays",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "410 HOLD_EXPIRED",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Suite, 1 room",
+      "rows": {
+       "held": "1 of 1",
+       "Hanna": "EXPIRED, not charged",
+       "Ivo": "HELD until 10:21"
+      }
+     },
+     "ok": [
+      "n1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cache",
+   "title": "The cache is late, then it is gone",
+   "summary": "Search may be wrong, booking may not",
+   "steps": [
+    {
+     "say": "Two things happen at once. A slow search has just read one room left from the database, and has not written it to Redis yet. At this very moment Dora books that room.",
+     "active": [
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "n1",
+       "label": "1 left",
+       "kind": "res"
+      },
+      {
+       "from": "g",
+       "to": "n2",
+       "label": "Dora books",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "One night",
+      "rows": {
+       "PostgreSQL": "1 left",
+       "Redis": "empty",
+       "Search holds in memory": "1 left"
+      }
+     }
+    },
+    {
+     "say": "Dora's booking commits and deletes the night from Redis. There was nothing to delete. Then the slow search writes its old value. Now Redis promises a room that is gone.",
+     "active": [
+      "n2",
+      "pg",
+      "r",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "r",
+       "label": "DEL",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "r",
+       "label": "SET 1 left, 30 s",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "One night",
+      "rows": {
+       "PostgreSQL": "0 left",
+       "Redis": "1 left, wrong",
+       "Ends in": "30 s at most"
+      }
+     },
+     "bad": [
+      "r"
+     ]
+    },
+    {
+     "say": "Emil believes the search and wants to book. The booking never looks at the cache. The database says zero rows, and Emil is refused. He is disappointed, but nobody sleeps in the lobby.",
+     "active": [
+      "g",
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "Emil books",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "n1",
+       "label": "0 rows",
+       "kind": "res"
+      },
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "409 SOLD_OUT",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "One night",
+      "rows": {
+       "PostgreSQL": "0 left",
+       "Redis": "1 left, wrong",
+       "Emil": "refused, not charged"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "The refusal also deletes the wrong value, so Emil is the last one who saw it. Being wrong is allowed here, as long as it is short and always corrected by the one who knows.",
+     "active": [
+      "n1",
+      "r"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "r",
+       "label": "DEL",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "One night",
+      "rows": {
+       "PostgreSQL": "0 left",
+       "Redis": "empty",
+       "Next search": "reads the truth"
+      }
+     },
+     "ok": [
+      "r"
+     ]
+    },
+    {
+     "say": "Now Redis fails completely. The node waits a quarter of a second at most, then leaves Redis alone for two seconds, so that not every guest has to wait for the same silence.",
+     "active": [
+      "n1",
+      "n2",
+      "r"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "r",
+       "label": "MGET … no answer",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Without Redis",
+      "rows": {
+       "Search": "reads PostgreSQL",
+       "Pause after a failure": "2 s",
+       "Booking": "as usual"
+      }
+     },
+     "bad": [
+      "r"
+     ],
+     "badges": [
+      {
+       "node": "r",
+       "text": "down",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "All searches would now fall on PostgreSQL. So only six per node may do that at once, of twelve connections. The other six belong to guests with a credit card in their hand. Selling is more important than looking.",
+     "active": [
+      "n1",
+      "pg",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "max 6 searches",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "a booking",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Connections of one node",
+      "rows": {
+       "For searches": "at most 6",
+       "Always left for booking": "6",
+       "Too many searches": "503 SEARCH_BUSY"
+      }
+     },
+     "ok": [
+      "pg"
+     ],
+     "dim": [
+      "r"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "overbook",
+   "title": "Eleven guests, ten rooms",
+   "summary": "Overbooking on purpose",
+   "steps": [
+    {
+     "say": "Some guests never arrive. A hotel with forty rooms, where seven of a hundred stay away, would have almost three empty beds every night. So hotels sell a little more than they have, on purpose.",
+     "active": [
+      "d",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "d",
+       "to": "n2",
+       "label": "advice for 40 rooms",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "40 rooms, 93 % arrive",
+      "rows": {
+       "Sell 40": "2.8 empty rooms",
+       "Cost per night": "308"
+      }
+     }
+    },
+    {
+     "say": "How much more? With one hundred ten for an empty room and three hundred for a guest without one, the arithmetic says forty-two. With forty-three, the unhappy guests cost more than the empty beds.",
+     "active": [
+      "n2",
+      "d"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "d",
+       "label": "sell 42",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Expected cost per night",
+      "rows": {
+       "Limit 40": "308",
+       "Limit 41": "227",
+       "Limit 42": "204, the lowest",
+       "Limit 43": "265"
+      }
+     },
+     "ok": [
+      "n2"
+     ]
+    },
+    {
+     "say": "So each night has two numbers: the rooms, and the sell limit. Take a smaller house: ten rooms, ten percent, limit eleven. Eleven guests book, and the twelfth is refused. This is a plan, not a double booking.",
+     "active": [
+      "g",
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "guests 1 to 11",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "guest 12: 409",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Tonight",
+      "rows": {
+       "Rooms": "10",
+       "Sell limit": "11",
+       "Sold": "11",
+       "Keys given out": "0"
+      }
+     }
+    },
+    {
+     "say": "In the evening the guests arrive, one after the other. Ten get a key. The front desk uses the real rooms, not the limit, and takes turns, so two clerks never give out the same room.",
+     "active": [
+      "d",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "d",
+       "to": "n2",
+       "label": "10 arrivals",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "10 rooms assigned",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Tonight",
+      "rows": {
+       "Rooms": "10",
+       "Sell limit": "11",
+       "Sold": "11",
+       "Keys given out": "10"
+      }
+     }
+    },
+    {
+     "say": "Tonight all of them came. The eleventh guest is walked: another hotel, a full refund, an apology. For the program this is an ordinary status and not an error, because the hotel chose this risk.",
+     "active": [
+      "d",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "d",
+       "to": "n2",
+       "label": "guest 11 arrives",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "d",
+       "label": "WALKED, full refund",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Tonight",
+      "rows": {
+       "Rooms": "10",
+       "Sold": "10",
+       "Keys given out": "10",
+       "Walked": "1"
+      }
+     },
+     "bad": [
+      "d"
+     ]
+    },
+    {
+     "say": "On another evening one guest does not come. The day of the hotel ends at six in the morning, in its own time zone. Then the guest is a no-show: the first night stays paid, and the later nights go back on sale.",
+     "active": [
+      "j",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "j",
+       "to": "pg",
+       "label": "night audit, 06:00",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "No-show, 3 nights",
+      "rows": {
+       "Night 1": "sold, it has passed",
+       "Night 2": "free again",
+       "Night 3": "free again",
+       "Whose 06:00?": "the hotel's"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "growth",
+   "title": "Ten times and a hundred times",
+   "summary": "What breaks first, and what does not",
+   "steps": [
+    {
+     "say": "Twenty thousand hotels, three million rooms. Seventy percent are occupied, for three nights each. That makes seven hundred thousand bookings a day, and only eight a second. The writes are surprisingly few.",
+     "active": [
+      "g",
+      "n1",
+      "pg"
+     ],
+     "packets": [],
+     "state": {
+      "title": "The size",
+      "rows": {
+       "Rooms": "3,000,000",
+       "Bookings a day": "700,000",
+       "Bookings a second": "8, at the peak 40",
+       "Searches a second": "810, at the peak 4,000"
+      }
+     }
+    },
+    {
+     "say": "On this laptop, two nodes and one small PostgreSQL were measured. A hundred ninety bookings a second over many nights, a hundred sixty-six when everybody wants the same two. Forty are needed. That is the reason for one database instead of eight services.",
+     "active": [
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "load test",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n2",
+       "label": "load test",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Measured here",
+      "rows": {
+       "Holds a second, many nights": "190",
+       "Holds a second, one hot night": "166",
+       "Needed at the peak": "40"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "At ten times the traffic, search grows first: forty thousand a second. Nodes are added, because they keep nothing that matters. Redis gets replicas, and search could become a service of its own.",
+     "active": [
+      "n1",
+      "n2",
+      "r"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "r",
+       "label": "reads",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "r",
+       "label": "reads",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Ten times",
+      "rows": {
+       "Searches a second": "40,000",
+       "Bookings a second": "400",
+       "What grows": "nodes, Redis replicas",
+       "PostgreSQL": "still one primary"
+      }
+     }
+    },
+    {
+     "say": "At a hundred times, the database is split. By what? By hotel. Every lock and every transaction of a stay stays inside one hotel, so no booking ever needs two databases.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "hotel 4711 → part 7",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "A hundred times",
+      "rows": {
+       "Bookings a second": "4,000",
+       "Split by": "hotel",
+       "Crosses the parts": "only: my reservations"
+      }
+     }
+    },
+    {
+     "say": "What does not grow with more machines is one night in one hotel. Those guests stand in one line, however many nodes there are. For a hotel the line is quick enough, because after a few hundred guests the night is full.",
+     "active": [
+      "pg",
+      "n1",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "same night",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "same night",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "One hot night",
+      "rows": {
+       "More nodes": "do not help",
+       "Shorter lock": "helps",
+       "Two regions writing": "would bring back the race"
+      }
+     }
+    },
+    {
+     "say": "And through all of it one question is asked every minute: do the counters still equal what the reservations add up to? Speed can be repaired later. Being wrong about a room cannot.",
+     "active": [
+      "j",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "j",
+       "to": "pg",
+       "label": "compare",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "j",
+       "label": "0 differences",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The audit",
+      "rows": {
+       "Counters": "= sum of reservations",
+       "Nights that differ": "0",
+       "If not 0": "wake somebody"
+      }
+     },
+     "ok": [
+      "pg",
+      "j"
+     ]
+    }
+   ]
+  }
+ ]
+}

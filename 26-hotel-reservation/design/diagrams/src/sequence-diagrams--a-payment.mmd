@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant G as Guest
+  participant N as Node
+  participant D as PostgreSQL
+  participant P as Provider
+  G->>N: POST /confirm, card token
+  N->>D: HELD to PAYING, key id:1 (committed)
+  Note over N,D: no transaction is open now
+  N->>P: charge id:1
+  P-->>N: approved, ch_…
+  N->>D: PAYING to CONFIRMED, held − 1, sold + 1, event
+  N-->>G: 200 CONFIRMED

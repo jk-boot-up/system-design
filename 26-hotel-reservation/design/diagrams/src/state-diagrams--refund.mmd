@@ -1,0 +1,5 @@
+stateDiagram-v2
+  [*] --> NONE
+  NONE --> PENDING: cancelled with money to give back, or walked
+  PENDING --> PENDING: provider does not answer
+  PENDING --> DONE: provider confirms

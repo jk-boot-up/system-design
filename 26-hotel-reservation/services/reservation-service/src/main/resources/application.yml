@@ -1,0 +1,44 @@
+spring:
+  application.name: reservation-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:21632/hotel}
+    username: ${DB_USER:hotel}
+    password: ${DB_PASSWORD:hotel}
+    hikari:
+      maximum-pool-size: ${DB_POOL:12}
+      connection-timeout: 3000
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:21679}
+    timeout: 250ms
+    connect-timeout: 250ms
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+  lifecycle.timeout-per-shutdown-phase: 20s
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  health.redis.enabled: false              # search works without Redis, so a Redis failure must not take the node out of rotation
+  metrics.distribution.percentiles-histogram:
+    hotel.hold: true
+    hotel.search: true
+logging.structured.format.console: ${LOG_FORMAT:ecs}
+hotel:
+  token-secret: ${HOTEL_TOKEN_SECRET:}
+  token-ttl: 1h
+  dev-mode: ${HOTEL_DEV_MODE:false}        # token endpoint, invented hotels and the race laboratory
+  strategy: ${HOTEL_STRATEGY:CONDITIONAL}
+  hold-ttl: ${HOTEL_HOLD_TTL:10m}
+  pay-window: ${HOTEL_PAY_WINDOW:20s}
+  retry-window: 2m
+  max-live-holds: 3
+  max-nights: 30
+  max-rooms: 5
+  horizon-days: 180
+  cache-ttl: ${HOTEL_CACHE_TTL:30s}
+  payments-url: ${PAYMENTS_URL:http://localhost:21690}
+  payments-timeout: 3s
+  jobs-enabled: ${HOTEL_JOBS:true}

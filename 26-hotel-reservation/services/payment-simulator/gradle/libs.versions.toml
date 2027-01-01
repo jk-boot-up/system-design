@@ -1,0 +1,8 @@
+[versions]
+java = "25"
+junit = "6.0.1"
+assertj = "3.27.6"
+
+[libraries]
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+assertj = { module = "org.assertj:assertj-core", version.ref = "assertj" }

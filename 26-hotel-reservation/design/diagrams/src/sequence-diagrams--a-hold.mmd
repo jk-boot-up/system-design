@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant G as Guest
+  participant N as Node
+  participant P as PostgreSQL
+  participant R as Redis
+  G->>N: POST /reservations, Idempotency-Key
+  N->>P: BEGIN, lock the guest
+  N->>P: this key? open holds? prices?
+  N->>P: insert reservation and key
+  N->>P: batch: held + 1 where held + sold < limit, night by night
+  alt every night changed
+    N->>P: COMMIT
+    N->>R: delete the nights
+    N-->>G: 201 HELD, expires in 10 minutes
+  else one night is full
+    N->>P: ROLLBACK
+    N->>P: end overdue holds for these nights, try once more
+    N-->>G: 409 SOLD_OUT, fullNights
+  end

@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant S as Search
+  participant R as Redis
+  participant D as PostgreSQL
+  participant B as Booking
+  S->>R: MGET av:17:05-14, av:17:05-15
+  R-->>S: nothing
+  S->>D: read the counters: 1 left
+  B->>D: take the last room, COMMIT
+  B->>R: DEL av:17:05-14, av:17:05-15
+  S->>R: SET "1 left", 30 seconds to live
+  Note over S,R: this value is wrong, for 30 s at most
+  S-->>S: the next guest who believes it gets 409, and the 409 deletes it
