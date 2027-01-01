@@ -1,0 +1,23 @@
+classDiagram
+  class LockClient {
+    +openSession(owner, lease) LockSession
+    +look(lock)
+    +lookLocally(lock)
+  }
+  class LockSession {
+    +acquire(lock, wait) Optional~Grant~
+    +release(grant) boolean
+    +isAlive() boolean
+    +close()
+  }
+  class Grant {
+    +lock
+    +token
+  }
+  class StockStore {
+    +claim(item, token) int
+    +write(item, quantity, token)
+  }
+  LockClient --> LockSession
+  LockSession --> Grant
+  Grant ..> StockStore : the token goes along

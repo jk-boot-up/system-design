@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Distributed lock service</a>
+  <span class="src">results.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="measured-results">Measured results</h1>
+<p>Apple M2, 8 cores, 8 GB, macOS; Docker with 4 processors and 4 GB; Java 25; 1 January 2027. No other builds were running; the desktop was in normal use. Five nodes of 192 MB, PostgreSQL and the load client share the four processors and <strong>one disk</strong>, so five nodes write to the same disk at the same moment.</p>
+<p>Every client sends its next request when the last one is answered. An acquire and a release are two operations; the times are for the pair.</p>
+<h2 id="load">Load <a class="headerlink" href="#load" title="Permanent link">#</a></h2>
+<p><code>./run.sh load</code>, on nodes that had already carried one full run:</p>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th style="text-align:right">Clients</th>
+<th style="text-align:right">Operations per second</th>
+<th style="text-align:right">p50 ms</th>
+<th style="text-align:right">p95 ms</th>
+<th style="text-align:right">p99 ms</th>
+<th style="text-align:right">max ms</th>
+<th style="text-align:right">Errors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>warm-up, not counted</td>
+<td style="text-align:right">32</td>
+<td style="text-align:right">2235</td>
+<td style="text-align:right">24.9</td>
+<td style="text-align:right">47.7</td>
+<td style="text-align:right">109.7</td>
+<td style="text-align:right">212.7</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>own lock: acquire and release</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">613</td>
+<td style="text-align:right">2.9</td>
+<td style="text-align:right">4.8</td>
+<td style="text-align:right">10.2</td>
+<td style="text-align:right">98.1</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>own lock: acquire and release</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">3393</td>
+<td style="text-align:right">8.8</td>
+<td style="text-align:right">14.6</td>
+<td style="text-align:right">26.0</td>
+<td style="text-align:right">53.8</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>own lock: acquire and release</td>
+<td style="text-align:right">64</td>
+<td style="text-align:right">5947</td>
+<td style="text-align:right">17.6</td>
+<td style="text-align:right">41.0</td>
+<td style="text-align:right">96.6</td>
+<td style="text-align:right">158.6</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>own lock: acquire and release</td>
+<td style="text-align:right">128</td>
+<td style="text-align:right">7517</td>
+<td style="text-align:right">29.7</td>
+<td style="text-align:right">59.6</td>
+<td style="text-align:right">124.2</td>
+<td style="text-align:right">196.2</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>one lock for all: wait, acquire, release</td>
+<td style="text-align:right">32</td>
+<td style="text-align:right">1081</td>
+<td style="text-align:right">54.6</td>
+<td style="text-align:right">91.0</td>
+<td style="text-align:right">142.9</td>
+<td style="text-align:right">189.5</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>check: holders at the same time or tokens out of order</td>
+<td style="text-align:right"></td>
+<td style="text-align:right">0</td>
+<td style="text-align:right"></td>
+<td style="text-align:right"></td>
+<td style="text-align:right"></td>
+<td style="text-align:right"></td>
+<td style="text-align:right"></td>
+</tr>
+<tr>
+<td>read, linearizable</td>
+<td style="text-align:right">64</td>
+<td style="text-align:right">13953</td>
+<td style="text-align:right">4.0</td>
+<td style="text-align:right">8.5</td>
+<td style="text-align:right">14.3</td>
+<td style="text-align:right">151.1</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>warm-up of the followers, not counted</td>
+<td style="text-align:right">64</td>
+<td style="text-align:right">9919</td>
+<td style="text-align:right">5.2</td>
+<td style="text-align:right">14.4</td>
+<td style="text-align:right">26.1</td>
+<td style="text-align:right">65.2</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>read, any node, may be old</td>
+<td style="text-align:right">64</td>
+<td style="text-align:right">14120</td>
+<td style="text-align:right">4.0</td>
+<td style="text-align:right">8.4</td>
+<td style="text-align:right">15.2</td>
+<td style="text-align:right">53.3</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table>
+<p>The run before, on nodes that had just started:</p>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th style="text-align:right">Clients</th>
+<th style="text-align:right">Operations per second</th>
+<th style="text-align:right">p50 ms</th>
+<th style="text-align:right">p95 ms</th>
+<th style="text-align:right">p99 ms</th>
+<th style="text-align:right">max ms</th>
+<th style="text-align:right">Errors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>warm-up, not counted</td>
+<td style="text-align:right">32</td>
+<td style="text-align:right">1237</td>
+<td style="text-align:right">43.2</td>
+<td style="text-align:right">106.3</td>
+<td style="text-align:right">183.9</td>
+<td style="text-align:right">277.3</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>own lock: acquire and release</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">460</td>
+<td style="text-align:right">3.6</td>
+<td style="text-align:right">8.6</td>
+<td style="text-align:right">16.3</td>
+<td style="text-align:right">31.0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>own lock: acquire and release</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">2230</td>
+<td style="text-align:right">11.9</td>
+<td style="text-align:right">29.5</td>
+<td style="text-align:right">57.8</td>
+<td style="text-align:right">101.9</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>own lock: acquire and release</td>
+<td style="text-align:right">64</td>
+<td style="text-align:right">5669</td>
+<td style="text-align:right">18.5</td>
+<td style="text-align:right">42.8</td>
+<td style="text-align:right">97.6</td>
+<td style="text-align:right">164.1</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>own lock: acquire and release</td>
+<td style="text-align:right">128</td>
+<td style="text-align:right">7028</td>
+<td style="text-align:right">29.9</td>
+<td style="text-align:right">69.0</td>
+<td style="text-align:right">158.7</td>
+<td style="text-align:right">278.0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>one lock for all: wait, acquire, release</td>
+<td style="text-align:right">32</td>
+<td style="text-align:right">998</td>
+<td style="text-align:right">58.1</td>
+<td style="text-align:right">107.0</td>
+<td style="text-align:right">177.0</td>
+<td style="text-align:right">229.4</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>check: holders at the same time or tokens out of order</td>
+<td style="text-align:right"></td>
+<td style="text-align:right">0</td>
+<td style="text-align:right"></td>
+<td style="text-align:right"></td>
+<td style="text-align:right"></td>
+<td style="text-align:right"></td>
+<td style="text-align:right"></td>
+</tr>
+<tr>
+<td>read, linearizable</td>
+<td style="text-align:right">64</td>
+<td style="text-align:right">10445</td>
+<td style="text-align:right">4.7</td>
+<td style="text-align:right">13.6</td>
+<td style="text-align:right">31.2</td>
+<td style="text-align:right">123.2</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>warm-up of the followers, not counted</td>
+<td style="text-align:right">64</td>
+<td style="text-align:right">3563</td>
+<td style="text-align:right">13.4</td>
+<td style="text-align:right">46.9</td>
+<td style="text-align:right">84.4</td>
+<td style="text-align:right">177.6</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>read, any node, may be old</td>
+<td style="text-align:right">64</td>
+<td style="text-align:right">8242</td>
+<td style="text-align:right">6.2</td>
+<td style="text-align:right">17.9</td>
+<td style="text-align:right">33.0</td>
+<td style="text-align:right">89.7</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-leader-is-killed">The leader is killed <a class="headerlink" href="#the-leader-is-killed" title="Permanent link">#</a></h2>
+<p>Last part of <code>./run.sh load</code>. One client takes and releases a lock without pause:</p>
+<pre><code>== The leader is killed under load
+node 3 killed
+5507 pairs of acquire and release, longest gap 2818 ms, session still alive: true
+</code></pre>
+<p>In another run the gap was 1,575 ms. In four runs of <code>./run.sh demo</code> a new leader was ready after 956, 1,582, 1,641 and 1,273 ms.</p>
+<h2 id="three-kinds-of-lock">Three kinds of lock <a class="headerlink" href="#three-kinds-of-lock" title="Permanent link">#</a></h2>
+<p><code>./run.sh compare</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Lock</th>
+<th style="text-align:right">Clients</th>
+<th style="text-align:right">Operations per second</th>
+<th style="text-align:right">p50 ms</th>
+<th style="text-align:right">p95 ms</th>
+<th style="text-align:right">p99 ms</th>
+<th style="text-align:right">max ms</th>
+<th style="text-align:right">Errors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>warm-up, not counted</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">59796</td>
+<td style="text-align:right">0.2</td>
+<td style="text-align:right">2.0</td>
+<td style="text-align:right">6.0</td>
+<td style="text-align:right">121.9</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>one Redis, key that expires</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">67540</td>
+<td style="text-align:right">0.2</td>
+<td style="text-align:right">1.9</td>
+<td style="text-align:right">4.8</td>
+<td style="text-align:right">141.0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>warm-up, not counted</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">19694</td>
+<td style="text-align:right">1.3</td>
+<td style="text-align:right">3.1</td>
+<td style="text-align:right">5.8</td>
+<td style="text-align:right">51.2</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>one PostgreSQL, a row</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">22717</td>
+<td style="text-align:right">1.2</td>
+<td style="text-align:right">2.1</td>
+<td style="text-align:right">4.4</td>
+<td style="text-align:right">71.6</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>warm-up, not counted</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">2180</td>
+<td style="text-align:right">12.1</td>
+<td style="text-align:right">28.4</td>
+<td style="text-align:right">61.6</td>
+<td style="text-align:right">86.2</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>this service, five nodes</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">2342</td>
+<td style="text-align:right">11.8</td>
+<td style="text-align:right">24.7</td>
+<td style="text-align:right">52.0</td>
+<td style="text-align:right">103.9</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table>
+<h2 id="disk">Disk <a class="headerlink" href="#disk" title="Permanent link">#</a></h2>
+<p>From <code>locks_disk_sync_seconds</code> of one node after a load run: 33,038 writes within 20 ms, 67 percent of them under 1 ms, 96 percent under 2 ms.</p>
+<h2 id="simulator">Simulator <a class="headerlink" href="#simulator" title="Permanent link">#</a></h2>
+<p><code>RandomHistoriesTest</code>: 150 seeds, 1,600,173 messages, 79,635 entries committed, 23,940 locks granted, 816 sessions lost, 3,081 crashes, 1,447 terms, no rule broken. With disks that report a write before it happened, 37 of 40 histories break a rule, which shows that the checks can find such a fault.</p>
+<h2 id="memory">Memory <a class="headerlink" href="#memory" title="Permanent link">#</a></h2>
+<p>Java's own count of a leading node after the load, with a heap of 86 MB: heap 85 MB, everything else 48 MB, and at the peak 22 MB of working memory of the compiler, which the C library gives back late. In sum the container showed 192 MB. With a heap of a third of the limit and fewer memory pools the leader stayed at 159 MB.</p>
+<p>What these numbers mean is in <a href="../../design/14-capacity-and-performance.html">document 14</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

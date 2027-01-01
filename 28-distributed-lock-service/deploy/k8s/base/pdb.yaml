@@ -1,0 +1,6 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: lock-node
+spec:
+  maxUnavailable: 1                    # keeps one more failure in reserve during maintenance

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 Data design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed lock service</a>
+  <span class="src">04-database-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="04-data-design">04 Data design</h1>
+<p>There is no database under the lock service. It would have to be replicated and to fail over by itself, which is the very problem that is solved here. There are
+three files per node, one table in memory, and one column in the store that is protected.</p>
+<h2 id="files-on-a-node">Files on a node <a class="headerlink" href="#files-on-a-node" title="Permanent link">#</a></h2>
+<p>All numbers are big-endian. Every record has a CRC-32C checksum.</p>
+<p><strong><code>vote</code></strong>, 16 bytes, replaced as a whole:</p>
+<table>
+<thead>
+<tr>
+<th>Bytes</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8</td>
+<td>term</td>
+</tr>
+<tr>
+<td>4</td>
+<td>node that got this node's vote in the term, or 0</td>
+</tr>
+<tr>
+<td>4</td>
+<td>checksum</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>log</code></strong>, only added to:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Bytes</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Header</td>
+<td>24</td>
+<td>magic number, index and term of the entry <em>before</em> the first one, checksum</td>
+</tr>
+<tr>
+<td>Each record</td>
+<td>4 + 4</td>
+<td>length of the body, checksum of the body</td>
+</tr>
+<tr>
+<td></td>
+<td>8 + 8</td>
+<td>index and term</td>
+</tr>
+<tr>
+<td></td>
+<td>n</td>
+<td>the command; empty for the marker that starts a term</td>
+</tr>
+</tbody>
+</table>
+<p>An acquire takes about 24 + 1 + 38 + 12 + 8 + 20 + 1 = 104 bytes: record and entry header, kind, session id, client name, request number, a lock name of 18
+characters, and the wish to wait.</p>
+<p>When a follower has to replace entries, the new ones are written behind the old. Reading from the start then gives the right result, since an entry replaces
+everything from its index on. The file is never changed in the middle, so a crash can only damage its end.</p>
+<p><strong><code>snapshot</code></strong>, replaced as a whole: index and term of the last entry in it, the table, a checksum. After 10,000 applied entries (5,000 in compose) the table
+is written, and the log is rewritten without what the snapshot covers, except for the last tenth. That tail lets a follower that was away for a moment catch up from
+the log.</p>
+<h2 id="order-of-writes">Order of writes <a class="headerlink" href="#order-of-writes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Order</th>
+<th>If the process dies in between</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Take a snapshot</td>
+<td>write snapshot, rename, sync directory; then rewrite the log</td>
+<td>The log is longer than needed</td>
+</tr>
+<tr>
+<td>Take over a snapshot from the leader</td>
+<td>the same</td>
+<td>The log ends before the snapshot; at the start it is recognised and emptied</td>
+</tr>
+<tr>
+<td>Vote</td>
+<td>write <code>vote</code>, sync, rename, sync directory; then answer</td>
+<td>The candidate asks again and gets the same vote</td>
+</tr>
+<tr>
+<td>Entries</td>
+<td>write, sync; then answer</td>
+<td>The leader never got an answer and sends them again</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-table-in-memory">The table in memory <a class="headerlink" href="#the-table-in-memory" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The table in memory diagram" src="diagrams/database-design--the-table-in-memory.light.svg" data-light="diagrams/database-design--the-table-in-memory.light.svg" data-dark="diagrams/database-design--the-table-in-memory.dark.svg" loading="lazy"></figure>
+<p>Next to these there are two counters: the last token and the number of the last event. <strong>A lock exists only while somebody holds it.</strong> That is the
+reason for the shared counter: a counter per lock would have to stay for ever (<a href="adr/0002-one-counter-for-all-tokens.html">decision 0002</a>).</p>
+<p>Both maps are sorted by name. When a session with several locks ends, its locks are passed on in name order, so all five nodes give out the same tokens.</p>
+<p>Not in the table, on purpose: the end of a lease. It would be a time on the clock of one machine, and the other four could not use it.</p>
+<h2 id="the-protected-store">The protected store <a class="headerlink" href="#the-protected-store" title="Permanent link">#</a></h2>
+<pre><code class="language-sql">create table stock (
+  item     text   primary key,
+  quantity int    not null,
+  fence    bigint not null default 0      -- the highest token this row has seen
+);
+
+-- read, and shut out everybody with an older token
+update stock set fence = :token where item = :item and fence &lt;= :token returning quantity;
+
+-- write, if nobody newer has been here
+update stock set quantity = :value, fence = :token where item = :item and fence &lt;= :token;
+</code></pre>
+<p>No row changed means that the token is too old. The client must then forget what it computed, take the lock again and start with a fresh read. Any store that can
+compare and change in one step can do this: most databases, object stores with conditional writes, a file server with a small program in front.</p>
+<p>The fence belongs to the <em>data</em>, not to the lock. If one lock protects several rows, each row that is written carries the fence.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

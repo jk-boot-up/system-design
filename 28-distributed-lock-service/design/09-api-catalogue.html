@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 API</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed lock service</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="09-api">09 API</h1>
+<p>HTTP with JSON. Changes and confirmed reads must reach the leader; a follower answers <code>421</code> and names it. All requests except the open ones need
+<code>Authorization: Bearer &lt;token&gt;</code>.</p>
+<h2 id="sessions">Sessions <a class="headerlink" href="#sessions" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Body</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PUT /v1/sessions/{id}</code></td>
+<td><code>{&quot;owner&quot;:&quot;worker-3&quot;,&quot;ttlMs&quot;:10000}</code></td>
+<td><code>201</code> opened, <code>200</code> was open already</td>
+</tr>
+<tr>
+<td><code>POST /v1/sessions/{id}/keepalive</code></td>
+<td>none</td>
+<td><code>200</code> renewed, <code>410 session-gone</code></td>
+</tr>
+<tr>
+<td><code>DELETE /v1/sessions/{id}</code></td>
+<td>none</td>
+<td><code>204</code>; all its locks are free</td>
+</tr>
+</tbody>
+</table>
+<p>The client makes up the id: 16 to 64 letters, digits and dashes, a random UUID for example. So a repeated <code>PUT</code> is harmless, and the id works like a
+password for the session. It is never shown to other clients.</p>
+<h2 id="locks">Locks <a class="headerlink" href="#locks" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Body</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /v1/locks/{name}/acquire</code></td>
+<td><code>{&quot;session&quot;:&quot;…&quot;,&quot;request&quot;:1,&quot;waitMs&quot;:20000}</code></td>
+<td><code>200 {&quot;lock&quot;:&quot;…&quot;,&quot;token&quot;:7,&quot;waitedMs&quot;:12}</code>, <code>409</code></td>
+</tr>
+<tr>
+<td><code>POST /v1/locks/{name}/release</code></td>
+<td><code>{&quot;session&quot;:&quot;…&quot;,&quot;token&quot;:7}</code></td>
+<td><code>200 {&quot;released&quot;:true}</code>; <code>false</code> if this token does not hold the lock</td>
+</tr>
+<tr>
+<td><code>GET /v1/locks/{name}</code></td>
+<td></td>
+<td><code>200 {&quot;held&quot;:true,&quot;owner&quot;:&quot;worker-3&quot;,&quot;token&quot;:7,&quot;waiting&quot;:2}</code></td>
+</tr>
+<tr>
+<td><code>GET /v1/locks/{name}?consistency=local</code></td>
+<td></td>
+<td>The same from any node, possibly old</td>
+</tr>
+<tr>
+<td><code>GET /v1/locks?prefix=billing/</code></td>
+<td></td>
+<td>Up to 200 locks</td>
+</tr>
+<tr>
+<td><code>GET /v1/watch?prefix=billing/&amp;after=120</code></td>
+<td></td>
+<td>Server-sent events, see <a href="10-event-catalogue.html">10</a></td>
+</tr>
+</tbody>
+</table>
+<p>Names are parts of letters, digits and <code>. _ : -</code>, separated by single slashes, up to 200 characters. <code>request</code> starts at 1 and grows with every <em>new</em>
+acquire of the session; a repetition uses the same number. <code>waitMs</code> is 0 to 60,000, and 0 or nothing means &quot;now or not at all&quot;.</p>
+<h2 id="open-without-a-token">Open, without a token <a class="headerlink" href="#open-without-a-token" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /</code></td>
+<td>A page that shows all nodes, twice a second</td>
+</tr>
+<tr>
+<td><code>GET /v1/status</code></td>
+<td>Role, term, positions in the log, counts</td>
+</tr>
+<tr>
+<td><code>GET /health/live</code></td>
+<td><code>200</code> while the process works</td>
+</tr>
+<tr>
+<td><code>GET /health/ready</code></td>
+<td><code>200</code> if a leader is known, else <code>503</code></td>
+</tr>
+<tr>
+<td><code>GET /metrics</code></td>
+<td>Prometheus text</td>
+</tr>
+</tbody>
+</table>
+<h2 id="errors">Errors <a class="headerlink" href="#errors" title="Permanent link">#</a></h2>
+<p>All errors have the form of RFC 9457 (<code>application/problem+json</code>) with a stable <code>code</code>:</p>
+<pre><code class="language-json">{&quot;type&quot;:&quot;urn:problem:locks:lock-busy&quot;,&quot;title&quot;:&quot;lock busy&quot;,&quot;status&quot;:409,&quot;code&quot;:&quot;lock-busy&quot;,
+ &quot;detail&quot;:&quot;The lock is held by worker-3.&quot;,&quot;owner&quot;:&quot;worker-3&quot;,&quot;waiting&quot;:0}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Code</th>
+<th>What the client should do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td><code>bad-request</code>, <code>bad-lock-name</code>, <code>bad-session-id</code></td>
+<td>Correct the program</td>
+</tr>
+<tr>
+<td>401 / 403</td>
+<td><code>unauthorized</code> / <code>forbidden</code></td>
+<td>Use the right token or name</td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>lock-busy</code>, <code>wait-timed-out</code></td>
+<td>Try later or do something else</td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>already-held</code></td>
+<td>Use another session; locks are not re-entrant</td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>old-request</code></td>
+<td>Nothing has happened; use a new number</td>
+</tr>
+<tr>
+<td>410</td>
+<td><code>session-gone</code></td>
+<td>Stop the work, open a new session</td>
+</tr>
+<tr>
+<td>413</td>
+<td><code>too-large</code></td>
+<td>A body has at most 16 KB</td>
+</tr>
+<tr>
+<td>421</td>
+<td><code>not-leader</code></td>
+<td>Ask the node in <code>leader</code>; without one, try again shortly</td>
+</tr>
+<tr>
+<td>429</td>
+<td><code>limit-reached</code></td>
+<td>Release something</td>
+</tr>
+<tr>
+<td>503</td>
+<td><code>outcome-unknown</code></td>
+<td><strong>Repeat the same request with the same number</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The last row matters most. &quot;Unknown&quot; is an honest answer: the entry may be committed or not. A service that answered &quot;failed&quot; here would sooner or
+later leave behind a lock that nobody knows they own.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+flowchart TB
+  A[Leader sends entries after 40, term 3] --> B{Do I have 40 with term 3?}
+  B -->|yes| C[Replace what differs, add the rest, confirm]
+  B -->|I am shorter| D[Refuse: try after my last entry]
+  B -->|other term| E[Refuse: try before the start of that whole term]
+  D --> F{Does the leader still have that place in its log?}
+  E --> F
+  F -->|yes| A
+  F -->|no| G[Leader sends its snapshot]

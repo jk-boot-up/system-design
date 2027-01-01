@@ -1,0 +1,11 @@
+sequenceDiagram
+  participant C as Client
+  participant O as Old leader, cut off
+  participant N as New leader
+  C->>O: renew
+  O->>O: moves the deadline, starts a round
+  O--xN: heartbeat does not arrive
+  Note over O: no majority for 2 s: steps down
+  O-->>C: outcome-unknown
+  C->>N: renew
+  N-->>C: renewed

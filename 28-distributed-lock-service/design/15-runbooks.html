@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed lock service</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="15-runbooks">15 Runbooks</h1>
+<p>The commands are for the local stack. In Kubernetes, replace <code>docker compose … lock-2</code> with <code>kubectl … pod/lock-node-1</code>.</p>
+<pre><code class="language-bash">alias dc='docker compose -f deploy/compose/compose.yaml'
+for i in 1 2 3 4 5; do curl -s -m 2 http://127.0.0.1:2180$i/v1/status; echo; done      # look here first, always
+</code></pre>
+<h2 id="no-leader">No leader <a class="headerlink" href="#no-leader" title="Permanent link">#</a></h2>
+<p><strong>You see</strong> <code>locks_has_leader</code> is 0, and clients get <code>not-leader</code> without a hint or <code>outcome-unknown</code>.</p>
+<ol>
+<li>Count the nodes that answer. <strong>Fewer than three:</strong> start the missing ones. There is no way around it. Do not shrink the cluster by changing
+<code>LOCKS_PEERS</code>: two halves could then both believe to be a majority.</li>
+<li><strong>Three or more answer, but none leads:</strong> compare <code>term</code> twice, some seconds apart. If it grows, elections start and fail. Usually the nodes cannot
+reach each other's port 7000, or disks are slow (next section).</li>
+<li><strong>Look for the line</strong> &quot;a connection did not prove that it is a node of this cluster&quot;. It means that the nodes have different secrets.</li>
+</ol>
+<p>Clients need no care. Their library repeats, and every session gets a full lease from the next leader.</p>
+<h2 id="the-leader-changes-again-and-again">The leader changes again and again <a class="headerlink" href="#the-leader-changes-again-and-again" title="Permanent link">#</a></h2>
+<ol>
+<li>Look at <code>locks_disk_sync_seconds</code>. Writes that take longer than the election timeout of 1 to 2 seconds cost the leadership. Move the noisy neighbour
+or give the nodes their own disk.</li>
+<li>Look at <code>locks_loop_queue</code> and the processor of the leader. A processor limit has the same effect as a slow disk.</li>
+<li>If the network is really slow, for example between regions, raise <code>LOCKS_ELECTION_MIN_MS</code>, <code>LOCKS_ELECTION_MAX_MS</code> and <code>LOCKS_HEARTBEAT_MS</code> on all nodes together. The
+lower bound must be at least three heartbeats, or the node will not start. Failures are then noticed later.</li>
+</ol>
+<h2 id="a-lock-that-nobody-releases">A lock that nobody releases <a class="headerlink" href="#a-lock-that-nobody-releases" title="Permanent link">#</a></h2>
+<ol>
+<li><code>curl -H &quot;Authorization: Bearer $TOKEN&quot; http://127.0.0.1:21801/v1/locks/NAME</code> shows the owner and the token.</li>
+<li><strong>Stop the owner's process.</strong> Its lease ends by itself, within a minute at the most.</li>
+<li>There is deliberately no &quot;break this lock&quot; request. It would take the lock from a program that is still working, with exactly the damage that the lock is
+there to prevent. Only the fence would help then, and not every store has one.</li>
+</ol>
+<h2 id="a-node-does-not-start-the-log-is-damaged">A node does not start: &quot;the log is damaged&quot; <a class="headerlink" href="#a-node-does-not-start-the-log-is-damaged" title="Permanent link">#</a></h2>
+<p>The disk has changed data that this node may have confirmed. The other four hold it. Do not edit the files, and do not simply delete them: see the next section.</p>
+<h2 id="a-node-has-lost-its-disk">A node has lost its disk <a class="headerlink" href="#a-node-has-lost-its-disk" title="Permanent link">#</a></h2>
+<p>A node with an empty disk has forgotten its votes and confirmations. If it just started again, it could help to elect a leader that lacks a committed entry. The members
+cannot be changed while running, so the repair needs a stop of the whole cluster for about a minute. There is no hurry: four nodes still survive one
+more failure. Choose a quiet hour.</p>
+<pre><code class="language-bash">dc stop lock-1 lock-2 lock-3 lock-4 lock-5
+for i in 1 2 3 4; do echo -n &quot;node $i: &quot;; dc run --rm --no-deps lock-$i inspect 2&gt;/dev/null; done      # here node 5 is the empty one
+</code></pre>
+<p>Take the node with the highest <code>last-term</code>, and among equals the highest <code>last-index</code>. Copy its files, all three of them, to the empty node:</p>
+<pre><code class="language-bash">docker run --rm -v distributed-lock-service_lock-2:/from:ro -v distributed-lock-service_lock-5:/to busybox:1.37.0 sh -c 'cp -p /from/vote /from/snapshot /from/log /to/'
+dc start lock-1 lock-2 lock-3 lock-4 lock-5
+</code></pre>
+<p>(<code>snapshot</code> is missing if the node never wrote one; that is fine.) Why this is safe: every committed entry is on three of five disks, so at least two of the
+remaining four have it, and the log that is furthest ahead contains it. The test <code>aLostDiskIsReplacedByACopyOfTheLogThatIsAhead</code> plays this forty times.
+Leases do not suffer as long as the stop is shorter than they are; a longer one is no danger either, since leases do not run while nobody leads.</p>
+<h2 id="two-nodes-lost-for-ever">Two nodes lost for ever <a class="headerlink" href="#two-nodes-lost-for-ever" title="Permanent link">#</a></h2>
+<p>Three remain and everything works, with no reserve. Repair one disk after the other as above, at once.</p>
+<h2 id="three-nodes-lost-for-ever">Three nodes lost for ever <a class="headerlink" href="#three-nodes-lost-for-ever" title="Permanent link">#</a></h2>
+<p>Entries may be lost that were already answered. No procedure can restore the promises.</p>
+<ol>
+<li>Stop all clients that write to protected stores.</li>
+<li>Start a new, empty cluster.</li>
+<li><strong>Its tokens begin at 1, and the stores remember higher ones.</strong> Every fenced write would be refused. Set the fences back to 0, and only while no old client is
+running any more. This is the reason for the first step.</li>
+</ol>
+<h2 id="before-planned-work">Before planned work <a class="headerlink" href="#before-planned-work" title="Permanent link">#</a></h2>
+<p>Take one node at a time, and wait until <code>followerLag</code> on the leader is near 0 for the node that came back. <code>dc stop</code> sends a polite signal: a leader hands
+over first. <code>dc kill</code> does not.</p>
+<h2 id="practise-it">Practise it <a class="headerlink" href="#practise-it" title="Permanent link">#</a></h2>
+<p><code>./run.sh up</code>, open <a href="http://127.0.0.1:21801/">http://127.0.0.1:21801/</a>, then <code>dc kill -s KILL lock-N</code> for the leader and watch. Try it with two nodes, then with three.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

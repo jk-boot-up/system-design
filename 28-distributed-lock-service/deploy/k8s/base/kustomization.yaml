@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: lock-node, app.kubernetes.io/part-of: distributed-lock-service }
+    includeSelectors: true
+resources: [statefulset.yaml, service.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: lock-node
+    literals:
+      - LOCKS_PEERS=1=lock-node-0.lock-peers:7000,2=lock-node-1.lock-peers:7000,3=lock-node-2.lock-peers:7000,4=lock-node-3.lock-peers:7000,5=lock-node-4.lock-peers:7000
+      - LOCKS_PUBLIC_URLS=1=http://lock-node-0.lock-peers.distributed-lock-service:8080,2=http://lock-node-1.lock-peers.distributed-lock-service:8080,3=http://lock-node-2.lock-peers.distributed-lock-service:8080,4=http://lock-node-3.lock-peers.distributed-lock-service:8080,5=http://lock-node-4.lock-peers.distributed-lock-service:8080
+# Secret "lock-node-secrets" (peer-secret, client-tokens) is created by the platform, never committed.

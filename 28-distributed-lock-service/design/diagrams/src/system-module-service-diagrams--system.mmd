@@ -1,0 +1,5 @@
+flowchart LR
+  W[Programs that need a lock<br/>with the client library] --> LS[Lock service]
+  O[Operators] -->|status page, metrics| LS
+  M[Monitoring] -->|/metrics| LS
+  W -->|data with a token| ST[(Their own stores)]

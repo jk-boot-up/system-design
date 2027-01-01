@@ -1,0 +1,22 @@
+classDiagram
+  class LockServer
+  class LockNode {
+    one thread, one queue
+  }
+  class FileRaftStorage
+  class PeerTransport
+  class HttpApi
+  class SimCluster {
+    one clock, one seed
+  }
+  class SimStorage {
+    forgets what was not synced
+  }
+  class SimClient
+  LockNode --> LockServer
+  LockNode --> FileRaftStorage
+  LockNode --> PeerTransport
+  LockNode --> HttpApi
+  SimCluster --> LockServer
+  SimCluster --> SimStorage
+  SimClient --> SimCluster

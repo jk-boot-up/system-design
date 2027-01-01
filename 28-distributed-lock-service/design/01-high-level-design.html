@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed lock service</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="01-high-level-design">01 High-level design</h1>
+<h2 id="the-idea-in-four-steps">The idea in four steps <a class="headerlink" href="#the-idea-in-four-steps" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>One table.</strong> Sessions, locks and queues are one small table in memory. Changing it is easy as long as one machine does it.</li>
+<li><strong>One log.</strong> That machine may die. So every change is first written, as a command, to a log that five machines agree on. Same commands, same order,
+same table everywhere.</li>
+<li><strong>Leases.</strong> A holder may die too. So a lock belongs to a session, and a session ends when it is not renewed.</li>
+<li><strong>Tokens.</strong> A holder may only <em>seem</em> dead and come back. So every grant has a larger number than the one before, and the store refuses old numbers.</li>
+</ol>
+<p>Each step repairs what the step before cannot do. The fourth is outside the lock service, which is why it is so often forgotten.</p>
+<h2 id="the-parts">The parts <a class="headerlink" href="#the-parts" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The parts diagram" src="diagrams/high-level-design--the-parts.light.svg" data-light="diagrams/high-level-design--the-parts.light.svg" data-dark="diagrams/high-level-design--the-parts.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Task</th>
+<th>Why it is a part of its own</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LockTable</code></td>
+<td>The rules for locks. Input: commands. Output: results and events</td>
+<td>It must give the same result on five nodes, so it has no clock, no random numbers and no settings</td>
+</tr>
+<tr>
+<td><code>RaftNode</code></td>
+<td>Agree on the order of commands</td>
+<td>Knows nothing about locks. Can be tested as Raft and nothing else</td>
+</tr>
+<tr>
+<td><code>LockServer</code></td>
+<td>Joins the two. Keeps the clocks of the leases and the callers that wait</td>
+<td>Only a leader needs these, and they must vanish when it stops leading</td>
+</tr>
+<tr>
+<td><code>LockNode</code></td>
+<td>The thread, the queue, start and stop</td>
+<td>The only place where time is real</td>
+</tr>
+<tr>
+<td><code>FileRaftStorage</code></td>
+<td>Remember promises</td>
+<td>Its way of failing (half a record) needs its own tests</td>
+</tr>
+<tr>
+<td><code>EventHub</code></td>
+<td>Serve watchers</td>
+<td>They are slow, and must not hold up the thread that decides</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-happens-to-one-acquire">What happens to one &quot;acquire&quot; <a class="headerlink" href="#what-happens-to-one-acquire" title="Permanent link">#</a></h2>
+<p>The leader puts the command in its log, sends it to four followers, and writes it to its own disk at the same time. When two followers have
+answered &quot;on my disk&quot;, three of five have it: it is <em>committed</em>. The leader applies it to its table, and the table says &quot;granted, token 7&quot;. The two
+slower followers get it as well, but nobody waits for them.</p>
+<p>If the lock is busy, the same way leads to a place in the queue. The HTTP answer is held back until a later command, a release or the end of a lease,
+grants the lock. So there is no polling, and when a lock becomes free exactly one client wakes up. With 1,000 waiters that saves 999 useless requests
+per release.</p>
+<h2 id="three-kinds-of-requests">Three kinds of requests <a class="headerlink" href="#three-kinds-of-requests" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Examples</th>
+<th>Way</th>
+<th>Disk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Changes</td>
+<td>open, acquire, release, end of a lease</td>
+<td>Through the log</td>
+<td>One shared write on each node</td>
+</tr>
+<tr>
+<td>Confirmed reads</td>
+<td>look at a lock, renew</td>
+<td>The leader asks a majority &quot;am I still the leader?&quot;</td>
+<td>None</td>
+</tr>
+<tr>
+<td>Local reads</td>
+<td>watch, look with <code>consistency=local</code></td>
+<td>Any node, from memory</td>
+<td>None</td>
+</tr>
+</tbody>
+</table>
+<p>Putting renewals in the second row is the most important decision for capacity: they are the most frequent request by far
+(<a href="adr/0004-renewals-stay-out-of-the-log.html">decision 0004</a>).</p>
+<h2 id="when-something-fails">When something fails <a class="headerlink" href="#when-something-fails" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What fails</th>
+<th>What clients notice</th>
+<th>Why nothing breaks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One or two followers</td>
+<td>Nothing</td>
+<td>Three of five are still there</td>
+</tr>
+<tr>
+<td>The leader</td>
+<td>1.0 to 2.8 s without answers; the library repeats</td>
+<td>The next leader has every committed entry, and repeating is safe</td>
+</tr>
+<tr>
+<td>Three nodes</td>
+<td>No answers until one is back</td>
+<td>Two nodes cannot know whether the other three go on without them</td>
+</tr>
+<tr>
+<td>A cut between two and three nodes</td>
+<td>Clients on the small side are sent away</td>
+<td>The small side cannot commit and its leader steps down</td>
+</tr>
+<tr>
+<td>A client crashes</td>
+<td>Others wait for the rest of its lease</td>
+<td>The leader ends the session through the log</td>
+</tr>
+<tr>
+<td>A client is frozen</td>
+<td>It loses its lock and does not know it yet</td>
+<td>The store refuses its old token</td>
+</tr>
+<tr>
+<td>A disk damages old data</td>
+<td>That node does not start</td>
+<td>Its promises are kept by the others</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-limits-it">What limits it <a class="headerlink" href="#what-limits-it" title="Permanent link">#</a></h2>
+<p>All changes pass through one thread of one leader and wait for disks. That is a ceiling, and it is not raised by more nodes. It is far away: one
+group manages about 7,500 changes a second on a laptop that also runs everything else. Beyond that, lock names are divided over several independent groups;
+<a href="14-capacity-and-performance.html">14</a> shows when.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

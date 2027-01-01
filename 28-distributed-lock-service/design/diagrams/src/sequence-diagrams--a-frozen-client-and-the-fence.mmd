@@ -1,0 +1,23 @@
+sequenceDiagram
+  participant A as Worker A
+  participant K as Lock service
+  participant B as Worker B
+  participant S as Store
+  A->>K: acquire
+  K-->>A: token 7
+  A->>S: claim with 7
+  S-->>A: stock 100, fence 7
+  Note over A: frozen
+  B->>K: acquire and wait
+  Note over K: lease of A is over
+  K-->>B: token 8
+  B->>S: claim with 8
+  S-->>B: stock 100, fence 8
+  B->>S: write 130 with 8
+  B->>K: release
+  Note over A: wakes up, believes to hold the lock
+  A->>S: write 150 with 7
+  S-->>A: refused, 7 is less than 8
+  A->>K: new session, acquire
+  K-->>A: token 9
+  A->>S: claim with 9: 130, write 180

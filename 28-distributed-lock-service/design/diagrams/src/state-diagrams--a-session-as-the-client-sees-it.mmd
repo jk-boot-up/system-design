@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> Alive: opened
+  Alive --> Alive: renewal confirmed, counted from the moment of sending
+  Alive --> Doubtful: lease over on my own clock
+  Doubtful --> Alive: a late renewal is confirmed after all
+  Doubtful --> Lost: session-gone
+  Alive --> Lost: session-gone
+  Lost --> [*]: open a new session

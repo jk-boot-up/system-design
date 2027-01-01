@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#141b2e;--panel2:#1b243d;--line:#2a3554;--fg:#e8edf7;--mut:#93a0bd;--accent:#6d8cff;--req:#6d8cff;--res:#2fc46b;--evt:#f5a524;--err:#f0525b;--node:#18213a;--glow:rgba(109,140,255,.55)}
+[data-theme="medium"]{--bg:#283041;--panel:#333b50;--panel2:#3d465c;--line:#56607a;--fg:#eef1f7;--mut:#b7bfd2;--accent:#8aa5ff;--req:#8aa5ff;--res:#4fd88a;--evt:#ffb84d;--err:#ff7078;--node:#2f3850;--glow:rgba(138,165,255,.55)}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d3d9e8;--fg:#18202f;--mut:#5b6780;--accent:#3d63f2;--req:#3d63f2;--res:#138a45;--evt:#c77700;--err:#cc2b35;--node:#ffffff;--glow:rgba(61,99,242,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sub{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{background:var(--panel);color:var(--mut);border:0;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.btn{border:1px solid var(--line);border-radius:10px}
+.btn:hover,.seg button:hover{color:var(--fg)}
+.btn.on{border-color:var(--accent);color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside.left{display:none}}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+aside.right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.scn{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.scn small{display:block;color:var(--mut);font-size:12px}
+.scn.on{background:var(--panel2);border-color:var(--accent)}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px}
+.stage svg{width:100%;height:100%;max-height:calc(100vh - 150px)}
+.edge{stroke:var(--line);stroke-width:2;fill:none}
+.edge.dashed{stroke-dasharray:6 6}
+.edge.hot{stroke:var(--accent);stroke-width:3}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node text{fill:var(--fg);font-size:21px;font-weight:650}
+.node text.tech{fill:var(--mut);font-size:16px;font-weight:500}
+.node text.icon{font-size:28px}
+.node.active rect{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 10px var(--glow))}
+.node.ok rect{stroke:var(--res);stroke-width:3}
+.node.bad rect{stroke:var(--err);stroke-width:3}
+.node.dim{opacity:.35}
+.badge rect{rx:9}
+.badge text{font-size:14px;font-weight:700;fill:#fff}
+.pkt circle{stroke:#fff;stroke-width:2}
+.pkt text{font-size:17px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--fg)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.say{font-size:16px;min-height:5.5em}
+.kv{width:100%;border-collapse:collapse;font-size:13px}
+.kv td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:first-child{color:var(--mut);white-space:nowrap}
+.kv tr.changed td{color:var(--evt);font-weight:600}
+.log{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:220px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log .req{color:var(--req)}.log .res{color:var(--res)}.log .event{color:var(--evt)}.log .error{color:var(--err)}
+footer{display:flex;gap:10px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.progress{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:120px;cursor:pointer}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.count{color:var(--mut);font-size:13px;min-width:90px;text-align:right}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div class="grow"></div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--req)"></i>request</span><span><i style="background:var(--res)"></i>response</span>
+    <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
+  </div>
+  <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
+  </div>
+  <a class="btn" href="../README.html" title="Back to the design document">⟵ Design</a>
+</header>
+<main>
+  <aside class="left"><div id="scenarios" role="list" aria-label="Scenarios"></div></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="right">
+    <div class="card"><h3>Narration</h3><div class="say" id="say" aria-live="polite"></div></div>
+    <div class="card"><h3 id="stateTitle">State</h3><table class="kv"><tbody id="state"></tbody></table></div>
+    <div class="card"><h3>Message log</h3><ul class="log" id="log"></ul></div>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="restart" title="Restart scenario">⟲</button>
+  <button class="btn" id="prev" title="Previous step (←)">◀</button>
+  <button class="btn" id="play" title="Play / pause (space)">▶ Play</button>
+  <button class="btn" id="next" title="Next step (→)">▶|</button>
+  <div class="progress" id="progress" title="Jump to a step"><div id="bar"></div></div>
+  <span class="count" id="count"></span>
+  <label class="sub">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
+  <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
+</footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
+<script>
+window.WALKTHROUGH = {"title": "Distributed lock service", "subtitle": "Five nodes, one leader, and a number that protects the data", "nodes": [{"id": "a", "label": "Worker A", "kind": "client", "tech": "adds 50 to the stock", "x": 134, "y": 80}, {"id": "s", "label": "Protected stock", "kind": "db", "tech": "highest token seen", "x": 134, "y": 300}, {"id": "b", "label": "Worker B", "kind": "client", "tech": "adds 30 to the stock", "x": 134, "y": 520}, {"id": "n1", "label": "Node 1", "kind": "service", "tech": "lock table and log", "x": 700, "y": 70}, {"id": "n2", "label": "Node 2", "kind": "service", "tech": "lock table and log", "x": 980, "y": 230}, {"id": "n3", "label": "Node 3", "kind": "service", "tech": "lock table and log", "x": 870, "y": 470}, {"id": "n4", "label": "Node 4", "kind": "service", "tech": "lock table and log", "x": 530, "y": 470}, {"id": "n5", "label": "Node 5", "kind": "service", "tech": "lock table and log", "x": 420, "y": 230}], "edges": [{"from": "a", "to": "n1"}, {"from": "b", "to": "n1"}, {"from": "a", "to": "s"}, {"from": "b", "to": "s"}, {"from": "a", "to": "n2"}, {"from": "b", "to": "n2"}, {"from": "n1", "to": "n2", "dashed": true}, {"from": "n1", "to": "n3", "dashed": true}, {"from": "n1", "to": "n4", "dashed": true}, {"from": "n1", "to": "n5", "dashed": true}, {"from": "n2", "to": "n3", "dashed": true}, {"from": "n2", "to": "n4", "dashed": true}, {"from": "n2", "to": "n5", "dashed": true}, {"from": "n3", "to": "n4", "dashed": true}, {"from": "n3", "to": "n5", "dashed": true}, {"from": "n4", "to": "n5", "dashed": true}], "scenarios": [{"id": "take", "title": "Take a lock", "summary": "How one request becomes final on five machines", "steps": [{"say": "Five nodes keep the same small table: who holds which lock. Node 1 leads in term 3, and only the leader decides. Worker A wants the lock for the lamps in the warehouse, because it is going to read the stock, compute, and write it back.", "active": ["a", "n1"], "packets": [], "state": {"title": "Lock table and log", "rows": {"Term": "3", "Log ends at": "entry 41", "Lock stock/lamp": "nobody", "Last token": "6"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Worker A sends acquire, with request number one. The number matters later: if the answer gets lost, the worker asks again with the same number, and the service can tell a repetition from a new wish.", "active": ["a", "n1"], "packets": [{"from": "a", "to": "n1", "label": "acquire, request 1", "kind": "req"}], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "The leader does not change its table yet. It turns the wish into entry 42 of its log and sends it to the four others. At the same moment it writes the entry to its own disk, so that the two slow things overlap.", "active": ["n1", "n2", "n3", "n4", "n5"], "packets": [{"from": "n1", "to": "n2", "label": "entry 42", "kind": "req"}, {"from": "n1", "to": "n3", "label": "entry 42", "kind": "req"}, {"from": "n1", "to": "n4", "label": "entry 42", "kind": "req"}, {"from": "n1", "to": "n5", "label": "entry 42", "kind": "req"}], "state": {"title": "Lock table and log", "rows": {"Term": "3", "Log ends at": "entry 42", "Entry 42 on disk at": "nobody yet", "Lock stock/lamp": "nobody", "Last token": "6"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Node 5 and node 2 are quick. Each writes the entry, forces it to the disk, and only then answers. The answer is a promise, and a promise must survive a power cut.", "active": ["n1", "n2", "n5"], "packets": [{"from": "n5", "to": "n1", "label": "on my disk", "kind": "res"}, {"from": "n2", "to": "n1", "label": "on my disk", "kind": "res"}], "state": {"title": "Lock table and log", "rows": {"Term": "3", "Log ends at": "entry 42", "Entry 42 on disk at": "nodes 1, 2, 5", "Lock stock/lamp": "nobody", "Last token": "6"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "n5", "text": "42 ✓", "tone": "ok"}, {"node": "n2", "text": "42 ✓", "tone": "ok"}]}, {"say": "Three of five have it. That is a majority, so entry 42 is final: any later leader needs three votes, and at least one of them comes from a node that has this entry and will not vote for somebody who lacks it.", "active": ["n1"], "packets": [], "state": {"title": "Lock table and log", "rows": {"Term": "3", "Log ends at": "entry 42", "Entry 42 on disk at": "nodes 1, 2, 5: committed", "Lock stock/lamp": "nobody", "Last token": "6"}}, "ok": ["n1", "n2", "n5"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Now the leader applies the entry. The lock is free, so worker A gets it, together with token 7. Every grant gets the next number, for all locks together. This number will save the data later.", "active": ["n1", "a"], "packets": [{"from": "n1", "to": "a", "label": "granted, token 7", "kind": "res"}], "state": {"title": "Lock table and log", "rows": {"Term": "3", "Log ends at": "entry 42", "Entry 42 on disk at": "nodes 1, 2, 5: committed", "Lock stock/lamp": "worker A, token 7", "Last token": "7"}}, "ok": ["a"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "token 7", "tone": "ok"}]}, {"say": "Nodes 3 and 4 answer a little later. Nobody waited for them. That is why one slow machine, or even two, do not slow anybody down. With the next heartbeat all of them learn that entry 42 is final, and apply it too.", "active": ["n3", "n4"], "packets": [{"from": "n3", "to": "n1", "label": "on my disk", "kind": "res"}, {"from": "n4", "to": "n1", "label": "on my disk", "kind": "res"}], "state": {"title": "Lock table and log", "rows": {"Term": "3", "Log ends at": "entry 42", "Entry 42 on disk at": "all five nodes", "Lock stock/lamp": "worker A, token 7", "Last token": "7"}}, "ok": ["n1", "n2", "n3", "n4", "n5"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "token 7", "tone": "ok"}]}]}, {"id": "queue", "title": "Two clients, one lock", "summary": "A queue instead of a stampede, and requests that arrive twice", "steps": [{"say": "Worker A holds the lock with token 7. Now worker B wants it too, and is willing to wait for up to twenty seconds.", "active": ["b", "n1"], "packets": [{"from": "b", "to": "n1", "label": "acquire, wait 20 s", "kind": "req"}], "state": {"title": "Lock table and log", "rows": {"Log ends at": "entry 42", "Lock stock/lamp": "worker A, token 7", "Queue": "empty", "Last token": "7"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "token 7", "tone": "ok"}]}, {"say": "The wish to wait also goes through the log, as entry 43. So the queue exists on all five nodes, and worker B keeps its place even if the leader dies. The HTTP answer is simply held back.", "active": ["n1", "n2", "n5"], "packets": [{"from": "n1", "to": "n2", "label": "entry 43: B waits", "kind": "req"}, {"from": "n1", "to": "n3", "label": "entry 43: B waits", "kind": "req"}, {"from": "n1", "to": "n4", "label": "entry 43: B waits", "kind": "req"}, {"from": "n1", "to": "n5", "label": "entry 43: B waits", "kind": "req"}], "state": {"title": "Lock table and log", "rows": {"Log ends at": "entry 43", "Lock stock/lamp": "worker A, token 7", "Queue": "worker B", "Last token": "7"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "b", "text": "waiting", "tone": "warn"}]}, {"say": "Worker A is done and releases the lock. It names its token, 7. Without the token, an old release that arrives late could free a lock that somebody took in the meantime.", "active": ["a", "n1"], "packets": [{"from": "a", "to": "n1", "label": "release, token 7", "kind": "req"}], "state": {"title": "Lock table and log", "rows": {"Log ends at": "entry 43", "Lock stock/lamp": "worker A, token 7", "Queue": "worker B", "Last token": "7"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "b", "text": "waiting", "tone": "warn"}]}, {"say": "Release and handover are one entry, number 44. There is no moment at which the lock is free, so a third client cannot jump the queue. Worker B gets its answer at once: token 8.", "active": ["n1", "b"], "packets": [{"from": "n1", "to": "b", "label": "granted, token 8", "kind": "res"}], "state": {"title": "Lock table and log", "rows": {"Log ends at": "entry 44", "Lock stock/lamp": "worker B, token 8", "Queue": "empty", "Last token": "8"}}, "ok": ["b"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "b", "text": "token 8", "tone": "ok"}]}, {"say": "Imagine a thousand clients in this queue. Telling all of them that the lock is free would bring a thousand requests, and 999 would fail. Here exactly one wakes up, and nobody ever has to ask whether it is their turn.", "active": ["n1"], "packets": [], "state": {"title": "Lock table and log", "rows": {"Log ends at": "entry 44", "Lock stock/lamp": "worker B, token 8", "Queue": "empty", "Last token": "8"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Now a nasty one. The first acquire of worker A was also sent over a second connection, and that copy arrives only now. If it were obeyed, worker A would own a lock that it knows nothing about.", "active": ["a", "n1"], "packets": [{"from": "a", "to": "n1", "label": "late copy, request 1", "kind": "error"}], "state": {"title": "Lock table and log", "rows": {"Log ends at": "entry 45", "Lock stock/lamp": "worker B, token 8", "Queue": "empty", "Last token": "8"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "b", "text": "token 8", "tone": "ok"}]}, {"say": "The table remembers the highest request number of each session. Request 1 is not new and does not fit any present hold, so the answer is: old request, nothing has happened. One number per session is all the memory it takes.", "active": ["n1", "a"], "packets": [{"from": "n1", "to": "a", "label": "old request", "kind": "res"}], "state": {"title": "Lock table and log", "rows": {"Log ends at": "entry 45", "Lock stock/lamp": "worker B, token 8", "Queue": "empty", "Last token": "8", "Session A, highest request": "1"}}, "ok": ["n1"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}]}, {"id": "frozen", "title": "A frozen worker destroys an update", "summary": "Why no lock is enough alone", "steps": [{"say": "The stock is 100. Worker A wants to add 50, worker B wants to add 30. The right result is 180. Worker A has the lock with token 7. In this scene the store trusts the lock and does not look at tokens.", "active": ["a", "s"], "packets": [], "state": {"title": "Stock and beliefs", "rows": {"Stock": "100", "Lock stock/lamp": "worker A, token 7", "Worker A believes": "I hold the lock", "Worker B believes": "nothing"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "token 7", "tone": "ok"}]}, {"say": "Worker A reads 100. It checks its lease: still alive. Everything is as the textbook says. It computes 150 and is about to write.", "active": ["a", "s"], "packets": [{"from": "s", "to": "a", "label": "stock 100", "kind": "res"}], "state": {"title": "Stock and beliefs", "rows": {"Stock": "100", "Lock stock/lamp": "worker A, token 7", "Worker A believes": "I hold it, write 150", "Worker B believes": "nothing"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "token 7", "tone": "ok"}]}, {"say": "And then its process stands still. A long garbage collection, a suspended machine, it does not matter. In our demo it is a real container that we pause. A frozen process cannot notice that it is frozen, and it cannot renew its lease.", "active": ["a"], "packets": [], "state": {"title": "Stock and beliefs", "rows": {"Stock": "100", "Lock stock/lamp": "worker A, token 7", "Worker A believes": "frozen: I hold it, write 150", "Worker B believes": "nothing"}}, "bad": ["a"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "frozen", "tone": "bad"}]}, {"say": "The lease of three seconds runs out. The leader does the right thing: it cannot know whether worker A is dead or asleep, and others are waiting. It ends the session, and worker B gets the lock with token 8.", "active": ["n1", "b"], "packets": [{"from": "n1", "to": "b", "label": "granted, token 8", "kind": "res"}], "state": {"title": "Stock and beliefs", "rows": {"Stock": "100", "Lock stock/lamp": "worker B, token 8", "Worker A believes": "frozen: I hold it, write 150", "Worker B believes": "I hold the lock"}}, "ok": ["b"], "bad": ["a"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "frozen", "tone": "bad"}, {"node": "b", "text": "token 8", "tone": "ok"}]}, {"say": "Worker B reads 100, adds 30, writes 130 and releases the lock. Perfect behaviour on all sides.", "active": ["b", "s"], "packets": [{"from": "s", "to": "b", "label": "stock 100", "kind": "res"}, {"from": "b", "to": "s", "label": "write 130", "kind": "req"}], "state": {"title": "Stock and beliefs", "rows": {"Stock": "130", "Lock stock/lamp": "nobody", "Worker A believes": "frozen: I hold it, write 150", "Worker B believes": "done"}}, "ok": ["s"], "bad": ["a"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "frozen", "tone": "bad"}]}, {"say": "Worker A wakes up. For it, no time has passed. It has already checked its lease, so it simply goes on with the next instruction: write 150.", "active": ["a", "s"], "packets": [{"from": "a", "to": "s", "label": "write 150", "kind": "error"}], "state": {"title": "Stock and beliefs", "rows": {"Stock": "150", "Lock stock/lamp": "nobody", "Worker A believes": "I hold it, wrote 150", "Worker B believes": "done"}}, "bad": ["s"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "s", "text": "150", "tone": "bad"}]}, {"say": "The stock is 150 and should be 180. Thirty lamps are gone, and nobody got an error. A longer lease makes this rarer, not impossible. The lock service was right at every moment. The missing piece is in the store.", "active": ["s"], "packets": [], "state": {"title": "Stock and beliefs", "rows": {"Stock": "150, should be 180", "Lock stock/lamp": "nobody", "Worker A believes": "done", "Worker B believes": "done"}}, "bad": ["s"]}]}, {"id": "fence", "title": "The same freeze, with tokens", "summary": "One comparison in the store", "steps": [{"say": "Again the stock is 100, and worker A has token 7. This time the store keeps one more number for each row: the highest token it has ever seen. We call it the fence.", "active": ["a", "s"], "packets": [], "state": {"title": "Stock and beliefs", "rows": {"Stock": "100", "Highest token seen": "0", "Lock stock/lamp": "worker A, token 7", "Worker A believes": "I hold the lock", "Worker B believes": "nothing"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "token 7", "tone": "ok"}]}, {"say": "Worker A shows its token when it reads. The store raises the fence to 7 and answers 100. Why already on the read? We will see that in a moment.", "active": ["a", "s"], "packets": [{"from": "a", "to": "s", "label": "read, token 7", "kind": "req"}, {"from": "s", "to": "a", "label": "stock 100", "kind": "res"}], "state": {"title": "Stock and beliefs", "rows": {"Stock": "100", "Highest token seen": "7", "Lock stock/lamp": "worker A, token 7", "Worker A believes": "I hold it, write 150", "Worker B believes": "nothing"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "s", "text": "fence 7", "tone": "ok"}]}, {"say": "Worker A is frozen, the lease runs out, and worker B gets the lock with token 8. Up to here it is the same story.", "active": ["n1", "b"], "packets": [{"from": "n1", "to": "b", "label": "granted, token 8", "kind": "res"}], "state": {"title": "Stock and beliefs", "rows": {"Stock": "100", "Highest token seen": "7", "Lock stock/lamp": "worker B, token 8", "Worker A believes": "frozen: I hold it, write 150", "Worker B believes": "I hold the lock"}}, "bad": ["a"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "frozen", "tone": "bad"}, {"node": "b", "text": "token 8", "tone": "ok"}]}, {"say": "Worker B reads with token 8, and the fence rises to 8. From this instant worker A is shut out, even before worker B has written anything. If only writes carried tokens, worker A could still write between this read and the write that follows, and that update would be lost.", "active": ["b", "s"], "packets": [{"from": "b", "to": "s", "label": "read, token 8", "kind": "req"}, {"from": "s", "to": "b", "label": "stock 100", "kind": "res"}], "state": {"title": "Stock and beliefs", "rows": {"Stock": "100", "Highest token seen": "8", "Lock stock/lamp": "worker B, token 8", "Worker A believes": "frozen: I hold it, write 150", "Worker B believes": "I hold it, write 130"}}, "bad": ["a"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "s", "text": "fence 8", "tone": "ok"}, {"node": "a", "text": "frozen", "tone": "bad"}]}, {"say": "Worker B writes 130 with token 8. Eight is not less than eight, so the store accepts. Worker B releases the lock.", "active": ["b", "s"], "packets": [{"from": "b", "to": "s", "label": "write 130, token 8", "kind": "req"}], "state": {"title": "Stock and beliefs", "rows": {"Stock": "130", "Highest token seen": "8", "Lock stock/lamp": "nobody", "Worker A believes": "frozen: I hold it, write 150", "Worker B believes": "done"}}, "ok": ["s"], "bad": ["a"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "s", "text": "fence 8", "tone": "ok"}, {"node": "a", "text": "frozen", "tone": "bad"}]}, {"say": "Worker A wakes up and writes 150 with token 7. Seven is less than eight. The update statement changes no row, and worker A learns the truth from the only place that can know it.", "active": ["a", "s"], "packets": [{"from": "a", "to": "s", "label": "write 150, token 7", "kind": "req"}, {"from": "s", "to": "a", "label": "refused: too old", "kind": "error"}], "state": {"title": "Stock and beliefs", "rows": {"Stock": "130", "Highest token seen": "8", "Lock stock/lamp": "nobody", "Worker A believes": "my lock was lost", "Worker B believes": "done"}}, "ok": ["s"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "s", "text": "fence 8", "tone": "ok"}]}, {"say": "It must not repeat the write, because 150 was computed from an old value. It opens a new session, gets token 9, reads again, and now finds 130.", "active": ["a", "n1", "s"], "packets": [{"from": "n1", "to": "a", "label": "granted, token 9", "kind": "res"}, {"from": "s", "to": "a", "label": "stock 130", "kind": "res"}], "state": {"title": "Stock and beliefs", "rows": {"Stock": "130", "Highest token seen": "9", "Lock stock/lamp": "worker A, token 9", "Worker A believes": "I hold it, write 180", "Worker B believes": "done"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "token 9", "tone": "ok"}, {"node": "s", "text": "fence 9", "tone": "ok"}]}, {"say": "It writes 180. Correct, after a pause of any length. The price is one column and one comparison. That is the most important sentence about distributed locks: the lock gives out the number, and the store does the protecting.", "active": ["a", "s"], "packets": [{"from": "a", "to": "s", "label": "write 180, token 9", "kind": "req"}], "state": {"title": "Stock and beliefs", "rows": {"Stock": "180", "Highest token seen": "9", "Lock stock/lamp": "nobody", "Worker A believes": "done", "Worker B believes": "done"}}, "ok": ["s", "a"], "badges": [{"node": "s", "text": "180", "tone": "ok"}]}]}, {"id": "leader", "title": "The leader dies", "summary": "An election, and a lock that stays where it is", "steps": [{"say": "Worker B holds the lock with token 8. Node 1 leads and sends a heartbeat every 150 milliseconds. As long as heartbeats arrive, the others stay quiet.", "active": ["n1", "n2", "n3", "n4", "n5"], "packets": [{"from": "n1", "to": "n2", "label": "heartbeat", "kind": "req"}, {"from": "n1", "to": "n3", "label": "heartbeat", "kind": "req"}, {"from": "n1", "to": "n4", "label": "heartbeat", "kind": "req"}, {"from": "n1", "to": "n5", "label": "heartbeat", "kind": "req"}], "state": {"title": "Election", "rows": {"Term": "3", "Leader": "node 1", "Votes": "none needed", "Log": "ends at 46, all committed", "Lock stock/lamp": "worker B, token 8"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "b", "text": "token 8", "tone": "ok"}]}, {"say": "Node 1 loses power. Nobody is told. The others only notice that it is silent. Worker B does not notice either: its lock is in the logs of the other four.", "active": ["n2", "n3", "n4", "n5"], "packets": [], "state": {"title": "Election", "rows": {"Term": "3", "Leader": "nobody answers", "Votes": "none needed", "Log": "ends at 46, all committed", "Lock stock/lamp": "worker B, token 8"}}, "bad": ["n1"], "badges": [{"node": "n1", "text": "down", "tone": "bad"}, {"node": "b", "text": "token 8", "tone": "ok"}]}, {"say": "Each follower waits a random time between one and two seconds. Random, so that usually one is alone in asking. Node 2 is first. It begins with a mere question: would you vote for me? That way a node with a bad connection cannot disturb a healthy leader.", "active": ["n2"], "packets": [{"from": "n2", "to": "n3", "label": "would you?", "kind": "req"}, {"from": "n2", "to": "n4", "label": "would you?", "kind": "req"}, {"from": "n2", "to": "n5", "label": "would you?", "kind": "req"}], "state": {"title": "Election", "rows": {"Term": "3", "Leader": "nobody", "Votes": "only a question so far", "Log": "ends at 46, all committed", "Lock stock/lamp": "worker B, token 8"}}, "bad": ["n1"], "badges": [{"node": "n1", "text": "down", "tone": "bad"}, {"node": "n2", "text": "asking", "tone": "warn"}]}, {"say": "They would. So node 2 raises the term to 4, writes a vote for itself to its disk, and asks for real. The disk comes first, because a node that forgets its vote could vote twice, and then a term could have two leaders.", "active": ["n2"], "packets": [{"from": "n2", "to": "n3", "label": "vote, term 4", "kind": "req"}, {"from": "n2", "to": "n4", "label": "vote, term 4", "kind": "req"}, {"from": "n2", "to": "n5", "label": "vote, term 4", "kind": "req"}], "state": {"title": "Election", "rows": {"Term": "4", "Leader": "nobody", "Votes": "node 2 for itself", "Log": "ends at 46, all committed", "Lock stock/lamp": "worker B, token 8"}}, "bad": ["n1"], "badges": [{"node": "n1", "text": "down", "tone": "bad"}, {"node": "n2", "text": "candidate", "tone": "warn"}]}, {"say": "The others compare. Is the last entry of node 2 at least as new as mine? It is, so they vote. This comparison is what keeps committed entries safe: somebody who lacks one cannot win a majority.", "active": ["n2", "n3", "n5"], "packets": [{"from": "n3", "to": "n2", "label": "yes", "kind": "res"}, {"from": "n5", "to": "n2", "label": "yes", "kind": "res"}], "state": {"title": "Election", "rows": {"Term": "4", "Leader": "node 2", "Votes": "nodes 2, 3, 5: a majority", "Log": "ends at 46, all committed", "Lock stock/lamp": "worker B, token 8"}}, "ok": ["n2"], "bad": ["n1"], "badges": [{"node": "n1", "text": "down", "tone": "bad"}, {"node": "n2", "text": "leader", "tone": "ok"}]}, {"say": "Node 2 leads. It writes an empty marker, entry 47, before it does anything else. Once the marker is final, everything before it is final too. Only now can node 2 be sure how far its predecessor had come.", "active": ["n2", "n3", "n4", "n5"], "packets": [{"from": "n2", "to": "n3", "label": "marker 47", "kind": "req"}, {"from": "n2", "to": "n4", "label": "marker 47", "kind": "req"}, {"from": "n2", "to": "n5", "label": "marker 47", "kind": "req"}], "state": {"title": "Election", "rows": {"Term": "4", "Leader": "node 2", "Votes": "none needed", "Log": "ends at 47, all committed", "Lock stock/lamp": "worker B, token 8"}}, "bad": ["n1"], "badges": [{"node": "n1", "text": "down", "tone": "bad"}, {"node": "n2", "text": "leader", "tone": "ok"}]}, {"say": "When did worker B last renew its lease? Only node 1 knew, and it kept that in memory. So node 2 gives every session a full lease from now on. That may be too long, and then somebody waits a little. Too short would be damage.", "active": ["n2", "b"], "packets": [{"from": "b", "to": "n2", "label": "renew", "kind": "req"}, {"from": "n2", "to": "b", "label": "renewed", "kind": "res"}], "state": {"title": "Election", "rows": {"Term": "4", "Leader": "node 2", "Votes": "none needed", "Log": "ends at 47, all committed", "Lock stock/lamp": "worker B, token 8, full lease"}}, "ok": ["b"], "bad": ["n1"], "badges": [{"node": "n1", "text": "down", "tone": "bad"}, {"node": "n2", "text": "leader", "tone": "ok"}, {"node": "b", "text": "token 8", "tone": "ok"}]}, {"say": "Node 1 comes back, reads its log from disk, and hears from a leader with term 4. That is higher than its own 3, so it follows. It lacks one entry, the marker, and gets it. No person had to do anything.", "active": ["n1", "n2"], "packets": [{"from": "n2", "to": "n1", "label": "entry 47", "kind": "req"}, {"from": "n1", "to": "n2", "label": "on my disk", "kind": "res"}], "state": {"title": "Election", "rows": {"Term": "4", "Leader": "node 2", "Votes": "none needed", "Log": "ends at 47, on all five", "Lock stock/lamp": "worker B, token 8, full lease"}}, "ok": ["n1"], "badges": [{"node": "n2", "text": "leader", "tone": "ok"}, {"node": "b", "text": "token 8", "tone": "ok"}]}]}, {"id": "split", "title": "The network splits", "summary": "A leader that does not know it has been replaced", "steps": [{"say": "Node 1 leads again, in term 5. Then a cable fails. Nodes 1 and 5 can see each other, and nodes 2, 3 and 4 can see each other, but no message crosses the gap. All five are alive.", "active": ["n1", "n2", "n3", "n4", "n5"], "packets": [], "state": {"title": "Two sides of a cut", "rows": {"Nodes 1 and 5": "term 5, leader is node 1", "Nodes 2, 3 and 4": "term 5, hear nobody", "What worker A hears": "nothing yet"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "n5", "text": "small side", "tone": "warn"}, {"node": "n3", "text": "large side", "tone": "ok"}]}, {"say": "Worker A reaches node 1 and asks for a lock. Node 1 still believes that it leads. It writes entry 52 and sends it out. Node 5 confirms. The other three never see it.", "active": ["a", "n1", "n5"], "packets": [{"from": "a", "to": "n1", "label": "acquire", "kind": "req"}, {"from": "n1", "to": "n5", "label": "entry 52", "kind": "req"}, {"from": "n5", "to": "n1", "label": "on my disk", "kind": "res"}, {"from": "n1", "to": "n3", "label": "lost", "kind": "error"}], "state": {"title": "Two sides of a cut", "rows": {"Nodes 1 and 5": "term 5, entry 52 on two disks", "Nodes 2, 3 and 4": "term 5, hear nobody", "What worker A hears": "waiting"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Two of five is not a majority. So node 1 may not say yes. This is the whole trick: a leader without a majority can believe what it likes, it just cannot do anything.", "active": ["n1", "n5"], "packets": [], "state": {"title": "Two sides of a cut", "rows": {"Nodes 1 and 5": "term 5, entry 52 is not final", "Nodes 2, 3 and 4": "term 5, about to elect", "What worker A hears": "waiting"}}, "bad": ["n1"], "badges": [{"node": "n1", "text": "2 of 5", "tone": "bad"}]}, {"say": "On the other side the heartbeats are missing. Node 2 asks, three nodes agree, and term 6 begins. For a moment there are two leaders, in different terms. Only one of them can make anything final.", "active": ["n2", "n3", "n4"], "packets": [{"from": "n3", "to": "n2", "label": "yes", "kind": "res"}, {"from": "n4", "to": "n2", "label": "yes", "kind": "res"}], "state": {"title": "Two sides of a cut", "rows": {"Nodes 1 and 5": "term 5, entry 52 is not final", "Nodes 2, 3 and 4": "term 6, leader is node 2", "What worker A hears": "waiting"}}, "ok": ["n2"], "badges": [{"node": "n1", "text": "2 of 5", "tone": "bad"}, {"node": "n2", "text": "leader", "tone": "ok"}]}, {"say": "Could node 1 at least answer a simple question, who holds this lock? No. Before every read it asks a majority: am I still your leader? No majority answers. An old answer would look exactly like a right one, so it does not give it.", "active": ["n1"], "packets": [{"from": "a", "to": "n1", "label": "who holds it?", "kind": "req"}, {"from": "n1", "to": "n3", "label": "still leader?", "kind": "error"}], "state": {"title": "Two sides of a cut", "rows": {"Nodes 1 and 5": "term 5, no proof, no answer", "Nodes 2, 3 and 4": "term 6, leader is node 2", "What worker A hears": "still waiting"}}, "bad": ["n1"], "badges": [{"node": "n1", "text": "2 of 5", "tone": "bad"}, {"node": "n2", "text": "leader", "tone": "ok"}]}, {"say": "After two seconds without a majority node 1 steps down, and tells worker A: outcome unknown. That is honest, since the entry might still have survived. The worker asks again with the same request number, reaches node 2, and gets its lock there.", "active": ["n1", "a", "n2"], "packets": [{"from": "n1", "to": "a", "label": "unknown", "kind": "error"}, {"from": "a", "to": "n2", "label": "same request", "kind": "req"}, {"from": "n2", "to": "a", "label": "granted", "kind": "res"}], "state": {"title": "Two sides of a cut", "rows": {"Nodes 1 and 5": "no leader", "Nodes 2, 3 and 4": "term 6, entry 52 is worker A's", "What worker A hears": "granted by node 2"}}, "ok": ["a"], "badges": [{"node": "n2", "text": "leader", "tone": "ok"}]}, {"say": "The cable is repaired. Nodes 1 and 5 hear of term 6 and follow. Their own entry 52, from term 5, was never final. It is replaced by entry 52 of term 6. Nobody was ever told about the old one, so nothing is lost.", "active": ["n1", "n2", "n3", "n4", "n5"], "packets": [{"from": "n2", "to": "n1", "label": "entry 52, term 6", "kind": "req"}, {"from": "n2", "to": "n5", "label": "entry 52, term 6", "kind": "req"}], "state": {"title": "Two sides of a cut", "rows": {"All five nodes": "term 6, leader is node 2", "Entry 52": "the one from term 6", "What worker A hears": "granted by node 2"}}, "ok": ["n1", "n2", "n3", "n4", "n5"], "badges": [{"node": "n2", "text": "leader", "tone": "ok"}]}]}, {"id": "lease", "title": "Ten seconds to live", "summary": "Renewals that write nothing, and a lease that ends", "steps": [{"say": "Worker A opened its session with a lease of ten seconds. After every third of that it sends a renewal. If it falls silent, its locks are free after ten seconds at the latest.", "active": ["a", "n1"], "packets": [{"from": "a", "to": "n1", "label": "renew", "kind": "req"}], "state": {"title": "Leases", "rows": {"Renewals answered": "0", "Log ends at": "entry 60", "Disk writes": "0", "Lease of worker A": "10 s"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Fifty thousand sessions renew fifteen thousand times a second. All of it written to the log would be almost four times as much as all real changes together, for data that is worthless after some seconds. So the leader only moves a deadline in its memory.", "active": ["n1"], "packets": [], "state": {"title": "Leases", "rows": {"Renewals answered": "0", "Log ends at": "entry 60", "Disk writes": "0", "Lease of worker A": "10 s from now"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "But renewed is a promise, and a leader that was replaced must not make one. So it first asks the others: do you still follow me? One round of small messages, shared by all renewals and reads that are waiting at this moment.", "active": ["n1", "n2", "n3", "n4", "n5"], "packets": [{"from": "n1", "to": "n2", "label": "round 812", "kind": "req"}, {"from": "n1", "to": "n3", "label": "round 812", "kind": "req"}, {"from": "n1", "to": "n4", "label": "round 812", "kind": "req"}, {"from": "n1", "to": "n5", "label": "round 812", "kind": "req"}], "state": {"title": "Leases", "rows": {"Renewals answered": "0", "Log ends at": "entry 60", "Disk writes": "0", "Lease of worker A": "10 s from now"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Two answers are enough for a majority. The renewal is confirmed. The log is as long as before, and no disk was touched.", "active": ["n1", "a"], "packets": [{"from": "n5", "to": "n1", "label": "round 812", "kind": "res"}, {"from": "n2", "to": "n1", "label": "round 812", "kind": "res"}, {"from": "n1", "to": "a", "label": "renewed", "kind": "res"}], "state": {"title": "Leases", "rows": {"Renewals answered": "1", "Log ends at": "entry 60", "Disk writes": "0", "Lease of worker A": "10 s from now"}}, "ok": ["a"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Who counts how? The worker counts from the moment before it sent the renewal. The leader counts from the moment it arrived. So the worker always stops trusting its lock first. No time of day is ever compared, only two durations.", "active": ["a", "n1"], "packets": [], "state": {"title": "Leases", "rows": {"Worker's lease ends": "10 s after sending", "Leader's lease ends": "10 s after arrival, always later", "Log ends at": "entry 60", "Disk writes": "0"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Now worker A crashes. For ten seconds nothing happens, and that is the price of not guessing. Then the leader decides that the lease is over. From this moment on it refuses renewals, even those that are already on the way.", "active": ["n1"], "packets": [], "state": {"title": "Leases", "rows": {"Renewals answered": "1", "Log ends at": "entry 60", "Disk writes": "0", "Lease of worker A": "over"}}, "bad": ["a"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "a", "text": "crashed", "tone": "bad"}]}, {"say": "The end of the lease does go through the log, as entry 61, because it changes who holds a lock. Every node removes the session and gives its locks to the next in line. A clean shutdown would have done the same at once, without the wait.", "active": ["n1", "n2", "n3", "n4", "n5"], "packets": [{"from": "n1", "to": "n2", "label": "entry 61: lease over", "kind": "req"}, {"from": "n1", "to": "n3", "label": "entry 61: lease over", "kind": "req"}, {"from": "n1", "to": "n4", "label": "entry 61: lease over", "kind": "req"}, {"from": "n1", "to": "n5", "label": "entry 61: lease over", "kind": "req"}], "state": {"title": "Leases", "rows": {"Renewals answered": "1", "Log ends at": "entry 61", "Disk writes": "1", "Lease of worker A": "gone"}}, "ok": ["n1"], "bad": ["a"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}]}, {"id": "return", "title": "A node returns after a long time", "summary": "Catching up from the log, or from a snapshot", "steps": [{"say": "Node 4 is taken down for maintenance. The other four go on, and one more could fail. That reserve is the reason for five nodes and not three.", "active": ["n1", "n2", "n3", "n5"], "packets": [], "state": {"title": "Logs and snapshots", "rows": {"Leader's log": "ends at 9,000", "Leader's snapshot": "at 5,000", "Node 4": "down, log ends at 9,000"}}, "dim": ["n4"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "n4", "text": "down", "tone": "warn"}]}, {"say": "The log cannot grow for ever. So after every five thousand entries each node writes its whole table to a snapshot and cuts the log. It keeps the last five hundred entries in front of the snapshot, for nodes that were away only briefly.", "active": ["n1", "n2", "n3", "n5"], "packets": [], "state": {"title": "Logs and snapshots", "rows": {"Leader's log": "9,501 to 10,000", "Leader's snapshot": "at 10,000", "Node 4": "down, log ends at 9,000"}}, "dim": ["n4"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "n4", "text": "down", "tone": "warn"}]}, {"say": "Node 4 comes back. The leader offers what comes after its present end, entry 10,200. Node 4 refuses politely and says where its own log ends: try after 9,000.", "active": ["n1", "n4"], "packets": [{"from": "n1", "to": "n4", "label": "entries after 10,200", "kind": "req"}, {"from": "n4", "to": "n1", "label": "try 9,001", "kind": "error"}], "state": {"title": "Logs and snapshots", "rows": {"Leader's log": "9,501 to 10,200", "Leader's snapshot": "at 10,000", "Node 4": "log ends at 9,000"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Entry 9,001 is gone from the leader's log. It had ended up in the snapshot. So the leader sends the snapshot instead, the whole table in one piece. For fifty thousand sessions that is about five megabytes.", "active": ["n1", "n4"], "packets": [{"from": "n1", "to": "n4", "label": "snapshot at 10,000", "kind": "event"}], "state": {"title": "Logs and snapshots", "rows": {"Leader's log": "9,501 to 10,200", "Leader's snapshot": "at 10,000", "Node 4": "receives the snapshot"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Node 4 writes the snapshot beside its old files and renames it at the end. A crash in the middle leaves the old version, never half of a new one. Then it asks for the rest.", "active": ["n4"], "packets": [{"from": "n4", "to": "n1", "label": "I have 10,000", "kind": "res"}], "state": {"title": "Logs and snapshots", "rows": {"Leader's log": "9,501 to 10,200", "Leader's snapshot": "at 10,000", "Node 4": "table as of 10,000"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Two hundred ordinary entries later node 4 is level with the others and counts again for the majority. The full reserve is back.", "active": ["n1", "n4"], "packets": [{"from": "n1", "to": "n4", "label": "10,001 to 10,200", "kind": "req"}, {"from": "n4", "to": "n1", "label": "on my disk", "kind": "res"}], "state": {"title": "Logs and snapshots", "rows": {"Leader's log": "9,501 to 10,200", "Leader's snapshot": "at 10,000", "Node 4": "level, ends at 10,200"}}, "ok": ["n4"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "There is one case where a node must not simply come back: with an empty disk. It has forgotten its votes and its promises, and could help to elect a leader that lacks something. The runbook shows the safe way, with a copy of the log that is furthest ahead.", "active": ["n4"], "packets": [], "state": {"title": "Logs and snapshots", "rows": {"Leader's log": "9,501 to 10,200", "Leader's snapshot": "at 10,000", "Node 4": "empty disk: must not start"}}, "bad": ["n4"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}, {"node": "n4", "text": "empty", "tone": "bad"}]}]}, {"id": "growth", "title": "Ten times and a hundred times", "summary": "Why more nodes do not help, and what does", "steps": [{"say": "How far does this go? Fifty thousand programs with a lease of ten seconds, and two thousand locks taken and released every second. That makes four thousand changes and fifteen thousand renewals a second.", "active": ["a", "b", "n1"], "packets": [{"from": "a", "to": "n1", "label": "many", "kind": "req"}, {"from": "b", "to": "n1", "label": "many", "kind": "req"}], "state": {"title": "Growth", "rows": {"Load": "planned", "Changes per second": "4,000", "Renewals per second": "15,000", "What gives way first": "nothing"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "If every change had its own write to the disk, that would be the end. Instead the leader takes everything that has gathered in its queue, writes it once, and answers all. In a test, a hundred commands share one write. The more pressure, the larger the groups.", "active": ["n1"], "packets": [], "state": {"title": "Growth", "rows": {"Load": "planned", "Changes per second": "4,000, in groups", "Renewals per second": "15,000, in groups", "What gives way first": "the disk, without groups"}}, "ok": ["n1"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "The obvious idea is more nodes. It makes things worse. Every change still passes through the one leader, which now has to send it to six others instead of four. Nodes buy safety, not speed.", "active": ["n1", "n2", "n3", "n4", "n5"], "packets": [{"from": "n1", "to": "n2", "label": "one more copy", "kind": "req"}, {"from": "n1", "to": "n3", "label": "one more copy", "kind": "req"}, {"from": "n1", "to": "n4", "label": "one more copy", "kind": "req"}, {"from": "n1", "to": "n5", "label": "one more copy", "kind": "req"}], "state": {"title": "Growth", "rows": {"Load": "planned", "Changes per second": "4,000, in groups", "Renewals per second": "15,000, in groups", "What gives way first": "the one leader"}}, "bad": ["n1"], "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "Ten times the load: longer leases for those who can live with them, and one renewal for a whole machine instead of one per program. Reads and watches that may be a moment old go to the followers.", "active": ["n2", "n3", "n4", "n5"], "packets": [{"from": "n5", "to": "b", "label": "events", "kind": "event"}, {"from": "n4", "to": "b", "label": "events", "kind": "event"}], "state": {"title": "Growth", "rows": {"Load": "10 times", "Changes per second": "40,000", "Renewals per second": "15,000 instead of 150,000", "What gives way first": "the thread of the leader"}}, "badges": [{"node": "n1", "text": "leader", "tone": "ok"}]}, {"say": "A hundred times: several independent groups of five, each with its own part of the names. A lock lives in exactly one group, so groups never have to talk. Their tokens count separately, which is fine, because tokens are only compared for one and the same thing.", "active": ["n1", "n2", "n3", "n4", "n5"], "packets": [], "state": {"title": "Growth", "rows": {"Load": "100 times", "Changes per second": "400,000 in 40 or more groups", "Renewals per second": "spread over the groups", "What gives way first": "the way to find the group"}}, "badges": [{"node": "n1", "text": "group 1", "tone": "ok"}, {"node": "n2", "text": "group 2", "tone": "ok"}, {"node": "n3", "text": "group 3", "tone": "ok"}, {"node": "n4", "text": "group 4", "tone": "ok"}, {"node": "n5", "text": "group 5", "tone": "ok"}]}, {"say": "What never changes is the first scene with the frozen worker. With one group or a hundred, with a short lease or a long one: the service hands out the number, and the store must compare it.", "active": ["a", "s", "b"], "packets": [{"from": "a", "to": "s", "label": "token 7", "kind": "error"}, {"from": "b", "to": "s", "label": "token 8", "kind": "req"}], "state": {"title": "Growth", "rows": {"Load": "any", "Changes per second": "any", "Renewals per second": "any", "What gives way first": "a store that does not compare"}}, "ok": ["s"], "badges": [{"node": "s", "text": "fence 8", "tone": "ok"}]}]}]};
+</script>
+<script>
+/*
+ * Walkthrough engine: animates a system diagram step by step.
+ * Data (window.WALKTHROUGH) = { title, subtitle, nodes[], edges[], scenarios[] }
+ *   node:     { id, label, kind, tech, x, y }          kind: client | edge | service | db | cache | queue | search | external | job
+ *   edge:     { from, to, dashed }
+ *   scenario: { id, title, summary, steps[] }
+ *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
+ *             packet kind: req | res | event | error
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
+ */
+(function () {
+  'use strict';
+  const W = window.WALKTHROUGH;
+  const $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICONS = { client: '👤', edge: '🛡', service: '⚙', db: '🛢', cache: '⚡', queue: '📨', search: '🔎', external: '🌐', job: '⏱', analytics: '📊', storage: '🗂' };
+  const NODE_W = 228, NODE_H = 78;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
+  const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
+
+  // ---------- diagram ----------
+  const svg = document.createElementNS(NS, 'svg');
+  const maxX = Math.max(...W.nodes.map(n => n.x)) + NODE_W / 2 + 20, maxY = Math.max(...W.nodes.map(n => n.y)) + NODE_H / 2 + 30;
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', W.title + ' architecture diagram');
+  const gEdges = el('g'), gNodes = el('g'), gPkts = el('g');
+  svg.append(gEdges, gNodes, gPkts);
+  $('#stage').append(svg);
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  const edgeEls = {};
+  for (const e of W.edges || []) {
+    const a = nodesById[e.from], b = nodesById[e.to];
+    if (!a || !b) { console.error('edge with unknown node', e); continue; }
+    const line = el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'edge' + (e.dashed ? ' dashed' : '') });
+    gEdges.append(line);
+    edgeEls[e.from + '>' + e.to] = edgeEls[e.to + '>' + e.from] = line;
+  }
+  const nodeEls = {};
+  for (const n of W.nodes) {
+    const g = el('g', { class: 'node', transform: `translate(${n.x - NODE_W / 2},${n.y - NODE_H / 2})` });
+    g.append(el('rect', { width: NODE_W, height: NODE_H, rx: n.kind === 'db' || n.kind === 'cache' ? 18 : 12 }));
+    g.append(el("text", { x: 16, y: 48, class: "icon" }, ICONS[n.kind] || "■"));
+    g.append(el("text", { x: 56, y: 34 }, n.label));
+    if (n.tech) g.append(el("text", { x: 56, y: 57, class: "tech" }, n.tech));
+    const title = el('title', {}, `${n.label}${n.tech ? ' — ' + n.tech : ''}`);
+    g.append(title);
+    gNodes.append(g);
+    nodeEls[n.id] = g;
+  }
+
+  // ---------- scenario list ----------
+  W.scenarios.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'scn';
+    b.innerHTML = `${esc(s.title)}<small>${esc(s.summary || '')}</small>`;
+    b.onclick = () => { pause(); select(i); };
+    $('#scenarios').append(b);
+  });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- rendering a step ----------
+  function scenario() { return W.scenarios[state.scenario]; }
+
+  function select(i) {
+    state.scenario = i;
+    state.step = -1;
+    state.prevRows = {};
+    document.querySelectorAll('.scn').forEach((b, j) => b.classList.toggle('on', j === i));
+    $('#log').innerHTML = '';
+    show(0);
+  }
+
+  function show(i) {
+    const steps = scenario().steps;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i <= state.step) {          // going back, or the same step again: rebuild the log up to this step
+      $('#log').innerHTML = '';
+      state.prevRows = {};
+      for (let k = 0; k < i; k++) appendLog(steps[k]);
+    }
+    state.step = i;
+    const st = steps[i];
+    clearAnimations();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle('active', (st.active || []).includes(id));
+      g.classList.toggle('ok', (st.ok || []).includes(id));
+      g.classList.toggle('bad', (st.bad || []).includes(id));
+      g.classList.toggle('dim', (st.dim || []).includes(id));
+      g.querySelectorAll('.badge').forEach(b => b.remove());
+    }
+    Object.values(edgeEls).forEach(l => l.classList.remove('hot'));
+    for (const b of st.badges || []) badge(b);
+    $('#say').textContent = st.say;
+    renderState(currentState(steps, i));
+    appendLog(st);
+    $('#count').textContent = `Step ${i + 1} / ${steps.length}`;
+    $('#bar').style.width = `${((i + 1) / steps.length) * 100}%`;
+    animatePackets(st.packets || []);
+    speak(st.say);
+    if (state.playing) schedule();
+  }
+
+  function badge({ node, text, tone }) {
+    const g = nodeEls[node];
+    if (!g) return;
+    const color = { ok: 'var(--res)', bad: 'var(--err)', warn: 'var(--evt)' }[tone] || 'var(--accent)';
+    const w = Math.max(34, text.length * 8.5 + 18);
+    const b = el('g', { class: 'badge', transform: `translate(${NODE_W - w + 8},-10)` });
+    b.append(el('rect', { width: w, height: 24, rx: 12, style: `fill:${color}` }), el('text', { x: w / 2, y: 17, 'text-anchor': 'middle' }, text));
+    g.append(b);
+  }
+
+  // the most recent state at or before step i, so the panel keeps showing the latest known values
+  function currentState(steps, i) {
+    for (let k = i; k >= 0; k--) if (steps[k].state) return steps[k].state;
+    return null;
+  }
+
+  function renderState(s) {
+    const box = $('#state'), card = box.closest('.card');
+    if (!s) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    $('#stateTitle').textContent = s.title || 'State';
+    box.innerHTML = Object.entries(s.rows || {}).map(([k, v]) => {
+      const changed = state.prevRows[k] !== undefined && state.prevRows[k] !== String(v);
+      return `<tr class="${changed ? 'changed' : ''}"><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    }).join('');
+    state.prevRows = Object.fromEntries(Object.entries(s.rows || {}).map(([k, v]) => [k, String(v)]));
+  }
+
+  function appendLog(st) {
+    const lines = [];
+    for (const p of st.packets || []) lines.push([p.kind || 'req', `${nodesById[p.from]?.label} → ${nodesById[p.to]?.label}: ${p.label}`]);
+    if (st.log) lines.push(['', st.log]);
+    for (const [cls, text] of lines) {
+      const li = document.createElement('li');
+      li.className = cls;
+      li.textContent = text;
+      $('#log').append(li);
+    }
+    $('#log').scrollTop = $('#log').scrollHeight;
+  }
+
+  // ---------- packets ----------
+  function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
+
+  // Where the line from one box to another leaves the first one, with room for the dot: a message never covers the name of a box.
+  function border(from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const t = Math.min(0.5, (NODE_W / 2 + 14) / Math.abs(dx || 1e-9), (NODE_H / 2 + 14) / Math.abs(dy || 1e-9));
+    return { x: from.x + dx * t, y: from.y + dy * t };
+  }
+
+  function animatePackets(packets) {
+    const dur = 900 / state.speed;
+    packets.forEach((p, k) => {
+      const from = nodesById[p.from], to = nodesById[p.to];
+      if (!from || !to) { console.error('packet with unknown node', p); return; }
+      const a = border(from, to), b = border(to, from);
+      const line = edgeEls[p.from + '>' + p.to];
+      if (line) line.classList.add('hot');
+      const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
+      const g = el('g', { class: 'pkt', opacity: 0 });
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', to.x > from.x ? { x: -8, y: -16, 'text-anchor': 'end' } : { x: 8, y: -16 }, p.label));
+      gPkts.append(g);
+      const start = performance.now() + k * dur * 0.6;
+      const frame = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e},${a.y + (b.y - a.y) * e})`);
+        g.setAttribute('opacity', now < start ? 0 : 1);
+        if (t < 1) state.anim.push(requestAnimationFrame(frame));
+      };
+      state.anim.push(requestAnimationFrame(frame));
+    });
+  }
+
+  // ---------- narration ----------
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
+  }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
+
+  let speaking = false;
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    speaking = false;
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
+    speaking = true;
+    synth.speak(u);
+  }
+
+  function setNarration(on) {
+    state.narrate = on;
+    store('wt-narrate', on ? 'on' : 'off');
+    const b = $('#narrate');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
+    b.setAttribute('aria-pressed', on);
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
+  }
+
+  // ---------- playback ----------
+  function schedule(afterSpeech) {
+    clearTimeout(state.timer);
+    if (state.narrate && speaking && !afterSpeech) return;     // wait for the sentence to finish
+    const delay = state.narrate ? 600 : Math.max(1800, 2600 / state.speed);
+    state.timer = setTimeout(next, delay);
+  }
+
+  function next() {
+    const steps = scenario().steps;
+    if (state.step < steps.length - 1) show(state.step + 1);
+    else if (state.scenario < W.scenarios.length - 1 && $('#autoNext').checked) select(state.scenario + 1);
+    else pause();
+  }
+
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
+
+  $('#play').onclick = () => (state.playing ? pause() : play());
+  $('#prev').onclick = () => { pause(); show(state.step - 1); };
+  $('#next').onclick = () => { pause(); show(state.step + 1); };
+  $('#restart').onclick = () => { pause(); select(state.scenario); };
+  $('#narrate').onclick = () => setNarration(!state.narrate);
+  $('#speed').value = String(state.speed);
+  $('#speed').onchange = e => { state.speed = +e.target.value; store('wt-speed', state.speed); };
+  $('#progress').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pause();
+    show(Math.floor(((e.clientX - r.left) / r.width) * scenario().steps.length));
+  };
+
+  // ---------- themes ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store('sd-theme', t);
+    document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('on', b.dataset.setTheme === t));
+  }
+  document.querySelectorAll('[data-set-theme]').forEach(b => (b.onclick = () => setTheme(b.dataset.setTheme)));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); show(state.step + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); show(state.step - 1); }
+    else if (e.key.toLowerCase() === 'n') setNarration(!state.narrate);
+    else if (e.key.toLowerCase() === 't') {
+      const order = ['light', 'medium', 'dark'];
+      setTheme(order[(order.indexOf(document.documentElement.dataset.theme) + 1) % 3]);
+    }
+  });
+
+  // ---------- start ----------
+  $('#title').textContent = W.title;
+  $('#subtitle').textContent = W.subtitle || '';
+  document.title = W.title + ' — walkthrough';
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  setNarration(state.narrate);
+  const hash = location.hash.replace('#', '');
+  const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
+  select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
+
+  // test hook: lets automated checks walk every step
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
+})();
+
+</script>
+</body>
+</html>

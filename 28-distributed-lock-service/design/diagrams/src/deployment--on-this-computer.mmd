@@ -1,0 +1,15 @@
+flowchart TB
+  subgraph docker [Compose project distributed-lock-service]
+    N1[lock-1<br/>192 MB]
+    N2[lock-2<br/>192 MB]
+    N3[lock-3<br/>192 MB]
+    N4[lock-4<br/>192 MB]
+    N5[lock-5<br/>192 MB]
+    PG[(PostgreSQL<br/>128 MB)]
+    TL[client<br/>worker and load test<br/>256 MB, only when used]
+    RD[(Redis<br/>48 MB, only to compare)]
+  end
+  H[Your terminal and browser] -->|127.0.0.1:21801 to 21805| N1 & N2 & N3 & N4 & N5
+  TL --> N1
+  TL --> PG
+  TL --> RD

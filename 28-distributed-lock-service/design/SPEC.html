@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed lock service</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification">Specification</h1>
+<p>A service that answers one question for many programs on many machines: <strong>who may do this now?</strong> It hands out named locks, takes them back from
+clients that disappear, and gives every holder a number that protects the data even when the lock alone cannot.</p>
+<h2 id="1-who-needs-it">1. Who needs it <a class="headerlink" href="#1-who-needs-it" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Client</th>
+<th>Lock</th>
+<th>What goes wrong without it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A nightly invoice run, started on three machines for safety</td>
+<td><code>billing/invoices</code></td>
+<td>Customers get two invoices</td>
+</tr>
+<tr>
+<td>A stock correction that reads, computes and writes</td>
+<td><code>stock/lamp</code></td>
+<td>One of two corrections disappears</td>
+</tr>
+<tr>
+<td>A service of which exactly one copy must be in charge</td>
+<td><code>search/indexer/leader</code></td>
+<td>Two copies write over each other</td>
+</tr>
+<tr>
+<td>A deployment that must not run twice at once</td>
+<td><code>deploy/shop</code></td>
+<td>Half of each version is installed</td>
+</tr>
+</tbody>
+</table>
+<p>These are <em>coarse</em> locks, held for seconds to hours. A lock that is held for microseconds inside one program does not belong here.</p>
+<h2 id="2-what-it-does">2. What it does <a class="headerlink" href="#2-what-it-does" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open a session</td>
+<td>The client chooses an unguessable id, a name for people to read, and a lease of 2 to 60 seconds</td>
+</tr>
+<tr>
+<td>Renew a session</td>
+<td>One renewal covers all locks of the session</td>
+</tr>
+<tr>
+<td>Take a lock</td>
+<td>At once or not at all, or wait up to 60 seconds in a first-come queue</td>
+</tr>
+<tr>
+<td>Fencing token</td>
+<td>Every grant carries a number larger than every earlier one</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>With the token, so that a repeated release cannot free a later hold</td>
+</tr>
+<tr>
+<td>End of a lease</td>
+<td>The locks go to the next in the queue, without anybody's help</td>
+</tr>
+<tr>
+<td>Look</td>
+<td>Up to date (from the leader), or possibly a moment old (from any node)</td>
+</tr>
+<tr>
+<td>Watch</td>
+<td>A stream of events for all locks with a prefix, from any node, continued after an interruption</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Left out on purpose:</strong> shared (reader) locks, re-entrant locks, changing the members while running, data next to the lock, and deadlock detection.
+<a href="16-interview-guide.html">The interview guide</a> says how the first and third would be added.</p>
+<h2 id="3-what-it-promises">3. What it promises <a class="headerlink" href="#3-what-it-promises" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>One holder.</strong> The lock table never has two holders for one lock, whichever nodes crash and whatever the network does.</li>
+<li><strong>The holder knows in time.</strong> A client that follows the lease rule stops believing before the service gives the lock away, provided that both
+clocks run at nearly the same speed.</li>
+<li><strong>Tokens only grow</strong>, over releases, crashes, restarts and changes of leader.</li>
+<li><strong>What was answered stays.</strong> A granted lock survives the loss of any two of five nodes, and a power cut of all five.</li>
+<li><strong>No guessing.</strong> Without a majority nothing is changed or confirmed; the answer is <code>outcome-unknown</code> or <code>not-leader</code>.</li>
+<li><strong>Repeating is safe.</strong> Every request may be sent again; the answer is the same and nothing happens twice.</li>
+</ol>
+<p><strong>What it cannot promise:</strong> that a holder that was frozen will not write late. Nobody outside the store can. That is what tokens are for, and the
+store must compare them (<a href="adr/0002-one-counter-for-all-tokens.html">decision 0002</a>).</p>
+<h2 id="4-how-well">4. How well <a class="headerlink" href="#4-how-well" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Target</th>
+<th>Where it is checked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nodes that may fail</td>
+<td>2 of 5</td>
+<td><a href="14-capacity-and-performance.html">failure tests</a></td>
+</tr>
+<tr>
+<td>Change of leader</td>
+<td>under 4 s, at most two election timeouts</td>
+<td><code>run.sh load</code>, last part</td>
+</tr>
+<tr>
+<td>Take and release, 16 clients</td>
+<td>p99 under 50 ms on this computer</td>
+<td>load test</td>
+</tr>
+<tr>
+<td>Changes</td>
+<td>at least 1,000 a second on this computer</td>
+<td>load test</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>under 192 MB per node</td>
+<td><code>mem_limit</code> in compose</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-the-picture">5. The picture <a class="headerlink" href="#5-the-picture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The picture diagram" src="diagrams/spec--the-picture.light.svg" data-light="diagrams/spec--the-picture.light.svg" data-dark="diagrams/spec--the-picture.dark.svg" loading="lazy"></figure>
+<p>The lock service and the store never talk to each other. The token travels with the client.</p>
+<h2 id="6-the-rules-of-the-lock-table">6. The rules of the lock table <a class="headerlink" href="#6-the-rules-of-the-lock-table" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The lock is free</td>
+<td>granted, next token</td>
+</tr>
+<tr>
+<td>Held by another session, the client does not want to wait</td>
+<td><code>lock-busy</code>, with the name of the holder</td>
+</tr>
+<tr>
+<td>Held by another session, the client waits</td>
+<td>a place in the queue; granted later, or <code>wait-timed-out</code></td>
+</tr>
+<tr>
+<td>The same request number again</td>
+<td>the same answer as before, with the same token</td>
+</tr>
+<tr>
+<td>A request number that is not larger than an earlier one, and does not fit a present hold</td>
+<td><code>old-request</code>; nothing changes</td>
+</tr>
+<tr>
+<td>The session already holds it or waits for it</td>
+<td><code>already-held</code></td>
+</tr>
+<tr>
+<td>The session is unknown or its lease is over</td>
+<td><code>session-gone</code></td>
+</tr>
+<tr>
+<td>Release with a token that is not the present one</td>
+<td><code>released: false</code>; nothing changes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-limits">7. Limits <a class="headerlink" href="#7-limits" title="Permanent link">#</a></h2>
+<p>100,000 sessions; 1,000 locks per session; 10,000 waiters per lock; names up to 200 characters. They are constants in the code. If two nodes had
+different limits they would answer the same command differently, and their tables would drift apart.</p>
+<h2 id="8-words">8. Words <a class="headerlink" href="#8-words" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Raft</strong></td>
+<td>A method by which several machines agree on one list of commands, the <em>log</em></td>
+</tr>
+<tr>
+<td><strong>Term</strong></td>
+<td>The number of a leader's time in office. It only grows; each term has at most one leader</td>
+</tr>
+<tr>
+<td><strong>Committed</strong></td>
+<td>On the disks of a majority, and therefore final</td>
+</tr>
+<tr>
+<td><strong>Lease</strong></td>
+<td>A promise with an end: &quot;this is yours until then, unless you renew&quot;</td>
+</tr>
+<tr>
+<td><strong>Fencing token</strong></td>
+<td>The number that comes with a lock and that the store compares</td>
+</tr>
+<tr>
+<td><strong>Linearizable</strong></td>
+<td>As if there were one machine that does one thing after the other</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant C as Client
+  participant L as Leader
+  participant F as Followers 2 and 3
+  participant G as Followers 4 and 5
+  C->>L: acquire stock/lamp, request 1
+  par send and write at the same time
+    L->>F: entry 42
+  and
+    L->>G: entry 42
+  and
+    L->>L: write entry 42, sync
+  end
+  F->>F: write, sync
+  F-->>L: 42 is on my disk
+  Note over L: 3 of 5: committed
+  L->>L: apply: granted, token 7
+  L-->>C: token 7
+  G-->>L: 42 is on my disk (later, nobody waits)

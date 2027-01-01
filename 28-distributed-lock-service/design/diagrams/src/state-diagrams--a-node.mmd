@@ -1,0 +1,10 @@
+stateDiagram-v2
+  [*] --> Follower
+  Follower --> Probing: no heartbeat for 1 to 2 s
+  Probing --> Candidate: a majority would vote for me
+  Probing --> Follower: a leader speaks up
+  Candidate --> Leader: a majority voted for me
+  Candidate --> Follower: a leader or a higher term appears
+  Candidate --> Probing: no result in time
+  Leader --> Follower: a higher term appears, or no majority answers for 2 s
+  Follower --> Candidate: the leader hands over

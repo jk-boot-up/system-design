@@ -1,0 +1,4 @@
+stateDiagram-v2
+  [*] --> Held: acquire, next token
+  Held --> Held: released or lease over, next waiter gets the next token
+  Held --> [*]: released or lease over, nobody waits

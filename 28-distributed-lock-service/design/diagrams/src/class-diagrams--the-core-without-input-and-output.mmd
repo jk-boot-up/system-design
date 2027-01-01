@@ -1,0 +1,43 @@
+classDiagram
+  class RaftNode {
+    +tick(time)
+    +receive(time, from, message)
+    +propose(command) long
+    +read(ticket) boolean
+    +flush()
+    +handOver() boolean
+  }
+  class RaftStorage {
+    <<interface>>
+    +saveVote(term, node)
+    +append(entries)
+    +sync()
+    +saveSnapshot(snapshot, dropUpTo)
+    +installSnapshot(snapshot)
+  }
+  class StateMachine {
+    <<interface>>
+    +apply(index, command) Object
+    +snapshot() bytes
+    +restore(bytes)
+  }
+  class Network {
+    <<interface>>
+    +send(to, message)
+  }
+  class LockTable {
+    +apply(command) Result
+    +lock(name) LockView
+  }
+  class LockServer {
+    +submit(time, command, callback)
+    +acquire(...)
+    +keepAlive(...)
+    +read(...)
+  }
+  RaftNode --> RaftStorage
+  RaftNode --> StateMachine
+  RaftNode --> Network
+  LockTable ..|> StateMachine
+  LockServer --> RaftNode
+  LockServer --> LockTable
