@@ -32,6 +32,7 @@ reference implementation.
 | [Hotel reservation](26-hotel-reservation/README.md) | The last room of a wanted night, sold once, with slow payments and overbooking |
 | [Web search engine](27-web-search-engine/README.md) | From a few words to the ten best pages, while pages change and machines fail |
 | [Distributed lock service](28-distributed-lock-service/README.md) | One holder at a time, agreed by five nodes, and safe even when a holder freezes |
+| [Online auction](31-online-auction/README.md) | One row decides the order: proxy bids, late bids, one ending and one payment |
 | [E-commerce platform](e-commerce/README.md) | Online store: catalogue, search, cart, checkout saga, inventory, payments, reviews, recommendations, notifications, analytics |
 
 More systems are being added as sibling folders.
