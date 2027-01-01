@@ -1,0 +1,72 @@
+# A headless service gives every pod a name of its own (cache-0.cache). Clients need the pods themselves, not one of them by chance.
+apiVersion: v1
+kind: Service
+metadata: { name: cache }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true        # nodes must find each other before they are ready, or the cluster could never form
+  selector: { app.kubernetes.io/name: cache-node }
+  ports: [ { name: cache, port: 7000 }, { name: admin, port: 7100 } ]
+---
+# A StatefulSet, not a Deployment: the name of a node decides its place on the ring, so it must come back with the same name. There is no
+# volume on purpose; see decision record 0008.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: cache }
+spec:
+  serviceName: cache
+  replicas: 3
+  podManagementPolicy: Parallel         # the voters wait for each other; one by one they would wait for ever
+  selector: { matchLabels: { app.kubernetes.io/name: cache-node } }
+  updateStrategy: { type: RollingUpdate, rollingUpdate: { maxUnavailable: 1 } }
+  minReadySeconds: 60                   # time to be filled again before the next node goes
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: cache-node }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /metrics, prometheus.io/port: "7100" }
+    spec:
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      affinity:
+        podAntiAffinity:                # two nodes on one machine would lose a value and its copy together
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector: { matchLabels: { app.kubernetes.io/name: cache-node } }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: cache-node } }
+      containers:
+        - name: node
+          image: distributed-cache/cache-node:0.1.0
+          ports: [ { name: cache, containerPort: 7000 }, { name: admin, containerPort: 7100 } ]
+          envFrom: [ { configMapRef: { name: cache-node } } ]
+          env:
+            - { name: NODE_ID, valueFrom: { fieldRef: { fieldPath: metadata.name } } }
+            - { name: NODE_HOST, value: $(NODE_ID).cache }
+            - { name: CACHE_PASSWORD, valueFrom: { secretKeyRef: { name: cache-secrets, key: password } } }
+            # A large heap needs a collector that works beside the requests; the serial one of the local stack would stop for seconds.
+            - { name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=80 -XX:+UseZGC -XX:+ExitOnOutOfMemoryError" }
+          resources:
+            requests: { cpu: "2", memory: 12Gi }
+            limits: { memory: 12Gi }    # equal to the request: a cache must never be the pod that the machine evicts
+          startupProbe: { httpGet: { path: /health/live, port: admin }, periodSeconds: 1, failureThreshold: 60 }
+          livenessProbe: { httpGet: { path: /health/live, port: admin }, periodSeconds: 10, failureThreshold: 6 }
+          readinessProbe: { httpGet: { path: /health/ready, port: admin }, periodSeconds: 2 }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: {} } ]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: cache }
+spec:
+  maxUnavailable: 1                     # two at once would lose values with their copies, and with three voters the majority
+  selector: { matchLabels: { app.kubernetes.io/name: cache-node } }

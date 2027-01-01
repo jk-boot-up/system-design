@@ -1,0 +1,15 @@
+flowchart TB
+  S((Shopper)) -->|id| R[Read a product]
+  R <-->|value for one second| NC[/Near cache, in the process/]
+  R -->|key| CN[/Cache nodes, memory/]
+  CN -->|value + time left + hot?, or a token| R
+  R -->|id, only with a token| P[(products)]
+  P -->|row| R
+  R -->|envelope: format, load time, JSON| CN
+  E((Editor)) -->|change| W[Change a product]
+  W -->|new row| P
+  W -->|key, due in 2 s| I[(cache_invalidations)]
+  W -->|delete| CN
+  I -->|keys that are due| L[Relay]
+  L -->|delete again| CN
+  CN <-->|copies with versions| CN2[/Second node of the key/]

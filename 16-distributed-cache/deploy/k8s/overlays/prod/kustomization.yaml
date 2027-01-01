@@ -1,0 +1,14 @@
+# The size that document 14 computes for one million reads per second: 24 nodes, three of them voters.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: distributed-cache-prod
+resources: [../../base]
+configMapGenerator:
+  - name: catalog-api
+    behavior: merge
+    literals: [CACHE_TTL=1h]          # changes delete their keys, so the life can be long; ten minutes would mean three times the loads
+patches:
+  - target: { kind: StatefulSet, name: cache }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 24 }
+      - { op: replace, path: /spec/template/spec/topologySpreadConstraints/0/whenUnsatisfiable, value: DoNotSchedule }

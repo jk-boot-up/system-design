@@ -1,0 +1,16 @@
+flowchart TD
+  A[get key] --> B{in the near cache?}
+  B -- yes --> Z[answer NEAR]
+  B -- no --> C{same key on its way in this process?}
+  C -- yes --> Y[wait, answer SHARED]
+  C -- no --> D[GETL to the owner]
+  D -- silent or fenced --> E[GETR to the copy]
+  E -- value --> Z2[answer HIT]
+  E -- nothing --> L
+  D -- HIT --> F{near its end, and the die says yes?}
+  F -- yes --> G[reload in the background] --> Z2
+  F -- no --> Z2
+  D -- LEASE --> L{a free slot of 16 within 500 ms?}
+  L -- no --> X[503, try again]
+  L -- yes --> M[query] --> N[SETL if there is a token] --> Z3[answer LOADED or DIRECT]
+  D -- WAIT --> W[pause 5 to 160 ms] --> D

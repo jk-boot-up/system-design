@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant P as Process that dies
+  participant D as PostgreSQL
+  participant Q as Relay in another process
+  participant O as Owner
+  P->>D: UPDATE products, INSERT cache_invalidations, COMMIT
+  Note over P: gone before DEL
+  Note over O: still has the old value
+  Q->>D: notes that are due, SKIP LOCKED
+  D-->>Q: product:v1:42
+  Q->>O: DEL product:v1:42
+  O-->>Q: done, and the copy confirmed
+  Q->>D: DELETE the note, COMMIT

@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> Joining: process starts, new incarnation
+  Joining --> Serving: on the map, and a majority of voters answers
+  Serving --> Fenced: no majority for 800 ms
+  Fenced --> Serving: majority again, still on the map
+  Fenced --> Removed: others voted a map without it
+  Serving --> Leaving: SIGTERM
+  Leaving --> [*]: entries handed over
+  Removed --> Joining: heard again, forgets everything

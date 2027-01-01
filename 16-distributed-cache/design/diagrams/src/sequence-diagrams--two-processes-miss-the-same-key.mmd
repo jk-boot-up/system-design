@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant A as Process A
+  participant B as Process B
+  participant O as Owner
+  participant R as Copy
+  participant D as PostgreSQL
+  A->>O: GETL product:v1:42
+  O-->>A: LEASE 8812
+  B->>O: GETL product:v1:42
+  O-->>B: WAIT
+  A->>D: SELECT, 30 ms
+  B->>O: GETL again after 5 to 10 ms
+  O-->>B: WAIT
+  D-->>A: row
+  A->>O: SETL product:v1:42 8812 value
+  O--)R: REPL SET with version, not waited for
+  O-->>A: 1, stored
+  B->>O: GETL again
+  O-->>B: HIT value

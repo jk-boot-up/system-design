@@ -1,0 +1,30 @@
+classDiagram
+  class CacheStore {
+    +get(key) Value
+    +put(key, value, ttl) version
+    +putCopy(key, value, ttl, version)
+    +getOrLease(key, leaseMillis) Lookup
+    +putWithLease(key, token, value, ttl) version
+    +delete(key) Deleted
+  }
+  class Segment {
+    -map
+    -leases
+    -tombstones
+    ~write(...) boolean
+  }
+  class EvictionPolicy {
+    <<interface>>
+    added(entry)
+    hit(entry)
+    removed(entry)
+    victim() Entry
+  }
+  CacheStore "1" *-- "16" Segment
+  Segment *-- EvictionPolicy
+  Segment *-- TimerWheel
+  EvictionPolicy <|.. QueuePolicy : FIFO and LRU
+  EvictionPolicy <|.. SievePolicy
+  EvictionPolicy <|.. TinyLfuPolicy
+  TinyLfuPolicy *-- FrequencySketch
+  TinyLfuPolicy o-- EntryList : window, probation, protected

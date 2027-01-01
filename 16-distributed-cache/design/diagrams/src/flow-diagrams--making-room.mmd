@@ -1,0 +1,9 @@
+flowchart TD
+  A[a new entry goes into the window] --> B{window over 1 %?}
+  B -- no --> C{over the limit in all?}
+  B -- yes --> D[its oldest entry is the candidate] --> C
+  C -- no --> OK[done]
+  C -- yes --> E[incumbent = oldest on probation]
+  E --> F{sketch: candidate asked for more often?}
+  F -- yes --> G[throw out the incumbent] --> C
+  F -- no, or equal --> H[throw out the candidate] --> C

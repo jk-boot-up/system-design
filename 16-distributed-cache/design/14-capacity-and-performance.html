@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed cache</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="14-capacity-and-performance">14 Capacity and performance</h1>
+<p>Three kinds of numbers appear here, and each table says which kind it holds: <strong>assumed</strong>, <strong>calculated</strong> and <strong>measured</strong>.</p>
+<h2 id="from-products-to-nodes">From products to nodes <a class="headerlink" href="#from-products-to-nodes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Arithmetic</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Products</td>
+<td>assumed</td>
+<td>100,000,000</td>
+</tr>
+<tr>
+<td>One entry</td>
+<td>500 bytes of key and value (assumed), about 200 of overhead (measured with <code>StoreBench</code>)</td>
+<td>700 bytes</td>
+</tr>
+<tr>
+<td>Everything once</td>
+<td>100,000,000 × 700</td>
+<td>70 GB</td>
+</tr>
+<tr>
+<td>With a copy on a second node</td>
+<td>70 × 2</td>
+<td>140 GB</td>
+</tr>
+<tr>
+<td>Reads at the peak</td>
+<td>assumed</td>
+<td>1,000,000 a second</td>
+</tr>
+<tr>
+<td>Bytes on the wire</td>
+<td>1,000,000 × 600, with the protocol</td>
+<td>600 MB a second</td>
+</tr>
+</tbody>
+</table>
+<p>Memory and reads ask for different numbers of nodes:</p>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Arithmetic</th>
+<th>Nodes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Only the most popular 20 %, with copies, 6 GB for entries in each node, the fullest node 15 % above the average</td>
+<td>28 GB × 1.15 / 6</td>
+<td>6</td>
+</tr>
+<tr>
+<td>What would these 6 have to do?</td>
+<td>167,000 reads and 100 MB a second each</td>
+<td>Too much: a full gigabit, and far more than we measured without pipelining</td>
+</tr>
+<tr>
+<td><strong>Chosen</strong></td>
+<td>42,000 reads and 25 MB a second each; 48,000 reads on the fullest</td>
+<td><strong>24</strong></td>
+</tr>
+</tbody>
+</table>
+<p>So the reads decide, and the memory comes along: 24 × 6 GB are 144 GB. That is enough for almost everything twice, which changes the hit ratio. A node gets 12 GB from Kubernetes, because Java needs room beside the entries: 288 GB in all.</p>
+<h2 id="the-hit-ratio-calculated">The hit ratio, calculated <a class="headerlink" href="#the-hit-ratio-calculated" title="Permanent link">#</a></h2>
+<p>With room for everything, a read misses only when the life of the entry is over. A key that is asked for λ times a second and lives T seconds misses once in every 1 + λT reads. Summed over 100 million products with Zipf 0.99 and one million reads a second:</p>
+<table>
+<thead>
+<tr>
+<th>Life of an entry</th>
+<th>Hit ratio</th>
+<th>Queries on the database</th>
+<th>Entries in memory at one time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10 minutes</td>
+<td>92.2 %</td>
+<td>78,000 a second</td>
+<td>47 million</td>
+</tr>
+<tr>
+<td><strong>1 hour</strong></td>
+<td><strong>97.7 %</strong></td>
+<td><strong>22,700 a second</strong></td>
+<td><strong>82 million</strong></td>
+</tr>
+</tbody>
+</table>
+<p>82 million entries with copies are 114 GB, or 4.8 GB on an average node and 5.5 GB on the fullest. They fit into 6 GB, so the calculation may leave eviction out. It also shows why production uses an hour: changes delete their keys, so a long life does not mean old values.</p>
+<p><strong>22,700 queries a second are still too much for one database.</strong> At 30 ms each, 680 of them run at the same time (rate times duration). If one server does 3,000 such queries a second (assumed), this takes eight read replicas. Without the cache it would be more than 330.</p>
+<p>An empty cache is the worst case: then all of it arrives at once. Each application process allows 16 loads at a time and answers 503 beyond that, so the database survives while the cache fills.</p>
+<h2 id="measured-one-node-beside-redis">Measured: one node beside Redis <a class="headerlink" href="#measured-one-node-beside-redis" title="Permanent link">#</a></h2>
+<p><code>./run.sh yardstick</code>, 50 connections, values of 400 bytes, 2 processors each. Two runs on the same day; the whole table is in <a href="../tests/performance/results.html">results</a>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Pipeline</th>
+<th>GET a second, two runs</th>
+<th>Our node against Redis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Our node</td>
+<td>1</td>
+<td>49,000 and 66,000</td>
+<td>75 % and 86 %</td>
+</tr>
+<tr>
+<td>Redis 8.4.8</td>
+<td>1</td>
+<td>66,000 and 76,000</td>
+<td></td>
+</tr>
+<tr>
+<td>Our node</td>
+<td>16</td>
+<td>440,000 and 809,000</td>
+<td>76 % and 110 %</td>
+</tr>
+<tr>
+<td>Redis 8.4.8</td>
+<td>16</td>
+<td>582,000 and 735,000</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The runs differ by up to a factor of 1.8, so they do not show that either one is faster with pipelining. What they do show: the 48,000 reads a second of the fullest node are about what one node did in the slower run with two processors and no pipelining. That leaves no reserve. The client sends requests of many callers over two connections, which works like a pipeline and gives the reserve back. A test on real servers has to confirm that before anybody promises it.</p>
+<h2 id="measured-the-cluster-on-one-laptop">Measured: the cluster on one laptop <a class="headerlink" href="#measured-the-cluster-on-one-laptop" title="Permanent link">#</a></h2>
+<p>Three nodes, two catalogue services, PostgreSQL and the load generator share four virtual processors. 64 callers, 100,000 keys, Zipf 0.99.</p>
+<table>
+<thead>
+<tr>
+<th>Load</th>
+<th>Requests a second</th>
+<th>p50</th>
+<th>p95</th>
+<th>p99</th>
+<th>Errors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Through the client library; a miss costs 5 ms</td>
+<td>23,154</td>
+<td>0.61 ms</td>
+<td>19.25 ms</td>
+<td>24.90 ms</td>
+<td>0</td>
+</tr>
+<tr>
+<td>One key, no defence</td>
+<td>74,632</td>
+<td>0.46 ms</td>
+<td>2.60 ms</td>
+<td>6.61 ms</td>
+<td>0</td>
+</tr>
+<tr>
+<td>One key, near cache on</td>
+<td>5,028,705</td>
+<td>below 0.01 ms</td>
+<td>below 0.01 ms</td>
+<td>0.16 ms</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Products over HTTP; a miss costs 30 ms and more</td>
+<td>2,145</td>
+<td>21.25 ms</td>
+<td>83.32 ms</td>
+<td>128.81 ms</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Two goals were not reached here.</strong> The specification wants 99 of 100 reads under 5 ms; the first line has 24.90 ms. Document 13 wants 99 of 100 product reads under 50 ms; the last line has 128.81 ms.</li>
+<li>One reason is the hit ratio of 90.8 % in the first line. The run was still filling the cache: the memory of the three nodes holds all 100,000 entries twice, so the misses were mostly keys that nobody had asked for before. More than one request in a hundred was a miss, so the slowest one percent are misses.</li>
+<li>The other reason is the laptop. In the HTTP run the two services used about one processor each and the generator another, while each cache node used less than a third of one. <strong>The cache was not the limit; the services in front of it were.</strong></li>
+<li>The hot key shows the largest effect of all. The node got 16,602 requests out of 50 million.</li>
+</ul>
+<h2 id="measured-sixty-buyers-at-the-same-moment">Measured: sixty buyers at the same moment <a class="headerlink" href="#measured-sixty-buyers-at-the-same-moment" title="Permanent link">#</a></h2>
+<p>One product that is not cached, 60 requests at once, half of them on each service (<code>./run.sh demo</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Protection</th>
+<th>Queries on the database</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>None</td>
+<td>60</td>
+</tr>
+<tr>
+<td>One load per process</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Leases</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<h2 id="measured-a-node-dies-under-load">Measured: a node dies under load <a class="headerlink" href="#measured-a-node-dies-under-load" title="Permanent link">#</a></h2>
+<p><code>./run.sh load</code>, last part. The load is steady; <code>cache-2</code> is killed during second 8 and started again about seven seconds later.</p>
+<table>
+<thead>
+<tr>
+<th>Second</th>
+<th>Answered</th>
+<th>Failed</th>
+<th>From copies</th>
+<th>Straight from the database</th>
+<th>Slowest</th>
+<th>Nodes on the map</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>7</td>
+<td>14,258</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>19 ms</td>
+<td>3</td>
+</tr>
+<tr>
+<td>8</td>
+<td>6,308</td>
+<td>0</td>
+<td>861</td>
+<td>667</td>
+<td>192 ms</td>
+<td>3</td>
+</tr>
+<tr>
+<td>9</td>
+<td>6,782</td>
+<td>0</td>
+<td>553</td>
+<td>697</td>
+<td>168 ms</td>
+<td>2</td>
+</tr>
+<tr>
+<td>10</td>
+<td>12,097</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>32 ms</td>
+<td>2</td>
+</tr>
+<tr>
+<td>11</td>
+<td>14,997</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>1,520 ms</td>
+<td>2</td>
+</tr>
+<tr>
+<td>17</td>
+<td>3,785</td>
+<td>0</td>
+<td>74</td>
+<td>0</td>
+<td>263 ms</td>
+<td>3</td>
+</tr>
+<tr>
+<td>22</td>
+<td>8,489</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>40 ms</td>
+<td>3</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>No request failed</strong>, and the map had two nodes within two seconds. That is the goal of the specification.</li>
+<li>For these two seconds the rate fell by half, because requests to the dead node wait 150 ms before they ask the copy.</li>
+<li>One request in second 11 took 1.5 s. We did not trace it. A wait for a lease that died with the node would fit, as a lease ends after two seconds.</li>
+<li>The return costs more than the death. From second 17 to 20 the rate was about a third of the normal one: a cold Java process starts on the same four processors and its share of the entries is moved to it. On separate machines the start would not take processors from the others.</li>
+</ul>
+<h2 id="the-bottleneck-and-what-comes-after-it">The bottleneck, and what comes after it <a class="headerlink" href="#the-bottleneck-and-what-comes-after-it" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Here: the processors of the applications.</strong> HTTP and JSON cost far more than the lookup.</li>
+<li><strong>In production: the database behind the misses.</strong> One more point of hit ratio saves 10,000 queries a second. No number of cache nodes does that.</li>
+<li><strong>One hot key.</strong> With Zipf 0.99 over 100 million products the first one gets 4.8 % of all reads, 48,000 a second. That would double the load of its node. The near cache turns it into one request a second for each process.</li>
+<li><strong>The network of a node.</strong> 25 MB a second are fine. With values of 10 kB it would be 420 MB, and the network would decide the number of nodes.</li>
+</ol>
+<h2 id="ten-times-more-10-million-reads-a-second">Ten times more: 10 million reads a second <a class="headerlink" href="#ten-times-more-10-million-reads-a-second" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>240 nodes</strong> by the same arithmetic. The data does not grow, so each node is nearly empty: take small machines with a good network, or put three copies on them and read from all.</li>
+<li><strong>Connections become the limit.</strong> Each process keeps two connections to every node. 100 processes make 200 on a node; 1,000 processes make 2,000, and we allow 1,000. This is the point for a proxy, or for one cluster per group of applications.</li>
+<li><strong>The map grows.</strong> 240 nodes with 160 points each are 38,400 points, about 600 kB in every client, built again at each change. Fewer points per node are enough then.</li>
+<li><strong>Three voters watch 240 nodes</strong>, which is 960 pings a second for each. That works. Record 0005 sees the limit at some hundred nodes.</li>
+<li>Hits rise by themselves: the same products are read ten times as often. The database still gets most of the misses that it has today, and a longer life helps most.</li>
+</ul>
+<h2 id="a-hundred-times-more-100-million-a-second">A hundred times more: 100 million a second <a class="headerlink" href="#a-hundred-times-more-100-million-a-second" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Not one cluster.</strong> Cells with their own cache, their own map and their own database replicas, and each user belongs to one cell. A mistake then hurts one cell.</li>
+<li>Every popular product is now hot, in every cell. The near cache becomes the first layer for thousands of keys, and a cache at the edge of the network answers most product pages before they arrive here.</li>
+<li>Changes must reach all cells. The row written in the same transaction stays; a log such as Kafka carries it to each cell in place of a direct delete.</li>
+<li>What does <strong>not</strong> change: the owner comes from the ring, a delete ends a lease, and the application must be right without the cache.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

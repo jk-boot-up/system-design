@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: distributed-cache }
+resources: [cache-node.yaml, catalog-api.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: cache-node
+    literals:
+      # The voters are fixed; more replicas than these join as nodes without a vote.
+      - CLUSTER_VOTERS=cache-0@cache-0.cache:7000,cache-1@cache-1.cache:7000,cache-2@cache-2.cache:7000
+      - CAPACITY_MB=6144
+      - EVICTION=TINY_LFU
+  - name: catalog-api
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.distributed-cache-data:5432/catalog
+      - CACHE_SEEDS=cache-0.cache:7000,cache-1.cache:7000,cache-2.cache:7000
+# The secrets "cache-secrets" (password) and "catalog-secrets" (db-username, db-password, admin-key) come from the platform, never from git.

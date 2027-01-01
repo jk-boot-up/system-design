@@ -1,0 +1,9 @@
+flowchart TB
+  E[Edge namespace] --> S[Service catalog-api] --> D[Deployment catalog-api<br/>3 to 30 pods, scaled by CPU]
+  D -->|to each pod by name| SS
+  subgraph SS [StatefulSet cache, headless service]
+    direction LR
+    V[cache-0, cache-1, cache-2<br/>voters]
+    M[cache-3 ... cache-23<br/>members without a vote]
+  end
+  D --> PG[(PostgreSQL<br/>data namespace)]

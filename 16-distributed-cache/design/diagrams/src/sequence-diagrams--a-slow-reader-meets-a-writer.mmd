@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant S as Slow reader
+  participant W as Writer
+  participant O as Owner
+  participant R as Copy
+  participant D as PostgreSQL
+  S->>O: GETL
+  O-->>S: LEASE 8812
+  S->>D: SELECT
+  D-->>S: old price
+  W->>D: UPDATE and note, COMMIT
+  W->>O: DEL
+  Note over O: value and lease 8812 are gone
+  O->>R: REPL DEL
+  R-->>O: done
+  O-->>W: 1
+  S->>O: SETL 8812 old price
+  O-->>S: 0, refused

@@ -1,0 +1,3 @@
+flowchart LR
+  I((Internet)) -->|1| G[catalog-api] -->|2| N[cache nodes] -->|3| N2[cache nodes]
+  G --> D[(PostgreSQL)]
