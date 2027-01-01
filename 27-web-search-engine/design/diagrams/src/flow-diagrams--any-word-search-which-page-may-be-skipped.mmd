@@ -1,0 +1,10 @@
+flowchart TB
+  s[sort the words by their current page] --> p{limits added up from the left<br>+ best fame ≥ bar?}
+  p -->|never, for all words| stop[segment finished]
+  p -->|first at word p| b{limits of the blocks that hold<br>this page + best fame ≥ bar?}
+  b -->|no| skip[jump behind the nearest block end] --> s
+  b -->|yes| f{block limits + fame of<br>this page ≥ bar?}
+  f -->|no| one[go to the next page] --> s
+  f -->|yes| l{do all words left of p<br>stand on this page?}
+  l -->|no| adv[advance them to it] --> s
+  l -->|yes| score[compute the score, raise the bar] --> s

@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> Opening
+  Opening --> CatchingUp: files are good, or empty
+  Opening --> CatchingUp: a checksum is wrong, files thrown away
+  CatchingUp --> Ready: at most 1000 changes behind
+  CatchingUp --> Ready: database away, but pages on disk
+  Ready --> Ready: database away, keeps answering
+  Ready --> [*]: stop, last commit

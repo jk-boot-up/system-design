@@ -1,0 +1,9 @@
+flowchart TB
+  root[Root<br>parses, fans out, merges, caches<br>holds nothing that matters]
+  leaf[Leaf<br>one copy of one shard<br>answers and follows the log]
+  builder[Builder<br>fills the log, computes ranks<br>ends]
+  log[(Page log)]
+  root -->|HTTP, JSON| leaf
+  root --> log
+  leaf --> log
+  builder --> log

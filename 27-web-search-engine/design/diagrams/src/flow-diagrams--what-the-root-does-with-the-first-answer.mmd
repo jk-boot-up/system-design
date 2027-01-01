@@ -1,0 +1,13 @@
+flowchart TB
+  r[answers of all shards, or the deadline] --> none{any shard answered?}
+  none -->|no| e503[503, try again in a second]
+  none -->|yes| all{all of them, completely?}
+  all -->|no| partial[show it, partial = true, do not cache]
+  all -->|yes| rare{fewer than 3 pages found, or<br>a word that fewer than 3 pages use?}
+  rare -->|no| show[fetch snippets, cache]
+  rare -->|yes| close{a close word in at least<br>3 and 100 times as many pages?}
+  close -->|yes, and nothing was found| corrected[search again with it,<br>say so]
+  close -->|yes, but something was found| mean[only offer it] --> show
+  close -->|no| relax{nothing found, several words?}
+  relax -->|yes| any[search again with any of the words,<br>say so]
+  relax -->|no| show

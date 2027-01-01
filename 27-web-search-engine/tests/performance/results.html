@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Web search engine</a>
+  <span class="src">results.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="measured-results">Measured results</h1>
+<p>Apple M2, 8 cores, 8 GB, macOS; Docker with 4 processors and 4 GB; Java 25; 2 January 2027. The Mac was in low power mode and short of memory, so a quiet computer will be faster, above all at the slow end.</p>
+<h2 id="load">Load <a class="headerlink" href="#load" title="Permanent link">#</a></h2>
+<p><code>./run.sh load 100 20 8</code>. The load program runs in Docker beside the stack. Searches start at fixed times, whether or not earlier ones were answered, and the time counts from the moment a search was due. 40 seconds of warm-up come first and are not counted. Each row is 20 seconds.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Searches a second</th>
+<th style="text-align:right">p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+<th style="text-align:right">Slowest</th>
+<th style="text-align:right">Refused</th>
+<th style="text-align:right">Answers with holes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Normal</td>
+<td style="text-align:right">100</td>
+<td style="text-align:right">3.6 ms</td>
+<td style="text-align:right">53 ms</td>
+<td style="text-align:right">106 ms</td>
+<td style="text-align:right">150 ms</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>1 leaf call in 20 stalls for 150 ms, no second call</td>
+<td style="text-align:right">100</td>
+<td style="text-align:right">3.7 ms</td>
+<td style="text-align:right">155 ms</td>
+<td style="text-align:right">178 ms</td>
+<td style="text-align:right">248 ms</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>The same, with a second call</td>
+<td style="text-align:right">100</td>
+<td style="text-align:right">3.9 ms</td>
+<td style="text-align:right">36 ms</td>
+<td style="text-align:right">128 ms</td>
+<td style="text-align:right">265 ms</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>Twice as many</td>
+<td style="text-align:right">200</td>
+<td style="text-align:right">2.5 ms</td>
+<td style="text-align:right">104 ms</td>
+<td style="text-align:right">466 ms</td>
+<td style="text-align:right">675 ms</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>Four times as many</td>
+<td style="text-align:right">400</td>
+<td style="text-align:right">2.1 ms</td>
+<td style="text-align:right">127 ms</td>
+<td style="text-align:right">221 ms</td>
+<td style="text-align:right">396 ms</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>Eight times as many</td>
+<td style="text-align:right">800</td>
+<td style="text-align:right">53 ms</td>
+<td style="text-align:right">566 ms</td>
+<td style="text-align:right">1,141 ms</td>
+<td style="text-align:right">1,616 ms</td>
+<td style="text-align:right">3,758 of 16,000</td>
+<td style="text-align:right">206</td>
+</tr>
+<tr>
+<td>With the cache, 59 % from it</td>
+<td style="text-align:right">400</td>
+<td style="text-align:right">1.7 ms</td>
+<td style="text-align:right">115 ms</td>
+<td style="text-align:right">300 ms</td>
+<td style="text-align:right">567 ms</td>
+<td style="text-align:right">69 of 8,000, all in the first second</td>
+<td style="text-align:right">47</td>
+</tr>
+</tbody>
+</table>
+<p>Second calls: 4.1 % of the leaf calls in the normal run, 7.9 % with stalls, 2.3 % at 800 searches a second, when the budget is used up. That is intended: extra calls would only add to the load.</p>
+<p>The refusals at 800 came in waves, from 0 to 540 a second.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Processor time in the whole run</th>
+<th style="text-align:right">Highest memory</th>
+<th style="text-align:right">Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>root</td>
+<td style="text-align:right">130 s</td>
+<td style="text-align:right">400 MiB</td>
+<td style="text-align:right">448 MiB</td>
+</tr>
+<tr>
+<td>each leaf</td>
+<td style="text-align:right">66 to 69 s</td>
+<td style="text-align:right">251 to 267 MiB</td>
+<td style="text-align:right">288 MiB</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td style="text-align:right">11 s</td>
+<td style="text-align:right">160 MiB, with files that Linux keeps in memory</td>
+<td style="text-align:right">160 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>Nothing was killed or restarted.</p>
+<h2 id="freshness">Freshness <a class="headerlink" href="#freshness" title="Permanent link">#</a></h2>
+<p>20 pages were sent one after another, and each was searched until it appeared: 111 ms to 1,325 ms, 889 ms at the median. The leaf makes changes searchable once a second.</p>
+<h2 id="index">Index <a class="headerlink" href="#index" title="Permanent link">#</a></h2>
+<p><code>./run.sh bench</code>. 50,000 pages, 32.1 MB of text, 14,160 different words, 2,298,349 entries in the lists. No containers.</p>
+<table>
+<thead>
+<tr>
+<th>50,000 pages, one thread, microseconds</th>
+<th style="text-align:right">p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+<th style="text-align:right">Pages scored</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Any of 3 words, every page</td>
+<td style="text-align:right">1,680</td>
+<td style="text-align:right">2,076</td>
+<td style="text-align:right">2,190</td>
+<td style="text-align:right">43,301</td>
+</tr>
+<tr>
+<td>Any of 3 words, blocks skipped</td>
+<td style="text-align:right">296</td>
+<td style="text-align:right">3,018</td>
+<td style="text-align:right">3,563</td>
+<td style="text-align:right">93</td>
+</tr>
+<tr>
+<td>Any of 3 words with link value, every page</td>
+<td style="text-align:right">1,855</td>
+<td style="text-align:right">2,288</td>
+<td style="text-align:right">2,402</td>
+<td style="text-align:right">43,301</td>
+</tr>
+<tr>
+<td>Any of 3 words with link value, blocks skipped</td>
+<td style="text-align:right">233</td>
+<td style="text-align:right">1,479</td>
+<td style="text-align:right">1,655</td>
+<td style="text-align:right">39</td>
+</tr>
+<tr>
+<td>Any of 3 words, Lucene</td>
+<td style="text-align:right">412</td>
+<td style="text-align:right">1,048</td>
+<td style="text-align:right">1,525</td>
+<td style="text-align:right"></td>
+</tr>
+<tr>
+<td>All of 2 words</td>
+<td style="text-align:right">810</td>
+<td style="text-align:right">1,698</td>
+<td style="text-align:right">1,705</td>
+<td style="text-align:right">17,633</td>
+</tr>
+<tr>
+<td>All of 2 words, Lucene</td>
+<td style="text-align:right">386</td>
+<td style="text-align:right">904</td>
+<td style="text-align:right">1,351</td>
+<td style="text-align:right"></td>
+</tr>
+<tr>
+<td>Phrase of 2 words</td>
+<td style="text-align:right">3,506</td>
+<td style="text-align:right">10,285</td>
+<td style="text-align:right">11,198</td>
+<td style="text-align:right">11,772</td>
+</tr>
+<tr>
+<td>Spelling, a word with two mistakes</td>
+<td style="text-align:right">407</td>
+<td style="text-align:right">553</td>
+<td style="text-align:right">553</td>
+<td style="text-align:right"></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Here</th>
+<th style="text-align:right">Lucene</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Building, with merging to one segment</td>
+<td style="text-align:right">2.94 s</td>
+<td style="text-align:right">2.41 s</td>
+</tr>
+<tr>
+<td>Size with the texts</td>
+<td style="text-align:right">30.6 MB</td>
+<td style="text-align:right">21.6 MB</td>
+</tr>
+</tbody>
+</table>
+<p>PageRank and loading the ranks: 0.81 s. Two shards that count words for themselves find 84.6 % of the same ten pages as with common counts; by the true scores their ten are worth 99.94 % of the best ten.</p>
+<h2 id="two-leaves-that-swap-their-addresses">Two leaves that swap their addresses <a class="headerlink" href="#two-leaves-that-swap-their-addresses" title="Permanent link">#</a></h2>
+<p><code>leaf-0a</code> and <code>leaf-1a</code> were stopped together and started in the other order, three times, with 40 searches after each. The first time they came back with each other's address, and all 40 answers were complete. The other times they kept their addresses; one answer said that it was partial, and two searches got 503 while the leaves were still cold. None gave a wrong number of pages without saying so. Before the leaves checked the shard, such a
+search lost half of the pages without saying so.</p>
+<p>What the numbers mean is in <a href="../../design/14-capacity-and-performance.html">document 14</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

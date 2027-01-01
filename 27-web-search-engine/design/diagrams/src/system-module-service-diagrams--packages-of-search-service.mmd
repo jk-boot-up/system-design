@@ -1,0 +1,11 @@
+flowchart TB
+  root[root] --> wire[wire] & query & store
+  leaf[leaf] --> wire & query & snippet & spell & store
+  builder[builder] --> corpus & rank & store
+  store[store] --> index
+  query[core.query] --> index
+  spell[core.spell] --> index
+  snippet[core.snippet] --> text
+  index[core.index] --> text[core.text]
+  corpus[core.corpus]
+  rank[core.rank]

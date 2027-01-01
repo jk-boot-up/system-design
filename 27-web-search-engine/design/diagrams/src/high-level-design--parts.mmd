@@ -1,0 +1,20 @@
+flowchart TB
+  subgraph online[answers in milliseconds]
+    root[Root<br>parse, cache, fan out, merge]
+    subgraph shard0[shard 0]
+      a[Leaf 0a]
+      b[Leaf 0b]
+    end
+    subgraph shard1[shard 1]
+      c[Leaf 1a]
+      d[Leaf 1b]
+    end
+  end
+  subgraph beside[works beside the searches]
+    log[(Page log)]
+    builder[Builder: PageRank]
+  end
+  root --> a & b & c & d
+  root -->|changes| log
+  log --> a & b & c & d
+  builder <--> log

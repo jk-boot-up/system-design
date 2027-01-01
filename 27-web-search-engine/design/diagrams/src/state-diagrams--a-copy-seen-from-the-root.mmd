@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> Used
+  Used --> Paused: 3 failures in a row
+  Paused --> Trial: after 2 seconds, one call
+  Trial --> Used: it answered
+  Trial --> Paused: it failed

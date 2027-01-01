@@ -1,0 +1,6 @@
+flowchart LR
+  c[copies not tried yet] --> t{paused after 3 failures,<br>and the 2 s are over?}
+  t -->|yes| trial[this one, as a trial]
+  t -->|no| o[leave paused copies out] --> m[smallest average time × open calls]
+  m --> n{none left?}
+  n -->|yes| last[take a paused one anyway]

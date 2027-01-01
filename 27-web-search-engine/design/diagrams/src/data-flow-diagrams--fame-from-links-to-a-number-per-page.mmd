@@ -1,0 +1,5 @@
+flowchart LR
+  log[(Page log)] -->|page ids and links| ranker[Builder job]
+  ranker -->|PageRank, until it stands still| ranks[(page_rank and rank_run)]
+  ranks -->|new version, asked every 10 s| leaf[Leaf]
+  leaf -->|one small number per page,<br>beside the segments| prior[Prior table]

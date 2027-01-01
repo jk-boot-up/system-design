@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: web-search-engine-dev
+resources: [../../base]
+configMapGenerator:
+  - name: search
+    behavior: merge
+    literals: [ "SEARCH_REPLICAS=http://leaf-0-0.leaf-0:8080,http://leaf-1-0.leaf-1:8080" ]
+patches:
+  - { target: { kind: StatefulSet }, patch: '[{ "op": "replace", "path": "/spec/replicas", "value": 1 }]' }
+  - { target: { kind: Deployment }, patch: '[{ "op": "replace", "path": "/spec/replicas", "value": 1 }]' }
+  - { target: { kind: HorizontalPodAutoscaler }, patch: '[{ "op": "replace", "path": "/spec/minReplicas", "value": 1 }, { "op": "replace", "path": "/spec/maxReplicas", "value": 2 }]' }
+  - { target: { kind: PodDisruptionBudget, name: root }, patch: '[{ "op": "replace", "path": "/spec/minAvailable", "value": 0 }]' }

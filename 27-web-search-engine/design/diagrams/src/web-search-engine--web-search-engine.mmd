@@ -1,0 +1,7 @@
+flowchart LR
+  reader([Reader]) --> root[Root<br>parses, asks, merges, caches]
+  root --> a[Leaf 0a] & c[Leaf 1a]
+  root -.->|second call when the first is late| b[Leaf 0b] & d[Leaf 1b]
+  crawler([Crawler]) -->|pages| root --> log[(Page log<br>PostgreSQL)]
+  log -->|each copy reads its shard| a & b & c & d
+  builder[Builder<br>PageRank] --> log

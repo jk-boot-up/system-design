@@ -1,0 +1,23 @@
+sequenceDiagram
+  participant U as Reader
+  participant R as Root
+  participant A as Leaf 0a
+  participant C as Leaf 1b
+  U->>R: GET /v1/search?q=lantern wick
+  R->>R: words to terms, look into the cache
+  par every shard
+    R->>A: search, k = 20, 300 ms left
+    A-->>R: 20 ids with scores, 212 found
+  and
+    R->>C: search, k = 20, 300 ms left
+    C-->>R: 20 ids with scores, 197 found
+  end
+  R->>R: merge, hide copies, keep 10
+  par only shards that own one of the ten
+    R->>A: snippets for 6 ids
+    A-->>R: titles and snippets
+  and
+    R->>C: snippets for 4 ids
+    C-->>R: titles and snippets
+  end
+  R-->>U: 10 results, partial = false

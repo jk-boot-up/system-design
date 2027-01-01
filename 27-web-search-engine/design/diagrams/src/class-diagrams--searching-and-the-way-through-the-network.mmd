@@ -1,0 +1,20 @@
+classDiagram
+  class RootController
+  class RootService { +search(request) SearchResponse, +status() }
+  class Fanout { +ask(shard, deadline, hedge, send) }
+  class Replica { +cost(now), +avoid(now), +claimTrial(now), +p95() }
+  class HedgeBudget { +earn(), +spend() bool }
+  class LeafClient { +post(address, path, body, type) }
+  class ResultMerger { +merge(found, from, size) }
+  class LeafController
+  class LeafService
+  class ShardSearcher { +search(query, k, stats, outOfTime) SearchResult }
+  RootController --> RootService
+  RootService --> Fanout
+  RootService --> LeafClient
+  RootService ..> ResultMerger
+  Fanout --> Replica
+  Fanout --> HedgeBudget
+  LeafClient ..> LeafController : HTTP
+  LeafController --> LeafService
+  LeafService --> ShardSearcher

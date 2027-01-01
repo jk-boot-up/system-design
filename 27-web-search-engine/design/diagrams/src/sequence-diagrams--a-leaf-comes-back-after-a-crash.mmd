@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant L as Leaf
+  participant D as Its disk
+  participant P as PostgreSQL
+  participant R as Root
+  L->>D: read the manifest, check every checksum
+  D-->>L: segments, log contained up to 8700
+  loop until less than one batch comes back
+    L->>P: changes after n, at most 500
+    P-->>L: the changes
+  end
+  L->>L: refresh, commit, ready
+  R->>L: one trial call after the pause of the circuit breaker
+  L-->>R: answer, the copy gets its share again

@@ -1,0 +1,7 @@
+flowchart TB
+  edge[Edge namespace<br>TLS, rate limits] --> svc[Service root]
+  svc --> root[Deployment root<br>3 to 12 pods]
+  root --> h0[Headless service leaf-0] --> ss0[StatefulSet leaf-0<br>2 pods, a volume each]
+  root --> h1[Headless service leaf-1] --> ss1[StatefulSet leaf-1<br>2 pods, a volume each]
+  ss0 & ss1 --> pg[(PostgreSQL<br>data namespace)]
+  cron[CronJob ranker<br>every night] --> pg

@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant W as Crawler
+  participant R as Root
+  participant P as PostgreSQL
+  participant L as Leaf
+  W->>R: PUT /v1/pages, crawled at t
+  R->>P: BEGIN, lock the counter of the shard, number 9001
+  alt t is newer than the stored crawl
+    R->>P: upsert the row with number 9001, COMMIT
+    R-->>W: 201 or 200, sequence 9001
+  else the same or an older crawl
+    R->>P: ROLLBACK, the number is given back
+    R-->>W: 200, UNCHANGED
+  end
+  L->>P: changes after 9000
+  P-->>L: 9001
+  L->>L: buffer, then refresh: new segment and<br>deletion of the old page in one step

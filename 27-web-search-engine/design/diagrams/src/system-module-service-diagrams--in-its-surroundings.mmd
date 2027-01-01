@@ -1,0 +1,4 @@
+flowchart LR
+  reader((Reader)) --> edge[Edge: TLS, limits per address] --> search[Web search engine]
+  crawler[Crawler] -->|pages, links| search
+  operator((Operator)) -->|status, metrics| search

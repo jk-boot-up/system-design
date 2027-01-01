@@ -1,0 +1,8 @@
+flowchart LR
+  reader([Reader]) --> root[Root]
+  crawler([Crawler]) --> root
+  root -->|page changes| log[(Page log)]
+  root -->|search| l0[Leaf 0a] & l1[Leaf 1a]
+  root -.->|when 0a or 1a is slow| h0[Leaf 0b] & h1[Leaf 1b]
+  log -->|each leaf reads its shard| l0 & h0 & l1 & h1
+  builder[Builder] -->|links in, ranks out| log

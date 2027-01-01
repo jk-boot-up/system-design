@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Web search engine</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="security">Security</h1>
+<h2 id="what-is-worth-attacking">What is worth attacking <a class="headerlink" href="#what-is-worth-attacking" title="Permanent link">#</a></h2>
+<p>A search engine reads text written by strangers and shows it to other strangers. The first danger is therefore the content itself, then the cost of a single request, then manipulation of the order.</p>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Answer in the code</th>
+<th>Left open</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A page contains <code>&lt;script&gt;</code>, and its snippet runs in the reader's browser</td>
+<td><code>SnippetMaker</code> escapes every character that means something in HTML and adds only its own <code>&lt;em&gt;</code>; the content security policy forbids inline scripts; the page sets all other values as text</td>
+<td></td>
+</tr>
+<tr>
+<td>A result address <code>javascript:…</code></td>
+<td>only <code>http</code> and <code>https</code> with a host are accepted</td>
+<td>the search page shows addresses as text, not as links</td>
+</tr>
+<tr>
+<td>A query that is expensive on purpose</td>
+<td>at most 300 characters and 16 words, <code>from + size</code> ≤ 200, a deadline that also stops the leaf, 64 searches at once in a root, 4 in a leaf</td>
+<td>limits per address belong to the edge</td>
+</tr>
+<tr>
+<td>Going around the cache to cause load</td>
+<td><code>cache=false</code> works only with <code>SEARCH_FAULTS=true</code></td>
+<td>many different queries still pass; again a matter for the edge</td>
+</tr>
+<tr>
+<td>Somebody writes or deletes pages</td>
+<td>a bearer token, compared in constant time; crawl times keep old messages from undoing new ones</td>
+<td>one shared token; a real installation gives each crawler its own identity</td>
+</tr>
+<tr>
+<td>Somebody calls a leaf directly</td>
+<td>network policy: only roots reach leaves; a shared secret as second lock; ports bound to <code>127.0.0.1</code> in compose</td>
+<td>traffic inside the cluster is not encrypted; a service mesh would add it</td>
+</tr>
+<tr>
+<td>A leaf answers for a shard that it does not hold, because addresses were given out again</td>
+<td>every call names its shard; another leaf refuses with 421 and the root asks the next copy</td>
+<td></td>
+</tr>
+<tr>
+<td>A damaged or exchanged index file</td>
+<td>a checksum over the whole file, checked when it is opened</td>
+<td>CRC-32 finds accidents, not forgeries; whoever can write to the volume has won already</td>
+</tr>
+<tr>
+<td>Keyword stuffing</td>
+<td>BM25 levels off: a word never adds more than its idf. PageRank needs links from pages that are linked themselves</td>
+<td>link farms; needs trust values and people</td>
+</tr>
+<tr>
+<td>SQL injection</td>
+<td>only prepared statements; the query of a reader never reaches the database at all</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="secrets">Secrets <a class="headerlink" href="#secrets" title="Permanent link">#</a></h2>
+<p><code>SEARCH_INTERNAL_TOKEN</code> and <code>SEARCH_ADMIN_TOKEN</code> have no default and must have at least 16 characters, or the program does not start. The values in <code>compose.yaml</code> are for this computer only. In Kubernetes they come
+from <code>search-secrets</code>, which the platform creates.</p>
+<h2 id="privacy">Privacy <a class="headerlink" href="#privacy" title="Permanent link">#</a></h2>
+<p>What people search for is more private than most things they write. The program writes no query into its log and no query into a metric. The cache keeps the words for ten seconds in memory. Whoever adds query logs, for
+example to learn better ranking, must decide first how long, for whom, and with which identifiers removed.</p>
+<h2 id="the-container">The container <a class="headerlink" href="#the-container" title="Permanent link">#</a></h2>
+<p>It runs as user 10001 with a read-only root file system, without privileges, and may write only to <code>/tmp</code> and to its index volume. The workflow scans the image for critical vulnerabilities that have a fix.</p>
+<h2 id="removal-on-request">Removal on request <a class="headerlink" href="#removal-on-request" title="Permanent link">#</a></h2>
+<p><code>DELETE /v1/pages</code> hides a page at the next refresh. The text is still in the old segment file until a merge leaves it out. When a law demands real removal within a time limit, force a merge of the segments concerned; the
+<a href="15-runbooks.html">runbook</a> says how to rebuild a copy instead.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

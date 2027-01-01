@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Web search engine</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="interview-guide">Interview guide</h1>
+<p>&quot;Design a web search engine&quot; is far too large for an interview. The skill that is tested is to cut out the part that matters and to go deep there. This guide does that with the parts that are built in this folder, so every claim can be tried out.</p>
+<h2 id="questions-to-ask-at-the-start">Questions to ask at the start <a class="headerlink" href="#questions-to-ask-at-the-start" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it matters</th>
+<th>A sensible answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Is the crawler part of it?</td>
+<td>It is a system of its own</td>
+<td>no, pages arrive through an interface</td>
+</tr>
+<tr>
+<td>How many pages, how large?</td>
+<td>decides the number of shards</td>
+<td>10 billion, about 3 KB of text each</td>
+</tr>
+<tr>
+<td>How many searches?</td>
+<td>decides the number of copies</td>
+<td>1 billion a day</td>
+</tr>
+<tr>
+<td>How fresh?</td>
+<td>a nightly build or a living index are different designs</td>
+<td>most within days, news within seconds</td>
+</tr>
+<tr>
+<td>How quick?</td>
+<td>the deadline shapes the fan-out</td>
+<td>99 % within 250 ms at the server</td>
+</tr>
+<tr>
+<td>May an answer be incomplete?</td>
+<td>the most important trade-off</td>
+<td>rarely, and it must be noticeable</td>
+</tr>
+<tr>
+<td>Personal results?</td>
+<td>they destroy the cache</td>
+<td>not now</td>
+</tr>
+</tbody>
+</table>
+<h2 id="a-plan-for-45-minutes">A plan for 45 minutes <a class="headerlink" href="#a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 5</td>
+<td>questions, and what is left out</td>
+</tr>
+<tr>
+<td>5 to 10</td>
+<td>the estimate: storage, shards, machines</td>
+</tr>
+<tr>
+<td>10 to 18</td>
+<td>the picture: root, shards with copies, page log, rank job. Follow one search and one change through it</td>
+</tr>
+<tr>
+<td>18 to 30</td>
+<td>inside a shard: inverted index, skipping, segments. This is what separates the answers</td>
+</tr>
+<tr>
+<td>30 to 40</td>
+<td>the fan-out: deadline, hedging, holes</td>
+</tr>
+<tr>
+<td>40 to 45</td>
+<td>what breaks, what changes at ten times the size</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-estimate">The estimate <a class="headerlink" href="#the-estimate" title="Permanent link">#</a></h2>
+<ul>
+<li>Text: 10¹⁰ pages × 3 KB = <strong>30 TB</strong>. Compressed text and index together take about as much again as the raw text, or less; take 30 TB.</li>
+<li>Shards: 30 TB ÷ 500 = 60 GB each, 20 million pages. That fits into the memory of one machine, and that is the point: a search must not wait for a disk.</li>
+<li>Searches: 10⁹ ÷ 86 400 s ≈ 11 600 a second, three times that at the peak: 35 000. With 40 % from the cache, 21 000 reach the leaves.</li>
+<li>Every search visits every shard: 21 000 × 500 = <strong>10.5 million leaf searches a second</strong>. With 10 ms of processor time each and 32 processors, a machine does 3 200. That is about 3 300 machines, or between six and seven copies of each shard.</li>
+<li>Changes: if each page changes every ten days, 10⁹ a day ≈ 11 600 a second, but only 23 for each shard. Writing is not the problem.</li>
+</ul>
+<p>The sentence to say aloud: <em>&quot;The number of pages decides how many shards I need, the number of searches decides how many copies, and because every search visits all shards their product is what costs money.&quot;</em></p>
+<h2 id="the-core-trade-off">The core trade-off <a class="headerlink" href="#the-core-trade-off" title="Permanent link">#</a></h2>
+<p>Complete, quick, cheap: with hundreds of machines behind each search you cannot have all three at every moment. Waiting for the last shard makes the answer complete and slow. Leaving it out makes it quick and incomplete. Asking two copies of each makes it quick and
+complete, and twice as expensive. The design here takes a little of each: one extra call for at most one in ten, and only when the first is late; and a hole, honestly marked, when even that does not help.</p>
+<h2 id="deep-dives">Deep dives <a class="headerlink" href="#deep-dives" title="Permanent link">#</a></h2>
+<p><strong>How does a search for three words work without reading three whole lists?</strong>
+Lists are sorted by page number and cut into blocks of 128. For each block a small entry holds its last page. If all words are required, the rarest list leads and the others jump: compare entries, unpack only the block that can hold the page. If any word is enough, each entry also holds the
+largest frequency and the shortest page in the block, which gives a limit for the score. When all limits together do not reach the tenth best score so far, the blocks are skipped unread.</p>
+<p><strong>Is the result then only approximately right?</strong>
+No. A limit is never below a true score, so a skipped page could not have won. Two details decide whether that is really true. The fame of a page belongs into the limit as well. And floating-point sums must be added in the same order everywhere; here a test failed because scores differed in the last digit when
+the sorted cursors were added instead of the words in the order of the query.</p>
+<p><strong>How can you change an index that is compressed and packed?</strong>
+You do not. New pages make a new small segment; a deleted page gets a mark; merging in the background joins small segments and leaves out marked pages. A page is rewritten about once for each size step, log₆ of the size. The reward is that readers need no lock and that a file, once written, stays valid.</p>
+<p><strong>When exactly does a changed page become visible?</strong>
+At the refresh, once a second. The new segment and the mark on the old page are published by replacing one reference. If these were two steps, a search between them would see the page twice or not at all.</p>
+<p><strong>How do the copies stay equal?</strong>
+Nobody sends them anything. They read a log in the same order and remember how far they are. A copy that was away reads on; a new copy starts at zero. The log keeps only the latest state of each page, so &quot;from zero&quot; means &quot;all pages&quot;, not &quot;all of history&quot;.</p>
+<p><strong>One leaf stalls for 300 ms now and then. What do you do?</strong>
+First, know that this is normal: garbage collection, a neighbour, a disk. Then count: with 500 shards and 1 % stalls, 99.3 % of searches meet at least one. So send the call to a second copy when the first takes longer than 95 of 100 calls usually do, and take what comes first. Cap the extra calls at a
+tenth, or an overload doubles itself. And take the usual time from the <em>fastest</em> copy: with two copies and one of them slow, the common 95th percentile is the slow one's time, and the cure would never start.</p>
+<p><strong>Why PageRank, when anybody can count links?</strong>
+Anybody can also <em>create</em> links. A link counts as much as the page that gives it, and a page divides its weight among its links. Thousands of new pages that link to each other have hardly any weight to give.</p>
+<p><strong>How do you join two scores of different kinds?</strong>
+BM25 grows with the rarity of the words; PageRank is a probability. Here the rank goes through r ÷ (r + 3) and is multiplied by 1.5. The curve rises for ordinary pages and levels off for famous ones, so fame can decide between two good pages but cannot carry a bad one to the top. The fixed maximum also keeps the pruning exact.</p>
+<h2 id="questions-that-follow">Questions that follow <a class="headerlink" href="#questions-that-follow" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Why not one large database with full-text search?</td>
+<td>For a few million pages, do exactly that. Beyond one machine you need shards, a deadline and merging of results, and then most of this design is there again</td>
+</tr>
+<tr>
+<td>Why do shards count words for themselves?</td>
+<td>Pages are dealt out by a hash, so every shard is a fair sample and its counts are nearly right. A round that adds them up costs one more wait for the slowest shard. <code>stats=global</code> does it, and the benchmark measures the difference</td>
+</tr>
+<tr>
+<td>What if a whole data centre is lost?</td>
+<td>The complete set of leaves exists in each region, built from a copy of the log. Regions do not need to agree with each other</td>
+</tr>
+<tr>
+<td>How do you put page 50 of the results together?</td>
+<td>Each shard has to send its best 500 and more. The API stops at 200, because nobody reads that far. For an export, use another interface that walks through page ids</td>
+</tr>
+<tr>
+<td>How do you try a new ranking?</td>
+<td>In a few roots, with the same leaves, for a share of readers. Compare clicks and repeated searches. Keep both formulas in the leaf and choose by a field in the call</td>
+</tr>
+<tr>
+<td>Can the cache return old results?</td>
+<td>Yes, for ten seconds. Together with a second for the refresh that is still far quicker than any crawler</td>
+</tr>
+<tr>
+<td>What about a word that nobody has ever typed and every shard must look up?</td>
+<td>It costs one binary search in each dictionary. That is the cheapest search of all</td>
+</tr>
+<tr>
+<td>How do you find a bad machine?</td>
+<td>The root knows the times of each copy. If one is regularly slower than its twin on the same shard, it is not the queries</td>
+</tr>
+<tr>
+<td>Why is the dictionary in memory?</td>
+<td>It is the one part that every search needs, and it is small. For 20 million pages it grows to tens of millions of words; then it should be a finite-state machine or a sampled table instead of an array of texts</td>
+</tr>
+<tr>
+<td>How would you add &quot;similar meaning&quot;?</td>
+<td>Vectors, a graph index for each segment, and joining two ranked lists. Words stay: names, numbers and rare terms are exactly where vectors are weak</td>
+</tr>
+</tbody>
+</table>
+<h2 id="common-mistakes">Common mistakes <a class="headerlink" href="#common-mistakes" title="Permanent link">#</a></h2>
+<ul>
+<li>Drawing a crawler, a queue and a &quot;search service&quot; and never saying how a list of pages is read.</li>
+<li>Dealing out <em>words</em> to machines because it sounds natural, without counting what then travels over the network.</li>
+<li>Calling hedging &quot;send everything twice&quot;.</li>
+<li>A cache that keeps answers with holes. A disturbance of one second then lasts as long as the cache.</li>
+<li>Averages. The average of a leaf says nothing about a search that waits for the slowest of five hundred.</li>
+<li>Trusting the page text. A snippet is somebody else's HTML in your page.</li>
+<li>Taking change numbers from a database sequence and losing the change that committed late.</li>
+<li>Sending the crawled page to each copy separately. One call fails, and the copies differ for ever.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

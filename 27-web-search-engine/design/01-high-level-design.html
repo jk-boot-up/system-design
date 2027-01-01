@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Web search engine</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="high-level-design">High-level design</h1>
+<h2 id="the-idea-in-one-paragraph">The idea in one paragraph <a class="headerlink" href="#the-idea-in-one-paragraph" title="Permanent link">#</a></h2>
+<p>Looking through every page for a word is hopeless, so the work is done beforehand: an <em>inverted index</em> lists for each word the pages that have it, sorted by page number. A search then walks a few sorted lists in step. When the pages do not fit on one
+machine they are dealt out to shards; when one machine cannot answer all searches, or may fail, each shard gets copies. What remains is to keep the lists short to read, to put the best pages first, and to live with the fact that among
+many machines one is always slow.</p>
+<h2 id="parts">Parts <a class="headerlink" href="#parts" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Parts diagram" src="diagrams/high-level-design--parts.light.svg" data-light="diagrams/high-level-design--parts.light.svg" data-dark="diagrams/high-level-design--parts.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Keeps</th>
+<th>May be lost?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Root</td>
+<td>a cache</td>
+<td>yes, at any time</td>
+</tr>
+<tr>
+<td>Leaf</td>
+<td>one copy of one shard</td>
+<td>yes, as long as its twin lives</td>
+</tr>
+<tr>
+<td>Page log</td>
+<td>all pages, links, ranks</td>
+<td>no: backups and a standby</td>
+</tr>
+<tr>
+<td>Builder</td>
+<td>nothing</td>
+<td>yes, run it again</td>
+</tr>
+</tbody>
+</table>
+<h2 id="inside-a-leaf">Inside a leaf <a class="headerlink" href="#inside-a-leaf" title="Permanent link">#</a></h2>
+<p>A change goes into a buffer. Once a second the buffer becomes a <strong>segment</strong>: a finished small index that never changes. Because it never changes, searches read it without locks while the next one is made. Small segments are merged in the background, six of similar size
+into one, so a search visits a handful and not thousands.</p>
+<p>A page that changes is written into a new segment and marked as deleted in the old one. Both become visible in <em>one</em> step, by replacing one reference to a list of segments. A search takes that reference once at its start. That is all the concurrency control
+there is, and the test with readers, writers and merges at the same time shows that it is enough.</p>
+<h2 id="inside-a-search">Inside a search <a class="headerlink" href="#inside-a-search" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Parse.</strong> The query goes through the same analyzer as the pages. Different typings of the same question get one cache key.</li>
+<li><strong>All words required</strong> (the default): start with the rarest word. For each of its pages, let the other lists jump there. Skip entries, 20 bytes for each block of 128 pages, make the jumps cheap.</li>
+<li><strong>Any word</strong> (<code>mode=any</code>, or after nothing was found): use the limits stored with each block to leave out blocks that cannot reach the current top ten (<a href="adr/0005-block-max-pruning.html">ADR 0005</a>).</li>
+<li><strong>Score</strong> = what the words say (BM25) + what the links say (at most 1.5 points from PageRank).</li>
+<li><strong>Merge</strong> at the root, hide near-copies, fetch texts for the ten that remain.</li>
+</ol>
+<h2 id="the-three-difficult-questions">The three difficult questions <a class="headerlink" href="#the-three-difficult-questions" title="Permanent link">#</a></h2>
+<p><strong>Why does a search ask every shard?</strong> Because pages, not words, are dealt out. If each word lived on one machine, a search would ask only as many machines as it has words, but then whole lists of millions of pages would travel between them, and the
+machine that holds &quot;the&quot; would melt. With pages dealt out, each shard sends twenty small rows, and load is equal by itself.</p>
+<p><strong>What does it cost to wait for all?</strong> The answer is as slow as the slowest shard. If one call in a hundred is slow, one search in a hundred is slow with one shard, and 1 − 0.99¹⁰⁰ = 63 in a hundred with a hundred shards. The root therefore never waits for one particular machine: it
+picks the copy that has been fast, sends a second call when the first takes unusually long, and gives up on a shard at the deadline.</p>
+<p><strong>What if two copies of a shard are not equal?</strong> They read the same log in the same order, but refresh and merge at their own times. For about a second one may know a page that the other does not. Also, deleted pages count in the word statistics until they are merged away,
+so scores may differ in the second or third digit. Reloading can thus swap two neighbours. The cache hides most of it; sending a reader always to the same copy would hide the rest and would give up the choice of the faster one. This design prefers speed.</p>
+<h2 id="alternatives-that-were-weighed">Alternatives that were weighed <a class="headerlink" href="#alternatives-that-were-weighed" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Chosen</th>
+<th>Record</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Own index or a library</td>
+<td>own, checked against Lucene</td>
+<td><a href="adr/0001-own-index-lucene-as-judge.html">0001</a></td>
+</tr>
+<tr>
+<td>Split by page or by word</td>
+<td>by page</td>
+<td><a href="adr/0002-shard-by-page.html">0002</a></td>
+</tr>
+<tr>
+<td>How changes reach the copies</td>
+<td>they read a compacted log</td>
+<td><a href="adr/0003-page-log-instead-of-write-ahead-log.html">0003</a></td>
+</tr>
+<tr>
+<td>Change the index in place or not</td>
+<td>immutable segments</td>
+<td><a href="adr/0004-immutable-segments.html">0004</a></td>
+</tr>
+<tr>
+<td>How to make common words cheap</td>
+<td>block-max pruning, no stop words</td>
+<td><a href="adr/0005-block-max-pruning.html">0005</a></td>
+</tr>
+<tr>
+<td>Wait or leave out</td>
+<td>one deadline, honest holes</td>
+<td><a href="adr/0006-deadline-and-partial-answers.html">0006</a></td>
+</tr>
+<tr>
+<td>How to beat stalls</td>
+<td>hedging with a budget</td>
+<td><a href="adr/0007-hedging-with-a-budget.html">0007</a></td>
+</tr>
+<tr>
+<td>One program or three</td>
+<td>one image, three roles, JSON between them</td>
+<td><a href="adr/0008-one-program-three-roles.html">0008</a></td>
+</tr>
+<tr>
+<td>How links and words are combined</td>
+<td>a bounded sum</td>
+<td><a href="adr/0009-words-plus-bounded-fame.html">0009</a></td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

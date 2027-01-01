@@ -1,0 +1,10 @@
+sequenceDiagram
+  participant R as Root
+  participant A as Leaf 0a, stalled
+  participant B as Leaf 0b
+  R->>A: search
+  Note over R: waits as long as 95 of 100 answers<br>of the fastest copy take
+  R->>B: the same search, if the budget allows
+  B-->>R: answer
+  R--xA: cancel
+  Note over R: 0a gets at least this waiting time<br>written into its record

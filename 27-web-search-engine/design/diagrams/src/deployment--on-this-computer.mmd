@@ -1,0 +1,26 @@
+flowchart TB
+  subgraph host[127.0.0.1]
+    p1[21700]
+    p2[21710 to 21713]
+    p3[21732]
+  end
+  subgraph compose[compose project web-search-engine]
+    root[root<br>448 MB]
+    subgraph s0[shard 0]
+      l0a[leaf-0a<br>288 MB]
+      l0b[leaf-0b<br>288 MB]
+    end
+    subgraph s1[shard 1]
+      l1a[leaf-1a<br>288 MB]
+      l1b[leaf-1b<br>288 MB]
+    end
+    builder[builder, ends<br>384 MB]
+    pg[(postgres<br>160 MB)]
+  end
+  p1 --> root
+  p2 --> s0 & s1
+  p3 --> pg
+  root --> s0 & s1
+  s0 & s1 -->|read the log| pg
+  root -->|page changes| pg
+  builder --> pg

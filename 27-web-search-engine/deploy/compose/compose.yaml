@@ -1,0 +1,93 @@
+# A small search engine: the page log in PostgreSQL, a builder that ends, two shards with two copies each, one root.
+# Memory limits add up to 2144 MB, and 1760 MB once the builder has ended. Ports are open on this computer only.
+name: web-search-engine
+
+x-search: &search
+  build: ../../services/search-service
+  image: web-search-engine/search-service:0.1.0
+
+x-environment: &environment
+  DB_URL: jdbc:postgresql://postgres:5432/search
+  DB_USER: search
+  DB_PASSWORD: search
+  SEARCH_SHARDS: "2"
+  SEARCH_INTERNAL_TOKEN: local-development-internal-token      # local only
+  SEARCH_ADMIN_TOKEN: local-development-admin-token            # local only
+  SEARCH_FAULTS: "true"                                        # local only: lets the tests slow a leaf down
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
+
+# A leaf counts on one processor, like a small machine of its own. This is not a hard limit ("cpus: 1"): with one, the kernel stops the whole program for up to
+# 90 ms as soon as a second thread, such as the compiler of the virtual machine, has used up the share. The leaves then stall all the time.
+x-leaf-environment: &leaf-environment
+  <<: *environment
+  SEARCH_ROLE: leaf
+  JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=1 -XX:InitialRAMPercentage=38 -XX:MaxRAMPercentage=38 -XX:MetaspaceSize=96m -Djdk.nio.maxCachedBufferSize=65536 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+
+x-leaf: &leaf
+  <<: *search
+  mem_limit: 288m
+  restart: unless-stopped
+  depends_on: { builder: { condition: service_completed_successfully } }
+  healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200'"], interval: 3s, timeout: 3s, retries: 60 }
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    command: ["postgres", "-c", "shared_buffers=48MB", "-c", "max_connections=40"]
+    environment: { POSTGRES_DB: search, POSTGRES_USER: search, POSTGRES_PASSWORD: search }
+    mem_limit: 160m
+    ports: ["127.0.0.1:21732:5432"]
+    volumes: ["log:/var/lib/postgresql"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U search"], interval: 3s, timeout: 3s, retries: 20 }
+
+  builder:
+    <<: *search
+    mem_limit: 384m
+    depends_on: { postgres: { condition: service_healthy } }
+    environment: { <<: *environment, SEARCH_ROLE: builder, SEARCH_MIGRATE: "true", SEARCH_PAGES: "${SEARCH_PAGES:-20000}", SPRING_MAIN_WEB_APPLICATION_TYPE: none }
+
+  leaf-0a:
+    <<: *leaf
+    environment: { <<: *leaf-environment, SEARCH_SHARD: "0" }
+    ports: ["127.0.0.1:21710:8080"]
+    volumes: ["index-0a:/data/index"]
+  leaf-0b:
+    <<: *leaf
+    environment: { <<: *leaf-environment, SEARCH_SHARD: "0" }
+    ports: ["127.0.0.1:21711:8080"]
+    volumes: ["index-0b:/data/index"]
+  leaf-1a:
+    <<: *leaf
+    environment: { <<: *leaf-environment, SEARCH_SHARD: "1" }
+    ports: ["127.0.0.1:21712:8080"]
+    volumes: ["index-1a:/data/index"]
+  leaf-1b:
+    <<: *leaf
+    environment: { <<: *leaf-environment, SEARCH_SHARD: "1" }
+    ports: ["127.0.0.1:21713:8080"]
+    volumes: ["index-1b:/data/index"]
+
+  root:
+    <<: *search
+    mem_limit: 448m
+    restart: unless-stopped
+    depends_on: { leaf-0a: { condition: service_healthy }, leaf-0b: { condition: service_healthy }, leaf-1a: { condition: service_healthy }, leaf-1b: { condition: service_healthy } }
+    environment:
+      <<: *environment
+      SEARCH_ROLE: root
+      # Nearly everything a root makes is garbage after some milliseconds. Large survivor spaces keep it out of the old generation, where it would force long pauses.
+      JAVA_TOOL_OPTIONS: -XX:InitialRAMPercentage=50 -XX:MaxRAMPercentage=50 -XX:MetaspaceSize=96m -XX:NewRatio=1 -XX:SurvivorRatio=3 -Djdk.nio.maxCachedBufferSize=65536 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+      SEARCH_REPLICAS: http://leaf-0a:8080|http://leaf-0b:8080,http://leaf-1a:8080|http://leaf-1b:8080
+    ports: ["127.0.0.1:21700:8080"]
+    healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200'"], interval: 3s, timeout: 3s, retries: 60 }
+
+  # Started only by name. Inside Docker, because the way from the Mac into Docker would be measured as well.
+  loader:
+    image: eclipse-temurin:25-jdk
+    profiles: [load]
+    mem_limit: 512m
+    volumes: ["../../tests/performance:/load:ro"]
+    environment: { JAVA_TOOL_OPTIONS: "-Xmx320m" }
+    entrypoint: [java, "-Droot=http://root:8080", "-Dleaves=http://leaf-0a:8080,http://leaf-0b:8080,http://leaf-1a:8080,http://leaf-1b:8080", /load/LoadTest.java]
+
+volumes: { log: {}, index-0a: {}, index-0b: {}, index-1a: {}, index-1b: {} }

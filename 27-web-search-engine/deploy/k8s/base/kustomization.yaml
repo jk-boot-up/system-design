@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels: [ { pairs: { app.kubernetes.io/part-of: web-search-engine } } ]
+resources: [leaf-0.yaml, leaf-1.yaml, root.yaml, ranker.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: search
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.web-search-engine-data:5432/search
+      - SEARCH_SHARDS=2
+      - SEARCH_REPLICAS=http://leaf-0-0.leaf-0:8080|http://leaf-0-1.leaf-0:8080,http://leaf-1-0.leaf-1:8080|http://leaf-1-1.leaf-1:8080
+      - LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash
+# The secret "search-secrets" (db-username, db-password, internal-token, admin-token) is made by the platform and never committed.
+# SEARCH_FAULTS is left out on purpose: without it leaves cannot be slowed down and nobody can switch the cache off.

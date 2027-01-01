@@ -1,0 +1,25 @@
+classDiagram
+  class ShardIndex {
+    +put(page, sequence)
+    +delete(pageId, sequence)
+    +refresh() bool
+    +mergeOnce() bool
+    +commit()
+    +snapshot() Snapshot
+  }
+  class Snapshot { parts, sequence }
+  class Part { segment, dead, priors, maxPrior }
+  class Segment { +find(term) int, +cursor(term) PostingsCursor, +page(doc) PageDoc }
+  class SegmentWriter { +build(pages) Segment, +merge(sources) Segment }
+  class PostingsCursor { +next() int, +advance(target) int, +lookAt(target) bool, +positions(out) int }
+  class MergePolicy { +pick(parts) List }
+  class CommitStore { +open() Commit, +save(commit) }
+  class PriorTable { +get(pageId) float }
+  ShardIndex --> Snapshot : replaces
+  ShardIndex --> CommitStore
+  ShardIndex --> MergePolicy
+  Snapshot *-- Part
+  Part --> Segment
+  Part ..> PriorTable
+  Segment --> PostingsCursor : opens
+  SegmentWriter ..> Segment : makes

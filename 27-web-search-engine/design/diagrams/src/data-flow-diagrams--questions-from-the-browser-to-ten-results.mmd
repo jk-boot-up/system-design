@@ -1,0 +1,8 @@
+flowchart LR
+  user[Reader] -->|query| root[Root]
+  root -->|same question seen in the last 10 s| cache[(Cache of the root)]
+  root -->|query, how many, time left| leaves[One copy of every shard]
+  leaves -->|ids, scores, fingerprints| root
+  root -->|ids of the ten winners| owners[Shards that own them]
+  owners -->|title, address, snippet| root
+  root -->|results, and whether they are complete| user

@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: root, labels: { app.kubernetes.io/component: root } }
+spec:
+  replicas: 3
+  strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  selector: { matchLabels: { app.kubernetes.io/component: root } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/component: root }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      terminationGracePeriodSeconds: 40
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app.kubernetes.io/component: root } } }
+      containers:
+        - name: app
+          image: web-search-engine/search-service:0.1.0
+          ports: [ { name: http, containerPort: 8080 } ]
+          envFrom: [ { configMapRef: { name: search } } ]
+          env:
+            - { name: SEARCH_ROLE, value: root }
+            - { name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=50 -XX:NewRatio=1 -XX:SurvivorRatio=3 -Djdk.nio.maxCachedBufferSize=65536 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError" }
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: search-secrets, key: db-username } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: search-secrets, key: db-password } } }
+            - { name: SEARCH_INTERNAL_TOKEN, valueFrom: { secretKeyRef: { name: search-secrets, key: internal-token } } }
+            - { name: SEARCH_ADMIN_TOKEN, valueFrom: { secretKeyRef: { name: search-secrets, key: admin-token } } }
+          resources: { requests: { cpu: 500m, memory: 512Mi }, limits: { memory: 512Mi } }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 10, failureThreshold: 6 }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 2, failureThreshold: 60 }
+          lifecycle: { preStop: { sleep: { seconds: 10 } } }
+          securityContext: { runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: {} } ]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: root }
+spec: { selector: { app.kubernetes.io/component: root }, ports: [ { name: http, port: 80, targetPort: http } ] }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: root }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: root }
+  minReplicas: 3
+  maxReplicas: 12
+  metrics: [ { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 55 } } } ]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: root }
+spec: { minAvailable: 2, selector: { matchLabels: { app.kubernetes.io/component: root } } }

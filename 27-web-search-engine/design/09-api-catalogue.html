@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Web search engine</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="api">API</h1>
+<p>Public address of the local stack: <code>http://localhost:21700</code>. Errors are problem details (RFC 9457, <code>application/problem+json</code>).</p>
+<h2 id="get-v1search"><code>GET /v1/search</code> <a class="headerlink" href="#get-v1search" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>q</code></td>
+<td>required, at most 300 characters</td>
+<td>words; <code>&quot;exact phrase&quot;</code>; <code>-unwanted</code>; <code>site:lantern-guide.test</code></td>
+</tr>
+<tr>
+<td><code>from</code>, <code>size</code></td>
+<td>0, 10</td>
+<td>part of the list; <code>size</code> up to 50, <code>from + size</code> up to 200</td>
+</tr>
+<tr>
+<td><code>mode</code></td>
+<td><code>all</code></td>
+<td><code>all</code>: every word must be there. <code>any</code>: one is enough</td>
+</tr>
+<tr>
+<td><code>stats</code></td>
+<td><code>shard</code></td>
+<td><code>global</code>: count words over all shards first, one more round</td>
+</tr>
+<tr>
+<td><code>cache</code>, <code>hedge</code></td>
+<td><code>true</code></td>
+<td>switches for measuring; ignored unless <code>SEARCH_FAULTS=true</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-json">{ &quot;query&quot;: &quot;lantern wick&quot;, &quot;matched&quot;: 409, &quot;matchedExactly&quot;: true, &quot;partial&quot;: false, &quot;shards&quot;: 2, &quot;shardsAnswered&quot;: 2,
+  &quot;searchedFor&quot;: null, &quot;didYouMean&quot;: null, &quot;relaxed&quot;: false, &quot;duplicatesHidden&quot;: 1,
+  &quot;results&quot;: [ { &quot;url&quot;: &quot;https://lantern-guide.test/&quot;, &quot;site&quot;: &quot;lantern-guide.test&quot;, &quot;title&quot;: &quot;&lt;em&gt;Lantern&lt;/em&gt; guide&quot;, &quot;snippet&quot;: &quot;… the &lt;em&gt;wick&lt;/em&gt; …&quot;,
+                 &quot;score&quot;: 4.1, &quot;textScore&quot;: 2.8, &quot;linkScore&quot;: 1.3, &quot;crawledAt&quot;: 1790000000000 } ],
+  &quot;work&quot;: { &quot;pagesScored&quot;: 409, &quot;blocksRead&quot;: 31, &quot;hedges&quot;: 0, &quot;hedgesWon&quot;: 0 }, &quot;tookMs&quot;: 6.2, &quot;cached&quot;: false }
+</code></pre>
+<p>The numbers show the shape of an answer, not a measurement. <code>title</code> and <code>snippet</code> are escaped HTML in which <code>&lt;em&gt;</code> is the only tag. <code>partial: true</code> means that a shard is missing or stopped early;
+the status is still 200, because half an answer is useful and the caller can see that it is one. With <code>matchedExactly: false</code>, <code>matched</code> is a lower limit.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td>no word in <code>q</code>, or a parameter outside its limits</td>
+</tr>
+<tr>
+<td>503 with <code>Retry-After</code></td>
+<td>64 searches were running and no place became free within 100 ms, or no shard answered</td>
+</tr>
+</tbody>
+</table>
+<h2 id="put-v1pages-administrator-token"><code>PUT /v1/pages</code> (administrator token) <a class="headerlink" href="#put-v1pages-administrator-token" title="Permanent link">#</a></h2>
+<pre><code class="language-json">{ &quot;url&quot;: &quot;https://example.test/a&quot;, &quot;title&quot;: &quot;A page&quot;, &quot;body&quot;: &quot;Its text&quot;, &quot;links&quot;: [&quot;https://example.test/b&quot;], &quot;crawledAt&quot;: 1790000000000 }
+</code></pre>
+<p>Answers <code>{ &quot;outcome&quot;: &quot;CREATED&quot;, &quot;shard&quot;: 1, &quot;sequence&quot;: 10021 }</code> with 201 for a new page and 200 otherwise. <code>UNCHANGED</code> means that a crawl with this time or a later one is stored already; sending again after a
+timeout is therefore safe. The page can be found about a second later. 401 without the token, 400 for an address that is not <code>http</code> or <code>https</code>, 503 while the database is away.</p>
+<h2 id="delete-v1pagesurlcrawledat-administrator-token"><code>DELETE /v1/pages?url=…&amp;crawledAt=…</code> (administrator token) <a class="headerlink" href="#delete-v1pagesurlcrawledat-administrator-token" title="Permanent link">#</a></h2>
+<p>Removes the page if <code>crawledAt</code> is later than the stored crawl. Outcome <code>DELETED</code> or <code>UNCHANGED</code>.</p>
+<h2 id="get-v1status-administrator-token"><code>GET /v1/status</code> (administrator token) <a class="headerlink" href="#get-v1status-administrator-token" title="Permanent link">#</a></h2>
+<p>For each shard and copy: reachable, paused by the circuit breaker, 95th percentile of its answers, and from the leaf itself the last change taken, searchable and committed, the lag, live and deleted pages, segments, bytes, version of the ranks.</p>
+<h2 id="between-root-and-leaf-internal-header-x-internal-token">Between root and leaf (<code>/internal/…</code>, header <code>X-Internal-Token</code>) <a class="headerlink" href="#between-root-and-leaf-internal-header-x-internal-token" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Question</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST search</code></td>
+<td>parsed query, <code>k</code>, counts or null, milliseconds left</td>
+<td>hits, found, exact, complete, counts of the shard</td>
+</tr>
+<tr>
+<td><code>POST stats</code></td>
+<td>words</td>
+<td>pages, total length, pages per word</td>
+</tr>
+<tr>
+<td><code>POST snippets</code></td>
+<td>page ids, words</td>
+<td>address, title, snippet</td>
+</tr>
+<tr>
+<td><code>POST suggest</code></td>
+<td>one word</td>
+<td>close words with distance and page count</td>
+</tr>
+<tr>
+<td><code>GET status</code></td>
+<td></td>
+<td>state of this copy</td>
+</tr>
+<tr>
+<td><code>POST fault</code></td>
+<td>delay, probability</td>
+<td>204; 404 unless <code>SEARCH_FAULTS=true</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each call also names the shard it is meant for, in <code>X-Shard</code>. A leaf that holds another shard answers 421, and the root asks the next copy. Addresses are given out again when containers start, so this does happen.</p>
+<p>All of them except <code>fault</code> only read, so any may be sent twice. A leaf that finds no free place before the caller's time is over answers 503, and the root asks the other copy.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

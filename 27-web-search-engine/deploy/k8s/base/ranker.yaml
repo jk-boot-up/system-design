@@ -1,0 +1,29 @@
+# Migrates the schema and computes PageRank again, every night. On an empty log it would generate pages; in production the log is never empty.
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: ranker }
+spec:
+  schedule: "15 2 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata: { labels: { app.kubernetes.io/component: ranker } }
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: app
+              image: web-search-engine/search-service:0.1.0
+              envFrom: [ { configMapRef: { name: search } } ]
+              env:
+                - { name: SEARCH_ROLE, value: builder }
+                - { name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=70 -Djdk.nio.maxCachedBufferSize=65536 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError" }
+                - { name: SEARCH_MIGRATE, value: "true" }
+                - { name: SPRING_MAIN_WEB_APPLICATION_TYPE, value: none }
+                - { name: DB_USER, valueFrom: { secretKeyRef: { name: search-secrets, key: db-username } } }
+                - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: search-secrets, key: db-password } } }
+              resources: { requests: { cpu: "1", memory: 2Gi }, limits: { memory: 2Gi } }
+              securityContext: { runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+              volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+          volumes: [ { name: tmp, emptyDir: {} } ]

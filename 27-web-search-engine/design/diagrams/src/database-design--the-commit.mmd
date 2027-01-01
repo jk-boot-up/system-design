@@ -1,0 +1,2 @@
+flowchart LR
+  a[write new segment files<br>force to disk] --> b[write manifest.new<br>force to disk] --> c[rename to manifest<br>atomic] --> d[force the directory] --> e[delete files that<br>no manifest names]

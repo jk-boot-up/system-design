@@ -1,0 +1,7 @@
+flowchart LR
+  crawler[Crawler] -->|PUT page, crawl time| root[Root]
+  root -->|next number of the shard, one transaction| log[(Page log<br>PostgreSQL)]
+  log -->|changes after number n, every 200 ms| buffer[Buffer of the leaf]
+  buffer -->|refresh, every second| segment[New segment<br>in memory]
+  segment -->|commit, every 30 s| disk[(Segment files<br>and manifest)]
+  segment -->|merge in the background| segment

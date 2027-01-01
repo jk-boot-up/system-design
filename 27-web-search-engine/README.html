@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web search engine</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Web search engine</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="web-search-engine">Web search engine</h1>
+<p>Type a few words, get the ten best of many pages in a few milliseconds, while pages change and machines fail. Everything between the crawler and the reader is built here: a hand-written inverted index with packed postings and skip entries, immutable
+segments with merging, BM25 with block-max pruning, phrases, PageRank, spelling correction, snippets, and a fan-out over shards with a deadline and hedged calls. Apache Lucene judges the scores in the tests.</p>
+<p><strong><a href="design/walkthrough/index.html">Watch the animated walkthrough</a></strong> · <a href="design/SPEC.html">Specification</a> · <a href="design/README.html">Design documents</a> · <a href="design/adr/README.html">Decisions</a> · <a href="design/16-interview-guide.html">Interview guide</a> · <a href="STATUS.html">Status</a></p>
+<figure class="diagram"><img alt="Web search engine diagram" src="design/diagrams/web-search-engine--web-search-engine.light.svg" data-light="design/diagrams/web-search-engine--web-search-engine.light.svg" data-dark="design/diagrams/web-search-engine--web-search-engine.dark.svg" loading="lazy"></figure>
+<h2 id="run-it">Run it <a class="headerlink" href="#run-it" title="Permanent link">#</a></h2>
+<p>Docker, a JDK 25 and python3 are enough; see <a href="PREREQUISITES.html">prerequisites</a>.</p>
+<pre><code class="language-bash">./run.sh up        # builds, generates 20 000 pages, starts 2 shards x 2 copies: http://localhost:21700
+./run.sh demo      # the story in the terminal
+./run.sh smoke     # a whole journey, with stopped machines
+./run.sh test      # unit tests, then tests with PostgreSQL in a container
+./run.sh load      # about a minute of load
+./run.sh bench     # the index next to Lucene, no containers
+./run.sh down      # stops and removes everything
+</code></pre>
+<p>Try <code>lantern wick</code>, <code>&quot;lantern wick&quot;</code>, <code>telescpoe</code>, <code>bridge -violin</code>, <code>site:lantern-guide.test glass</code>.</p>
+<h2 id="what-you-can-learn-here">What you can learn here <a class="headerlink" href="#what-you-can-learn-here" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+<th>More</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How can a list of millions of pages be read in microseconds?</td>
+<td>It is not read: blocks are skipped with the help of 20-byte entries</td>
+<td><a href="design/04-database-design.html">Data design</a>, <a href="design/adr/0005-block-max-pruning.html">ADR 0005</a></td>
+</tr>
+<tr>
+<td>How does an index change while it is read?</td>
+<td>It does not; new segments replace old ones in one step</td>
+<td><a href="design/adr/0004-immutable-segments.html">ADR 0004</a></td>
+</tr>
+<tr>
+<td>Why is one slow machine everybody's problem?</td>
+<td>Every search waits for all shards</td>
+<td><a href="design/adr/0007-hedging-with-a-budget.html">ADR 0007</a></td>
+</tr>
+<tr>
+<td>What if a shard is missing?</td>
+<td>The answer says so</td>
+<td><a href="design/adr/0006-deadline-and-partial-answers.html">ADR 0006</a></td>
+</tr>
+<tr>
+<td>How do copies stay equal?</td>
+<td>They read the same log</td>
+<td><a href="design/adr/0003-page-log-instead-of-write-ahead-log.html">ADR 0003</a></td>
+</tr>
+<tr>
+<td>Why not simply Lucene?</td>
+<td>In a product: yes, Lucene</td>
+<td><a href="design/adr/0001-own-index-lucene-as-judge.html">ADR 0001</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="measured-on-this-computer">Measured on this computer <a class="headerlink" href="#measured-on-this-computer" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Searches a second without the cache, nothing refused</td>
+<td>400</td>
+</tr>
+<tr>
+<td>Time at 400 a second</td>
+<td>2.1 ms at the median, 127 ms for 95 of 100</td>
+</tr>
+<tr>
+<td>1 leaf call in 20 stalls for 150 ms</td>
+<td>95 of 100 searches within 155 ms without a second call, within 36 ms with one</td>
+</tr>
+<tr>
+<td>Any of three words in 50,000 pages, one thread</td>
+<td>0.30 ms and 93 pages scored, instead of 1.68 ms and 43,301; Lucene 0.41 ms</td>
+</tr>
+<tr>
+<td>A new page can be found</td>
+<td>after 0.9 s at the median</td>
+</tr>
+</tbody>
+</table>
+<p>Details and commands: <a href="tests/performance/results.html">results</a>.</p>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not <a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Here</th>
+<th>Full size</th>
+<th>Why not here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pages</td>
+<td>20 000 generated ones in the stack, 50 000 in the benchmark</td>
+<td>10 billion</td>
+<td>the index alone would be about 30 TB</td>
+</tr>
+<tr>
+<td>Shards and copies</td>
+<td>2 × 2 leaves with one processor each</td>
+<td>500 × 6 to 7</td>
+<td>3 300 machines; here each leaf has 288 MB</td>
+</tr>
+<tr>
+<td>The effect of many shards on stalls</td>
+<td>shown with an artificial stall in 1 of 20 calls</td>
+<td>natural stalls in 1 of 100 calls on 500 shards</td>
+<td>with two shards natural stalls are too rare to be seen; the switch <code>SEARCH_FAULTS</code> makes them</td>
+</tr>
+<tr>
+<td>Regions</td>
+<td>one</td>
+<td>a full set of leaves in each</td>
+<td>one computer is one place; what changes is written in the <a href="design/16-interview-guide.html">interview guide</a></td>
+</tr>
+<tr>
+<td>Kubernetes</td>
+<td>the files are complete and are rendered by a check</td>
+<td>a cluster</td>
+<td>the cluster itself does not fit beside the stack in 4 GB</td>
+</tr>
+<tr>
+<td>Real web pages</td>
+<td>none: invented by a generator with a fixed seed</td>
+<td>a crawler</td>
+<td>texts of other people do not belong into this repository</td>
+</tr>
+<tr>
+<td>Ranking quality</td>
+<td>the order can be explained, and is compared with Lucene</td>
+<td>judged queries and clicks</td>
+<td>nobody has judged results for an invented web</td>
+</tr>
+</tbody>
+</table>
+<h2 id="folders">Folders <a class="headerlink" href="#folders" title="Permanent link">#</a></h2>
+<pre><code>services/search-service/    the program: core (plain Java), leaf, root, builder, store
+deploy/compose, deploy/k8s   local stack; Kubernetes base with overlays dev and prod
+tests/e2e                    smoke.sh and demo.sh
+tests/performance            LoadTest.java, results.md
+design/                      documents, decision records, diagrams, walkthrough
+</code></pre>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

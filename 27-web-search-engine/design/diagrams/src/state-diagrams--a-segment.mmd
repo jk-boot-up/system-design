@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> InMemory: refresh or merge
+  InMemory --> OnDisk: commit
+  InMemory --> Replaced: merged before the commit
+  OnDisk --> Replaced: merged into a larger one
+  Replaced --> [*]: next commit deletes the file
+  note right of OnDisk: pages in it can only be marked as deleted
