@@ -24,6 +24,7 @@ reference implementation.
 | [Distributed cache](16-distributed-cache/README.md) | Answers kept in memory on many nodes, through stampedes, hot keys and the death of a node |
 | [Job scheduler](18-job-scheduler/README.md) | Jobs fired on time by exactly one node, without losing work when machines die |
 | [Metrics and monitoring](19-metrics-monitoring/README.md) | A time-series store, its queries and its alerts, written by hand and checked against Prometheus |
+| [Ad click aggregation](20-ad-click-aggregation/README.md) | A billion clicks a day, each counted exactly once, and bills that can be corrected |
 | [Leaderboard](21-leaderboard/README.md) | Ranks among a million players |
 | [Collaborative editor](23-collaborative-editor/README.md) | Several people type into one text at the same time, also without a connection, and all end with the same text |
 | [Object storage](24-object-storage/README.md) | Files of any size on seven disks, cut and coded so that two of them may die |
