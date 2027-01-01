@@ -99,7 +99,7 @@ def check(name):
             bad.append("%s numbers a demo: '%s'; name it by what it shows" % (p.relative_to(base), m.group(0)))
         if re.search(r"\b(?:TODO|FIXME|XXX)\b", t):
             bad.append("%s has a TODO" % p.relative_to(base))
-        if re.search(r"@@[A-Z0-9_]+@@|\{\{[A-Z0-9_]+\}\}", t):
+        if re.search(r"@[A-Z][A-Z0-9_]+@|\{\{[A-Z0-9_]+\}\}", t):
             bad.append("%s has a placeholder that was never filled" % p.relative_to(base))
         bad += ["%s refers to %s" % (p.relative_to(base), o) for o in others if o in t]
     r = subprocess.run([sys.executable, str(base / "tools/check_links.py")], capture_output=True, text=True)
