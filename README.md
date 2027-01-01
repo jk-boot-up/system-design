@@ -22,6 +22,7 @@ reference implementation.
 | [Typeahead](13-typeahead-autocomplete/README.md) | The ten most popular completions on every keystroke |
 | [Job scheduler](18-job-scheduler/README.md) | Jobs fired on time by exactly one node, without losing work when machines die |
 | [Leaderboard](21-leaderboard/README.md) | Ranks among a million players |
+| [Hotel reservation](26-hotel-reservation/README.md) | The last room of a wanted night, sold once, with slow payments and overbooking |
 | [E-commerce platform](e-commerce/README.md) | Online store: catalogue, search, cart, checkout saga, inventory, payments, reviews, recommendations, notifications, analytics |
 
 More systems are being added as sibling folders.
