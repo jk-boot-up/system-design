@@ -5,11 +5,13 @@ Everything below was run on 2 January 2027 on the computer described in [results
 | Stage | State |
 |---|---|
 | judge-service, unit tests and PostgreSQL in a container | 58 tests, 0 failed |
-| runner, unit tests and the real sandbox with hostile programs | 91 tests, 0 failed |
+| runner, unit tests and the real sandbox with hostile programs | 93 tests, 0 failed |
 | Stack of two runners, smoke test | Passed, with one sandbox killed in the middle |
 | 16 attacks through the front door | All contained; an honest program passed after each |
 | Load test | 3.7 real submissions a second with two runners; 351 tasks a second with pretended ones |
 | Documents, decisions, animation | Done |
+
+The sandbox runs on both kinds of processor: ARM (this computer) and Intel/AMD (the test machines of GitHub). The system call filter at first named only the calls that ARM uses, and the sandbox did not start on the other kind; `SeccompProfileTest` now compares both names of each call.
 
 ## Known limits
 

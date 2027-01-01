@@ -209,14 +209,15 @@ class ContainmentIT {
         assertThat(s.text("message")).contains("The compiler was stopped");
     }
 
+    /** Only walls that are open on every machine are named: some Docker installations limit the number of processes without being asked. */
     @Test void anOpenCageRefusesToStart() {
         try (GenericContainer<?> open = new GenericContainer<>(DockerImageName.parse("online-judge/sandbox:0.1.0")).withImagePullPolicy(i -> false)
                 .withCreateContainerCmdModifier(c -> c.getHostConfig().withMemory(256L << 20))
                 .withStartupCheckStrategy(new StartupCheckStrategy() {          // it is meant to end at once; only its last words count
                     @Override public StartupStatus checkStartupState(DockerClient client, String id) { return StartupStatus.SUCCESSFUL; }
-                }).withStartupTimeout(Duration.ofSeconds(30)).waitingFor(Wait.forLogMessage("(?s).*open wall: pids.*", 1))) {
+                }).withStartupTimeout(Duration.ofSeconds(30)).waitingFor(Wait.forLogMessage("(?s).*open wall: network.*", 1))) {
             open.start();
-            assertThat(open.getLogs()).contains("open wall: capabilities", "open wall: readonly", "open wall: network", "open wall: pids").doesNotContain("ready");
+            assertThat(open.getLogs()).contains("open wall: capabilities", "open wall: readonly", "open wall: network").doesNotContain("ready");
         }
     }
 }
