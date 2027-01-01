@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Proximity service</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="high-level-design">High-level design</h1>
+<h2 id="the-system-in-one-picture">The system in one picture <a class="headerlink" href="#the-system-in-one-picture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The system in one picture diagram" src="diagrams/high-level-design--the-system-in-one-picture.light.svg" data-light="diagrams/high-level-design--the-system-in-one-picture.light.svg" data-dark="diagrams/high-level-design--the-system-in-one-picture.dark.svg" loading="lazy"></figure>
+<p>Two services, because the two questions have nothing in common but the word &quot;near&quot; (<a href="adr/0009-two-services.html">decision 0009</a>).</p>
+<h2 id="the-path-of-a-search">The path of a search <a class="headerlink" href="#the-path-of-a-search" title="Permanent link">#</a></h2>
+<ol>
+<li>The node checks the values and makes a <code>Query</code>: centre, radius, limit, category.</li>
+<li>The index covers a small circle of 100 m with cells, reads the ranges and computes the distances. If fewer than 20 places are inside, it doubles the circle, up to the radius that was asked for.</li>
+<li>The 20 ids and versions go to Redis in one question. What is missing there comes from PostgreSQL and is stored for the next person.</li>
+<li>The answer has the name, category, position and distance of each place.</li>
+</ol>
+<p>The index does the part that is hard for a database (two dimensions, a circle, a sort by distance), and the database does what it is good at: rows by primary key.</p>
+<h2 id="why-the-index-is-in-the-node">Why the index is in the node <a class="headerlink" href="#why-the-index-is-in-the-node" title="Permanent link">#</a></h2>
+<p>200,000 places take a few tens of megabytes. Asking the memory of the same process saves a network round trip and a query, and it goes on working when the database does not. The price is
+that each node has to follow the changes. <a href="adr/0001-index-in-the-memory-of-each-node.html">Decision 0001</a> compares this with PostGIS and Redis; <a href="adr/0004-changes-by-transaction-horizon.html">decision 0004</a> shows how the nodes follow without
+losing a change.</p>
+<h2 id="the-three-indexes">The three indexes <a class="headerlink" href="#the-three-indexes" title="Permanent link">#</a></h2>
+<p>All are written by hand in the package <code>geo</code>, share one contract (<code>SpatialIndex</code>) and pass the same tests. <code>PLACES_INDEX</code> chooses the one that serves.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Geohash</th>
+<th>Quadtree</th>
+<th>Curve cells (default)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Idea</td>
+<td>Halve longitude and latitude in turn, write the way as letters</td>
+<td>Split a square into four when it is too full</td>
+<td>Put the Earth into a cube, number the squares of its sides along a Hilbert curve</td>
+</tr>
+<tr>
+<td>Cell size</td>
+<td>Fixed steps of 32 in area</td>
+<td>Follows the data</td>
+<td>Mixed sizes, chosen for each circle</td>
+</tr>
+<tr>
+<td>Dense city</td>
+<td>Coarse fit, many candidates</td>
+<td>Best fit</td>
+<td>Good fit</td>
+</tr>
+<tr>
+<td>Empty desert</td>
+<td>A few empty ranges</td>
+<td>One large leaf</td>
+<td>A few empty ranges</td>
+</tr>
+<tr>
+<td>Poles, 180th meridian</td>
+<td>Neighbours wrap; at a pole it checks everything</td>
+<td>Fine</td>
+<td>Fine</td>
+</tr>
+<tr>
+<td>Stored as</td>
+<td>A text or a number: any database</td>
+<td>Objects in memory</td>
+<td>A number: any database</td>
+</tr>
+</tbody>
+</table>
+<p><a href="adr/0002-cells-on-a-curve.html">Decision 0002</a> has the measurements.</p>
+<h2 id="the-path-of-a-movement">The path of a movement <a class="headerlink" href="#the-path-of-a-movement" title="Permanent link">#</a></h2>
+<ol>
+<li>A phone sends its position over its open connection. The gate stops it if it comes too soon or is no movement.</li>
+<li>If the person shares approximately, the position is snapped to the middle of its cell. From here on, nobody has the exact one.</li>
+<li>A script in Redis checks the epoch, stores the position and publishes it on the person's channel, all in one step.</li>
+<li>Each node with a connection of a friend hears it, computes the distance for each of its viewers, and puts a message into their outboxes.</li>
+<li>A writer for each connection sends what is in the outbox. A slow phone gets the newest state and not the history.</li>
+</ol>
+<h2 id="what-happens-when-something-fails">What happens when something fails <a class="headerlink" href="#what-happens-when-something-fails" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Places</th>
+<th>Friends</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A node</td>
+<td>Others take over at once; a new one loads the table before it says it is ready</td>
+<td>Its phones connect to another node after a random wait and catch up</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>Names come from the database; the searches that meet the failure wait 100 ms; after three failures in a row Redis is left alone for a second</td>
+<td>The live view stops; phones are told; repaired by the reconciler afterwards</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>Searches go on from memory and cache; edits get 503</td>
+<td>Connected people see each other; new connections and changes of settings fail</td>
+</tr>
+<tr>
+<td>Network between a node and all stores</td>
+<td>The index grows older; the age is a metric with an alarm</td>
+<td>As for Redis</td>
+</tr>
+</tbody>
+</table>
+<p>A places node stays <em>ready</em> while the database is away. If it did not, all nodes would leave the load balancer in the same second, and an index that is a minute old would become no
+search at all.</p>
+<h2 id="read-next">Read next <a class="headerlink" href="#read-next" title="Permanent link">#</a></h2>
+<p><a href="02-data-flow-diagrams.html">Data flow</a> · <a href="05-sequence-diagrams.html">Sequences</a> · <a href="adr/README.html">Decisions</a> · <a href="14-capacity-and-performance.html">Numbers</a> · <a href="16-interview-guide.html">Interview guide</a></p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

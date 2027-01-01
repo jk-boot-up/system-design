@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Proximity service</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="interview-guide">Interview guide</h1>
+<p>&quot;Design a service that finds nearby places. Then: nearby friends.&quot; How to spend 45 minutes on it, with answers that this repository can prove.</p>
+<h2 id="questions-to-ask-before-drawing-anything">Questions to ask before drawing anything <a class="headerlink" href="#questions-to-ask-before-drawing-anything" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it matters</th>
+<th>What we assume here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Do the things move?</td>
+<td>It decides everything: an index for places, a fan-out for friends</td>
+<td>Both cases, kept apart</td>
+</tr>
+<tr>
+<td>How exact must the answer be? May a place be missing?</td>
+<td>Allows sampling or stale copies</td>
+<td>Exact; new places after a second or two</td>
+</tr>
+<tr>
+<td>Largest radius? Limit?</td>
+<td>A radius of 500 km is another problem</td>
+<td>50 km, 50 results</td>
+</tr>
+<tr>
+<td>Straight distance or travel time?</td>
+<td>Travel time needs a road graph</td>
+<td>Straight</td>
+</tr>
+<tr>
+<td>How many places, searches, changes?</td>
+<td>One node or shards</td>
+<td>200 million; 500 million a day; 0.1 % a day</td>
+</tr>
+<tr>
+<td>For friends: strangers too?</td>
+<td>Channel for a person or for a cell</td>
+<td>Friends only, 400 each, 40 online</td>
+</tr>
+<tr>
+<td>May a position get lost?</td>
+<td>Queue or pub/sub</td>
+<td>Yes, the next one comes in 30 s</td>
+</tr>
+<tr>
+<td>Who may see a position, how exactly, how long?</td>
+<td>Storage and privacy</td>
+<td>Two-sided consent, coarse on request, no history</td>
+</tr>
+</tbody>
+</table>
+<p>The last question is the one most candidates forget. Asking it early shows that you have built something for people.</p>
+<h2 id="a-plan-for-45-minutes">A plan for 45 minutes <a class="headerlink" href="#a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>Questions, and the sentence &quot;these are two systems&quot;</td>
+</tr>
+<tr>
+<td>5–9</td>
+<td>Estimate</td>
+</tr>
+<tr>
+<td>9–18</td>
+<td>Places: why an ordinary index fails, one good index, the search with neighbours or a cover</td>
+</tr>
+<tr>
+<td>18–25</td>
+<td>Where the index lives, how changes reach it, cache keys</td>
+</tr>
+<tr>
+<td>25–35</td>
+<td>Friends: connections, channel for each person, what is lost and who repairs it</td>
+</tr>
+<tr>
+<td>35–41</td>
+<td>One deep dive the interviewer picks</td>
+</tr>
+<tr>
+<td>41–45</td>
+<td>Failures, privacy, what changes at ten times the size</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-estimate-aloud">The estimate, aloud <a class="headerlink" href="#the-estimate-aloud" title="Permanent link">#</a></h2>
+<ul>
+<li>100 million people × 5 searches = 500 million a day / 86,400 = 5,800 a second, about 17,400 in the evening (three times the average).</li>
+<li>200 million places, 0.1 % changed a day = 200,000 / 86,400 = 2.3 changes a second. 2,500 reads for each write: copies are cheap, so keep copies.</li>
+<li>Index: 200 million × about 150 bytes = 30 GB. Fits one large node, or eight shards of 4 GB.</li>
+<li>Friends: 10 million connected / 30 s = 333,000 positions a second. × 40 friends online = 13.3 million deliveries. <em>This</em> is the large number of the evening; the search is small beside it.</li>
+</ul>
+<h2 id="the-core-trade-off">The core trade-off <a class="headerlink" href="#the-core-trade-off" title="Permanent link">#</a></h2>
+<p>A B-tree sorts by one value, and a map has two. With an index on latitude, &quot;within 2 km&quot; reads a stripe around the whole Earth. All good answers turn two dimensions into something with neighbours:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Geohash</th>
+<th>Quadtree</th>
+<th>Cells on a curve (S2, or H3 with hexagons)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Say in one sentence</td>
+<td>Neighbours share a prefix</td>
+<td>Split where it is crowded</td>
+<td>A line that visits every square, so near on the line is near on the map</td>
+</tr>
+<tr>
+<td>Strong</td>
+<td>Works in any database with a text column</td>
+<td>Adapts to density by itself</td>
+<td>A number, even sizes, mixed levels for one circle</td>
+</tr>
+<tr>
+<td>Weak</td>
+<td>Steps of 32 in size; borders; useless at the poles</td>
+<td>An object structure in memory; hard to shard and to store</td>
+<td>More mathematics; use a library at work</td>
+</tr>
+<tr>
+<td>Checked for each match, dense city, 2 km (measured here)</td>
+<td>3.5</td>
+<td>1.1</td>
+<td>1.5</td>
+</tr>
+</tbody>
+</table>
+<p>Then give the decision and the reason: <em>cells, because the same number is the index key, the shard key and the cache key</em>. And the honest addition: <em>up to some tens of millions of places, PostGIS on one server is enough, and I would start
+there</em>.</p>
+<h2 id="deep-dives-with-answers">Deep dives, with answers <a class="headerlink" href="#deep-dives-with-answers" title="Permanent link">#</a></h2>
+<p><strong>The circle is at the border of a cell. What now?</strong>
+The centre of our dense city is 116 m from a cell border. One cell would miss half the answer. With geohash, take cells at least as large as the radius and open the neighbours, at most 9 in all. With curve cells, compute a cover. Then compute
+the real distance for every candidate: the index only suggests, the distance decides.</p>
+<p><strong>Everybody in the city centre: 12,000 places within 2 km, and you return 20.</strong>
+Do not find 12,000 in order to sort them. Start with 100 m, double until 20 are inside. Here that checks 47 places instead of 18,004. The empty circles in a desert cost almost nothing, and all smaller circles together have a third of the area
+of the last one.</p>
+<p><strong>How do the copies on the nodes stay right?</strong>
+Not with &quot;rows with a number higher than the last&quot;: a slow transaction commits later than a quick one that started after it, and is never seen. Ask for the oldest running transaction and read only what is older. Draw two overlapping
+transactions; it takes a minute and few candidates know it.</p>
+<p><strong>What is the cache key for a search?</strong>
+Not the position: two people never stand on the same centimetre. Either the cell (then fetch a larger circle and filter), or, as here, no cache for searches at all, because the search is the cheap part. Cache the <em>details</em>, under id and
+version; then nothing ever has to be deleted from the cache.</p>
+<p><strong>Mara is on node 1 and Ilo on node 2.</strong>
+A channel for each person. A node joins the channels of the friends of its people. Pub/sub forgets, so: join first and then read the latest position, repair every 15 seconds, and make every message a complete state.</p>
+<p><strong>A phone is in a tunnel.</strong>
+Never queue. Keep the newest message for each friend; 40 friends are 40 messages after a minute or after an hour. It is right only because messages say &quot;is at&quot; and not &quot;moved by&quot;.</p>
+<p><strong>How do you hide a position but still show that somebody is near?</strong>
+Not with noise: the average gives it away. Snap to the middle of a cell, before it leaves the node, and compute distances from there.</p>
+<h2 id="questions-that-follow-with-short-answers">Questions that follow, with short answers <a class="headerlink" href="#questions-that-follow-with-short-answers" title="Permanent link">#</a></h2>
+<ul>
+<li><em>Why not a row lock and one big table for positions?</em> 333,000 updates a second on rows nobody needs in a minute. It is not data, it is a signal.</li>
+<li><em>Why not Redis <code>GEOSEARCH</code>?</em> A good choice for a first version: a sorted set with a 52-bit geohash. It is one more hop, one thread, one key for each category, and the whole set on one shard.</li>
+<li><em>How do you shard?</em> By ranges of the cell number, with borders at equal numbers of places, not by country. A circle at a border asks two shards.</li>
+<li><em>A shard is too hot, New Year's Eve in the city?</em> More replicas for that range. The index is a copy and copies are cheap.</li>
+<li><em>And 100 times more moving things, like cars?</em> Index in memory with the cells as buckets, updated in place, without a database. Measured here: see &quot;moves per second&quot; in the results.</li>
+<li><em>Is a sphere exact enough?</em> 0.5 % off. For &quot;2.0 km away&quot; yes, for a property border no.</li>
+<li><em>Is the friend feed exactly once?</em> No. At most once, plus repair. Say it plainly.</li>
+<li><em>What if two nodes' clocks differ?</em> A person sends once a second at most; some milliseconds do not matter. A minute does, so watch the clocks.</li>
+</ul>
+<h2 id="common-mistakes">Common mistakes <a class="headerlink" href="#common-mistakes" title="Permanent link">#</a></h2>
+<ol>
+<li>Treating places and friends as one problem because both say &quot;near&quot;.</li>
+<li>Forgetting the neighbours of the cell, or knowing about them and forgetting the exact distance check afterwards.</li>
+<li>Choosing one cell size for the city and the desert without saying what happens in each.</li>
+<li>&quot;I put it into Kafka&quot; for positions that nobody will ever read again.</li>
+<li>Sending every movement of every friend to a phone whose map is closed.</li>
+<li>Caching by the exact position and being surprised by a hit rate of zero.</li>
+<li>Speaking about privacy only when asked.</li>
+<li>Naming S2 or H3 without being able to say what a cell number is. Two sentences are enough; have them ready.</li>
+</ol>
+<h2 id="practise-with-the-code">Practise with the code <a class="headerlink" href="#practise-with-the-code" title="Permanent link">#</a></h2>
+<p>Run <code>./run.sh up</code>, open <code>http://localhost:21200</code> and move the circle over the border of a cell. Then change one thing and watch which test fails: return only the centre cell in <code>Geohash.withNeighbours</code>, or make <code>changesSince</code> use the highest
+number. Explaining <em>why</em> it fails is a good rehearsal.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

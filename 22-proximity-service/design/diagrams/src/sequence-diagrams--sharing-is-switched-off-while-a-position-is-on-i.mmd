@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant T as Mara's tablet
+  participant B as friends node 2
+  participant D as PostgreSQL
+  participant R as Redis
+  participant A as friends node 1
+  participant M as Mara's phone
+  T->>B: PUT /me/sharing OFF
+  B->>D: mode OFF, epoch 5 → 6
+  M->>A: position
+  B->>R: script: remove position, epoch 6, "gone"
+  A->>R: script: publish with epoch 5
+  R-->>A: refused: outdated
+  A->>D: read the setting
+  D-->>A: OFF, epoch 6
+  B-->>T: 200, nothing is visible any more

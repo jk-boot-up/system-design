@@ -1,0 +1,34 @@
+classDiagram
+  class Hub {
+    connect(user)
+    moved(connection, spot)
+    reconcile()
+  }
+  class Viewer {
+    friends(list)
+    moved(spot)
+    friendMoved(position)
+    friendGone(user, asOf)
+  }
+  class Outbox {
+    offer(key, message)
+    take()
+  }
+  class UpdateGate { pass(spot, at) bool }
+  class SubscriptionBook {
+    add(user, listener)
+    remove(user, listener)
+  }
+  class Bus {
+    publish(position, epoch)
+    hide(user, epoch)
+    latest(users)
+  }
+  FriendsSocket --> Hub
+  Hub --> Bus
+  Hub --> SubscriptionBook
+  Hub --> FriendStore
+  Hub "1" --> "*" Viewer
+  Hub "1" --> "*" Outbox
+  Hub "1" --> "*" UpdateGate
+  SubscriptionBook ..> Bus : join, leave

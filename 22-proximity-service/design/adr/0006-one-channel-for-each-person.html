@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0006: One pub/sub channel for each person</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Proximity service</a>
+  <span class="src">0006-one-channel-for-each-person.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0006-one-pubsub-channel-for-each-person">0006: One pub/sub channel for each person</h1>
+<p>Status: accepted</p>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>Mara's phone is connected to node 1, Ilo's to node 2. When Mara moves, node 1 must reach every node that holds a connection of one of her friends. With 10
+million people connected who each report every 30 seconds, that is 10,000,000 / 30 = 333,000 positions a second; with 40 friends online each, 13.3 million deliveries.
+A lost position does little harm: the next one comes within 30 seconds.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A Redis channel for each person</strong>; a node joins the channels of its people's friends</td>
+<td>10 million channels: at an estimated 100 to 200 bytes each, 1 to 2 GB over all shards; joining and leaving with each connection</td>
+</tr>
+<tr>
+<td>A channel for each map cell; a node joins the cells its people look at</td>
+<td>A node hears <em>everybody</em> in the cell and throws strangers away: in a dense cell of 2 km with 5,000 people, of whom 2 are friends, 2,500 of 2,501 messages are waste. Every move over a border changes subscriptions. Positions of strangers reach nodes that have no reason to see them</td>
+</tr>
+<tr>
+<td>A registry &quot;who is on which node&quot;, and direct calls between nodes</td>
+<td>No broker; the registry is wrong for a moment after each reconnection, and every node talks to every node: 200 nodes make 19,900 links</td>
+</tr>
+<tr>
+<td>A Kafka topic by person</td>
+<td>Keeps what nobody wants to read again; a consumer reads whole partitions, so each node would read everything: 333,000 a second for each of 200 nodes</td>
+</tr>
+<tr>
+<td>Phones ask every 30 seconds</td>
+<td>333,000 questions a second, each reading 40 keys; news is 15 seconds old on average</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>One channel for each person, <code>loc:&lt;user&gt;</code>. <code>SubscriptionBook</code> joins it for the first interested connection on the node and leaves it with the last. A Lua script
+stores the latest position under a key <em>and</em> publishes it in one step, so what was heard can also be asked for.</p>
+<p>Redis pub/sub delivers at most once. Three things close the gaps:</p>
+<ol>
+<li>A new connection first joins the channel, then reads the stored position. The other order loses what is said in between.</li>
+<li>Every 15 seconds the reconciler compares with the stored positions and the friend lists. It finds lost messages and positions that ran out.</li>
+<li>Every message is a complete state with a time, so a repeated or late one is recognised and ignored.</li>
+</ol>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>Fan-out is proportional to friends, not to the density of the city. <code>FriendsIT</code> covers each gap: late connection, lost message, frozen Redis.</li>
+<li>On a Redis <em>cluster</em>, plain <code>PUBLISH</code> goes to every shard. Sharded pub/sub (<code>SPUBLISH</code>) keeps a channel on one shard; the key <code>loc:{user}</code> already carries the
+hash tag for it. The local stack has a single Redis, so this change is described and not tested.</li>
+<li>One Redis connection of a node delivers its messages in order, on one thread. The hub must not block there, hence the outboxes (<a href="0007-latest-state-over-websocket.html">0007</a>).</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>If people should see <em>strangers</em> nearby (players, drivers, scooters), the question is about a place and the channel for each cell is right. If each position must
+be kept, for a taxi bill for example, write it to a log such as Kafka first and publish second.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

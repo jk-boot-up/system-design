@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Proximity service</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="runbooks">Runbooks</h1>
+<p>Commands are for the local stack. <code>C=&quot;docker compose -f deploy/compose/compose.yaml&quot;</code>.</p>
+<h2 id="searches-fail-or-are-slow">Searches fail or are slow <a class="headerlink" href="#searches-fail-or-are-slow" title="Permanent link">#</a></h2>
+<ol>
+<li>Is it one node or all? <code>curl -s localhost:21200/actuator/health/readiness</code> and the same on 21201.</li>
+<li>How many places are checked for each search? Divide <code>places_search_checked_sum</code> by <code>places_search_checked_count</code>.
+<ul>
+<li>As always, but slower: the computer is busy. Look at CPU, then add nodes.</li>
+<li>Much more than before: somebody asks with <code>count=true</code> or with large circles in dense cities. Find the client at the gateway and limit it.</li>
+</ul>
+</li>
+<li><code>places_details_cache_failures_total</code> rising? Redis is slow or away. Searches go on with names from the database. Watch its load: without the cache it gets about 20 ids for each search.</li>
+<li>Answers with <code>partial: true</code> mean that Redis <em>and</em> the database are in trouble, or the database is away and the cache is not complete.</li>
+</ol>
+<h2 id="the-index-is-old">The index is old <a class="headerlink" href="#the-index-is-old" title="Permanent link">#</a></h2>
+<p><code>curl -s localhost:21200/api/v1/index</code> shows <code>ageMillis</code>.</p>
+<ol>
+<li>Age growing: the node cannot read. Look at its log for &quot;the index feed could not read changes&quot; and at the database: <code>$C exec postgres pg_isready</code>.</li>
+<li>Age small, but a new place does not appear: a long write transaction holds the horizon back. Find it:<pre><code class="language-sql">SELECT pid, backend_xid, now() - xact_start AS age, state, left(query, 60)
+FROM pg_stat_activity WHERE backend_xid IS NOT NULL ORDER BY xact_start;
+</code></pre>
+Ask its owner first. If it may be stopped: <code>SELECT pg_terminate_backend(pid)</code>. Changes appear within a second afterwards. An import must commit every few thousand rows.</li>
+<li>With a replica: <code>SELECT now() - pg_last_xact_replay_timestamp()</code> there. If it is far behind, let <code>DB_READ_URL</code> point to another one and restart the nodes one by one.</li>
+</ol>
+<h2 id="two-nodes-give-different-answers">Two nodes give different answers <a class="headerlink" href="#two-nodes-give-different-answers" title="Permanent link">#</a></h2>
+<ol>
+<li>Compare <code>/api/v1/index</code> on both. A difference of a few places for a second is normal.</li>
+<li>If it stays, restart the node with the wrong number. It loads everything again and is ready after that. This is always safe.</li>
+<li>Keep the log of the node and the time. A lasting difference is a bug in the feed, not something to live with: compare <code>SELECT count(*) FROM places WHERE NOT deleted</code> with both sizes.</li>
+</ol>
+<h2 id="friends-do-not-move">Friends do not move <a class="headerlink" href="#friends-do-not-move" title="Permanent link">#</a></h2>
+<ol>
+<li><code>friends_updates_total{result=&quot;failed&quot;}</code> rising: Redis does not take positions. <code>$C exec redis redis-cli ping</code>. Phones show &quot;interrupted&quot; and need nothing from us. After it is back, check that <code>published</code> rises again.</li>
+<li>Nothing fails, but one person is not seen. In this order: is their sharing OFF? Do both links exist in <code>friend_links</code>? Is there a position: <code>redis-cli HGETALL 'loc:{user}'</code>? Does a node listen:
+<code>redis-cli PUBSUB NUMSUB loc:user</code>? If a position exists and nobody listens, the next reconciliation repairs it within 15 seconds; if it does not, restart the node of the viewer.</li>
+<li>All positions are minutes old: compare the clocks of the nodes. A node whose clock is ahead writes times that later positions of other nodes cannot beat.</li>
+</ol>
+<h2 id="phones-are-refused-with-503">Phones are refused with 503 <a class="headerlink" href="#phones-are-refused-with-503" title="Permanent link">#</a></h2>
+<p>The node has as many connections as it may hold (<code>FRIENDS_MAX_CONNECTIONS</code>, 1,000 in the local stack). Look at the other nodes first: if only one is full, the load balancer spreads badly, often after a restart. If all are full, add nodes.
+Raise the limit only together with the memory of the container.</p>
+<h2 id="somebody-says-i-switched-it-off-and-they-still-see-me">Somebody says: &quot;I switched it off and they still see me&quot; <a class="headerlink" href="#somebody-says-i-switched-it-off-and-they-still-see-me" title="Permanent link">#</a></h2>
+<p>Treat this as a security incident.</p>
+<ol>
+<li><code>redis-cli HGETALL 'loc:{user}'</code> must show an <code>epoch</code> only, no <code>body</code>. If there is a <code>body</code>, delete the key at once.</li>
+<li><code>SELECT mode, epoch FROM sharing WHERE user_id = '…'</code>: OFF, and an epoch not smaller than the one in Redis?</li>
+<li>The call may have ended with 503 <code>hide-incomplete</code>: then Redis was away and the position lived for up to 120 seconds. The app must have shown this. If it did not, that is the bug.</li>
+<li>What the other phone had already received stays on its screen until its app removes it. Explain that honestly.</li>
+</ol>
+<h2 id="redis-lost-all-its-data">Redis lost all its data <a class="headerlink" href="#redis-lost-all-its-data" title="Permanent link">#</a></h2>
+<ul>
+<li>Details: the hit rate starts at zero, the database gets every id for some minutes. If it is too much, let only a part of the traffic in at the gateway.</li>
+<li>Positions: everybody disappears and comes back with their next position, at most 30 seconds later. The epochs are lost too: for a few seconds, a node with an old setting could publish. The nodes read all settings again when
+they are restarted; do that if sharing was changed in the last minute before the loss.</li>
+</ul>
+<h2 id="restore-of-the-places-database">Restore of the places database <a class="headerlink" href="#restore-of-the-places-database" title="Permanent link">#</a></h2>
+<p>The transaction numbers of a new cluster start from the beginning, and the nodes remember a high one: they would see no changes at all. After every restore, restart all places nodes. They load everything and take a
+new horizon.</p>
+<h2 id="going-back-to-the-version-before">Going back to the version before <a class="headerlink" href="#going-back-to-the-version-before" title="Permanent link">#</a></h2>
+<p><code>kubectl rollout undo deployment/places-service</code>. Nothing to clean up: the index is in memory, cache keys carry the version of the row and not of the program. If the JSON of the details has changed, let the release write under a
+new key prefix.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

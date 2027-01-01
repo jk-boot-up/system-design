@@ -1,0 +1,19 @@
+classDiagram
+  class IndexFeed {
+    -long horizon
+    +step() int
+    +health()
+  }
+  class PlaceStore {
+    changesSince(horizon) Changes
+    loadAll(sink)
+    create, update, delete
+  }
+  class Details {
+    of(points) Found
+  }
+  IndexFeed --> PlaceStore
+  IndexFeed --> SpatialIndex
+  PlacesController --> SpatialIndex
+  PlacesController --> Details
+  Details --> PlaceStore

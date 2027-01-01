@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Proximity service</a>
+  <span class="src">04-database-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="database-design">Database design</h1>
+<h2 id="places">Places <a class="headerlink" href="#places" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Places diagram" src="diagrams/database-design--places.light.svg" data-light="diagrams/database-design--places.light.svg" data-dark="diagrams/database-design--places.dark.svg" loading="lazy"></figure>
+<p>One table. What is unusual about it:</p>
+<ul>
+<li><strong><code>location</code> is computed by the database.</strong> If the application wrote both <code>lat</code>/<code>lng</code> and <code>location</code>, they would differ one day.</li>
+<li><strong><code>geography</code>, not <code>geometry</code>.</strong> <code>geometry</code> in degrees thinks that a degree is the same everywhere and that 179.9 and −179.9 are far apart. <code>geography</code> measures on the globe in metres.</li>
+<li><strong><code>changed_by_tx</code></strong> is set by a trigger, not by the application. Nodes read &quot;changes since&quot; with it (<a href="adr/0004-changes-by-transaction-horizon.html">decision 0004</a>). It has the type <code>xid8</code>, 64 bits, which does not wrap around.</li>
+<li><strong><code>deleted</code></strong> instead of <code>DELETE</code>, which a trigger refuses. A row that is gone cannot tell the nodes that it is gone. A yearly job may remove rows that were deleted more than a week ago, with the trigger switched
+off; every node that runs has seen them by then.</li>
+<li><strong><code>idempotency_key</code></strong> has the owner in front, so one owner cannot find out about another's keys.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Index</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Primary key on <code>id</code></td>
+<td>Details of the places a search found</td>
+</tr>
+<tr>
+<td>GiST on <code>location WHERE NOT deleted</code></td>
+<td>The comparison with PostGIS and searches in SQL by people</td>
+</tr>
+<tr>
+<td>B-tree on <code>changed_by_tx</code></td>
+<td>The feed: each poll reads a few rows from the end</td>
+</tr>
+<tr>
+<td>Unique on <code>idempotency_key</code></td>
+<td>Decides which of two equal requests is the one that adds</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-queries-that-matter">The queries that matter <a class="headerlink" href="#the-queries-that-matter" title="Permanent link">#</a></h3>
+<pre><code class="language-sql">-- The feed, twice a second on each node. One statement, so the horizon and the rows come from one snapshot.
+WITH h AS MATERIALIZED (SELECT pg_snapshot_xmin(pg_current_snapshot()) AS x)
+SELECT h.x, p.id, p.lat, p.lng, p.category, p.version, p.deleted
+FROM h LEFT JOIN places p ON p.changed_by_tx &gt;= :last AND p.changed_by_tx &lt; h.x;
+
+-- A change by the owner: the condition is the lock. No row comes back when somebody was faster.
+UPDATE places SET name = …, lat = …, lng = … WHERE id = :id AND version = :seen AND owner = :me AND NOT deleted RETURNING *;
+</code></pre>
+<h3 id="replicas">Replicas <a class="headerlink" href="#replicas" title="Permanent link">#</a></h3>
+<p>Writes and &quot;show me what I just saved&quot; (<code>GET /places/{id}</code>) go to the primary. The feed and the details can come from replicas. The feed is right on a replica because the horizon exists there too; <code>ReplicaIT</code>
+proves it with streaming replication. If a node moves from a fast replica to one that is behind, the horizon could go backwards; the node keeps the larger one, so it only waits.</p>
+<p>A detail can be older or newer than the index of the node. It is stored in the cache under the version <em>of the row that was read</em>, so it is right for that version in both cases.</p>
+<h2 id="friends">Friends <a class="headerlink" href="#friends" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Friends diagram" src="diagrams/database-design--friends.light.svg" data-light="diagrams/database-design--friends.light.svg" data-dark="diagrams/database-design--friends.dark.svg" loading="lazy"></figure>
+<p>A row in <code>friend_links</code> is a wish of one side. Friends are two people with both rows, found by a join of the table with itself over the primary key. One table and no status column: there is no &quot;pending&quot; that could
+disagree with the other side.</p>
+<p>There is no table of positions. This is a decision and not something missing: data that is not kept cannot be stolen, sold or subpoenaed.</p>
+<h2 id="redis">Redis <a class="headerlink" href="#redis" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Content</th>
+<th>Lifetime</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>place:{id}:v{version}</code></td>
+<td>string</td>
+<td>The place as JSON</td>
+<td>30 minutes</td>
+</tr>
+<tr>
+<td><code>loc:{user}</code> with braces</td>
+<td>hash</td>
+<td><code>epoch</code>, <code>at</code>, <code>body</code> with the shared position</td>
+<td>120 s; 1 hour for the epoch alone</td>
+</tr>
+</tbody>
+</table>
+<p>Channels: <code>loc:&lt;user&gt;</code> for positions, <code>friends-control</code> for &quot;read this person again&quot;. The braces in the key are a hash tag: on a cluster, everything about a person lies on one shard.</p>
+<h2 id="growth">Growth <a class="headerlink" href="#growth" title="Permanent link">#</a></h2>
+<p>A row with its index entries is about 350 bytes (to be compared with the size on your disk: <code>SELECT pg_total_relation_size('places') / count(*) FROM places</code>). 200 million places are 70 GB: one server with replicas is
+enough for years. The limit that comes first is the memory of the nodes, see <a href="14-capacity-and-performance.html">14</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

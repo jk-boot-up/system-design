@@ -1,0 +1,10 @@
+flowchart TD
+  a[Centre, radius R, limit k] --> r["circle r = min(100 m, R)"]
+  r --> c[Cover the circle with at most 16 cells]
+  c --> j[Join cells that follow each other: ranges]
+  j --> s[Read each range, compute the distances]
+  s --> q{k found inside r?}
+  q -->|yes| done[Sort, return k]
+  q -->|no| m{r = R?}
+  m -->|yes| all[Return what there is]
+  m -->|no| d["r = min(2r, R)"] --> c

@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> Silent: opened
+  Silent --> Live: hello with a valid token
+  Silent --> Closed: 5 s without hello, or a bad token (4401)
+  Live --> Interrupted: Redis does not take the position
+  Interrupted --> Live: the next position gets through
+  Live --> Closed: not understood (4400), node stops (1012), network
+  Interrupted --> Closed: the same

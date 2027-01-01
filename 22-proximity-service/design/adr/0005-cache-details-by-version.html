@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0005: Cache the details of a place by id and version, not the searches</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Proximity service</a>
+  <span class="src">0005-cache-details-by-version.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0005-cache-the-details-of-a-place-by-id-and-version-not-the-searches">0005: Cache the details of a place by id and version, not the searches</h1>
+<p>Status: accepted</p>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>A search finds 20 ids in the memory of the node. Names and categories are not there. Reading 20 rows for each of 17,400 searches a second would be 348,000 rows a second from the database. What should be cached, and under
+which key?</p>
+<p>The usual idea, &quot;cache the answer of the search&quot;, needs a key that two people share. Measured with 100,000 searches within 2 km by people spread over the dense city (<code>./gradlew bench</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Key of a search</th>
+<th style="text-align:right">Different keys</th>
+<th style="text-align:right">Hit rate</th>
+<th style="text-align:right">Area to fetch, compared with the circle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Exact position</td>
+<td style="text-align:right">100,000</td>
+<td style="text-align:right">0.0 %</td>
+<td style="text-align:right">1.00</td>
+</tr>
+<tr>
+<td>Rounded to 4 decimals, 11 m</td>
+<td style="text-align:right">97,345</td>
+<td style="text-align:right">2.7 %</td>
+<td style="text-align:right">1.01</td>
+</tr>
+<tr>
+<td>Cell of level 16, 139 m</td>
+<td style="text-align:right">17,048</td>
+<td style="text-align:right">83.0 %</td>
+<td style="text-align:right">1.20</td>
+</tr>
+<tr>
+<td>Cell of level 14, 558 m</td>
+<td style="text-align:right">1,853</td>
+<td style="text-align:right">98.1 %</td>
+<td style="text-align:right">1.92</td>
+</tr>
+<tr>
+<td>Cell of level 12, 2.2 km</td>
+<td style="text-align:right">165</td>
+<td style="text-align:right">99.8 %</td>
+<td style="text-align:right">6.49</td>
+</tr>
+</tbody>
+</table>
+<p>An entry that stands for a whole cell must hold the answer for the circle grown by the diagonal of the cell, and each person's own circle is cut out of it afterwards.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cache answers by position</td>
+<td>Useless, as measured</td>
+</tr>
+<tr>
+<td>Cache answers by cell</td>
+<td>83 % at best with little overhead, for <em>each</em> radius and category apart. A changed place makes all cells around it wrong, and somebody must find and delete them. Positions of people become keys in a shared store</td>
+</tr>
+<tr>
+<td>Cache details under <code>place:{id}</code></td>
+<td>Few keys, but a change must delete the entry, and a slow reader may put the old row back just after the deletion</td>
+</tr>
+<tr>
+<td><strong>Cache details under <code>place:{id}:v{version}</code></strong></td>
+<td>Old versions take space until they expire</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>Details are cached under id and version. The index knows the version of each place, so a node asks for exactly what it expects. An entry is right for ever; nothing is ever deleted from the cache.
+<code>PlacesIT.aCacheEntryOfAnOldVersionIsNeverShown</code> shows the old entry still there and nobody reading it.</p>
+<p>A row that was read is stored under <em>its own</em> version, which may be newer than the one the node asked for, when the change has not reached its index yet.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>Searches are not cached. They are the cheap part: 47 distances in the city.</li>
+<li>No position of a person is ever part of a key.</li>
+<li>The cache holds places and not combinations: 200,000 entries cover every possible search.</li>
+<li>Redis is not needed for an answer. It may be slow for 100 ms; then the database answers, and after three failures in a row Redis is left alone for a second (<code>PlacesIT.withoutRedisSearchesGoOnAndOnlyAFewWait</code>). In the first version one failure was enough. Then a pause of 100 ms anywhere sent the whole load of a second to the database, and the load test fell to 126 searches a second.</li>
+<li>Names are written to Redis without waiting, over the connection that all searches share. A pipeline of Spring opens a new connection each time; under load Redis could not be reached any more.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>If the search itself is the expensive part (PostGIS, text and ranking, an outside service), cache by cell: level 16 gives 83 % and 20 % more to fetch. With fewer than some million places, keep the names in the index and drop
+Redis altogether: 200,000 × 60 bytes are 12 MB.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

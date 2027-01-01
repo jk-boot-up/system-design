@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002: Cells on a Hilbert curve serve the searches</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Proximity service</a>
+  <span class="src">0002-cells-on-a-curve.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0002-cells-on-a-hilbert-curve-serve-the-searches">0002: Cells on a Hilbert curve serve the searches</h1>
+<p>Status: accepted</p>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>An ordinary index sorts by one value, and a map has two. Something must turn the map into pieces with neighbours. The index has to be right everywhere, cheap in a city with 12,000 places within 2 km <em>and</em> in
+a desert with one within 10 km, and its key should be useful outside one process too: for shards, for a database, for channels.</p>
+<p>Three indexes were written and pass the same tests. They were asked the same questions about the same 200,000 places (<code>./gradlew bench</code>; all results in <a href="../../tests/performance/results.html">results.md</a>).
+Counts are averages of 400 questions around the centre of the region and the same on every computer.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<p>Places checked for each place that matches; the ideal is 1.0:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Geohash</th>
+<th style="text-align:right">Quadtree, 64 per leaf</th>
+<th style="text-align:right">Curve cells, at most 16</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dense city, 500 m</td>
+<td style="text-align:right">3.4</td>
+<td style="text-align:right">1.7</td>
+<td style="text-align:right">1.6</td>
+</tr>
+<tr>
+<td>Dense city, 2 km</td>
+<td style="text-align:right">4.0</td>
+<td style="text-align:right">1.1</td>
+<td style="text-align:right">1.6</td>
+</tr>
+<tr>
+<td>Town, 2 km</td>
+<td style="text-align:right">5.0</td>
+<td style="text-align:right">1.7</td>
+<td style="text-align:right">1.7</td>
+</tr>
+<tr>
+<td>Near the pole, 2 km</td>
+<td style="text-align:right">314</td>
+<td style="text-align:right">40</td>
+<td style="text-align:right">1.7</td>
+</tr>
+<tr>
+<td>One circle of 20 km at 89.9° north</td>
+<td style="text-align:right">200,000 for 126</td>
+<td style="text-align:right">983 for 126</td>
+<td style="text-align:right">220 for 126</td>
+</tr>
+</tbody>
+</table>
+<p>What they cost apart from that:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Geohash</td>
+<td>The cell size changes in steps of 32 in area, so the circle is often much smaller than its 9 cells. At the poles the cells become slices and the index checks everything. In return: a text in any database</td>
+</tr>
+<tr>
+<td>Quadtree</td>
+<td>Objects linked in memory: cannot be stored or divided by a key. Its shape depends on the data, so two nodes cannot talk about &quot;cell 17&quot;. Opens 396 nodes for the 2 km circle, where the others read 4 to 6 ranges</td>
+</tr>
+<tr>
+<td><strong>Cells on a curve, like S2</strong></td>
+<td>More mathematics. Computing the cover takes tens of microseconds, whatever is in it: in the desert this index is the <em>slowest</em> of the three</td>
+</tr>
+<tr>
+<td>H3, hexagons</td>
+<td>Six neighbours at equal distance, lovely for heat maps and for smoothing demand. A hexagon cannot be divided into hexagons, so a parent does not contain its children exactly, and ranges of numbers are not exact covers. Not written here</td>
+</tr>
+<tr>
+<td>PostGIS</td>
+<td>Right, tested by thousands, and a query away. Measured in <a href="../../tests/performance/results.html">results.md</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>Curve cells serve (<code>PLACES_INDEX=cells</code>). The quadtree is as good or better at the search itself, and this is stated openly: if the index only had to live in the memory of one process, the quadtree would win.
+The cells win because a cell is <em>a number</em>:</p>
+<ul>
+<li>as a key in a sorted list, a B-tree or any ordered store: the same search works in all of them;</li>
+<li>as a shard key: a shard is one range of numbers, and a dense city simply gets a shorter range;</li>
+<li>as a name for an area that two nodes, a log and a cache understand in the same way.</li>
+</ul>
+<p>And because it has no bad place: 1.6 or 1.7 in every region, with the pole included.</p>
+<p><code>GeoBox.distanceTo</code> and <code>Cell.angleTo</code> measure on the globe, so no index has special code for the 180th meridian.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>We own 250 lines of geometry. A mistake in it loses places silently, so the tests compare with a full scan at random spots all over the globe, and check random points of 1,500 covers for gaps.</li>
+<li>At work, use the S2 library instead of this code. Its numbers are not the same as ours (<code>Cell</code> explains the difference), its idea is.</li>
+<li>The cover costs more than the search in an empty area. Nobody notices: it is still far below the time of one network round trip.</li>
+<li>Changing the index is a restart, because all three give the same answers.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>Geohash, if the only thing you have is a key-value store with text keys. Quadtree, if everything lives in one process and density differs by factors of thousands. H3, if you count things in areas and compare an
+area with its neighbours. PostGIS, if you have it already and do not need more searches than it gives.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

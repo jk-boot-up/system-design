@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant S as Slow import
+  participant O as Owner's request
+  participant D as PostgreSQL
+  participant N as Node (feed)
+  S->>D: BEGIN, INSERT park (transaction 100)
+  O->>D: INSERT bakery (transaction 101), COMMIT
+  N->>D: changes since 100?
+  D-->>N: horizon 100: nothing yet
+  Note over N: a reader of "highest number" would<br/>take 101 now and never see 100
+  S->>D: COMMIT
+  N->>D: changes since 100?
+  D-->>N: horizon 102: park, bakery
+  N->>N: put both into the index

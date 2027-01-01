@@ -1,0 +1,36 @@
+classDiagram
+  class SpatialIndex {
+    <<interface>>
+    put(Point)
+    remove(id) bool
+    within(Query) Answer
+    nearest(Query) Answer
+    cells(Query) rings
+  }
+  class LockedIndex {
+    <<abstract>>
+    -Map byId
+    -ReadWriteLock lock
+    insert(Point)*
+    delete(Point)*
+    collect(Query, Collector)*
+  }
+  class SortedPoints {
+    add(key, Point)
+    remove(key, id)
+    range(from, to, sink)
+  }
+  class Collector {
+    offer(Point)
+    answer() Answer
+  }
+  SpatialIndex <|.. LockedIndex
+  LockedIndex <|-- ScanIndex
+  LockedIndex <|-- GeohashIndex
+  LockedIndex <|-- QuadtreeIndex
+  LockedIndex <|-- CellIndex
+  GeohashIndex --> SortedPoints
+  CellIndex --> SortedPoints
+  GeohashIndex ..> Geohash
+  CellIndex ..> Cell
+  LockedIndex ..> Collector

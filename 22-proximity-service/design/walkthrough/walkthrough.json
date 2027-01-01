@@ -1,0 +1,2067 @@
+{
+ "title": "Proximity service",
+ "subtitle": "What is near me, and which of my friends: indexes on a globe, and movements between nodes",
+ "nodes": [
+  {
+   "id": "app",
+   "label": "Searcher",
+   "kind": "client",
+   "tech": "map on a phone",
+   "x": 134,
+   "y": 60
+  },
+  {
+   "id": "owner",
+   "label": "Place owner",
+   "kind": "client",
+   "tech": "edits a place",
+   "x": 134,
+   "y": 230
+  },
+  {
+   "id": "p1",
+   "label": "places, node 1",
+   "kind": "service",
+   "tech": "index in memory",
+   "x": 600,
+   "y": 60
+  },
+  {
+   "id": "p2",
+   "label": "places, node 2",
+   "kind": "service",
+   "tech": "index in memory",
+   "x": 600,
+   "y": 230
+  },
+  {
+   "id": "cache",
+   "label": "Details cache",
+   "kind": "cache",
+   "tech": "Redis: id + version",
+   "x": 1066,
+   "y": 60
+  },
+  {
+   "id": "pg",
+   "label": "Places table",
+   "kind": "db",
+   "tech": "PostgreSQL, PostGIS",
+   "x": 1066,
+   "y": 230
+  },
+  {
+   "id": "mara",
+   "label": "Mara",
+   "kind": "client",
+   "tech": "phone",
+   "x": 134,
+   "y": 430
+  },
+  {
+   "id": "ilo",
+   "label": "Ilo",
+   "kind": "client",
+   "tech": "phone",
+   "x": 134,
+   "y": 600
+  },
+  {
+   "id": "f1",
+   "label": "friends, node 1",
+   "kind": "service",
+   "tech": "open connections",
+   "x": 600,
+   "y": 430
+  },
+  {
+   "id": "f2",
+   "label": "friends, node 2",
+   "kind": "service",
+   "tech": "open connections",
+   "x": 600,
+   "y": 600
+  },
+  {
+   "id": "bus",
+   "label": "Redis channels",
+   "kind": "queue",
+   "tech": "latest position",
+   "x": 1066,
+   "y": 430
+  },
+  {
+   "id": "fdb",
+   "label": "Friends table",
+   "kind": "db",
+   "tech": "who, and how exact",
+   "x": 1066,
+   "y": 600
+  }
+ ],
+ "edges": [
+  {
+   "from": "app",
+   "to": "p1"
+  },
+  {
+   "from": "owner",
+   "to": "p1"
+  },
+  {
+   "from": "app",
+   "to": "p2"
+  },
+  {
+   "from": "p1",
+   "to": "cache"
+  },
+  {
+   "from": "p2",
+   "to": "cache"
+  },
+  {
+   "from": "p1",
+   "to": "pg"
+  },
+  {
+   "from": "p2",
+   "to": "pg"
+  },
+  {
+   "from": "mara",
+   "to": "f1"
+  },
+  {
+   "from": "ilo",
+   "to": "f2"
+  },
+  {
+   "from": "f1",
+   "to": "bus"
+  },
+  {
+   "from": "f2",
+   "to": "bus"
+  },
+  {
+   "from": "f1",
+   "to": "fdb",
+   "dashed": true
+  },
+  {
+   "from": "f2",
+   "to": "fdb",
+   "dashed": true
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "search",
+   "title": "A search in a dense city",
+   "summary": "From a position to twenty names",
+   "steps": [
+    {
+     "say": "Somebody stands in the middle of Velmora and asks for places within two kilometres. Twelve thousand and two places match. The phone shows twenty, so finding all of them would be wasted work.",
+     "active": [
+      "app",
+      "p1"
+     ],
+     "packets": [
+      {
+       "from": "app",
+       "to": "p1",
+       "label": "within 2 km, best 20",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The search",
+      "rows": {
+       "Places in the world": "200,000",
+       "Inside 2 km": "12,002",
+       "Wanted": "20 nearest"
+      }
+     }
+    },
+    {
+     "say": "Node one does not ask the database. It keeps a small copy of every place in memory: id, position, category and version. The question is only which of the two hundred thousand to look at.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The search",
+      "rows": {
+       "Places in the world": "200,000",
+       "In memory for each": "id, position, category, version",
+       "Wanted": "20 nearest"
+      }
+     }
+    },
+    {
+     "say": "The index starts with a circle of only one hundred metres. It covers it with sixteen small cells. Cells that follow each other on the curve are joined, so seven ranges of numbers remain.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The search",
+      "rows": {
+       "Circle": "100 m",
+       "Cells": "16, from 17 to 70 m wide",
+       "Ranges to read": "7"
+      }
+     }
+    },
+    {
+     "say": "The seven ranges hold forty-seven places. Twenty-four lie inside the circle, and that is enough. Everything inside this circle is known, so nobody outside it can be nearer. The search stops here.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "ok": [
+      "p1"
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The search",
+      "rows": {
+       "Circle": "100 m",
+       "Ranges to read": "7",
+       "Distances computed": "47 of 200,000",
+       "Inside": "24, enough for 20"
+      }
+     }
+    },
+    {
+     "say": "The index knows positions but no names. Node one asks the cache for twenty places at once. Each key holds the id and the version, for example place one hundred and five thousand three hundred and sixty, version one.",
+     "active": [
+      "p1",
+      "cache"
+     ],
+     "packets": [
+      {
+       "from": "p1",
+       "to": "cache",
+       "label": "20 keys",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The search",
+      "rows": {
+       "Distances computed": "47",
+       "Asked in the cache": "place:105360:v1 and 19 more",
+       "Found": "19"
+      }
+     }
+    },
+    {
+     "say": "One name is missing. It comes from the database and goes into the cache for the next person. This is the only step that ever touches the database in a search.",
+     "active": [
+      "p1",
+      "pg",
+      "cache"
+     ],
+     "packets": [
+      {
+       "from": "p1",
+       "to": "pg",
+       "label": "1 id",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "p1",
+       "label": "1 row",
+       "kind": "res"
+      },
+      {
+       "from": "p1",
+       "to": "cache",
+       "label": "store",
+       "kind": "event"
+      }
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The search",
+      "rows": {
+       "Distances computed": "47",
+       "From the cache": "19",
+       "From the database": "1"
+      }
+     }
+    },
+    {
+     "say": "The nearest place is Maple Bridge grocery, twenty-seven metres away. The same question with a count of all matches would compute eighteen thousand distances. That is why the count is an extra wish, not the normal answer.",
+     "active": [
+      "p1",
+      "app"
+     ],
+     "packets": [
+      {
+       "from": "p1",
+       "to": "app",
+       "label": "20 places",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "app"
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The search",
+      "rows": {
+       "Nearest": "Maple Bridge grocery, 27 m",
+       "Checked without a count": "47",
+       "Checked with a count": "18,004"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "shapes",
+   "title": "Three ways to cut the map",
+   "summary": "Geohash, quadtree and curve cells answer one question",
+   "steps": [
+    {
+     "say": "Now we count everything in two kilometres, to see how well each index follows the circle. Two hundred thousand places, twelve thousand and two inside. Looking at everything is always right, and always slow.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The same circle: 2 km, 12,002 inside",
+      "rows": {
+       "Full scan": "200,000 checked"
+      }
+     }
+    },
+    {
+     "say": "A geohash halves the map again and again, and writes the way down as letters. Our spot starts with u two eight four p. Places with the same beginning are close to each other.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The same circle: 2 km, 12,002 inside",
+      "rows": {
+       "Full scan": "200,000 checked",
+       "Geohash of the centre": "u284p",
+       "Cell": "3.3 km wide, 4.9 km high"
+      }
+     }
+    },
+    {
+     "say": "But the centre is only one hundred and sixteen metres from the border of its cell. A search in one cell would miss half of the circle. So the index also opens the neighbours that the circle touches.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The same circle: 2 km, 12,002 inside",
+      "rows": {
+       "Full scan": "200,000 checked",
+       "u284p": "0 m away: open",
+       "u2860": "116 m away: open",
+       "u284r": "890 m away: open",
+       "u2862": "898 m away: open",
+       "5 other neighbours": "too far: skipped"
+      }
+     }
+    },
+    {
+     "say": "Four cells hold forty-two thousand places: three and a half for each one that matches. A letter less or more changes the size of a cell by thirty-two, so the fit is never close.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The same circle: 2 km, 12,002 inside",
+      "rows": {
+       "Full scan": "200,000 checked",
+       "Geohash": "42,375 checked in 4 cells"
+      }
+     },
+     "badges": [
+      {
+       "node": "p1",
+       "text": "42,375",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "A quadtree cuts a square into four whenever it holds more than sixty-four places. Here its leaves are one hundred and fifty metres high. It checks only thirteen thousand, but walks through six hundred and fifty-four nodes.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The same circle: 2 km, 12,002 inside",
+      "rows": {
+       "Full scan": "200,000 checked",
+       "Geohash": "42,375 checked in 4 cells",
+       "Quadtree": "13,206 checked, 654 nodes opened"
+      }
+     }
+    },
+    {
+     "say": "Curve cells sit on a cube around the Earth and are numbered along a Hilbert curve, a line that visits every square without jumping. Sixteen cells of mixed sizes follow the circle, and eight ranges of numbers hold them.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "ok": [
+      "p1"
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The same circle: 2 km, 12,002 inside",
+      "rows": {
+       "Full scan": "200,000 checked",
+       "Geohash": "42,375 checked in 4 cells",
+       "Quadtree": "13,206 checked, 654 nodes opened",
+       "Curve cells": "18,004 checked in 8 ranges"
+      }
+     }
+    },
+    {
+     "say": "We serve with curve cells. The quadtree checks less here, but it is a structure of objects in one memory. A cell is just a number: it also works as a database key, a cache key and a shard key.",
+     "active": [
+      "p1",
+      "p2"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The same circle: 2 km, 12,002 inside",
+      "rows": {
+       "Geohash": "coarse, but a plain text key",
+       "Quadtree": "fits best, lives in memory only",
+       "Curve cells": "fits well, and is a plain number"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "edges",
+   "title": "Desert, date line and pole",
+   "summary": "Where simple maths goes wrong",
+   "steps": [
+    {
+     "say": "In the Sahl Desert somebody asks for the three nearest places. The index looks at one hundred metres, then two hundred, four hundred, eight hundred. Nothing.",
+     "active": [
+      "app",
+      "p1"
+     ],
+     "packets": [
+      {
+       "from": "app",
+       "to": "p1",
+       "label": "3 nearest",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "Hard places",
+      "rows": {
+       "100 m to 6.4 km": "0 places",
+       "Cost of an empty circle": "a few lookups"
+      }
+     }
+    },
+    {
+     "say": "At almost thirteen kilometres there is one place, at twenty-six there are two, and at fifty kilometres eight. In all, eighteen distances were computed. An empty desert is cheap for every index.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "ok": [
+      "p1"
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "Hard places",
+      "rows": {
+       "12.8 km": "1 place",
+       "25.6 km": "2 places",
+       "50 km": "8 places",
+       "Distances computed": "18",
+       "Nearest three": "6.8 km, 19.9 km, 25.6 km"
+      }
+     }
+    },
+    {
+     "say": "Lantern Reach lies on the line where longitude jumps from plus one hundred and eighty to minus one hundred and eighty. Two neighbours there look as if a whole world were between them.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "Hard places",
+      "rows": {
+       "Geohash, west side": "rvpbrv",
+       "Geohash, east side": "2j002j",
+       "Letters in common": "none"
+      }
+     }
+    },
+    {
+     "say": "A plain comparison of degrees would find the nine hundred and thirty-three places on one side and lose three hundred and fifty-three on the other. Our code measures distances on the globe, so there is no edge to fall off.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "ok": [
+      "p1"
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "Hard places",
+      "rows": {
+       "One side": "933 places",
+       "Other side": "353 places",
+       "Found by all indexes": "1,286"
+      }
+     }
+    },
+    {
+     "say": "Near the pole, all lines of longitude meet. A geohash cell becomes a thin slice there. No letter is wide enough any more, so the geohash index gives up and checks all two hundred thousand places.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "bad": [
+      "p1"
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "Hard places",
+      "rows": {
+       "Matches in 20 km": "126",
+       "Geohash": "200,000 checked"
+      }
+     },
+     "badges": [
+      {
+       "node": "p1",
+       "text": "full scan",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "Cells on a cube keep their size: the pole is just the middle of a face. The curve index checks two hundred and twenty places. Few people live there, but one slow question is enough to hold up a node.",
+     "active": [
+      "p1"
+     ],
+     "packets": [],
+     "ok": [
+      "p1"
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "Hard places",
+      "rows": {
+       "Matches in 20 km": "126",
+       "Geohash": "200,000 checked",
+       "Quadtree": "983 checked",
+       "Curve cells": "220 checked"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "feed",
+   "title": "A new place, and a slow import",
+   "summary": "Every node must learn of every change",
+   "steps": [
+    {
+     "say": "Every node has its own copy of the index. So when a change is saved on one node, how does the other one learn of it? It asks the table for changes, twice a second.",
+     "active": [
+      "p1",
+      "p2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "p1",
+       "to": "pg",
+       "label": "changes?",
+       "kind": "req"
+      },
+      {
+       "from": "p2",
+       "to": "pg",
+       "label": "changes?",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The change feed",
+      "rows": {
+       "Node 1 has read up to": "transaction 100",
+       "Node 2 has read up to": "transaction 100"
+      }
+     }
+    },
+    {
+     "say": "An import starts transaction one hundred and writes a park. It is slow and has not committed. Meanwhile an owner adds a bakery in transaction one hundred and one, which commits at once.",
+     "active": [
+      "owner",
+      "p1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "owner",
+       "to": "p1",
+       "label": "add bakery",
+       "kind": "req"
+      },
+      {
+       "from": "p1",
+       "to": "pg",
+       "label": "insert",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The change feed",
+      "rows": {
+       "Transaction 100": "park, still running",
+       "Transaction 101": "bakery, committed"
+      }
+     }
+    },
+    {
+     "say": "The common recipe remembers the highest number it has seen. It reads one hundred and one, and moves on. When one hundred commits later, nobody asks for it again. The park is missing for ever, and no error tells us.",
+     "active": [
+      "p2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "p2",
+       "label": "101",
+       "kind": "event"
+      }
+     ],
+     "bad": [
+      "p2"
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The change feed",
+      "rows": {
+       "Transaction 100": "park, still running",
+       "Transaction 101": "bakery, committed",
+       "Naive reader remembers": "101",
+       "Naive reader will find the park": "never"
+      }
+     },
+     "badges": [
+      {
+       "node": "p2",
+       "text": "lost change",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "Our feed asks PostgreSQL a different question: which is the oldest transaction still running? The answer is one hundred. Only what is older than that is finished, so the bakery has to wait for a moment.",
+     "active": [
+      "p2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "p2",
+       "to": "pg",
+       "label": "oldest?",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "p2",
+       "label": "100",
+       "kind": "res"
+      }
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The change feed",
+      "rows": {
+       "Transaction 100": "park, still running",
+       "Transaction 101": "bakery, committed",
+       "Horizon": "100",
+       "Handed out": "nothing yet"
+      }
+     }
+    },
+    {
+     "say": "Now the import commits. The oldest running transaction is one hundred and two. The next poll reads one hundred and one hundred and one together. Nothing is lost, whatever the order of the commits.",
+     "active": [
+      "p1",
+      "p2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "p1",
+       "label": "park, bakery",
+       "kind": "event"
+      },
+      {
+       "from": "pg",
+       "to": "p2",
+       "label": "park, bakery",
+       "kind": "event"
+      }
+     ],
+     "ok": [
+      "p1",
+      "p2"
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The change feed",
+      "rows": {
+       "Transaction 100": "park, committed",
+       "Transaction 101": "bakery, committed",
+       "Horizon": "102",
+       "Handed out": "park and bakery"
+      }
+     }
+    },
+    {
+     "say": "The owner gives the bakery a new name. The version goes from one to two, and with it the key in the cache. The old entry is not wrong and nobody has to delete it: no one asks for version one any more.",
+     "active": [
+      "owner",
+      "p1",
+      "pg",
+      "cache"
+     ],
+     "packets": [
+      {
+       "from": "owner",
+       "to": "p1",
+       "label": "rename, saw v1",
+       "kind": "req"
+      },
+      {
+       "from": "p1",
+       "to": "pg",
+       "label": "version 2",
+       "kind": "req"
+      },
+      {
+       "from": "p1",
+       "to": "cache",
+       "label": "key with v2",
+       "kind": "event"
+      }
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The change feed",
+      "rows": {
+       "Row": "bakery, version 2",
+       "Old key": "version 1, unused, expires",
+       "New key": "version 2"
+      }
+     }
+    },
+    {
+     "say": "The price is honest: a write transaction that runs for ten minutes stops the news for ten minutes, for everybody. So imports commit in small portions, and an alarm watches for old transactions.",
+     "active": [
+      "pg"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The change feed",
+      "rows": {
+       "Normal delay": "up to half a second",
+       "During a 10 minute transaction": "up to 10 minutes",
+       "Lost changes": "none"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "friends",
+   "title": "Two friends on two nodes",
+   "summary": "How a movement finds the right phones",
+   "steps": [
+    {
+     "say": "Mara and Ilo are friends, because both have agreed. Their phones hold open connections, but to different nodes. For forty friends no map index is needed: the question is not what is near, but who may hear it.",
+     "active": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2"
+     ],
+     "packets": [
+      {
+       "from": "mara",
+       "to": "f1",
+       "label": "hello",
+       "kind": "req"
+      },
+      {
+       "from": "ilo",
+       "to": "f2",
+       "label": "hello",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Mara and Ilo",
+      "rows": {
+       "Mara": "node 1",
+       "Ilo": "node 2",
+       "Friends": "both agreed"
+      }
+     }
+    },
+    {
+     "say": "Node two reads Ilo's friends and joins the channel of Mara. A thousand friends of Mara on this node would still need only one subscription. The node counts its listeners.",
+     "active": [
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "packets": [
+      {
+       "from": "f2",
+       "to": "fdb",
+       "label": "friends of Ilo",
+       "kind": "req"
+      },
+      {
+       "from": "f2",
+       "to": "bus",
+       "label": "join loc:mara",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Mara and Ilo",
+      "rows": {
+       "Channel loc:mara": "heard by node 2, for 1 phone",
+       "Channel loc:ilo": "heard by node 1, for 1 phone"
+      }
+     }
+    },
+    {
+     "say": "Mara walks north and reports a new position. Node one first asks: is this news? It passes if at least one second has gone by and she moved ten metres. A stopped message saves the whole fan-out.",
+     "active": [
+      "mara",
+      "f1"
+     ],
+     "packets": [
+      {
+       "from": "mara",
+       "to": "f1",
+       "label": "48.2100, 11.6000",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Mara and Ilo",
+      "rows": {
+       "Since the last one": "more than 1 s",
+       "Moved": "more than 10 m",
+       "Gate": "pass"
+      }
+     }
+    },
+    {
+     "say": "In one step, a small script in Redis stores the position as her latest and publishes it on her channel. If these were two steps, a friend could hear a position that nobody can look up.",
+     "active": [
+      "f1",
+      "bus"
+     ],
+     "packets": [
+      {
+       "from": "f1",
+       "to": "bus",
+       "label": "store + publish",
+       "kind": "event"
+      }
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Mara and Ilo",
+      "rows": {
+       "Latest of Mara": "48.2100, 11.6000",
+       "Expires in": "120 seconds",
+       "Published on": "loc:mara"
+      }
+     }
+    },
+    {
+     "say": "Node two hears it and looks at who is listening here. For Ilo it computes one distance: one thousand one hundred and twelve metres. That is inside five kilometres, so Mara appears on his map.",
+     "active": [
+      "bus",
+      "f2",
+      "ilo"
+     ],
+     "packets": [
+      {
+       "from": "bus",
+       "to": "f2",
+       "label": "Mara moved",
+       "kind": "event"
+      },
+      {
+       "from": "f2",
+       "to": "ilo",
+       "label": "Mara: 1,110 m",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "ilo"
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Mara and Ilo",
+      "rows": {
+       "Distance": "1,112 m, shown as 1,110 m",
+       "Ilo sees": "Mara, near"
+      }
+     }
+    },
+    {
+     "say": "She walks along the border of the circle. She enters at five kilometres, but leaves only at five and a half. Without this gap she would blink in and out with every step.",
+     "active": [
+      "f2",
+      "ilo"
+     ],
+     "packets": [],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Mara and Ilo",
+      "rows": {
+       "5,050 m, coming": "not shown",
+       "4,950 m": "shown",
+       "5,050 m, going": "still shown",
+       "5,600 m": "gone"
+      }
+     }
+    },
+    {
+     "say": "A message on a channel is sent once and may be lost. So every fifteen seconds each node compares what it shows with the stored positions and the list of friends. What was lost is found here.",
+     "active": [
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "packets": [
+      {
+       "from": "f2",
+       "to": "bus",
+       "label": "latest of all?",
+       "kind": "req"
+      },
+      {
+       "from": "f2",
+       "to": "fdb",
+       "label": "still friends?",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "f2"
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Mara and Ilo",
+      "rows": {
+       "Lost message": "found within 15 s",
+       "Silent for 120 s": "removed",
+       "No longer friends": "removed"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "privacy",
+   "title": "Close, but not too exact",
+   "summary": "Averages, triangles and a late message",
+   "steps": [
+    {
+     "say": "Mara wants Ilo to know that she is in the area, but not in which house. A first idea is to add random noise to each position. That fails: the average of a night of noisy positions is her bed.",
+     "active": [
+      "mara",
+      "f1"
+     ],
+     "packets": [],
+     "bad": [
+      "f1"
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "What Ilo may know",
+      "rows": {
+       "Noise of 500 m, once": "hides the house",
+       "Average of 5,000 noisy positions": "less than 30 m from the house"
+      }
+     }
+    },
+    {
+     "say": "So node one replaces her position by the middle of its cell, about one kilometre wide. Every spot in the cell gives the same answer. Asking a thousand times tells no more than asking once.",
+     "active": [
+      "mara",
+      "f1"
+     ],
+     "packets": [
+      {
+       "from": "mara",
+       "to": "f1",
+       "label": "48.2105, 11.6005",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "What Ilo may know",
+      "rows": {
+       "Exact": "48.2105, 11.6005",
+       "Shared": "48.2128, 11.6064",
+       "Moved by": "507 m"
+      }
+     }
+    },
+    {
+     "say": "This happens before anything leaves the node. Redis, the other nodes and Ilo's phone never have the exact position. The distance is computed from the middle of the cell too, so measuring from three sides finds only the middle.",
+     "active": [
+      "f1",
+      "bus",
+      "f2",
+      "ilo"
+     ],
+     "packets": [
+      {
+       "from": "f1",
+       "to": "bus",
+       "label": "cell middle",
+       "kind": "event"
+      },
+      {
+       "from": "bus",
+       "to": "f2",
+       "label": "cell middle",
+       "kind": "event"
+      },
+      {
+       "from": "f2",
+       "to": "ilo",
+       "label": "about 1,500 m",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "ilo"
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "What Ilo may know",
+      "rows": {
+       "Exact distance": "1,168 m, never sent",
+       "Distance shown": "1,500 m",
+       "Stored in Redis": "48.2128, 11.6064"
+      }
+     }
+    },
+    {
+     "say": "Then Mara switches sharing off, on her tablet, which is connected to node two. The database stores the new setting with a higher number, called the epoch. It goes from five to six.",
+     "active": [
+      "f2",
+      "fdb"
+     ],
+     "packets": [
+      {
+       "from": "f2",
+       "to": "fdb",
+       "label": "OFF, epoch 6",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "What Ilo may know",
+      "rows": {
+       "Setting": "OFF",
+       "Epoch in the database": "6",
+       "Epoch known to node 1": "5"
+      }
+     }
+    },
+    {
+     "say": "Redis forgets the position, keeps the number six, and tells everybody that Mara is gone. But her phone has just sent one more position to node one, which has not heard of the change yet.",
+     "active": [
+      "f2",
+      "bus",
+      "ilo",
+      "mara",
+      "f1"
+     ],
+     "packets": [
+      {
+       "from": "f2",
+       "to": "bus",
+       "label": "hide, epoch 6",
+       "kind": "event"
+      },
+      {
+       "from": "bus",
+       "to": "f2",
+       "label": "Mara gone",
+       "kind": "event"
+      },
+      {
+       "from": "mara",
+       "to": "f1",
+       "label": "position",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "What Ilo may know",
+      "rows": {
+       "Position in Redis": "none",
+       "Epoch in Redis": "6",
+       "Epoch known to node 1": "5"
+      }
+     }
+    },
+    {
+     "say": "Node one tries to publish with epoch five. The script compares it with six and refuses. Node one reads the setting again and sees that sharing is off. A late message cannot bring her back.",
+     "active": [
+      "f1",
+      "bus",
+      "fdb"
+     ],
+     "packets": [
+      {
+       "from": "f1",
+       "to": "bus",
+       "label": "publish, epoch 5",
+       "kind": "error"
+      },
+      {
+       "from": "bus",
+       "to": "f1",
+       "label": "outdated",
+       "kind": "res"
+      },
+      {
+       "from": "f1",
+       "to": "fdb",
+       "label": "read setting",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "bus"
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "What Ilo may know",
+      "rows": {
+       "Position in Redis": "none",
+       "Epoch in Redis": "6",
+       "Epoch known to node 1": "6: OFF"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "away",
+   "title": "Redis freezes, the database freezes",
+   "summary": "Slower or older, but not silent",
+   "steps": [
+    {
+     "say": "Redis stops answering. It is not down, which would be easy: its connections are open and nobody replies. That is the worst case for a caller, because it waits.",
+     "active": [
+      "cache",
+      "bus"
+     ],
+     "packets": [],
+     "bad": [
+      "cache",
+      "bus"
+     ],
+     "state": {
+      "title": "What still works",
+      "rows": {
+       "Searches": "?",
+       "Friends": "?",
+       "Edits": "yes"
+      }
+     },
+     "badges": [
+      {
+       "node": "cache",
+       "text": "frozen",
+       "tone": "bad"
+      },
+      {
+       "node": "bus",
+       "text": "frozen",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "The next search waits one tenth of a second for the cache, not longer. Then it reads the names from the database. After three failures in a row Redis is left alone for one second, and the searches of that second do not wait at all. One failure is not enough: a hiccup would send everybody to the database.",
+     "active": [
+      "app",
+      "p1",
+      "cache",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "p1",
+       "to": "cache",
+       "label": "20 keys",
+       "kind": "error"
+      },
+      {
+       "from": "p1",
+       "to": "pg",
+       "label": "20 ids",
+       "kind": "req"
+      },
+      {
+       "from": "p1",
+       "to": "app",
+       "label": "20 places",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "app"
+     ],
+     "bad": [
+      "cache",
+      "bus"
+     ],
+     "state": {
+      "title": "What still works",
+      "rows": {
+       "Searches": "yes, names from the database",
+       "Wait for the cache": "100 ms, three times, then none",
+       "Friends": "?",
+       "Edits": "yes"
+      }
+     }
+    },
+    {
+     "say": "Friends cannot do without Redis, because it is the road between the nodes. The phone gets a message: live view interrupted. An old position shown as if it were new would be worse than none.",
+     "active": [
+      "mara",
+      "f1",
+      "bus"
+     ],
+     "packets": [
+      {
+       "from": "f1",
+       "to": "bus",
+       "label": "publish",
+       "kind": "error"
+      },
+      {
+       "from": "f1",
+       "to": "mara",
+       "label": "interrupted",
+       "kind": "res"
+      }
+     ],
+     "bad": [
+      "bus",
+      "cache"
+     ],
+     "state": {
+      "title": "What still works",
+      "rows": {
+       "Searches": "yes, names from the database",
+       "Friends": "no, and the phones say so",
+       "Edits": "yes"
+      }
+     }
+    },
+    {
+     "say": "Redis is back. Positions said in between are gone, and nobody misses them: each phone sends its next one soon. The reconciler joins the channels again and compares everything once.",
+     "active": [
+      "f1",
+      "f2",
+      "bus",
+      "mara"
+     ],
+     "packets": [
+      {
+       "from": "f2",
+       "to": "bus",
+       "label": "join again",
+       "kind": "req"
+      },
+      {
+       "from": "f1",
+       "to": "bus",
+       "label": "new position",
+       "kind": "event"
+      },
+      {
+       "from": "f1",
+       "to": "mara",
+       "label": "live",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "bus",
+      "cache"
+     ],
+     "state": {
+      "title": "What still works",
+      "rows": {
+       "Searches": "yes",
+       "Friends": "yes, repaired within 15 s",
+       "Edits": "yes"
+      }
+     }
+    },
+    {
+     "say": "Now the database freezes. The index in memory keeps answering, and names come from the cache. If a name is in neither, the answer says that it is partial. The index only grows older.",
+     "active": [
+      "app",
+      "p1",
+      "pg",
+      "cache"
+     ],
+     "packets": [
+      {
+       "from": "p1",
+       "to": "cache",
+       "label": "20 keys",
+       "kind": "req"
+      },
+      {
+       "from": "cache",
+       "to": "p1",
+       "label": "20 names",
+       "kind": "res"
+      },
+      {
+       "from": "p1",
+       "to": "app",
+       "label": "20 places",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "app"
+     ],
+     "bad": [
+      "pg"
+     ],
+     "state": {
+      "title": "What still works",
+      "rows": {
+       "Searches": "yes, age of the index grows",
+       "Friends": "yes, for people already connected",
+       "Edits": "no: 503, try again"
+      }
+     },
+     "badges": [
+      {
+       "node": "pg",
+       "text": "frozen",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "The node stays ready, on purpose. If each node reported itself as broken, the load balancer would remove all of them together, and a search that is one minute old would become no search at all.",
+     "active": [
+      "p1",
+      "p2"
+     ],
+     "packets": [],
+     "ok": [
+      "p1",
+      "p2"
+     ],
+     "bad": [
+      "pg"
+     ],
+     "state": {
+      "title": "What still works",
+      "rows": {
+       "Searches": "yes, one minute old",
+       "Readiness of the nodes": "ready",
+       "Alarm": "index older than 60 s"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "tunnel",
+   "title": "A phone in a tunnel, a node that stops",
+   "summary": "Slow receivers and restarts",
+   "steps": [
+    {
+     "say": "Ilo's train enters a tunnel. His connection is still open, but nothing gets through. Forty friends go on moving, and each says so once a second.",
+     "active": [
+      "ilo",
+      "f2"
+     ],
+     "packets": [
+      {
+       "from": "f2",
+       "to": "ilo",
+       "label": "Mara, step 1",
+       "kind": "error"
+      }
+     ],
+     "bad": [
+      "ilo"
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Ilo's outbox",
+      "rows": {
+       "Mara": "step 1",
+       "39 others": "step 1",
+       "Waiting messages": "40"
+      }
+     }
+    },
+    {
+     "say": "A queue would now grow by forty messages a second: two thousand four hundred in a minute, for one phone. The outbox keeps only the newest message of each friend. Step two replaces step one.",
+     "active": [
+      "f2"
+     ],
+     "packets": [],
+     "bad": [
+      "ilo"
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Ilo's outbox",
+      "rows": {
+       "Mara": "step 60",
+       "39 others": "step 60",
+       "Waiting messages": "40",
+       "A plain queue would hold": "2,400"
+      }
+     }
+    },
+    {
+     "say": "Skipping is allowed because each message is a complete statement: Mara is near, and she is here. If a message said, she came twenty metres closer, a single lost one would make everything after it wrong.",
+     "active": [
+      "f2"
+     ],
+     "packets": [],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Ilo's outbox",
+      "rows": {
+       "Good message": "near, at this spot",
+       "Bad message": "20 m closer",
+       "Waiting messages": "40"
+      }
+     }
+    },
+    {
+     "say": "The train leaves the tunnel. Forty messages arrive, one for each friend, all of them current. Nobody has to watch a minute of old movements first.",
+     "active": [
+      "f2",
+      "ilo"
+     ],
+     "packets": [
+      {
+       "from": "f2",
+       "to": "ilo",
+       "label": "40 newest",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "ilo"
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Ilo's outbox",
+      "rows": {
+       "Mara": "step 60, shown",
+       "39 others": "step 60, shown",
+       "Waiting messages": "0"
+      }
+     }
+    },
+    {
+     "say": "Later, node two is replaced by a new version. It closes each connection with code one thousand and twelve: restarting, come again. The phones wait for a random time before they return, so that they do not all arrive in the same second.",
+     "active": [
+      "f2",
+      "ilo"
+     ],
+     "packets": [
+      {
+       "from": "f2",
+       "to": "ilo",
+       "label": "close 1012",
+       "kind": "event"
+      }
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Ilo's outbox",
+      "rows": {
+       "Node 2": "stopping",
+       "Connections": "closed with a reason",
+       "Return": "after a random wait"
+      }
+     }
+    },
+    {
+     "say": "Ilo connects to node one. It joins the channels first and reads the stored positions second. The other way round, a movement in between would be lost. His map is complete before anybody moves.",
+     "active": [
+      "ilo",
+      "f1",
+      "bus"
+     ],
+     "packets": [
+      {
+       "from": "ilo",
+       "to": "f1",
+       "label": "hello",
+       "kind": "req"
+      },
+      {
+       "from": "f1",
+       "to": "bus",
+       "label": "join, then read",
+       "kind": "req"
+      },
+      {
+       "from": "f1",
+       "to": "ilo",
+       "label": "all near friends",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "ilo"
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "Ilo's outbox",
+      "rows": {
+       "Order": "listen, then ask",
+       "Ilo": "node 1",
+       "His map": "complete"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "growth",
+   "title": "From one city to the whole world",
+   "summary": "What grows, and what we change",
+   "steps": [
+    {
+     "say": "Take one hundred million people a day who search five times. That is five thousand eight hundred searches a second on average, and about three times that in the evening.",
+     "active": [
+      "app",
+      "p1",
+      "p2"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The arithmetic",
+      "rows": {
+       "Searches a day": "500 million",
+       "Average": "5,800 a second",
+       "Evening": "17,400 a second"
+      }
+     }
+    },
+    {
+     "say": "Two hundred million places need about one hundred and fifty bytes each in memory. That is thirty gigabytes: too much for a small node, but fine for a big one. So we cut the world into shards.",
+     "active": [
+      "p1",
+      "p2"
+     ],
+     "packets": [],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The arithmetic",
+      "rows": {
+       "Places": "200 million",
+       "For each": "about 150 bytes",
+       "Together": "30 GB",
+       "Shards of 4 GB": "8"
+      }
+     }
+    },
+    {
+     "say": "The shard key is the number of a large cell, thirty-six kilometres wide. Because cells are numbered along the curve, a shard is one range of numbers. A circle on a border asks two shards.",
+     "active": [
+      "p1",
+      "p2"
+     ],
+     "packets": [],
+     "ok": [
+      "p1",
+      "p2"
+     ],
+     "dim": [
+      "mara",
+      "ilo",
+      "f1",
+      "f2",
+      "bus",
+      "fdb"
+     ],
+     "state": {
+      "title": "The arithmetic",
+      "rows": {
+       "Shard key": "cell of level 8, about 36 km",
+       "A shard": "one range of numbers",
+       "Dense city": "smaller range, same amount"
+      }
+     }
+    },
+    {
+     "say": "Friends grow in another way. Ten million people connected, each reporting every thirty seconds, give three hundred and thirty-three thousand positions a second. With forty friends online each, thirteen million deliveries.",
+     "active": [
+      "f1",
+      "f2",
+      "bus"
+     ],
+     "packets": [],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "The arithmetic",
+      "rows": {
+       "Connected": "10 million",
+       "Positions": "333,000 a second",
+       "Deliveries": "13.3 million a second"
+      }
+     }
+    },
+    {
+     "say": "So the first saving is not a faster server, but fewer messages. Standing still is no news, and a closed map needs no updates. If only one friend in ten looks at the map, nine of ten deliveries disappear.",
+     "active": [
+      "f1",
+      "f2",
+      "bus"
+     ],
+     "packets": [],
+     "ok": [
+      "f1",
+      "f2"
+     ],
+     "dim": [
+      "p1",
+      "p2",
+      "cache",
+      "pg",
+      "app",
+      "owner"
+     ],
+     "state": {
+      "title": "The arithmetic",
+      "rows": {
+       "Positions": "333,000 a second",
+       "Deliveries to all": "13.3 million a second",
+       "Only to open maps, 1 in 10": "1.3 million a second"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

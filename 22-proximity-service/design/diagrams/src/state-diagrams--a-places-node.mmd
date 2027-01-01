@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> Loading: note the horizon, read the table
+  Loading --> Following: loaded, ready for traffic
+  Following --> Following: changes every 500 ms
+  Following --> Ageing: the database does not answer
+  Ageing --> Following: it answers, everything missed is read
+  Loading --> Loading: the database does not answer, start again
