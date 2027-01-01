@@ -1,6 +1,6 @@
 [versions]
 java = "25"
-spring-boot = "4.0.9"
+spring-boot = "4.0.11"
 archunit = "1.5.1"
 
 [libraries]
