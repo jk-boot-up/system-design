@@ -59,7 +59,7 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
       - if: env.PUBLISH == 'true'
-        uses: sigstore/cosign-installer@v4
+        uses: sigstore/cosign-installer@v4.1.4
       - name: Sign the image and attest its SBOM
         if: env.PUBLISH == 'true'
         env:

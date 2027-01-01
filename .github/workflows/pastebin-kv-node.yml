@@ -52,7 +52,7 @@ jobs:
           push: ${{ github.ref == 'refs/heads/main' }}
           tags: ghcr.io/${{ github.repository_owner }}/pastebin/kv-node:${{ github.sha }}
       - name: Scan for fixable critical vulnerabilities
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ghcr.io/${{ github.repository_owner }}/pastebin/kv-node:${{ github.sha }}
           severity: CRITICAL
