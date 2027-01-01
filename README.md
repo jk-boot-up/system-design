@@ -8,9 +8,22 @@ reference implementation.
 
 | System | What it is |
 |---|---|
+| [URL shortener](01-url-shortener/README.md) | Short links that redirect at very high read rates |
+| [Rate limiter](02-rate-limiter/README.md) | Decides in under a millisecond whether a request is allowed |
+| [Pastebin and key-value store](03-pastebin-key-value-store/README.md) | A replicated store with quorums and vector clocks, and a pastebin on top |
+| [Web crawler](04-web-crawler/README.md) | Polite, bounded crawling with one queue per host |
+| [Notification system](05-notification-system/README.md) | Email, SMS and push from one idempotent API |
+| [Chat and messaging](06-chat-messaging/README.md) | Real-time messages over WebSockets, in order and without gaps |
+| [News feed](07-news-feed/README.md) | Fan-out on write for ordinary authors, on read for famous ones |
+| [Ride sharing](09-ride-sharing/README.md) | Riders matched with nearby drivers |
+| [Video streaming](10-video-streaming/README.md) | Uploads encoded into adaptive HLS and streamed |
+| [Ticket booking](11-ticket-booking/README.md) | Seats held, paid for and never sold twice |
+| [File storage and sync](12-file-storage-sync/README.md) | Files cut into chunks, stored once, synced across devices |
+| [Typeahead](13-typeahead-autocomplete/README.md) | The ten most popular completions on every keystroke |
+| [Leaderboard](21-leaderboard/README.md) | Ranks among a million players |
 | [E-commerce platform](e-commerce/README.md) | Online store: catalogue, search, cart, checkout saga, inventory, payments, reviews, recommendations, notifications, analytics |
 
-More systems (for example video streaming or ride hailing) will be added as sibling folders.
+More systems are being added as sibling folders.
 
 ## How systems stay independent
 

@@ -8,6 +8,7 @@ import html
 import json
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -43,9 +44,15 @@ def card(path, level):
         level, e(title), level, e(said), scene, "".join(links)), watch
 
 
+def committed(pattern):
+    """Files known to Git. A system that is still being built lies in the folder too, and must not go online."""
+    out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "--", ":(glob)" + pattern], capture_output=True, text=True, check=True).stdout
+    return sorted(ROOT / line for line in out.splitlines())
+
+
 def systems():
-    """Every folder with a design of its own is a system."""
-    return sorted(p.parent.parent.name for p in ROOT.glob("*/design/README.md"))
+    """Every committed folder with a design of its own is a system."""
+    return sorted(p.parent.parent.name for p in committed("*/design/README.md"))
 
 
 def services(system):
@@ -88,7 +95,7 @@ def build():
 def main():
     page, count, inside, watch = build()
     problems = ["no walkthrough: " + s for s in systems() if not (ROOT / s / "design/walkthrough/index.html").exists()]
-    problems += ["a walkthrough is not on the page: " + str(p.relative_to(ROOT)) for p in sorted(ROOT.glob("**/design/walkthrough/index.html"))
+    problems += ["a walkthrough is not on the page: " + str(p.relative_to(ROOT)) for p in committed("**/design/walkthrough/index.html")
                  if 'href="%s"' % p.relative_to(ROOT).as_posix() not in page]
     problems += ["a link of the front page leads nowhere: " + h for h in sorted(set(re.findall(r'href="([^"#:]+)"', page))) if not (ROOT / h).exists()]
     out = ROOT / "index.html"
