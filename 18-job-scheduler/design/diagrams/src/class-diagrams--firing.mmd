@@ -1,0 +1,40 @@
+classDiagram
+  class SchedulerNode {
+    +start()
+    +close()
+  }
+  class TriggerLoop {
+    +turn()
+    +jobChanged(id)
+    +reloadAll()
+  }
+  class ShardManager {
+    +round()
+    +owned()
+    +leave()
+  }
+  class HierarchicalTimingWheel {
+    +schedule(deadline, value)
+    +cancel(timer)
+    +advanceTo(now, sink)
+  }
+  class FireStore {
+    +upcoming(shards, from, to)
+    +fire(node, epochs, ids)
+    +trigger(job, key)
+  }
+  class DbClock {
+    +sync()
+    +millis()
+  }
+  class ShardStore {
+    +renew()
+    +acquire()
+    +release()
+  }
+  SchedulerNode --> TriggerLoop
+  SchedulerNode --> ShardManager
+  TriggerLoop --> HierarchicalTimingWheel
+  TriggerLoop --> FireStore
+  TriggerLoop --> DbClock
+  ShardManager --> ShardStore

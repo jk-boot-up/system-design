@@ -1,0 +1,12 @@
+stateDiagram-v2
+  [*] --> BLOCKED: has parents
+  [*] --> READY: has none
+  BLOCKED --> READY: last parent succeeded
+  READY --> RUNNING: claimed, new token
+  RUNNING --> SUCCEEDED
+  RUNNING --> READY: failed or lease lost, attempts left
+  RUNNING --> READY: handed back
+  RUNNING --> FAILED: no attempts left, or for good
+  BLOCKED --> UPSTREAM_FAILED: a task before it failed
+  FAILED --> READY: run retried
+  UPSTREAM_FAILED --> BLOCKED: run retried

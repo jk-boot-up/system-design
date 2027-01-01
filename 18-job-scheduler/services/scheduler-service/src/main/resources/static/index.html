@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Job scheduler</title>
+<style>
+:root { color-scheme: light dark; --bg: light-dark(#f6f7f9, #12151a); --card: light-dark(#fff, #1b2027); --ink: light-dark(#1c2430, #e6eaf0); --dim: light-dark(#5b6675, #93a0b0);
+  --line: light-dark(#dfe4ea, #2c343e); --a: light-dark(#2563c9, #6ea2ff); --b: light-dark(#b4540a, #f0a35c); --c: light-dark(#0f7b5f, #4fcfa8); --d: light-dark(#8a3fb0, #cf93ee); --bad: light-dark(#b3261e, #ff8a80); }
+* { box-sizing: border-box } body { margin: 0; padding: 24px; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif }
+main { max-width: 1080px; margin: auto; display: grid; gap: 16px } h1 { font-size: 22px; margin: 0 } h2 { font-size: 15px; margin: 0 0 10px } p { margin: 4px 0; color: var(--dim) }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px } .two { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)) }
+.shards { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px } .shards div { border-radius: 5px; padding: 5px 0; text-align: center; font-size: 12px; color: #fff; background: var(--dim) }
+.level { display: grid; grid-template-columns: 86px 1fr 60px; gap: 10px; align-items: center; margin: 7px 0; font-size: 13px } .slots { display: grid; grid-template-columns: repeat(64, 1fr); gap: 1px }
+.slots i { height: 20px; background: var(--line); border-radius: 2px } .slots i.on { background: var(--a) } .slots i.hand { outline: 2px solid var(--b) }
+.big { display: flex; gap: 26px; flex-wrap: wrap } .big b { display: block; font-size: 26px; font-variant-numeric: tabular-nums } .big span { color: var(--dim); font-size: 13px }
+table { width: 100%; border-collapse: collapse; font-size: 14px } td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere } th { color: var(--dim); font-weight: 500 }
+input { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 300px; max-width: 100% } #error { color: var(--bad) }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Job scheduler</h1><p id="who">Give a client token to look inside.</p><input id="token" type="password" placeholder="client token" aria-label="client token" autocomplete="off"> <span id="error" role="status"></span></header>
+  <section><h2>Work</h2><div class="big" id="work"></div></section>
+  <section><h2>The timing wheel of this node</h2><div id="wheel"></div><p>Blue: a slot with timers. Orange frame: the hand. A timer moves down a level when the hand reaches it.</p></section>
+  <div class="two">
+    <section><h2>Shards and their owners</h2><div class="shards" id="shards"></div><p id="owners"></p></section>
+    <section><h2>Jobs</h2><table><thead><tr><th>Name</th><th>Schedule</th><th>State</th><th>Next</th></tr></thead><tbody id="jobs"></tbody></table></section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id), COLORS = ['--a', '--b', '--c', '--d'];
+const field = $('token'); field.value = decodeURIComponent(location.hash.slice(1)); history.replaceState(null, '', location.pathname);   // the token must not stay in the address bar
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const get = async path => { const r = await fetch(path, { headers: { Authorization: 'Bearer ' + field.value } }); if (!r.ok) throw new Error(r.status === 401 ? 'this token is not known' : 'answer ' + r.status); return r.json(); };
+const SPANS = ['10 ms', '640 ms', '41 s', '44 min'];
+async function draw() {
+  if (!field.value) return;
+  try {
+    const [c, j] = await Promise.all([get('/v1/cluster'), get('/v1/jobs?limit=20')]), n = c.thisNode;
+    $('error').textContent = '';
+    $('who').textContent = n ? `Node ${n.id}. Its own clock is ${n.clockSkewMs} ms away from the database clock; the wheel follows the database, give or take ${n.clockErrorMs.toFixed(2)} ms.` : '';
+    $('work').replaceChildren(...[['ready now', c.tasks.ready], ['waiting for their time', c.tasks.delayed], ['running', c.tasks.running], ['open runs', c.tasks.activeRuns], ['nodes alive', c.nodes.length]]
+      .map(([k, v]) => { const d = el('div'); d.append(el('b', v), el('span', k)); return d; }));
+    if (n) $('wheel').replaceChildren(...n.slots.map((bits, i) => { const row = el('div', undefined, 'level'), s = el('div', undefined, 'slots');
+      [...bits].forEach((b, k) => s.append(el('i', undefined, (b === '1' ? 'on' : '') + (k === n.hands[i] ? ' hand' : '')))); row.append(el('span', SPANS[i] + ' a slot'), s, el('span', n.levels[i])); return row; }));
+    const owners = [...new Set(c.shards.map(s => s.remainingMs > 0 ? s.owner : null).filter(Boolean))].sort();
+    $('shards').replaceChildren(...c.shards.map(s => { const d = el('div', s.shard), o = owners.indexOf(s.owner); d.title = `${s.owner || 'nobody'}, epoch ${s.epoch}`; if (s.remainingMs > 0 && o >= 0) d.style.background = `var(${COLORS[o % 4]})`; return d; }));
+    $('owners').textContent = owners.map(o => `${o}: ${c.shards.filter(s => s.owner === o).length}`).join(' · ');
+    $('jobs').replaceChildren(...j.jobs.map(x => { const r = el('tr'); r.append(el('td', x.name), el('td', x.cron ? `${x.cron} (${x.zone})` : x.runAt || 'on request'), el('td', x.state), el('td', x.nextFireAt ? new Date(x.nextFireAt).toLocaleString() : '–')); return r; }));
+  } catch (e) { $('error').textContent = e.message; }
+}
+field.onchange = draw; draw(); setInterval(draw, 1000);
+</script>
+</body>
+</html>

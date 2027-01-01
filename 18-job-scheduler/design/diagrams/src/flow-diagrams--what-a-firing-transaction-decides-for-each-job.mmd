@@ -1,0 +1,15 @@
+flowchart TD
+  A[Job came out of the wheel] --> B{Shard still mine,<br/>same epoch?}
+  B -- no --> L[Write nothing,<br/>forget the shard]
+  B -- yes --> C{ACTIVE and due now?}
+  C -- no --> R[Return its real next time]
+  C -- yes --> D{Later than the grace time?}
+  D -- no --> E{Overlap allowed, or<br/>no run active?}
+  D -- yes --> M{Misfire policy}
+  M -- FIRE_ONCE --> E
+  M -- FIRE_ALL --> E
+  M -- SKIP --> K[Record one SKIPPED run]
+  E -- yes --> F[Insert run and tasks]
+  E -- no --> K
+  F --> N[Move the job to its next time]
+  K --> N

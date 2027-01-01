@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Job scheduler</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="15-runbooks">15 Runbooks</h1>
+<p>Start with <code>GET /v1/cluster</code> or the dashboard. It answers in one look: how many nodes live, who owns the shards, how much waits.</p>
+<h2 id="shards-without-an-owner">Shards without an owner <a class="headerlink" href="#shards-without-an-owner" title="Permanent link">#</a></h2>
+<p><strong>Seen as:</strong> the sum of <code>scheduler_shards_owned</code> is under 64.</p>
+<ol>
+<li>For up to 13 seconds after a crash this is normal. Wait.</li>
+<li><code>SELECT owner, count(*), max(lease_until) FROM shard_lease GROUP BY owner</code>. Leases that ran out and that nobody takes mean that the living nodes cannot write.</li>
+<li>Look in the logs for <code>shards failed</code>. Usual reasons: no connection to the database, a full pool, a database that is read-only after a failover.</li>
+<li>If nothing helps, restart the scheduler nodes one after the other. They hold no state. The misfire policies take care of the gap.</li>
+</ol>
+<p>Never write to <code>shard_lease</code> by hand while nodes run. If you must, raise the epoch.</p>
+<h2 id="firing-is-late">Firing is late <a class="headerlink" href="#firing-is-late" title="Permanent link">#</a></h2>
+<p><strong>Seen as:</strong> <code>scheduler_fire_lag_seconds</code> rises.</p>
+<ol>
+<li>All jobs, or some? One node only means that its processor or its connection is slow. Stop it; the others take over at once.</li>
+<li>All nodes: look at commit times in the database. A firing batch is one transaction, and slow disks slow it down directly.</li>
+<li>Is it always at full minutes, and above all at midnight? Then too many jobs share one moment. Find them: <code>SELECT next_fire_at, count(*) FROM job WHERE state = 'ACTIVE' GROUP BY 1 ORDER BY 2 DESC LIMIT 5</code>. Ask the owners to set <code>spreadMs</code>.</li>
+</ol>
+<h2 id="tasks-wait-and-nobody-takes-them">Tasks wait and nobody takes them <a class="headerlink" href="#tasks-wait-and-nobody-takes-them" title="Permanent link">#</a></h2>
+<p><strong>Seen as:</strong> the number of ready tasks grows, firing is on time.</p>
+<ol>
+<li><code>SELECT handler, count(*), min(available_at) FROM task_run WHERE state = 'READY' AND available_at &lt;= now() GROUP BY 1</code>. One handler only: do its workers run? Was the handler renamed?</li>
+<li>All handlers: add workers.</li>
+<li>Is one job flooding the queue? Pause it, then cancel its runs.</li>
+<li>Claims have become slow although little waits: <code>SELECT n_dead_tup, last_autovacuum FROM pg_stat_user_tables WHERE relname = 'task_run'</code>. Many dead rows and no vacuum point to a long open transaction. Find it in <code>pg_stat_activity</code> by <code>xact_start</code> and end it.</li>
+</ol>
+<h2 id="workers-fall-silent">Workers fall silent <a class="headerlink" href="#workers-fall-silent" title="Permanent link">#</a></h2>
+<p><strong>Seen as:</strong> <code>scheduler_lease_expired_total</code> rises.</p>
+<ol>
+<li><code>SELECT job_name, worker_id, count(*) FROM task_attempt a JOIN task_run t ON t.id = a.task_run_id WHERE outcome = 'LEASE_EXPIRED' AND ended_at &gt; now() - interval '1 hour' GROUP BY 1, 2 ORDER BY 3 DESC</code>.</li>
+<li>Many workers, one job: that job kills its worker, most likely through memory. Pause it.</li>
+<li>One worker, many jobs: that machine is ill. Remove it.</li>
+<li>Everything at once: the workers could not reach the schedulers. Their logs say <code>heartbeat failed</code>.</li>
+</ol>
+<h2 id="a-run-has-failed">A run has failed <a class="headerlink" href="#a-run-has-failed" title="Permanent link">#</a></h2>
+<ol>
+<li><code>GET /v1/runs/{id}</code> shows every attempt with its error.</li>
+<li>Repair the cause.</li>
+<li><code>POST /v1/runs/{id}/retry</code> continues it. Tasks that succeeded are not repeated.</li>
+</ol>
+<h2 id="the-database-was-away-for-an-hour">The database was away for an hour <a class="headerlink" href="#the-database-was-away-for-an-hour" title="Permanent link">#</a></h2>
+<p>Do nothing at first. When it is back, the nodes find their shards within seconds and each job follows its policy. Expect a wave: every job with <code>FIRE_ALL</code> catches up. If the targets cannot take that, pause the largest jobs <strong>before</strong> the database returns to service, and resume them one after the other. A pause drops the missed times, so write down which jobs need them and run those by hand.</p>
+<h2 id="a-restore-from-a-backup">A restore from a backup <a class="headerlink" href="#a-restore-from-a-backup" title="Permanent link">#</a></h2>
+<p>The database is then in the past. Jobs that fired after the backup will fire again, with the same planned time. That is right for most and wrong for some. Before starting the nodes: <code>UPDATE job SET next_fire_at = now() WHERE state = 'ACTIVE' AND cron IS NOT NULL AND next_fire_at &lt; now()</code> skips the missed times. Each of these jobs then fires once, now, instead of once per missed time. Then move the token sequence forward, because targets remember larger numbers than the
+restored sequence knows: <code>SELECT setval('fencing_token', nextval('fencing_token') + 1000000000)</code>. Without this step every target refuses every write.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: scheduler-service
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: scheduler } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/component: worker } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: job-scheduler-edge } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [ { port: 8080 } ]
+  egress:
+    - to: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: job-scheduler-data } } } ]
+      ports: [ { port: 5432 } ]
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]
+---
+# Workers run other people's inputs, so they reach the schedulers and their target and nothing else; above all, not the database.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: worker-service
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: worker } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } } } ]
+      ports: [ { port: 8080 } ]
+  egress:
+    - to: [ { podSelector: { matchLabels: { app.kubernetes.io/component: scheduler } } } ]
+      ports: [ { port: 8080 } ]
+    - to: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: job-targets } } } ]
+      ports: [ { port: 8080 } ]
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]

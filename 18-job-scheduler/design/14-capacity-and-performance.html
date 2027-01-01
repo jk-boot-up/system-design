@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Job scheduler</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="14-capacity-and-performance">14 Capacity and performance</h1>
+<h2 id="the-arithmetic">The arithmetic <a class="headerlink" href="#the-arithmetic" title="Permanent link">#</a></h2>
+<p>Assumptions: 10 million jobs, 100 million executions a day, one task per run on average, 5 seconds of work per task, half of all work at round times.</p>
+<p><strong>Rates.</strong> 100,000,000 ÷ 86,400 s = 1157 executions per second on average. If the peak at full hours is ten times the average: about 12,000 per second.</p>
+<p><strong>Database writes.</strong> Firing is done in batches; claiming takes several tasks per statement; ends come one by one.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Rows written per execution</th>
+<th>Transactions per execution</th>
+<th>At 1157 per second</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fire, in batches of 100</td>
+<td>3 (run, task, job)</td>
+<td>0.01</td>
+<td>12 transactions/s</td>
+</tr>
+<tr>
+<td>Claim, 10 at a time</td>
+<td>1</td>
+<td>0.1</td>
+<td>116</td>
+</tr>
+<tr>
+<td>End</td>
+<td>3 (attempt, task, run)</td>
+<td>1</td>
+<td>1157</td>
+</tr>
+<tr>
+<td>Heartbeats, every 5 s for 5 s of work</td>
+<td>about 1</td>
+<td>far below 0.1</td>
+<td>small</td>
+</tr>
+<tr>
+<td><strong>Sum</strong></td>
+<td><strong>about 8</strong></td>
+<td><strong>about 1.1</strong></td>
+<td><strong>about 1,290 transactions/s, 9,300 rows/s</strong></td>
+</tr>
+</tbody>
+</table>
+<p>So ends decide. A server with fast disks makes several thousand small commits per second. The average fits on one primary; the peak of 12,000 does not.</p>
+<p><strong>Storage.</strong> A finished run with one task takes 1.1 kB with indexes, measured on fresh tables (1.3 kB when deleted rows have left holes). 100 million a day are 110 GB, and seven days 770 GB. A job takes about 0.6 kB: 10 million are 6 GB. History needs a hundred times more room than the jobs, so the length of the history is the setting that costs money.</p>
+<p><strong>Memory of the nodes.</strong> 60 seconds of window × 1157 = 69,420 timers in all nodes together. An entry with its identifier, times, list links and hash map slot takes about 250 bytes, so 17 MB. The wheel is never the limit.</p>
+<p><strong>Bandwidth.</strong> A claim answer has about 500 bytes per task and an end 200. 1157 × 700 B = 0.8 MB/s. Not a concern.</p>
+<p><strong>Workers.</strong> 1157 per second × 5 s of work = 5785 tasks at the same time. With 64 slots each: 91 workers on average. At a peak of ten times that, either 900 workers or a queue that empties over some minutes. Most owners prefer the queue once they see the price.</p>
+<p><strong>Nodes.</strong> Three, for failure. Four on a day with 100 million.</p>
+<h2 id="measured-on-this-computer">Measured on this computer <a class="headerlink" href="#measured-on-this-computer" title="Permanent link">#</a></h2>
+<p>Apple M2 with 8 cores and 8 GB; Docker has 4 cores and 3.8 GB, shared by all parts. Commands, raw output and method are in <a href="../tests/performance/results.html">results.md</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Load</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5000 jobs due at one instant, planned to fired</td>
+<td>p50 345 ms, p95 1361 ms, p99 1448 ms</td>
+</tr>
+<tr>
+<td>the same, planned to finished</td>
+<td>p50 6.6 s, p99 10.5 s; <strong>477 tasks per second</strong></td>
+</tr>
+<tr>
+<td>200 jobs on every second (204 runs per second), planned to fired</td>
+<td>p50 27 ms, p95 62 ms, p99 86 ms</td>
+</tr>
+<tr>
+<td>the same, planned to finished</td>
+<td>p50 162 ms, p95 330 ms, p99 479 ms</td>
+</tr>
+<tr>
+<td>Creating jobs over HTTP</td>
+<td>339 per second, p50 60 ms, p99 592 ms</td>
+</tr>
+</tbody>
+</table>
+<p>So the goal &quot;99 % within 100 ms&quot; holds for a steady load and <strong>not</strong> for a burst of 5000: there the last job fires after 1.45 s. Two nodes with two fire threads each work through batches of up to 500.</p>
+<p>Where does a lateness of 27 ms come from, when a tick has 10? A fire time waits up to 10 ms for its tick, the loop sleeps 10 ms <em>between</em> turns and not in step with a clock, and the run is stamped while the transaction inserts it, after the locks and the planner.</p>
+<h2 id="the-wheel-by-itself">The wheel by itself <a class="headerlink" href="#the-wheel-by-itself" title="Permanent link">#</a></h2>
+<p><code>./run.sh bench</code>: one thread, deadlines spread over 60 seconds, best of five rounds, tick of 10 ms.</p>
+<table>
+<thead>
+<tr>
+<th>Timers</th>
+<th></th>
+<th>Insert</th>
+<th>Cancel</th>
+<th>Expire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10,000</td>
+<td>timing wheel</td>
+<td>60 ns</td>
+<td>81 ns</td>
+<td>740 ns</td>
+</tr>
+<tr>
+<td></td>
+<td>binary heap</td>
+<td>92 ns</td>
+<td>search</td>
+<td>198 ns</td>
+</tr>
+<tr>
+<td>1,000,000</td>
+<td>timing wheel</td>
+<td>157 ns</td>
+<td>20 ns</td>
+<td>184 ns</td>
+</tr>
+<tr>
+<td></td>
+<td>binary heap</td>
+<td>123 ns</td>
+<td>search</td>
+<td>1037 ns</td>
+</tr>
+</tbody>
+</table>
+<p>This is a more honest picture than &quot;the wheel is faster&quot;. <strong>With few timers the heap wins at expiry</strong>: the wheel turns 6001 times for 5000 timers, and most of its work is turning. <strong>Inserting is equal</strong>: a timer with a random time rarely climbs far in a heap. The wheel wins where many timers wait, by a factor of five at a million, and above all when timers are cancelled, which a plain heap cannot do without looking through everything.</p>
+<p>For this system either would do: 70,000 timers and 1157 per second are a small load for both. The wheel was chosen for cancelling and because its cost does not change with the number of jobs.</p>
+<h2 id="where-it-gives-way-first">Where it gives way first <a class="headerlink" href="#where-it-gives-way-first" title="Permanent link">#</a></h2>
+<p>In the burst the firing was finished after 1.45 s and the tasks after 10.5 s. The time goes into claims and ends. Every end is a transaction of its own that locks the run, reads, and writes three rows.</p>
+<p>Two limits lie close together here. All containers together used about 3.6 of the 4 cores. And of ten busy database sessions, nine were waiting to write the write-ahead log. With <code>synchronous_commit</code> off, as an experiment, the same burst reached 619 per second against 436 just before. We keep it on; <a href="04-database-design.html#durability">04</a> says why.</p>
+<p>On a real installation the schedulers, the workers and the database have machines of their own. Then the log of the one primary is the limit. What helps, in this order: ends in batches, so that one commit carries many; a faster disk for the log; cells.</p>
+<h2 id="at-ten-times-and-a-hundred-times">At ten times and a hundred times <a class="headerlink" href="#at-ten-times-and-a-hundred-times" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>100 million a day (this design)</th>
+<th>1 billion a day</th>
+<th>10 billion a day</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Executions per second, average</td>
+<td>1,157</td>
+<td>11,574</td>
+<td>115,741</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>one primary, partitions by day</td>
+<td>10 cells, each with its own</td>
+<td>100 cells</td>
+</tr>
+<tr>
+<td>Ends</td>
+<td>one by one</td>
+<td>in batches of 50: 231 commits per second instead of 11,574</td>
+<td>the same</td>
+</tr>
+<tr>
+<td>Storage of 7 days</td>
+<td>770 GB</td>
+<td>ten times that</td>
+<td>keep 1 day hot, the rest in object storage</td>
+</tr>
+<tr>
+<td>Schedulers</td>
+<td>4</td>
+<td>40</td>
+<td>400</td>
+</tr>
+<tr>
+<td>New trouble</td>
+<td>full hours</td>
+<td>moving a tenant between cells</td>
+<td>operating 100 databases</td>
+</tr>
+</tbody>
+</table>
+<p>A <strong>cell</strong> is a complete copy of this system for some tenants. A small directory maps tenants to cells. It is preferred over a distributed database for three reasons: every transaction here touches one job, so nothing needs to cross cells; a broken cell hurts only its tenants; and the largest size that has to be tested is the size of one cell.</p>
+<p>Batched ends and the directory of cells are <strong>not</strong> implemented. The order in which to do things: spread full hours (exists, costs nothing), batch the ends, partition by day, and only then cells.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

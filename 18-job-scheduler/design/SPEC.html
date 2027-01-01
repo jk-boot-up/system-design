@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Job scheduler</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification">Specification</h1>
+<h2 id="the-problem">The problem <a class="headerlink" href="#the-problem" title="Permanent link">#</a></h2>
+<p>Companies have work that must happen at a time and not because a person clicked: the invoice run at two in the morning, a reminder in ten minutes, the clean-up every hour, a chain of steps that builds a report. One
+computer with <code>cron</code> does this until that computer breaks, or until the work no longer fits on it.</p>
+<p>This system is a <strong>distributed job scheduler</strong>: a service that remembers what should run and when, starts it on time, hands it to one of many workers, and does not lose it when a machine dies in the middle.</p>
+<h2 id="words">Words <a class="headerlink" href="#words" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Job</strong></td>
+<td>the definition: a name, a schedule, one or more tasks</td>
+</tr>
+<tr>
+<td><strong>Fire time</strong></td>
+<td>a moment at which the schedule says &quot;now&quot;</td>
+</tr>
+<tr>
+<td><strong>Run</strong></td>
+<td>one firing of a job, with a planned time</td>
+</tr>
+<tr>
+<td><strong>Task</strong></td>
+<td>one piece of work inside a run; may wait for other tasks</td>
+</tr>
+<tr>
+<td><strong>Attempt</strong></td>
+<td>one try to do a task</td>
+</tr>
+<tr>
+<td><strong>Handler</strong></td>
+<td>the code in a worker that does a task, known to the scheduler only by name</td>
+</tr>
+<tr>
+<td><strong>Lease</strong></td>
+<td>the right to work on something until a certain time; it ends by itself</td>
+</tr>
+<tr>
+<td><strong>Fencing token</strong></td>
+<td>a number that grows with every claim, so that an old attempt can be recognised</td>
+</tr>
+<tr>
+<td><strong>Shard</strong></td>
+<td>one sixty-fourth of all jobs; always owned by at most one scheduler node</td>
+</tr>
+<tr>
+<td><strong>Misfire</strong></td>
+<td>a fire time that passed while nobody could fire it</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-it-does">What it does <a class="headerlink" href="#what-it-does" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Schedules.</strong> A cron expression with a time zone, with seconds if wanted; one moment (<code>runAt</code>); or only on request.</li>
+<li><strong>Definitions are repeatable.</strong> <code>PUT /v1/jobs/{name}</code> creates or replaces. Sending it twice changes nothing.</li>
+<li><strong>Graphs.</strong> Up to 50 tasks per job, each with the tasks it waits for. Cycles are refused.</li>
+<li><strong>Retries.</strong> Attempts, exponential backoff with jitter, and a time limit, per task.</li>
+<li><strong>Misfire policies.</strong> Run once, run all, or skip, per job, with a grace time.</li>
+<li><strong>Overlap.</strong> A job may forbid a new run while the one before is active.</li>
+<li><strong>Spread.</strong> A job may start anywhere inside a window after its fire time, always at the same place, so that midnight is not a wall.</li>
+<li><strong>Priorities</strong> from 0 (first) to 9.</li>
+<li><strong>By hand.</strong> Run now, pause, resume, cancel a run, retry a failed run from where it broke.</li>
+<li><strong>Workers</strong> in any language: claim, heartbeat, end, over HTTP.</li>
+<li><strong>A view inside.</strong> A dashboard with the wheel, the shards and the jobs; history with every attempt; metrics.</li>
+</ol>
+<h2 id="what-it-promises">What it promises <a class="headerlink" href="#what-it-promises" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Promise</th>
+<th>How it is kept</th>
+<th>Where it is tested</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A fire time gives at most one run</td>
+<td>lease with epoch, row lock, unique key</td>
+<td><code>FiringIT</code>: twelve threads fire the same 200 jobs</td>
+</tr>
+<tr>
+<td>A fired run is never lost</td>
+<td>job, run and tasks change in one transaction</td>
+<td><code>FiringIT</code>, <code>NodesIT</code></td>
+</tr>
+<tr>
+<td>A task runs <strong>at least</strong> once, or ends as <code>FAILED</code> with a reason</td>
+<td>leases, attempts</td>
+<td><code>QueueIT</code></td>
+</tr>
+<tr>
+<td>An old attempt cannot change the state of a task</td>
+<td>fencing token</td>
+<td><code>QueueIT</code>, smoke test with a frozen container</td>
+</tr>
+<tr>
+<td>A child starts after all its parents, once</td>
+<td>counter under the lock of the run</td>
+<td><code>QueueIT</code>: 40 races</td>
+</tr>
+<tr>
+<td>Never more than 50 ms early</td>
+<td>database clock, measured distance</td>
+<td><code>NodesIT</code>, also with clocks ten minutes wrong</td>
+</tr>
+</tbody>
+</table>
+<p>It does <strong>not</strong> promise that a task has its effect exactly once in another system. Nobody can promise that alone. It gives the other system the two numbers it needs to protect itself; see <a href="adr/0004-at-least-once-with-fencing-tokens.html">ADR 0004</a>.</p>
+<h2 id="quality-goals">Quality goals <a class="headerlink" href="#quality-goals" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>From planned time to run, in normal operation</td>
+<td>99 % within 100 ms</td>
+</tr>
+<tr>
+<td>The same while a node has just died</td>
+<td>within 15 s, for the shards of that node only</td>
+</tr>
+<tr>
+<td>A dead worker's task starts again</td>
+<td>within 16 s plus the backoff</td>
+</tr>
+<tr>
+<td>Jobs defined</td>
+<td>10 million</td>
+</tr>
+<tr>
+<td>Task executions</td>
+<td>100 million a day</td>
+</tr>
+<tr>
+<td>Availability of firing</td>
+<td>99.95 % a month; the database is the limit</td>
+</tr>
+</tbody>
+</table>
+<p>The first three are checked on this computer. The last three are designed for with the arithmetic in <a href="14-capacity-and-performance.html">14</a>, and not measured.</p>
+<h2 id="limits">Limits <a class="headerlink" href="#limits" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Limit</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Payload of a task</td>
+<td>8 KiB</td>
+<td>a queue row must stay small; large data belongs in object storage</td>
+</tr>
+<tr>
+<td>Request body</td>
+<td>256 KiB</td>
+<td></td>
+</tr>
+<tr>
+<td>Tasks in a job</td>
+<td>50</td>
+<td>the run is locked while a task ends</td>
+</tr>
+<tr>
+<td>Jobs of a tenant</td>
+<td>10,000, configurable</td>
+<td>one tenant must not fill the wheel</td>
+</tr>
+<tr>
+<td>Time limit of a task</td>
+<td>24 hours</td>
+<td></td>
+</tr>
+<tr>
+<td>History</td>
+<td>7 days, configurable</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="left-out-on-purpose">Left out, on purpose <a class="headerlink" href="#left-out-on-purpose" title="Permanent link">#</a></h2>
+<p>Loops and conditions in graphs, passing data between tasks, running foreign code in isolation, calendars of public holidays, a user interface for editing jobs, and fairness between tenants beyond priorities. The last one is a real weakness: a
+tenant with a flood of urgent tasks delays the others. <a href="16-interview-guide.html">16</a> says how one would add it.</p>
+<h2 id="components">Components <a class="headerlink" href="#components" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Components diagram" src="diagrams/spec--components.light.svg" data-light="diagrams/spec--components.light.svg" data-dark="diagrams/spec--components.dark.svg" loading="lazy"></figure>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

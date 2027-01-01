@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job scheduler</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Job scheduler</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="job-scheduler">Job scheduler</h1>
+<p>A distributed job scheduler: cron jobs, one-off jobs and graphs of tasks, fired on time by exactly one of several equal nodes, and carried out by workers that are allowed to die in the middle.</p>
+<p>The hard parts are built by hand and can be watched: a <strong>hierarchical timing wheel</strong>, <strong>leases with epochs</strong> instead of a leader, <strong>fencing tokens</strong> against workers that wake up too late, a <strong>cron parser with written rules for the night the clocks change</strong>, and <strong>misfire policies</strong> for the times that were missed.</p>
+<p>Java 25, Spring Boot 4.2 for the scheduler, plain JDK for the worker, PostgreSQL 18.</p>
+<table>
+<thead>
+<tr>
+<th>Read</th>
+<th>What for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="design/walkthrough/index.html">Animation</a></td>
+<td>nine short stories with narration: a job on time, inside the wheel, a frozen worker, a dead node, …</td>
+</tr>
+<tr>
+<td><a href="design/SPEC.html">Specification</a></td>
+<td>what it does and what it promises</td>
+</tr>
+<tr>
+<td><a href="design/README.html">Design documents</a></td>
+<td>from the high-level design to runbooks</td>
+</tr>
+<tr>
+<td><a href="design/adr/README.html">Decision records</a></td>
+<td>why this and not that</td>
+</tr>
+<tr>
+<td><a href="design/16-interview-guide.html">Interview guide</a></td>
+<td>how to explain it in 45 minutes</td>
+</tr>
+<tr>
+<td><a href="STATUS.html">Status</a> · <a href="PREREQUISITES.html">Prerequisites</a> · <a href="tests/performance/results.html">Load test results</a></td>
+<td>what was run, and what you need</td>
+</tr>
+</tbody>
+</table>
+<h2 id="run-it">Run it <a class="headerlink" href="#run-it" title="Permanent link">#</a></h2>
+<pre><code class="language-bash">./run.sh up      # build and start: PostgreSQL, two schedulers, two workers, a target system (1.4 GB)
+./run.sh demo    # the story in the terminal; kills and freezes containers, takes about two minutes
+./run.sh test    # unit and container tests, then the smoke test on the stack (started if needed)
+./run.sh load    # 5000 jobs due at one instant, then a steady stream
+./run.sh bench   # the timing wheel next to a heap and the JDK's scheduler; needs no stack
+./run.sh down    # stop and delete everything
+</code></pre>
+<p><code>up</code> prints the address of a dashboard. It shows the wheel turning, who owns which shard, and what waits. Stop a node with <code>docker compose -f deploy/compose/compose.yaml kill scheduler-1</code> and watch its shards change colour.</p>
+<p>Your own job:</p>
+<pre><code class="language-bash">curl -X PUT localhost:20881/v1/jobs/hello -H 'Authorization: Bearer local-client-token-demo' -H 'Content-Type: application/json' \
+  -d '{&quot;cron&quot;:&quot;*/10 * * * * *&quot;,&quot;tasks&quot;:[{&quot;handler&quot;:&quot;record&quot;,&quot;payload&quot;:{&quot;resource&quot;:&quot;hello&quot;,&quot;value&quot;:&quot;good morning&quot;}}]}'
+curl localhost:20895/records/hello
+</code></pre>
+<h2 id="what-is-in-the-folder">What is in the folder <a class="headerlink" href="#what-is-in-the-folder" title="Permanent link">#</a></h2>
+<pre><code>18-job-scheduler/
+├─ run.sh                       the one command
+├─ services/scheduler-service/  API, timing wheel, shards, firing, queue, dashboard
+├─ services/worker-service/     worker and demo target, without a framework
+├─ deploy/compose, deploy/k8s   local stack; base and two overlays for a cluster
+├─ tests/e2e, tests/performance smoke test and load test
+└─ design/                      documents, decision records, animation
+</code></pre>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not <a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Here</th>
+<th>Why not more, and what stands in for it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two schedulers, two workers, crashes, freezes, takeovers</td>
+<td>yes</td>
+<td>real containers, really killed and paused</td>
+</tr>
+<tr>
+<td>A node with a wrong clock</td>
+<td>yes</td>
+<td>containers share the clock of their host, so the ten minutes are added by a setting (<code>WALL_CLOCK_ERROR</code>) at the place where the service reads its own clock</td>
+</tr>
+<tr>
+<td>A change of the clocks</td>
+<td>yes, as calculation</td>
+<td>tests and <code>/v1/schedules/preview</code> use the real rules for given dates; nobody has to wait until March</td>
+</tr>
+<tr>
+<td>100 million executions a day</td>
+<td><strong>no</strong></td>
+<td>that is 1157 per second on average and about 12,000 at full hours, on a database server with its own fast disks. Here the database has 320 MB and shares four cores with everything else. The load test measures one burst; <a href="design/14-capacity-and-performance.html">14</a> does the arithmetic</td>
+</tr>
+<tr>
+<td>10 million jobs</td>
+<td><strong>no</strong></td>
+<td>about 6 GB of rows and indexes. The wheel is measured with a million timers instead</td>
+</tr>
+<tr>
+<td>Several cells, several regions</td>
+<td><strong>no</strong></td>
+<td>one cell already uses 1.4 GB; described in <a href="design/14-capacity-and-performance.html">14</a> and <a href="design/03-deployment.html">03</a>, without code</td>
+</tr>
+<tr>
+<td>Kubernetes</td>
+<td>files only</td>
+<td>the overlays render and are checked for that; a local cluster would need about 1 GB on top of the stack</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

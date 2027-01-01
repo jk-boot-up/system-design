@@ -1,0 +1,34 @@
+classDiagram
+  class MisfirePlanner {
+    +plan(schedule, due, now, policy)
+  }
+  class Schedule {
+    <<sealed>>
+    +next(after)
+  }
+  class CronExpression {
+    +parse(text)
+    +next(after, zone)
+  }
+  class TaskStore {
+    +claim()
+    +heartbeat()
+    +end()
+    +reap()
+  }
+  class AttemptEnd {
+    <<enumeration>>
+    +apply(attempt, max, backoff)
+  }
+  class Dag {
+    +layers()
+    +descendants(task)
+  }
+  class Backoff {
+    +delay(failures, random)
+  }
+  MisfirePlanner --> Schedule
+  Schedule --> CronExpression
+  TaskStore --> AttemptEnd
+  TaskStore --> Dag
+  AttemptEnd --> Backoff

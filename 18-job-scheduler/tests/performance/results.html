@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Load test results</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Job scheduler</a>
+  <span class="src">results.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="load-test-results">Load test results</h1>
+<p><strong>Machine:</strong> Apple M2, 8 cores, 8 GB of memory. Docker's virtual machine has 4 cores and 3.8 GB. Everything ran on it together: PostgreSQL, two schedulers, two workers, the target, and the load generator outside. Other projects were being built on the same computer, so the numbers are careful ones, not best ones.
+<strong>Date:</strong> 1 January 2027. <strong>Stack:</strong> <code>deploy/compose/compose.yaml</code> as it is, 1.4 GB of limits.</p>
+<h2 id="the-whole-system">The whole system <a class="headerlink" href="#the-whole-system" title="Permanent link">#</a></h2>
+<p><code>./run.sh up</code>, then <code>./run.sh load</code>. All times come from the database clock: planned time, firing transaction, claim, end.</p>
+<p><strong>Creating jobs.</strong> 5000 <code>PUT</code> requests, 32 at a time, over both nodes: 339 per second, p50 59.8 ms, p95 286 ms, p99 592 ms, no errors.</p>
+<p><strong>5000 jobs due at the same instant.</strong> One empty task each, two workers with 32 slots.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>p50</th>
+<th>p95</th>
+<th>p99</th>
+<th>max</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>planned to fired</td>
+<td>345 ms</td>
+<td>1361 ms</td>
+<td>1448 ms</td>
+<td>1451 ms</td>
+</tr>
+<tr>
+<td>planned to claimed</td>
+<td>6509 ms</td>
+<td>10134 ms</td>
+<td>10414 ms</td>
+<td>10464 ms</td>
+</tr>
+<tr>
+<td>planned to finished</td>
+<td>6585 ms</td>
+<td>10187 ms</td>
+<td>10453 ms</td>
+<td>10487 ms</td>
+</tr>
+</tbody>
+</table>
+<p>All were finished after 10.5 s: <strong>477 tasks per second</strong>. Firing alone: 5000 in 1.45 s.</p>
+<p><strong>Steady.</strong> 200 jobs that fire every second, for half a minute: 6329 runs, 204 per second, every one succeeded.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>p50</th>
+<th>p95</th>
+<th>p99</th>
+<th>max</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>planned to fired</td>
+<td>27 ms</td>
+<td>62 ms</td>
+<td>86 ms</td>
+<td>118 ms</td>
+</tr>
+<tr>
+<td>planned to claimed</td>
+<td>135 ms</td>
+<td>291 ms</td>
+<td>407 ms</td>
+<td>585 ms</td>
+</tr>
+<tr>
+<td>planned to finished</td>
+<td>162 ms</td>
+<td>330 ms</td>
+<td>479 ms</td>
+<td>596 ms</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Size.</strong> A finished run with one task takes 1101 bytes in all tables and indexes, free space included; a job takes 605 bytes.
+<strong>Memory</strong> after the load: schedulers 241 and 211 MiB of 320, workers 107 and 101 of 160, PostgreSQL 148 of 320, target 69 of 128.</p>
+<h2 id="what-limits-the-burst">What limits the burst <a class="headerlink" href="#what-limits-the-burst" title="Permanent link">#</a></h2>
+<p>The same load again later that day, twice on one freshly started stack, with samples of <code>docker stats</code> and <code>pg_stat_activity</code> every five seconds. The second time <code>synchronous_commit</code> was off, which is a way to find the limit and <strong>not</strong> a setting to use.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Waits for each commit to reach the disk</th>
+<th>Does not wait</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Creating 5000 jobs</td>
+<td>312 per second</td>
+<td>518 per second</td>
+</tr>
+<tr>
+<td>5000 due at once, fired after</td>
+<td>1361 ms</td>
+<td>2452 ms</td>
+</tr>
+<tr>
+<td>5000 due at once, finished after</td>
+<td>11.5 s, 436 per second</td>
+<td>8.1 s, 619 per second</td>
+</tr>
+<tr>
+<td>Processor use of all containers in the burst, one sample</td>
+<td>361 % of the 400 % there are</td>
+<td>350 %</td>
+</tr>
+<tr>
+<td>What PostgreSQL's sessions waited for, one sample</td>
+<td>9 of 10 for the write-ahead log</td>
+<td>nothing, they were computing</td>
+</tr>
+</tbody>
+</table>
+<p>Two limits lie close together. The four cores are almost used up by PostgreSQL, two schedulers and two workers; and with normal commits the sessions stand in line for the write-ahead log. Taking the second limit away gained 42 %, part of which may come from Java code that was warmer in the second round. <code>pg_test_fsync</code> on the same volume made 7388 single syncs per second, so the disk alone would allow more.</p>
+<p>There are only two runs with normal settings, 477 and 436 tasks per second. They differ by 9 %, so read every number here as &quot;about&quot;. The size of a run was 1271 bytes in the repeat, and 1840 after both rounds, because deleted rows still took space.</p>
+<h2 id="recovery-times-from-the-smoke-test">Recovery times, from the smoke test <a class="headerlink" href="#recovery-times-from-the-smoke-test" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Seen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A cron job on every second, worst lateness</td>
+<td>25 ms</td>
+</tr>
+<tr>
+<td>20 jobs due nine seconds after a scheduler was killed, worst lateness</td>
+<td>1.5 s (up to 13 s is possible; it depends on when the lease was renewed last)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-timing-wheel">The timing wheel <a class="headerlink" href="#the-timing-wheel" title="Permanent link">#</a></h2>
+<p><code>./run.sh bench</code>: one thread, deadlines at random within 60 s, tick 10 ms, best of five rounds. Nanoseconds per timer.</p>
+<table>
+<thead>
+<tr>
+<th>Timers</th>
+<th>Structure</th>
+<th>Insert</th>
+<th>Cancel</th>
+<th>Expire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10,000</td>
+<td>timing wheel</td>
+<td>60</td>
+<td>81</td>
+<td>740</td>
+</tr>
+<tr>
+<td></td>
+<td>binary heap</td>
+<td>92</td>
+<td>needs a search</td>
+<td>198</td>
+</tr>
+<tr>
+<td></td>
+<td><code>ScheduledThreadPoolExecutor</code></td>
+<td>742</td>
+<td>526</td>
+<td>not measured</td>
+</tr>
+<tr>
+<td>100,000</td>
+<td>timing wheel</td>
+<td>125</td>
+<td>36</td>
+<td>120</td>
+</tr>
+<tr>
+<td></td>
+<td>binary heap</td>
+<td>197</td>
+<td>needs a search</td>
+<td>275</td>
+</tr>
+<tr>
+<td></td>
+<td><code>ScheduledThreadPoolExecutor</code></td>
+<td>382</td>
+<td>201</td>
+<td>not measured</td>
+</tr>
+<tr>
+<td>1,000,000</td>
+<td>timing wheel</td>
+<td>157</td>
+<td>20</td>
+<td>184</td>
+</tr>
+<tr>
+<td></td>
+<td>binary heap</td>
+<td>123</td>
+<td>needs a search</td>
+<td>1037</td>
+</tr>
+</tbody>
+</table>
+<p>A second run on the same day gave the same picture with differences of up to a factor of two. Differences smaller than that mean nothing here.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

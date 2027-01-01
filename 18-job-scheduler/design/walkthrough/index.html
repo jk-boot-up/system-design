@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#141b2e;--panel2:#1b243d;--line:#2a3554;--fg:#e8edf7;--mut:#93a0bd;--accent:#6d8cff;--req:#6d8cff;--res:#2fc46b;--evt:#f5a524;--err:#f0525b;--node:#18213a;--glow:rgba(109,140,255,.55)}
+[data-theme="medium"]{--bg:#283041;--panel:#333b50;--panel2:#3d465c;--line:#56607a;--fg:#eef1f7;--mut:#b7bfd2;--accent:#8aa5ff;--req:#8aa5ff;--res:#4fd88a;--evt:#ffb84d;--err:#ff7078;--node:#2f3850;--glow:rgba(138,165,255,.55)}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d3d9e8;--fg:#18202f;--mut:#5b6780;--accent:#3d63f2;--req:#3d63f2;--res:#138a45;--evt:#c77700;--err:#cc2b35;--node:#ffffff;--glow:rgba(61,99,242,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sub{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{background:var(--panel);color:var(--mut);border:0;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.btn{border:1px solid var(--line);border-radius:10px}
+.btn:hover,.seg button:hover{color:var(--fg)}
+.btn.on{border-color:var(--accent);color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside.left{display:none}}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+aside.right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.scn{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.scn small{display:block;color:var(--mut);font-size:12px}
+.scn.on{background:var(--panel2);border-color:var(--accent)}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px}
+.stage svg{width:100%;height:100%;max-height:calc(100vh - 150px)}
+.edge{stroke:var(--line);stroke-width:2;fill:none}
+.edge.dashed{stroke-dasharray:6 6}
+.edge.hot{stroke:var(--accent);stroke-width:3}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node text{fill:var(--fg);font-size:21px;font-weight:650}
+.node text.tech{fill:var(--mut);font-size:16px;font-weight:500}
+.node text.icon{font-size:28px}
+.node.active rect{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 10px var(--glow))}
+.node.ok rect{stroke:var(--res);stroke-width:3}
+.node.bad rect{stroke:var(--err);stroke-width:3}
+.node.dim{opacity:.35}
+.badge rect{rx:9}
+.badge text{font-size:14px;font-weight:700;fill:#fff}
+.pkt circle{stroke:#fff;stroke-width:2}
+.pkt text{font-size:17px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--fg)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.say{font-size:16px;min-height:5.5em}
+.kv{width:100%;border-collapse:collapse;font-size:13px}
+.kv td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:first-child{color:var(--mut);white-space:nowrap}
+.kv tr.changed td{color:var(--evt);font-weight:600}
+.log{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:220px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log .req{color:var(--req)}.log .res{color:var(--res)}.log .event{color:var(--evt)}.log .error{color:var(--err)}
+footer{display:flex;gap:10px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.progress{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:120px;cursor:pointer}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.count{color:var(--mut);font-size:13px;min-width:90px;text-align:right}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div class="grow"></div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--req)"></i>request</span><span><i style="background:var(--res)"></i>response</span>
+    <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
+  </div>
+  <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
+  </div>
+  <a class="btn" href="../README.html" title="Back to the design document">⟵ Design</a>
+</header>
+<main>
+  <aside class="left"><div id="scenarios" role="list" aria-label="Scenarios"></div></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="right">
+    <div class="card"><h3>Narration</h3><div class="say" id="say" aria-live="polite"></div></div>
+    <div class="card"><h3 id="stateTitle">State</h3><table class="kv"><tbody id="state"></tbody></table></div>
+    <div class="card"><h3>Message log</h3><ul class="log" id="log"></ul></div>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="restart" title="Restart scenario">⟲</button>
+  <button class="btn" id="prev" title="Previous step (←)">◀</button>
+  <button class="btn" id="play" title="Play / pause (space)">▶ Play</button>
+  <button class="btn" id="next" title="Next step (→)">▶|</button>
+  <div class="progress" id="progress" title="Jump to a step"><div id="bar"></div></div>
+  <span class="count" id="count"></span>
+  <label class="sub">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
+  <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
+</footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
+<script>
+window.WALKTHROUGH = {"title": "Job scheduler", "subtitle": "On time, by exactly one node, and without losing work when machines die", "nodes": [{"id": "own", "label": "Job owner", "kind": "client", "tech": "defines jobs", "x": 130, "y": 70}, {"id": "pg", "label": "PostgreSQL", "kind": "db", "tech": "jobs, tasks, leases", "x": 645, "y": 70}, {"id": "wh", "label": "Timing wheel", "kind": "job", "tech": "copy in memory", "x": 130, "y": 245}, {"id": "s1", "label": "scheduler-1", "kind": "service", "tech": "shards 0 to 31", "x": 420, "y": 245}, {"id": "s2", "label": "scheduler-2", "kind": "service", "tech": "shards 32 to 63", "x": 865, "y": 245}, {"id": "w1", "label": "worker-1", "kind": "service", "tech": "runs handlers", "x": 420, "y": 435}, {"id": "w2", "label": "worker-2", "kind": "service", "tech": "runs handlers", "x": 865, "y": 435}, {"id": "tg", "label": "Target", "kind": "external", "tech": "checks the token", "x": 645, "y": 610}], "edges": [{"from": "own", "to": "s1"}, {"from": "s1", "to": "pg"}, {"from": "s2", "to": "pg"}, {"from": "wh", "to": "s1"}, {"from": "w1", "to": "s1"}, {"from": "w2", "to": "s2"}, {"from": "w1", "to": "tg"}, {"from": "w2", "to": "tg"}, {"from": "w1", "to": "s2", "dashed": true}, {"from": "w2", "to": "s1", "dashed": true}], "scenarios": [{"id": "fire", "title": "A job fires on time", "summary": "From the definition to the finished run", "steps": [{"say": "A job owner says: run the invoices every hour, on the hour. It is a PUT with a name chosen by the owner, so when the answer gets lost, sending it again changes nothing.", "active": ["own", "s1"], "packets": [{"from": "own", "to": "s1", "label": "PUT invoices, 0 * * * *", "kind": "req"}], "state": {"title": "Job \"invoices\"", "rows": {"next fire time": "—", "timer in the wheel": "—", "run": "—", "task": "—", "fencing token": "—"}}}, {"say": "The node works out the next fire time, nine o'clock, and stores the job. From here on the database knows. If every node died now, the job would still be there tomorrow.", "active": ["pg", "s1"], "packets": [{"from": "s1", "to": "pg", "label": "insert job, next 09:00", "kind": "req"}], "state": {"title": "Job \"invoices\"", "rows": {"next fire time": "09:00:00.000", "timer in the wheel": "—", "run": "—", "task": "—", "fencing token": "—"}}}, {"say": "A minute before nine the job comes into the window. The node reads the fire times of the next sixty seconds and puts each one into its timing wheel. Asking the database a hundred times a second would find almost nothing, almost always.", "active": ["pg", "s1", "wh"], "packets": [{"from": "pg", "to": "s1", "label": "due in the next 60 s", "kind": "res"}, {"from": "s1", "to": "wh", "label": "timer for 09:00", "kind": "req"}], "state": {"title": "Job \"invoices\"", "rows": {"next fire time": "09:00:00.000", "timer in the wheel": "set for 09:00:00.000", "run": "—", "task": "—", "fencing token": "—"}}}, {"say": "Meanwhile a worker with free hands asks for work. There is none, so its request simply waits inside the scheduler. The database sees nothing of this.", "active": ["s1", "w1"], "packets": [{"from": "w1", "to": "s1", "label": "claim, wait 15 s", "kind": "req"}], "state": {"title": "Job \"invoices\"", "rows": {"next fire time": "09:00:00.000", "timer in the wheel": "set for 09:00:00.000", "run": "—", "task": "—", "fencing token": "—"}}, "badges": [{"node": "s1", "text": "1 waiting", "tone": "ok"}]}, {"say": "Nine o'clock. The wheel turns every ten milliseconds, and in this turn the timer is due. It carries only the job's identifier: the timer is a reminder, not the truth.", "active": ["s1", "wh"], "packets": [{"from": "wh", "to": "s1", "label": "invoices is due", "kind": "event"}], "state": {"title": "Job \"invoices\"", "rows": {"next fire time": "09:00:00.000", "timer in the wheel": "fired", "run": "—", "task": "—", "fencing token": "—"}}}, {"say": "One transaction does everything: is the shard still mine, is the job still due? Then insert the run and its task, and move the job to ten o'clock. All of it happens, or none of it. So a job cannot fire and lose its task.", "active": ["pg", "s1"], "packets": [{"from": "s1", "to": "pg", "label": "one transaction", "kind": "req"}], "state": {"title": "Job \"invoices\"", "rows": {"next fire time": "10:00:00.000", "timer in the wheel": "—", "run": "09:00, ACTIVE", "task": "READY", "fencing token": "—"}}}, {"say": "The commit wakes the waiting request. It takes the task with a lease of fifteen seconds and a fencing token, forty-one. The next claim, of any task, will get a larger number. We will need that soon.", "active": ["pg", "s1", "w1"], "packets": [{"from": "pg", "to": "s1", "label": "task ready", "kind": "event"}, {"from": "s1", "to": "w1", "label": "task, token 41", "kind": "res"}], "state": {"title": "Job \"invoices\"", "rows": {"next fire time": "10:00:00.000", "timer in the wheel": "—", "run": "09:00, ACTIVE", "task": "RUNNING on worker-1", "fencing token": "41"}}}, {"say": "The worker does the work, writes to the target, and reports the end. The run is finished. The planned time was nine, and the run says so, even if it had started late. The invoice for the right hour depends on it.", "active": ["pg", "s1", "tg", "w1"], "packets": [{"from": "w1", "to": "tg", "label": "write, token 41", "kind": "req"}, {"from": "w1", "to": "s1", "label": "end, token 41", "kind": "req"}, {"from": "s1", "to": "pg", "label": "SUCCEEDED", "kind": "req"}], "state": {"title": "Job \"invoices\"", "rows": {"next fire time": "10:00:00.000", "timer in the wheel": "—", "run": "09:00, SUCCEEDED", "task": "SUCCEEDED", "fencing token": "41"}}, "ok": ["w1", "tg"]}]}, {"id": "wheel", "title": "Inside the timing wheel", "summary": "Why a timer costs the same among ten or a million", "steps": [{"say": "It is nine o'clock exactly. The wheel counts ticks of ten milliseconds and writes the count in digits of base sixty-four, like hours, minutes and seconds. The last three digits are twenty-nine, nine and zero. Each digit is the hand of one level.", "active": ["wh"], "packets": [], "state": {"title": "Wheel, tick 10 ms, now 09:00:00.00", "rows": {"level 2, slot = 41 s": "empty", "level 1, slot = 640 ms": "empty", "level 0, slot = 10 ms": "empty", "hands (level 2, 1, 0)": "29, 9, 0"}}}, {"say": "Timer A is due in a quarter of a second, twenty-five ticks. Only the last digit differs from now. So it goes to level zero, slot twenty-five. No search and no comparison with other timers.", "active": ["s1", "wh"], "packets": [{"from": "s1", "to": "wh", "label": "A: +0.25 s", "kind": "req"}], "state": {"title": "Wheel, tick 10 ms, now 09:00:00.00", "rows": {"level 2, slot = 41 s": "empty", "level 1, slot = 640 ms": "empty", "level 0, slot = 10 ms": "slot 25: A", "hands (level 2, 1, 0)": "29, 9, 0"}}}, {"say": "Timer B is due in five seconds. Its middle digit is sixteen, and now it is nine. The highest digit that differs decides: level one, slot sixteen. The exact time inside that slot does not matter yet.", "active": ["s1", "wh"], "packets": [{"from": "s1", "to": "wh", "label": "B: +5 s", "kind": "req"}], "state": {"title": "Wheel, tick 10 ms, now 09:00:00.00", "rows": {"level 2, slot = 41 s": "empty", "level 1, slot = 640 ms": "slot 16: B", "level 0, slot = 10 ms": "slot 25: A", "hands (level 2, 1, 0)": "29, 9, 0"}}}, {"say": "Timer C is due in forty-five point three seconds. Its third digit differs, thirty against twenty-nine, so it goes to level two, slot thirty. One slot there is forty-one seconds wide.", "active": ["s1", "wh"], "packets": [{"from": "s1", "to": "wh", "label": "C: +45.3 s", "kind": "req"}], "state": {"title": "Wheel, tick 10 ms, now 09:00:00.00", "rows": {"level 2, slot = 41 s": "slot 30: C", "level 1, slot = 640 ms": "slot 16: B", "level 0, slot = 10 ms": "slot 25: A", "hands (level 2, 1, 0)": "29, 9, 0"}}}, {"say": "A quarter of a second later the last hand reaches slot twenty-five and A fires. The hand did not walk through empty slots: a mask of sixty-four bits per level says where the next timer is, and the processor finds it with one instruction.", "active": ["s1", "wh"], "packets": [{"from": "wh", "to": "s1", "label": "A is due", "kind": "event"}], "state": {"title": "Wheel, tick 10 ms, now 09:00:00.25", "rows": {"level 2, slot = 41 s": "slot 30: C", "level 1, slot = 640 ms": "slot 16: B", "level 0, slot = 10 ms": "empty", "hands (level 2, 1, 0)": "29, 9, 25"}}}, {"say": "At four point four eight seconds the middle hand arrives at slot sixteen. That digit now agrees for B, so B moves down to the finest level, slot fifty-two. Now its exact time counts.", "active": ["wh"], "packets": [], "state": {"title": "Wheel, tick 10 ms, now 09:00:04.48", "rows": {"level 2, slot = 41 s": "slot 30: C", "level 1, slot = 640 ms": "empty", "level 0, slot = 10 ms": "slot 52: B", "hands (level 2, 1, 0)": "29, 16, 0"}}, "log": "B: level 1 → level 0"}, {"say": "B has fired. At thirty-five point two seconds the coarse hand reaches slot thirty, and C moves to level one, slot fifteen. Forty-four point eight seconds: down again, to level zero, slot fifty.", "active": ["s1", "wh"], "packets": [{"from": "wh", "to": "s1", "label": "B is due", "kind": "event"}], "state": {"title": "Wheel, tick 10 ms, now 09:00:44.80", "rows": {"level 2, slot = 41 s": "empty", "level 1, slot = 640 ms": "empty", "level 0, slot = 10 ms": "slot 50: C", "hands (level 2, 1, 0)": "30, 15, 0"}}, "log": "C: level 2 → level 1 → level 0"}, {"say": "At forty-five point three seconds C fires. It moved twice, and with a million other timers it would also have moved twice. A binary heap of that size has twenty levels, and it must put them in order again each time it gives one out.", "active": ["s1", "wh"], "packets": [{"from": "wh", "to": "s1", "label": "C is due", "kind": "event"}], "state": {"title": "Wheel, tick 10 ms, now 09:00:45.30", "rows": {"level 2, slot = 41 s": "empty", "level 1, slot = 640 ms": "empty", "level 0, slot = 10 ms": "empty", "hands (level 2, 1, 0)": "30, 15, 50"}}, "ok": ["wh"]}, {"say": "Measured on this computer with a million timers: 157 nanoseconds to insert, 20 to cancel. A heap inserts just as fast, but it needs 1037 to take one out, where the wheel needs 184. And it cannot cancel without a search, while every changed or paused job cancels a timer.", "active": ["wh"], "packets": [], "state": {"title": "One million timers, ns each", "rows": {"insert": "wheel 157, heap 123", "cancel": "wheel 20, heap must search", "expire": "wheel 184, heap 1037"}}}]}, {"id": "clocks", "title": "The night the clocks change", "summary": "02:30 that never comes, and 02:30 that comes twice", "steps": [{"say": "A backup should run every day at half past two, Berlin time. On an ordinary night that is half past one in universal time, and nobody has to think.", "active": ["own", "s1"], "packets": [{"from": "own", "to": "s1", "label": "30 2 * * *, Europe/Berlin", "kind": "req"}], "state": {"title": "Berlin, \"30 2 * * *\"", "rows": {"night": "27 March 2027", "clock on the wall": "02:30", "the same in UTC": "01:30", "runs that night": "1"}}}, {"say": "On the twenty-eighth of March the clock jumps from two to three. Half past two does not exist. Some schedulers skip the day, and somebody notices weeks later that a backup is missing.", "active": ["s1"], "packets": [], "state": {"title": "Berlin, \"30 2 * * *\"", "rows": {"night": "28 March 2027", "clock on the wall": "01:59 → 03:00", "the same in UTC": "00:59 → 01:00", "runs that night": "?"}}, "bad": ["s1"]}, {"say": "Our rule: a named time that does not exist fires at the moment of the jump. The backup runs at three, which is one o'clock universal time. The next night it is back at half past two.", "active": ["pg", "s1"], "packets": [{"from": "s1", "to": "pg", "label": "next: 01:00Z", "kind": "req"}], "state": {"title": "Berlin, \"30 2 * * *\"", "rows": {"night": "28 March 2027", "clock on the wall": "03:00", "the same in UTC": "01:00", "runs that night": "1"}}, "ok": ["s1"]}, {"say": "On the thirty-first of October the hour from two to three happens twice. A scheduler that only compares the wall clock with half past two would run the backup twice.", "active": ["s1"], "packets": [], "state": {"title": "Berlin, \"30 2 * * *\"", "rows": {"night": "31 October 2027", "clock on the wall": "02:30 and 02:30 again", "the same in UTC": "00:30 and 01:30", "runs that night": "?"}}, "bad": ["s1"]}, {"say": "A named time fires in the earlier pass only. When the second half past two comes, that name has been used, and the search goes on to the next day.", "active": ["pg", "s1"], "packets": [{"from": "s1", "to": "pg", "label": "next: 1 November, 01:30Z", "kind": "req"}], "state": {"title": "Berlin, \"30 2 * * *\"", "rows": {"night": "31 October 2027", "clock on the wall": "02:30, earlier pass", "the same in UTC": "00:30", "runs that night": "1"}}, "ok": ["s1"]}, {"say": "But a job that runs every thirty minutes must not pause for an hour. If the hour field allows all hours, the job follows elapsed time instead. It fires in both passes, every thirty real minutes. Same night, other rule, because people mean something else.", "active": ["s1"], "packets": [], "state": {"title": "Berlin, \"*/30 * * * *\"", "rows": {"night": "31 October 2027", "clock on the wall": "02:00, 02:30, 02:00, 02:30", "the same in UTC": "00:00, 00:30, 01:00, 01:30", "runs that night": "50 in 25 hours"}}, "ok": ["s1"]}, {"say": "And whose clock says that it is half past two? The clock of scheduler two is ten minutes fast here, on purpose. It does not matter: both nodes measure their distance to the database clock and follow that. One clock is easier to watch than fifty.", "active": ["pg", "s2"], "packets": [{"from": "pg", "to": "s2", "label": "the time", "kind": "res"}], "state": {"title": "Clock of scheduler-2", "rows": {"its own clock": "02:40:00.0", "database clock": "02:30:00.0", "measured distance": "+600,000 ms, only reported", "jobs fire by": "the database clock"}}, "ok": ["s2"], "badges": [{"node": "s2", "text": "10 min fast", "tone": "warn"}]}]}, {"id": "graph", "title": "Four tasks that wait for each other", "summary": "Counters decide who may start", "steps": [{"say": "Extract the data; then clean it and count it side by side; then write the report. Many teams chain such steps by time: the report starts at three, cleaning should be done by then. Until the night it is not.", "active": ["own", "s1"], "packets": [{"from": "own", "to": "s1", "label": "run etl", "kind": "req"}], "state": {"title": "Run \"etl\": waiting_on and state", "rows": {"extract": "0, READY", "clean": "1, BLOCKED", "count": "1, BLOCKED", "report": "2, BLOCKED", "run": "ACTIVE"}}}, {"say": "Each task stores how many others it waits for. Extract waits for none and starts. When it succeeds, one update lowers the counter of its children. Both reach zero.", "active": ["pg", "s1", "w1"], "packets": [{"from": "s1", "to": "w1", "label": "extract, token 50", "kind": "res"}, {"from": "w1", "to": "s1", "label": "SUCCEEDED", "kind": "req"}, {"from": "s1", "to": "pg", "label": "children: 1 → 0", "kind": "req"}], "state": {"title": "Run \"etl\": waiting_on and state", "rows": {"extract": "0, SUCCEEDED", "clean": "0, READY", "count": "0, READY", "report": "2, BLOCKED", "run": "ACTIVE"}}}, {"say": "Clean and count run on different workers. Clean fails: a file was locked. That is an attempt, not an end. It becomes ready again after a random wait between zero and one second.", "active": ["s1", "s2", "w1", "w2"], "packets": [{"from": "s1", "to": "w1", "label": "clean, token 51", "kind": "res"}, {"from": "s2", "to": "w2", "label": "token 52", "kind": "res"}, {"from": "w1", "to": "s1", "label": "FAILED, attempt 1 of 3", "kind": "error"}], "state": {"title": "Run \"etl\": waiting_on and state", "rows": {"extract": "0, SUCCEEDED", "clean": "0, READY in 0.6 s", "count": "0, RUNNING", "report": "2, BLOCKED", "run": "ACTIVE"}}}, {"say": "Why random? If a thousand tasks fail together and all wait exactly one second, they come back together and break the target again. In our test the busiest ten milliseconds saw a thousand of them. With random waits it saw 34.", "active": ["s1", "pg"], "packets": [], "state": {"title": "1000 tasks fail together, fourth attempt", "rows": {"fixed or plain exponential wait": "1000 in the busiest 10 ms", "with full jitter": "34 in the busiest 10 ms"}}}, {"say": "Now clean and count succeed in the same instant, on two workers. If both saw \"one still open\", the report would never start. If both saw \"all done\", it would start twice.", "active": ["pg", "s1", "s2", "w1", "w2"], "packets": [{"from": "w1", "to": "s1", "label": "clean SUCCEEDED", "kind": "req"}, {"from": "w2", "to": "s2", "label": "succeeded", "kind": "req"}, {"from": "s1", "to": "pg", "label": "lock the run", "kind": "req"}, {"from": "s2", "to": "pg", "label": "waits", "kind": "req"}], "state": {"title": "Run \"etl\": waiting_on and state", "rows": {"extract": "0, SUCCEEDED", "clean": "0, SUCCEEDED", "count": "0, SUCCEEDED (waits for the lock)", "report": "1, BLOCKED", "run": "ACTIVE"}}}, {"say": "So each end first locks the row of the run. They go one after the other: two becomes one, one becomes zero, and exactly one of them sees the zero. We test this race forty times in a row.", "active": ["pg", "s1", "s2"], "packets": [{"from": "s1", "to": "pg", "label": "2 → 1", "kind": "req"}, {"from": "s2", "to": "pg", "label": "1 → 0", "kind": "req"}], "state": {"title": "Run \"etl\": waiting_on and state", "rows": {"extract": "0, SUCCEEDED", "clean": "0, SUCCEEDED", "count": "0, SUCCEEDED", "report": "0, READY", "run": "ACTIVE"}}, "ok": ["pg"]}, {"say": "The report runs, and the run is finished. Had clean failed for good, the report would be marked as upstream failed, and count would still have finished. A retry then goes on from clean, not from the beginning.", "active": ["s1", "w1"], "packets": [{"from": "s1", "to": "w1", "label": "report, token 54", "kind": "res"}, {"from": "w1", "to": "s1", "label": "SUCCEEDED", "kind": "req"}], "state": {"title": "Run \"etl\": waiting_on and state", "rows": {"extract": "0, SUCCEEDED", "clean": "0, SUCCEEDED", "count": "0, SUCCEEDED", "report": "0, SUCCEEDED", "run": "SUCCEEDED"}}, "ok": ["w1", "s1"]}]}, {"id": "dead", "title": "A worker dies in the middle", "summary": "Leases turn silence into an answer", "steps": [{"say": "Worker one takes a task that needs a while. The lease runs for fifteen seconds. Every five seconds a heartbeat makes it fifteen again. So two heartbeats can get lost without any harm.", "active": ["s1", "w1"], "packets": [{"from": "s1", "to": "w1", "label": "export, token 60", "kind": "res"}, {"from": "w1", "to": "s1", "label": "heartbeat", "kind": "req"}], "state": {"title": "Task \"export\"", "rows": {"state": "RUNNING", "attempt": "1 of 3", "worker": "worker-1", "fencing token": "60", "lease": "15 s left"}}}, {"say": "The power goes. The worker cannot say goodbye. For the scheduler nothing happens, and that is the difficulty: a dead worker, a slow worker and a broken cable all sound the same.", "active": ["w1"], "packets": [], "state": {"title": "Task \"export\"", "rows": {"state": "RUNNING", "attempt": "1 of 3", "worker": "worker-1", "fencing token": "60", "lease": "11 s left"}}, "bad": ["w1"], "badges": [{"node": "w1", "text": "dead", "tone": "bad"}]}, {"say": "Nobody has to detect the death. The lease simply ends. Once a second a reaper on each node looks for running tasks whose time is over. It ends the attempt and notes why.", "active": ["pg", "s1"], "packets": [{"from": "s1", "to": "pg", "label": "lease over: end attempt 1", "kind": "req"}], "state": {"title": "Task \"export\"", "rows": {"state": "READY after a backoff", "attempt": "1 of 3", "worker": "—", "fencing token": "60 (old)", "lease": "ended"}}, "bad": ["w1"]}, {"say": "Worker two claims the task. Second attempt, new token: sixty-one. The task starts from the beginning, so its work must tolerate being done twice.", "active": ["s2", "w2"], "packets": [{"from": "w2", "to": "s2", "label": "claim", "kind": "req"}, {"from": "s2", "to": "w2", "label": "token 61", "kind": "res"}], "state": {"title": "Task \"export\"", "rows": {"state": "RUNNING", "attempt": "2 of 3", "worker": "worker-2", "fencing token": "61", "lease": "15 s left"}}, "bad": ["w1"]}, {"say": "It writes and reports the end. In the smoke test we kill a real container this way, and the task is finished by the other one.", "active": ["s2", "tg", "w2"], "packets": [{"from": "w2", "to": "tg", "label": "write, 61", "kind": "req"}, {"from": "w2", "to": "s2", "label": "end, 61", "kind": "req"}], "state": {"title": "Task \"export\"", "rows": {"state": "SUCCEEDED", "attempt": "2 of 3", "worker": "worker-2", "fencing token": "61", "lease": "—"}}, "ok": ["w2", "tg"], "bad": ["w1"]}, {"say": "The lost lease counts as an attempt. That sounds unfair, but think of a task that eats all memory: it would kill one worker after another, for ever. After three attempts it is failed, and a person looks at it.", "active": ["s1", "pg"], "packets": [], "state": {"title": "A task that kills its worker", "rows": {"attempt 1": "worker-1 dies", "attempt 2": "worker-2 dies", "attempt 3": "worker-1 dies again", "then": "FAILED, no more victims"}}, "bad": ["w1"]}]}, {"id": "frozen", "title": "A frozen worker wakes up", "summary": "The failure that leases alone cannot stop", "steps": [{"say": "This time the worker does not die. It freezes: a long pause of the garbage collector, or a virtual machine that is being moved. It holds token seventy and was about to write.", "active": ["w1", "s1"], "packets": [{"from": "s1", "to": "w1", "label": "task, token 70", "kind": "res"}], "state": {"title": "Record at the target", "rows": {"value": "—", "highest token seen": "—", "worker-1 believes": "token 70 is mine", "worker-2 believes": "—"}}, "badges": [{"node": "w1", "text": "frozen", "tone": "warn"}]}, {"say": "While it stands still, its lease runs out and worker two gets the task with token seventy-one. It writes its result. So far this is the same as a death.", "active": ["s2", "tg", "w2"], "packets": [{"from": "s2", "to": "w2", "label": "token 71", "kind": "res"}, {"from": "w2", "to": "tg", "label": "write, 71", "kind": "req"}], "state": {"title": "Record at the target", "rows": {"value": "by worker-2", "highest token seen": "71", "worker-1 believes": "(frozen)", "worker-2 believes": "token 71 is mine"}}, "bad": ["w1"]}, {"say": "Now worker one wakes up. In its own eyes no time has passed. It could check its lease before writing, but it could freeze again right after the check. No check on its own side closes this gap.", "active": ["w1"], "packets": [], "state": {"title": "Record at the target", "rows": {"value": "by worker-2", "highest token seen": "71", "worker-1 believes": "token 70 is mine", "worker-2 believes": "done"}}, "badges": [{"node": "w1", "text": "awake", "tone": "warn"}]}, {"say": "Without protection the late write goes through. The old result replaces the new one. Both workers behaved correctly, and the data is wrong. Our demo shows exactly this with a container that is really paused.", "active": ["tg", "w1"], "packets": [{"from": "w1", "to": "tg", "label": "write, no token", "kind": "error"}], "state": {"title": "Record at the target", "rows": {"value": "by worker-1  (wrong)", "highest token seen": "not checked", "worker-1 believes": "I am done", "worker-2 believes": "done"}}, "bad": ["tg"]}, {"say": "With tokens the target remembers the largest number it has seen. Seventy is smaller than seventy-one, so it refuses. The decision is made where the effect happens, and by somebody who was not frozen.", "active": ["tg", "w1"], "packets": [{"from": "w1", "to": "tg", "label": "write, token 70", "kind": "req"}, {"from": "tg", "to": "w1", "label": "409, 71 was here", "kind": "error"}], "state": {"title": "Record at the target", "rows": {"value": "by worker-2", "highest token seen": "71", "worker-1 believes": "refused", "worker-2 believes": "done"}}, "ok": ["tg"]}, {"say": "The scheduler refuses the old token too, when the worker reports its end. That keeps the books right. But only the check at the target keeps the data right.", "active": ["s1", "w1"], "packets": [{"from": "w1", "to": "s1", "label": "end, token 70", "kind": "req"}, {"from": "s1", "to": "w1", "label": "409 lease-lost", "kind": "error"}], "state": {"title": "Record at the target", "rows": {"value": "by worker-2", "highest token seen": "71", "worker-1 believes": "lost, drops the work", "worker-2 believes": "done"}}, "ok": ["tg", "pg"]}, {"say": "One more number travels along: the effect key, the same for every attempt. The token asks, are you still allowed? The key asks, was this already done? A lost answer needs the second question, a frozen worker the first.", "active": ["tg", "w1", "w2"], "packets": [], "state": {"title": "Two questions, two numbers", "rows": {"fencing token": "grows with each claim; stops the older attempt", "effect key": "same for all attempts; stops the repeat", "neither possible (e-mail)": "a repeat can happen, and we say so"}}}]}, {"id": "node", "title": "A scheduler node dies", "summary": "Who fires, when nobody is the leader", "steps": [{"say": "Every job belongs to one of sixty-four shards, for life. Each node holds half of them with leases of ten seconds. Nobody assigns shards: a node counts who is alive, and takes or gives back until its share is fair.", "active": ["pg", "s1", "s2"], "packets": [{"from": "s1", "to": "pg", "label": "renew 32 shards", "kind": "req"}, {"from": "s2", "to": "pg", "label": "renew 32", "kind": "req"}], "state": {"title": "Shard 17", "rows": {"owner": "scheduler-1", "epoch": "5", "lease": "10 s left", "job \"hourly\", next fire time": "09:00:00", "note": ""}}}, {"say": "Scheduler one dies just before nine. Its jobs are not lost, they are in the database. But for the moment nobody waits for them. The other half of the jobs does not notice anything. With a single leader, everything would stand still now.", "active": ["s1"], "packets": [], "state": {"title": "Shard 17", "rows": {"owner": "scheduler-1", "epoch": "5", "lease": "7 s left", "job \"hourly\", next fire time": "09:00:00", "note": "owner is dead"}}, "bad": ["s1", "wh"], "badges": [{"node": "s1", "text": "dead", "tone": "bad"}]}, {"say": "Nine o'clock passes. The lease ends. In its next round scheduler two counts one living node, so its fair share is all sixty-four. It takes the free shards, and the epoch of each goes up by one.", "active": ["pg", "s2"], "packets": [{"from": "s2", "to": "pg", "label": "take 32", "kind": "req"}], "state": {"title": "Shard 17", "rows": {"owner": "scheduler-2", "epoch": "6", "lease": "10 s left", "job \"hourly\", next fire time": "09:00:00", "note": "8 s overdue"}}, "bad": ["s1"]}, {"say": "It loads the jobs and finds one that is eight seconds late. More than the grace time of five, so the misfire policy decides. The default is: run once now, for nine o'clock. A pure function makes this decision, so every node decides the same.", "active": ["pg", "s2"], "packets": [{"from": "pg", "to": "s2", "label": "due 09:00", "kind": "res"}, {"from": "s2", "to": "pg", "label": "run 09:00", "kind": "req"}], "state": {"title": "Shard 17", "rows": {"owner": "scheduler-2", "epoch": "6", "lease": "10 s left", "job \"hourly\", next fire time": "10:00:00", "note": "fired 8 s late"}}, "ok": ["s2"], "bad": ["s1"]}, {"say": "Had the outage lasted until twenty past one, five times would be missed: nine to one. Bringing an index up to date needs one run. A report per hour needs all five. A reminder for nine needs none. Only the owner knows, so the owner chooses.", "active": ["s2", "pg"], "packets": [], "state": {"title": "Missed 09:00 to 13:00, back at 13:20", "rows": {"FIRE_ONCE (default)": "1 run, for 13:00", "FIRE_ALL": "5 runs, each with its own hour", "SKIP": "0 runs, next at 14:00"}}, "bad": ["s1"]}, {"say": "What if the old node was only frozen, and wakes up in the middle of firing? Its transaction reads the lease row first. The epoch is six, it remembers five, and it writes nothing. The same idea as the fencing token, one floor higher.", "active": ["pg", "s1"], "packets": [{"from": "s1", "to": "pg", "label": "fire, my epoch is 5", "kind": "req"}, {"from": "pg", "to": "s1", "label": "epoch is 6", "kind": "error"}], "state": {"title": "Shard 17", "rows": {"owner": "scheduler-2", "epoch": "6", "lease": "10 s left", "job \"hourly\", next fire time": "10:00:00", "note": "old owner refused"}}, "ok": ["pg"]}, {"say": "A new scheduler one starts. Two nodes are alive again, so scheduler two gives thirty-two shards back. A planned stop is even simpler: the node hands its shards over at once, and nobody waits for a lease.", "active": ["pg", "s1", "s2"], "packets": [{"from": "s2", "to": "pg", "label": "give back 32", "kind": "req"}, {"from": "s1", "to": "pg", "label": "take 32, epoch 7", "kind": "req"}], "state": {"title": "Shard 17", "rows": {"owner": "scheduler-1", "epoch": "7", "lease": "10 s left", "job \"hourly\", next fire time": "10:00:00", "note": "shared again"}}, "ok": ["s1", "s2"]}]}, {"id": "burst", "title": "Five thousand jobs at one instant", "summary": "What midnight looks like", "steps": [{"say": "People like round times. Five thousand jobs are due at the same instant. Each is tiny, but the instant is the same.", "active": ["own", "s1"], "packets": [{"from": "own", "to": "s1", "label": "5000 jobs, one runAt", "kind": "req"}], "state": {"title": "Measured on this computer", "rows": {"jobs due together": "5000", "in the wheel": "one slot", "fired": "0"}}}, {"say": "The wheel empties a single slot. No sorting. The jobs leave it in batches of up to five hundred, and each batch is one transaction, so five hundred jobs share the cost of one write to the disk.", "active": ["pg", "s1", "wh"], "packets": [{"from": "wh", "to": "s1", "label": "5000 due", "kind": "event"}, {"from": "s1", "to": "pg", "label": "batches of 500", "kind": "req"}], "state": {"title": "Measured on this computer", "rows": {"jobs due together": "5000", "median, planned to fired": "345 ms", "99th percentile": "1448 ms"}}}, {"say": "Firing is not the bottleneck. The last of the five thousand had fired after 1451 milliseconds. The rest of the time goes into claiming and ending, because every end is a small transaction of its own.", "active": ["s1", "s2", "w1", "w2"], "packets": [{"from": "w1", "to": "s1", "label": "claim 32", "kind": "req"}, {"from": "w2", "to": "s2", "label": "claim 32", "kind": "req"}], "state": {"title": "Measured on this computer", "rows": {"planned to fired, 99 %": "1448 ms", "planned to claimed, 99 %": "10414 ms", "all finished after": "10.5 s"}}}, {"say": "Many workers claim at once, but they do not queue up behind each other. Each claim skips the rows that another one has locked and takes the next. The index holds only tasks that are ready, so it does not grow with the history.", "active": ["pg", "s1", "s2"], "packets": [{"from": "s1", "to": "pg", "label": "SKIP LOCKED", "kind": "req"}, {"from": "s2", "to": "pg", "label": "claim", "kind": "req"}], "state": {"title": "Ready tasks, in order", "rows": {"rows 1 to 32": "locked by worker-1", "rows 33 to 64": "locked by worker-2", "row 65": "next claim starts here"}}}, {"say": "In all, 477 tasks per second on one small machine that runs everything. For one short task per job that is enough for tens of millions a day, if they were spread. They are not, so the shape of the day matters more than the sum.", "active": ["s1", "s2", "pg", "w1", "w2"], "packets": [], "state": {"title": "Measured on this computer", "rows": {"tasks per second in the burst": "477", "as a full day": "41 million", "limit": "commits, and 4 shared cores"}}, "ok": ["pg"]}, {"say": "The best cure is not a faster machine. A job may name a window: start me any time within ten minutes of midnight. Its place in the window comes from its identifier, so it is the same every night. The wall becomes a slope.", "active": ["own", "s1"], "packets": [{"from": "own", "to": "s1", "label": "spread: 10 minutes", "kind": "req"}], "state": {"title": "5000 jobs at midnight", "rows": {"without a window": "5000 in one instant", "with a window of 600 s": "about 8 per second", "cost": "nobody promised 00:00:00 any more"}}, "ok": ["s1"]}]}, {"id": "growth", "title": "From one node to a hundred million a day", "summary": "What gives way first, and what to do then", "steps": [{"say": "Start small. A million executions a day are twelve per second. One database and two nodes, the second only for the day on which the first one dies. A timing wheel would not even be needed here.", "active": ["s1", "s2", "pg"], "packets": [], "state": {"title": "Growth", "rows": {"executions a day": "1 million", "average and peak per second": "12, peak 120", "database": "one, small", "gives way first": "nothing"}}}, {"say": "A hundred million a day are about twelve hundred per second, and ten times that at full hours, if nobody spreads. The nodes do not mind: four nodes, sixteen shards each. The database does.", "active": ["s1", "s2", "pg"], "packets": [], "state": {"title": "Growth", "rows": {"executions a day": "100 million", "average and peak per second": "1,157, peak 12,000", "database": "one large, partitioned by day", "gives way first": "writes for ends of tasks"}}, "badges": [{"node": "pg", "text": "busy", "tone": "warn"}]}, {"say": "Take the cheap steps first. Spread the full hours. Let workers report ends in batches, so that one commit carries fifty. Keep history in partitions by day and drop them whole, so that nothing has to be cleaned up.", "active": ["pg", "w1", "w2"], "packets": [], "state": {"title": "Growth", "rows": {"executions a day": "100 million", "average and peak per second": "1,157, peak 3,000 with spread", "database": "commits ÷ 50", "gives way first": "nothing for a while"}}, "ok": ["pg"]}, {"say": "A billion a day does not fit one primary. Do not make the database distributed; make several complete schedulers. Each such cell has its own database and nodes, and a small directory says which tenant lives where. A broken cell stops its own tenants only.", "active": ["own", "s1"], "packets": [{"from": "own", "to": "s1", "label": "tenant acme → cell 7", "kind": "req"}], "state": {"title": "Growth", "rows": {"executions a day": "1 billion", "average and peak per second": "11,574, peak 30,000", "database": "10 cells of 100 million", "gives way first": "moving a large tenant"}}}, {"say": "What stays the same is the idea. The truth is in one place, everything else is a copy or a lease that ends by itself, and a growing number tells old from new. That is true for two containers on this computer and for a hundred cells.", "active": ["pg", "s1", "s2", "w1", "w2", "tg"], "packets": [], "state": {"title": "What carries the design", "rows": {"truth": "one transaction moves job, run and tasks", "responsibility": "leases that end by themselves", "order": "epoch for shards, token for tasks", "time": "one clock, the database"}}, "ok": ["pg", "s1", "s2", "w1", "w2", "tg"]}]}]};
+</script>
+<script>
+/*
+ * Walkthrough engine: animates a system diagram step by step.
+ * Data (window.WALKTHROUGH) = { title, subtitle, nodes[], edges[], scenarios[] }
+ *   node:     { id, label, kind, tech, x, y }          kind: client | edge | service | db | cache | queue | search | external | job
+ *   edge:     { from, to, dashed }
+ *   scenario: { id, title, summary, steps[] }
+ *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
+ *             packet kind: req | res | event | error
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
+ */
+(function () {
+  'use strict';
+  const W = window.WALKTHROUGH;
+  const $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICONS = { client: '👤', edge: '🛡', service: '⚙', db: '🛢', cache: '⚡', queue: '📨', search: '🔎', external: '🌐', job: '⏱', analytics: '📊', storage: '🗂' };
+  const NODE_W = 228, NODE_H = 78;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
+  const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
+
+  // ---------- diagram ----------
+  const svg = document.createElementNS(NS, 'svg');
+  const maxX = Math.max(...W.nodes.map(n => n.x)) + NODE_W / 2 + 20, maxY = Math.max(...W.nodes.map(n => n.y)) + NODE_H / 2 + 30;
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', W.title + ' architecture diagram');
+  const gEdges = el('g'), gNodes = el('g'), gPkts = el('g');
+  svg.append(gEdges, gNodes, gPkts);
+  $('#stage').append(svg);
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  const edgeEls = {};
+  for (const e of W.edges || []) {
+    const a = nodesById[e.from], b = nodesById[e.to];
+    if (!a || !b) { console.error('edge with unknown node', e); continue; }
+    const line = el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'edge' + (e.dashed ? ' dashed' : '') });
+    gEdges.append(line);
+    edgeEls[e.from + '>' + e.to] = edgeEls[e.to + '>' + e.from] = line;
+  }
+  const nodeEls = {};
+  for (const n of W.nodes) {
+    const g = el('g', { class: 'node', transform: `translate(${n.x - NODE_W / 2},${n.y - NODE_H / 2})` });
+    g.append(el('rect', { width: NODE_W, height: NODE_H, rx: n.kind === 'db' || n.kind === 'cache' ? 18 : 12 }));
+    g.append(el("text", { x: 16, y: 48, class: "icon" }, ICONS[n.kind] || "■"));
+    g.append(el("text", { x: 56, y: 34 }, n.label));
+    if (n.tech) g.append(el("text", { x: 56, y: 57, class: "tech" }, n.tech));
+    const title = el('title', {}, `${n.label}${n.tech ? ' — ' + n.tech : ''}`);
+    g.append(title);
+    gNodes.append(g);
+    nodeEls[n.id] = g;
+  }
+
+  // ---------- scenario list ----------
+  W.scenarios.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'scn';
+    b.innerHTML = `${esc(s.title)}<small>${esc(s.summary || '')}</small>`;
+    b.onclick = () => { pause(); select(i); };
+    $('#scenarios').append(b);
+  });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- rendering a step ----------
+  function scenario() { return W.scenarios[state.scenario]; }
+
+  function select(i) {
+    state.scenario = i;
+    state.step = -1;
+    state.prevRows = {};
+    document.querySelectorAll('.scn').forEach((b, j) => b.classList.toggle('on', j === i));
+    $('#log').innerHTML = '';
+    show(0);
+  }
+
+  function show(i) {
+    const steps = scenario().steps;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i <= state.step) {          // going back, or the same step again: rebuild the log up to this step
+      $('#log').innerHTML = '';
+      state.prevRows = {};
+      for (let k = 0; k < i; k++) appendLog(steps[k]);
+    }
+    state.step = i;
+    const st = steps[i];
+    clearAnimations();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle('active', (st.active || []).includes(id));
+      g.classList.toggle('ok', (st.ok || []).includes(id));
+      g.classList.toggle('bad', (st.bad || []).includes(id));
+      g.classList.toggle('dim', (st.dim || []).includes(id));
+      g.querySelectorAll('.badge').forEach(b => b.remove());
+    }
+    Object.values(edgeEls).forEach(l => l.classList.remove('hot'));
+    for (const b of st.badges || []) badge(b);
+    $('#say').textContent = st.say;
+    renderState(currentState(steps, i));
+    appendLog(st);
+    $('#count').textContent = `Step ${i + 1} / ${steps.length}`;
+    $('#bar').style.width = `${((i + 1) / steps.length) * 100}%`;
+    animatePackets(st.packets || []);
+    speak(st.say);
+    if (state.playing) schedule();
+  }
+
+  function badge({ node, text, tone }) {
+    const g = nodeEls[node];
+    if (!g) return;
+    const color = { ok: 'var(--res)', bad: 'var(--err)', warn: 'var(--evt)' }[tone] || 'var(--accent)';
+    const w = Math.max(34, text.length * 8.5 + 18);
+    const b = el('g', { class: 'badge', transform: `translate(${NODE_W - w + 8},-10)` });
+    b.append(el('rect', { width: w, height: 24, rx: 12, style: `fill:${color}` }), el('text', { x: w / 2, y: 17, 'text-anchor': 'middle' }, text));
+    g.append(b);
+  }
+
+  // the most recent state at or before step i, so the panel keeps showing the latest known values
+  function currentState(steps, i) {
+    for (let k = i; k >= 0; k--) if (steps[k].state) return steps[k].state;
+    return null;
+  }
+
+  function renderState(s) {
+    const box = $('#state'), card = box.closest('.card');
+    if (!s) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    $('#stateTitle').textContent = s.title || 'State';
+    box.innerHTML = Object.entries(s.rows || {}).map(([k, v]) => {
+      const changed = state.prevRows[k] !== undefined && state.prevRows[k] !== String(v);
+      return `<tr class="${changed ? 'changed' : ''}"><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    }).join('');
+    state.prevRows = Object.fromEntries(Object.entries(s.rows || {}).map(([k, v]) => [k, String(v)]));
+  }
+
+  function appendLog(st) {
+    const lines = [];
+    for (const p of st.packets || []) lines.push([p.kind || 'req', `${nodesById[p.from]?.label} → ${nodesById[p.to]?.label}: ${p.label}`]);
+    if (st.log) lines.push(['', st.log]);
+    for (const [cls, text] of lines) {
+      const li = document.createElement('li');
+      li.className = cls;
+      li.textContent = text;
+      $('#log').append(li);
+    }
+    $('#log').scrollTop = $('#log').scrollHeight;
+  }
+
+  // ---------- packets ----------
+  function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
+
+  // Where the line from one box to another leaves the first one, with room for the dot: a message never covers the name of a box.
+  function border(from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const t = Math.min(0.5, (NODE_W / 2 + 14) / Math.abs(dx || 1e-9), (NODE_H / 2 + 14) / Math.abs(dy || 1e-9));
+    return { x: from.x + dx * t, y: from.y + dy * t };
+  }
+
+  function animatePackets(packets) {
+    const dur = 900 / state.speed;
+    packets.forEach((p, k) => {
+      const from = nodesById[p.from], to = nodesById[p.to];
+      if (!from || !to) { console.error('packet with unknown node', p); return; }
+      const a = border(from, to), b = border(to, from);
+      const line = edgeEls[p.from + '>' + p.to];
+      if (line) line.classList.add('hot');
+      const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
+      const g = el('g', { class: 'pkt', opacity: 0 });
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', to.x > from.x ? { x: -8, y: -16, 'text-anchor': 'end' } : { x: 8, y: -16 }, p.label));
+      gPkts.append(g);
+      const start = performance.now() + k * dur * 0.6;
+      const frame = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e},${a.y + (b.y - a.y) * e})`);
+        g.setAttribute('opacity', now < start ? 0 : 1);
+        if (t < 1) state.anim.push(requestAnimationFrame(frame));
+      };
+      state.anim.push(requestAnimationFrame(frame));
+    });
+  }
+
+  // ---------- narration ----------
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
+  }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
+
+  let speaking = false;
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    speaking = false;
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
+    speaking = true;
+    synth.speak(u);
+  }
+
+  function setNarration(on) {
+    state.narrate = on;
+    store('wt-narrate', on ? 'on' : 'off');
+    const b = $('#narrate');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
+    b.setAttribute('aria-pressed', on);
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
+  }
+
+  // ---------- playback ----------
+  function schedule(afterSpeech) {
+    clearTimeout(state.timer);
+    if (state.narrate && speaking && !afterSpeech) return;     // wait for the sentence to finish
+    const delay = state.narrate ? 600 : Math.max(1800, 2600 / state.speed);
+    state.timer = setTimeout(next, delay);
+  }
+
+  function next() {
+    const steps = scenario().steps;
+    if (state.step < steps.length - 1) show(state.step + 1);
+    else if (state.scenario < W.scenarios.length - 1 && $('#autoNext').checked) select(state.scenario + 1);
+    else pause();
+  }
+
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
+
+  $('#play').onclick = () => (state.playing ? pause() : play());
+  $('#prev').onclick = () => { pause(); show(state.step - 1); };
+  $('#next').onclick = () => { pause(); show(state.step + 1); };
+  $('#restart').onclick = () => { pause(); select(state.scenario); };
+  $('#narrate').onclick = () => setNarration(!state.narrate);
+  $('#speed').value = String(state.speed);
+  $('#speed').onchange = e => { state.speed = +e.target.value; store('wt-speed', state.speed); };
+  $('#progress').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pause();
+    show(Math.floor(((e.clientX - r.left) / r.width) * scenario().steps.length));
+  };
+
+  // ---------- themes ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store('sd-theme', t);
+    document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('on', b.dataset.setTheme === t));
+  }
+  document.querySelectorAll('[data-set-theme]').forEach(b => (b.onclick = () => setTheme(b.dataset.setTheme)));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); show(state.step + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); show(state.step - 1); }
+    else if (e.key.toLowerCase() === 'n') setNarration(!state.narrate);
+    else if (e.key.toLowerCase() === 't') {
+      const order = ['light', 'medium', 'dark'];
+      setTheme(order[(order.indexOf(document.documentElement.dataset.theme) + 1) % 3]);
+    }
+  });
+
+  // ---------- start ----------
+  $('#title').textContent = W.title;
+  $('#subtitle').textContent = W.subtitle || '';
+  document.title = W.title + ' — walkthrough';
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  setNarration(state.narrate);
+  const hash = location.hash.replace('#', '');
+  const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
+  select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
+
+  // test hook: lets automated checks walk every step
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
+})();
+
+</script>
+</body>
+</html>

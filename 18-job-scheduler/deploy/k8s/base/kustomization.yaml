@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: job-scheduler }
+resources: [scheduler.yaml, worker.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: scheduler-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.job-scheduler-data:5432/scheduler?reWriteBatchedInserts=true&socketTimeout=20
+      - LOG_FORMAT=ecs
+  - name: worker-service
+    literals:
+      - SCHEDULER_URLS=http://scheduler-service
+      - TARGET_URL=http://target.job-targets:8080
+      - SLOTS=64
+      - DRAIN_SECONDS=60
+# The secret "scheduler-service-secrets" (db-username, db-password, client-tokens, worker-token) is made by the platform and never committed.

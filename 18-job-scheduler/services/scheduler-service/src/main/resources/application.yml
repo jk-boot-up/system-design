@@ -1,0 +1,27 @@
+spring:
+  application.name: scheduler-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:20832/scheduler?reWriteBatchedInserts=true}
+    username: ${DB_USER:scheduler}
+    password: ${DB_PASSWORD:scheduler}
+    hikari: { maximum-pool-size: 12, connection-timeout: 3000 }
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+  mvc.problemdetails.enabled: true
+  lifecycle.timeout-per-shutdown-phase: 25s
+server:
+  port: 8080
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health:
+    probes.enabled: true
+    group:
+      liveness.include: livenessState,triggerThread
+      readiness.include: readinessState,db
+logging.structured.format.console: ${LOG_FORMAT:}
+scheduler:
+  node-name: ${NODE_NAME:local}
+  client-tokens: ${SCHEDULER_CLIENT_TOKENS:}
+  worker-token: ${SCHEDULER_WORKER_TOKEN:}
+  wall-clock-error: ${WALL_CLOCK_ERROR:0ms}

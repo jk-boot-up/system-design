@@ -1,0 +1,14 @@
+flowchart LR
+  subgraph us [Job scheduler]
+    SS[scheduler-service]
+    PG[(PostgreSQL)]
+  end
+  subgraph teams [Other teams]
+    OW[Services that own jobs]
+    WK[Workers with their handlers]
+    TG[Targets]
+  end
+  OW --> SS
+  WK --> SS
+  SS --- PG
+  WK --> TG

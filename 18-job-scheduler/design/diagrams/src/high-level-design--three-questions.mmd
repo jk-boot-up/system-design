@@ -1,0 +1,22 @@
+flowchart TB
+  subgraph node [One scheduler node]
+    API[HTTP API<br/>virtual threads]
+    SM[Shard manager<br/>every 3 s]
+    TL[Trigger loop<br/>owns the wheel, every 10 ms]
+    FT[Fire threads<br/>batches of 500]
+    RS[Ready signal<br/>one probe per 200 ms]
+    RP[Reaper<br/>every 1 s]
+    LI[Listener<br/>LISTEN]
+    CK[Database clock]
+  end
+  SM -->|shards and epochs| TL
+  CK -->|time| TL
+  TL -->|due jobs| FT
+  LI -->|job changed| TL
+  LI -->|task ready| RS
+  API -->|waiting claims| RS
+  API --> DB[(PostgreSQL)]
+  SM --> DB
+  FT --> DB
+  RP --> DB
+  RS --> DB

@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant X as Old owner
+  participant P as shard_lease row
+  participant Y as New owner
+  X->>P: begin, FOR SHARE, epoch 5 is mine
+  Note over P: lease time passes
+  Y->>P: take expired shards, SKIP LOCKED
+  Note over Y: row is locked, skipped this round
+  X->>P: commit runs
+  Y->>P: next round, take it, epoch 6
+  X->>P: another batch, FOR SHARE
+  P-->>X: owner and epoch differ: write nothing
