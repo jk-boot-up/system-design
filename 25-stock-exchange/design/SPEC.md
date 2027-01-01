@@ -97,17 +97,9 @@ and returns the earlier order, or the earlier refusal. A member whose order was 
 
 ## 10. Architecture
 
-```mermaid
-flowchart LR
-  M[Members] -->|HTTPS| G[exchange-gateway]
-  G -->|commands, 64 bytes| A[engine-a primary]
-  A -->|events, 80 bytes| G
-  A -->|journal| B[engine-b standby]
-  B -->|confirmations| A
-  A -.->|only at a change| W[(witness row)]
-  B -.->|only at a change| W
-  G --> H[(history tables)]
-  G -->|book and trades, live| P[Everybody]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/spec--architecture.dark.svg">
+  <img alt="Architecture diagram" src="diagrams/spec--architecture.light.svg">
+</picture>
 
 The details are in the [high-level design](01-high-level-design.md).

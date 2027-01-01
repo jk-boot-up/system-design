@@ -81,7 +81,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </table>
 <h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
 <p>The subset in <code>Parser</code>: selectors with four kinds of matcher, ranges, <code>offset</code>, 14 functions, 8 aggregations, arithmetic, comparison and set operators with <code>on</code> and <code>ignoring</code>.</p>
-<p><code>PrometheusYardstickIT</code> loads the same samples, with restarts and gaps, into Prometheus 3.15.1 and compares @PROMQ@ queries, @PROMN@ numbers in all. They agree to nine digits.</p>
+<p><code>PrometheusYardstickIT</code> loads the same samples, with restarts and gaps, into Prometheus 3.15.1 and compares 38 queries, 8 751 numbers in all. They agree to nine digits.</p>
 <h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
 <ul>
 <li><code>rate</code> stretches the growth to the edges of the window, as Prometheus does. A counter of whole numbers can therefore show an increase of 51.6.</li>

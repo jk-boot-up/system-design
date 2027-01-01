@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> PAUSED: pause
+  PAUSED --> ACTIVE: resume, next time from now
+  ACTIVE --> DONE: one-off has fired
+  DONE --> ACTIVE: given a new time

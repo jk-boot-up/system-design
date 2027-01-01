@@ -179,7 +179,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <h2 id="the-chunks-of-a-coarse-block">The chunks of a coarse block <a class="headerlink" href="#the-chunks-of-a-coarse-block" title="Permanent link">#</a></h2>
 <p>One series has seven chunks where a raw one has one: COUNT, SUM, MIN, MAX, FIRST, LAST, INCREASE. FIRST carries the time of the first sample of its window, all others the time of the last one.</p>
 <h2 id="what-a-block-costs-beside-its-samples">What a block costs beside its samples <a class="headerlink" href="#what-a-block-costs-beside-its-samples" title="Permanent link">#</a></h2>
-<p>Labels and posting lists are stored once per block, so a short block is expensive. Measured in the local stack: a raw block of two minutes holds only 13 samples a series and takes 7 bytes a sample. A block of two hours from <code>PostgresYardstickIT</code> holds 480 a series and takes @OURB@. This is the reason for two hours, and for merging.</p>
+<p>Labels and posting lists are stored once per block, so a short block is expensive. Measured in the local stack: a raw block with 13 samples a series takes 7 bytes a sample, and the first block after a start, with 2 samples a series, takes 27. A block of two hours from <code>PostgresYardstickIT</code> holds 480 a series and takes 2.25. This is the reason for two hours, and for merging.</p>
 <h2 id="who-may-write-what">Who may write what <a class="headerlink" href="#who-may-write-what" title="Permanent link">#</a></h2>
 <table>
 <thead>

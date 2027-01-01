@@ -7,7 +7,7 @@ name: e-commerce / container image
 on:
   workflow_call:
     inputs:
-      name:    { description: image name, e.g. order-service, required: true, type: string }
+      name:    { description: "image name, e.g. order-service", required: true, type: string }
       context: { description: build context relative to the repository root, required: true, type: string }
 
 permissions: {}
@@ -59,7 +59,7 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
       - if: env.PUBLISH == 'true'
-        uses: sigstore/cosign-installer@v4
+        uses: sigstore/cosign-installer@v4.1.4
       - name: Sign the image and attest its SBOM
         if: env.PUBLISH == 'true'
         env:

@@ -88,7 +88,8 @@ public final class RaftNode {
     private long termStart;                     // index of this leader's marker entry
     private long sentUpTo;
     private boolean beat;
-    private final List<Read> reads = new ArrayList<>();
+    private final List<Read> reads = new ArrayList<>();         // their round is on its way
+    private final List<Read> nextReads = new ArrayList<>();     // they go with the next round
     private final List<Outgoing> afterSync = new ArrayList<>();
     private long elections;
     private long snapshotsSent;
@@ -138,8 +139,7 @@ public final class RaftNode {
     public boolean read(long ticket) {
         if (role != Role.LEADER) return false;
         // Before its own marker is committed a new leader does not know how far the previous leader had committed.
-        reads.add(new Read(ticket, Math.max(commit, termStart), round + 1));
-        beat = true;
+        nextReads.add(new Read(ticket, Math.max(commit, termStart), 0));
         return true;
     }
 
@@ -154,16 +154,8 @@ public final class RaftNode {
 
     /** Sends, writes, commits and applies what the calls since the last flush produced. */
     public void flush() {
-        if (role == Role.LEADER && (beat || storage.log().lastIndex() > sentUpTo)) {
-            if (beat) {
-                round++;
-                heartbeatAt = now + config.heartbeatMs();
-            }
-            // Followers may write to their disks while the leader writes to its own: the leader counts itself only after its sync below.
-            for (Peer p : peers.values()) sendTo(p, beat);
-            beat = false;
-            sentUpTo = storage.log().lastIndex();
-        }
+        // Followers may write to their disks while the leader writes to its own: the leader counts itself only after its sync below.
+        sendNews();
         storage.sync();
         // Votes and acknowledgements are promises. They leave only now that the disk remembers them.
         for (Outgoing o : afterSync) network.send(o.to, o.message);
@@ -171,9 +163,27 @@ public final class RaftNode {
         if (role == Role.LEADER) commitWhatAMajorityHas();
         applyCommitted();
         finishReads();
+        sendNews();                             // a finished round makes room for the reads that came meanwhile
         if (applied - storage.snapshot().lastIndex() >= config.snapshotEvery()) {
             storage.saveSnapshot(new Snapshot(applied, storage.log().termAt(applied), machine.snapshot()), Math.max(0, applied - config.keepTail()));
         }
+    }
+
+    private void sendNews() {
+        if (role != Role.LEADER) return;
+        // One round at a time. Reads that arrive while it is on its way wait and share the next one, so the more of them there are, the fewer messages
+        // each of them costs. If a round gets lost, the next heartbeat takes its place.
+        if (!nextReads.isEmpty() && provenRound() >= round) beat = true;
+        if (!beat && storage.log().lastIndex() <= sentUpTo) return;
+        if (beat) {
+            round++;
+            heartbeatAt = now + config.heartbeatMs();
+            for (Read r : nextReads) reads.add(new Read(r.ticket, r.index, round));
+            nextReads.clear();
+        }
+        for (Peer p : peers.values()) sendTo(p, beat);
+        beat = false;
+        sentUpTo = storage.log().lastIndex();
     }
 
     public void receive(long time, int from, Message message) {
@@ -205,8 +215,10 @@ public final class RaftNode {
         boolean changed = role != Role.FOLLOWER || leader != newLeader;
         if (role == Role.LEADER) {
             waitForLeader();
-            List<Read> lost = List.copyOf(reads);
+            List<Read> lost = new ArrayList<>(reads);
+            lost.addAll(nextReads);
             reads.clear();
+            nextReads.clear();
             lost.forEach(r -> listener.readFailed(r.ticket));
         }
         role = Role.FOLLOWER;
@@ -347,15 +359,20 @@ public final class RaftNode {
 
     private void finishReads() {
         if (reads.isEmpty() || role != Role.LEADER) return;
+        long proven = provenRound();
+        List<Read> ready = reads.stream().filter(r -> r.round <= proven && r.index <= applied).toList();
+        reads.removeAll(ready);
+        ready.forEach(r -> listener.readReady(r.ticket));
+    }
+
+    /** The latest round that a majority, this leader included, has answered. */
+    private long provenRound() {
         long[] rounds = new long[config.members().size()];
         int i = 0;
         rounds[i++] = Long.MAX_VALUE;
         for (Peer p : peers.values()) rounds[i++] = p.round;
         Arrays.sort(rounds);
-        long proven = rounds[rounds.length - config.quorum()];
-        List<Read> ready = reads.stream().filter(r -> r.round <= proven && r.index <= applied).toList();
-        reads.removeAll(ready);
-        ready.forEach(r -> listener.readReady(r.ticket));
+        return rounds[rounds.length - config.quorum()];
     }
 
     // ---------------------------------------------------------------- replication, on a follower
@@ -436,6 +453,11 @@ public final class RaftNode {
 
     public long term() {
         return storage.term();
+    }
+
+    /** Heartbeat rounds begun in this term. */
+    public long rounds() {
+        return round;
     }
 
     public long commitIndex() {

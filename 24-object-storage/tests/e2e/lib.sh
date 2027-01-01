@@ -7,7 +7,8 @@ fail() { echo "FAIL: $*" >&2; [ -f "$TMP/body" ] && head -c 600 "$TMP/body" >&2;
 # s3 <user> <method> <url> [curl options]: body into $TMP/body, headers into $TMP/headers, status into $code
 s3() {
   local user=$1 method=$2 url=$3; shift 3
-  code=$(curl -s -o "$TMP/body" -D "$TMP/headers" -w '%{http_code}' --aws-sigv4 "aws:amz:us-east-1:s3" --user "$user:$user-secret-only-for-local-use" -X "$method" "$@" "$url") || code=000
+  # Like every S3 client: a 503 means "again in a moment", and all these requests may be repeated.
+  code=$(curl -s --retry 3 --retry-delay 2 -o "$TMP/body" -D "$TMP/headers" -w '%{http_code}' --aws-sigv4 "aws:amz:us-east-1:s3" --user "$user:$user-secret-only-for-local-use" -X "$method" "$@" "$url") || code=000
 }
 expect() { [ "$code" = "$1" ] || fail "$2: expected $1, got $code"; }
 field() { grep -o "\"$1\":[^,}]*" "$TMP/body" | head -1 | cut -d: -f2- | tr -d '"'; }

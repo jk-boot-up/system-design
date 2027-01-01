@@ -5,6 +5,7 @@ set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 wait_for "the gateway" curl -sf -o /dev/null "$GW/actuator/health/readiness"
 wait_for "a standby in sync" in_sync
+wait_for "the history to catch up" history_is_complete
 OP=$(token 1 true); TA=$(token $ADA false); TB=$(token $BEN false)
 
 c=$(call "$TA" GET /market/QFTHR/book); MID=$(j 'd["lastPrice"]'); [ "$(j 'd["halted"]')" = False ] || want 200 "$OP" POST /admin/market/QFTHR/resume

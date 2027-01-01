@@ -112,7 +112,7 @@ class ObjectStorageIT {
         }
         assertThat(stripes(metadata.latest(bucket.id(), "k1024").orElseThrow()).getFirst().k()).isEqualTo(1);
         assertThat(stripes(metadata.latest(bucket.id(), "k300000").orElseThrow())).hasSize(5).allMatch(s -> s.missing() == 0);
-        assertThat(budget.free()).isEqualTo(83_886_080);
+        assertThat(budget.free()).isEqualTo(67_108_864);
     }
 
     @Test

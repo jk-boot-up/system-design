@@ -2,21 +2,10 @@
 
 One PostgreSQL database holds the state and the queue. The schema is `services/judge-service/src/main/resources/db/migration/V1__judge.sql`.
 
-```mermaid
-erDiagram
-  problem ||--o{ test_case : has
-  blob ||--o{ test_case : "input, expected"
-  problem ||--o{ submission : "is solved by"
-  contest ||--o{ contest_problem : offers
-  problem ||--o{ contest_problem : "appears in"
-  contest ||--o{ participant : has
-  contest ||--o{ submission : receives
-  submission ||--o{ run_task : "is cut into"
-  submission ||--o{ test_result : collects
-  submission ||--o{ artifact : "compiled to"
-  submission ||--o| fingerprint : "is compared by"
-  contest ||--o{ scoreboard_cell : shows
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/database-design--database-design.dark.svg">
+  <img alt="Database design diagram" src="diagrams/database-design--database-design.light.svg">
+</picture>
 
 ## The tables that carry the design
 

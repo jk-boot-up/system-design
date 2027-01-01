@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 
 /** The storage nodes over HTTP/1.1 with kept connections. */
 public final class HttpShardStore implements ShardStore {
-    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofMillis(500)).build();
+    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(2)).build();
     private final String token;
     private final Duration timeout;
 

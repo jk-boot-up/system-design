@@ -44,45 +44,19 @@ The event record is in the [event catalogue](10-event-catalogue.md).
 | A segment is missing | A mistake by a person or a script | Stop |
 | A snapshot with a wrong checksum | Damaged, or from a broken write | Use the one before, and replay more |
 
+### Who makes snapshots
+
+The standby makes one at every 250,000th command, because making one means standing still. The leader makes none by itself. So a leader that led for long and then dies has only old
+snapshots on its own disk, and replays everything after them when it returns: after 100 million commands that takes minutes (the measured speed is in the
+[capacity document](14-capacity-and-performance.md)). Trading does not wait for it, because the other node leads; only the safety net is missing for that time. `POST /snapshot` on the
+leader after the close avoids it. Fetching a snapshot from the other node would be the next improvement.
+
 ## 2. Tables
 
-```mermaid
-erDiagram
-  feed_position { bigint next_event }
-  orders { bigint id PK
-    int account
-    int client_order_id
-    int price
-    int quantity
-    int open
-    int filled
-    bigint filled_value
-    text status }
-  trades { bigint event_seq PK
-    smallint symbol
-    int price
-    int quantity
-    bigint taker_order
-    bigint maker_order }
-  candles { smallint symbol PK
-    timestamptz minute PK
-    int open
-    int high
-    int low
-    int close
-    bigint volume }
-  book_levels { smallint symbol PK
-    smallint side PK
-    int price PK
-    int quantity }
-  balances { int account PK
-    smallint symbol PK
-    bigint amount }
-  leadership { int epoch
-    text leader
-    boolean in_sync }
-  orders ||--o{ trades : "taker or maker"
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/database-design--tables.dark.svg">
+  <img alt="Tables diagram" src="diagrams/database-design--tables.light.svg">
+</picture>
 
 | Table | Written by | Notes |
 |---|---|---|
@@ -100,6 +74,12 @@ erDiagram
 - `orders (account, id DESC)`: "my last orders", page by page, without an offset.
 - `orders (account) WHERE status = 'OPEN'`: "my open orders" and the reserved money. It stays small, because most orders are closed.
 - `trades (symbol, event_seq DESC)`: the last trades of an instrument.
+
+### Writing quickly
+
+The projector reads up to 5,000 events and folds them: ten changes of one order become one row. Rows travel in statements with many values. Its transaction does not wait for the disk
+(`synchronous_commit = off`, for this transaction only). If the database loses its last moment, the rows and the position are lost *together*, and the projector reads the same events
+again. The witness row is the opposite: its change must be on the disk before a node may lead, so the engines keep the normal setting.
 
 ### Why the tables can be thrown away
 

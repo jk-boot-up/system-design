@@ -1,0 +1,20 @@
+sequenceDiagram
+  participant A as Worker A
+  participant S as Scheduler
+  participant B as Worker B
+  participant T as Target
+  A->>S: claim
+  S-->>A: task, token 41
+  Note over A: frozen
+  Note over S: lease of 41 runs out
+  S->>S: reaper ends the attempt, task is READY after a backoff
+  B->>S: claim
+  S-->>B: same task, token 42
+  B->>T: write, token 42
+  T-->>B: written, highest token is 42
+  B->>S: end, token 42
+  Note over A: wakes up, knows nothing
+  A->>T: write, token 41
+  T-->>A: 409, 41 is older than 42
+  A->>S: end, token 41
+  S-->>A: 409 lease-lost

@@ -17,7 +17,7 @@ People and alert rules need a language for rates, sums over labels and quantiles
 
 The subset in `Parser`: selectors with four kinds of matcher, ranges, `offset`, 14 functions, 8 aggregations, arithmetic, comparison and set operators with `on` and `ignoring`.
 
-`PrometheusYardstickIT` loads the same samples, with restarts and gaps, into Prometheus 3.15.1 and compares @PROMQ@ queries, @PROMN@ numbers in all. They agree to nine digits.
+`PrometheusYardstickIT` loads the same samples, with restarts and gaps, into Prometheus 3.15.1 and compares 38 queries, 8 751 numbers in all. They agree to nine digits.
 
 ## Consequences
 

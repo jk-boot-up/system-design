@@ -4,9 +4,8 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); . "$HERE/lib.sh"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 is() { [ "$2" = "$3" ] || fail "$1: expected '$3', got '$2'"; echo "ok   $1"; }
-restore() { for p in 21710 21711 21712 21713; do fault $p 0 0 || true; done; compose start postgres leaf-0a leaf-1a leaf-1b >/dev/null 2>&1 || true; }
+restore() { for p in 21710 21711 21712 21713; do fault $p 0 0 || true; done; wake postgres leaf-0a leaf-1a leaf-1b || true; for p in 21710 21712 21713; do ready $p; done; }
 trap restore EXIT
-ready() { for _ in $(seq 1 60); do curl -sf "http://localhost:$1/actuator/health/readiness" >/dev/null && return; sleep 1; done; fail "port $1 is not ready"; }
 for p in 21700 21710 21711 21712 21713; do ready $p; done
 
 is "both shards answer" "$(search 'lantern wick' | field "(a['partial'], a['shardsAnswered'], len(a['results']))")" "(False, 2, 10)"
@@ -33,7 +32,7 @@ is "one copy dead: complete answers" "$(for _ in 1 2 3 4 5; do search 'coffee ro
 late="late$(now_ms)"; put "https://smoke.test/$late" 'While away' "$late" "$(now_ms)" >/dev/null
 compose stop -t 1 leaf-1a leaf-1b >/dev/null 2>&1
 is "a whole shard dead: half an answer, and it says so" "$(search 'coffee roast' | field "(a['partial'], a['shardsAnswered'], len(a['results']) > 0)")" "(True, 1, True)"
-compose start leaf-0a leaf-1a leaf-1b >/dev/null 2>&1; for p in 21710 21712 21713; do ready $p; done; sleep 3
+wake leaf-0a leaf-1a leaf-1b; for p in 21710 21712 21713; do ready $p; done; sleep 3
 is "all copies are back and complete" "$(search 'coffee roast' | field "(a['partial'], a['shardsAnswered'])")" "(False, 2)"
 is "the copy that was away has the page written meanwhile" "$(curl -s "$R/v1/status" -H "$ADMIN" | field "len(set(r['leaf']['sequence'] for r in a[0]))")" 1
 

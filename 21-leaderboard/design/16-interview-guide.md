@@ -29,7 +29,7 @@
 
 - 10 million players a day × 5 rounds = 50 million scores a day. Divided by 86,400 seconds: **579 a second**, and five times that in the evening: **about 2,900**.
 - Every player looks ten times a day at head, rank and neighbours: 300 million reads a day = **3,472 a second**, at peak **about 17,400**.
-- Memory: 30 million (season) + 20 million (week) + 10 million (day) = 60 million entries. At about @@BYTES@@ bytes each, measured, that is **@@REDISGB@@ GB**.
+- Memory: 30 million (season) + 20 million (week) + 10 million (day) = 60 million entries. At about 100 bytes each, measured, that is **6.0 GB**.
 - One write to a sorted set takes microseconds. So the number of players sets the number of Redis servers, and the durable writes set the limit for scores.
 
 Say the conclusion aloud: "This is not a throughput problem. It is a counting problem, with a small durability problem next to it."
@@ -41,7 +41,7 @@ Say the conclusion aloud: "This is not a throughput problem. It is a counting pr
 ## Deep dives
 
 **Why can a sorted set count, and an index cannot?**
-Both find a player in log n steps. The index does not know how many entries it skipped on the way. A sorted set stores with every link how many places it jumps, so the sum along the search path is the rank. We measured counting in PostgreSQL with a million players: @@SQL100@@ ms at rank 100 and @@SQL990@@ ms at rank 990,000. The skip list needs about 1.6 microseconds anywhere.
+Both find a player in log n steps. The index does not know how many entries it skipped on the way. A sorted set stores with every link how many places it jumps, so the sum along the search path is the rank. We measured counting in PostgreSQL with a million players: 0.2 ms at rank 100 and 97.0 ms at rank 990,000. The skip list needs about 1.6 microseconds anywhere.
 
 **How do you break ties by time?**
 Put the time into the number. The score goes into the upper 31 bits, and 2^22 − 1 minus the seconds since the start into the lower 22. Together 53 bits, exactly what a double can count. Mention the price: whole seconds, and boards of at most 48.5 days.

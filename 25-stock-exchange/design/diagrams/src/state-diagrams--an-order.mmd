@@ -1,0 +1,11 @@
+stateDiagram-v2
+  [*] --> Refused: a rule says no
+  [*] --> Open: ACCEPTED and something rests
+  [*] --> Filled: traded at once
+  [*] --> Cancelled: IOC or MARKET remainder, own order met, halt
+  Open --> Open: partly filled, or replaced
+  Open --> Filled: last share traded
+  Open --> Cancelled: by its owner
+  Filled --> [*]
+  Cancelled --> [*]
+  Refused --> [*]

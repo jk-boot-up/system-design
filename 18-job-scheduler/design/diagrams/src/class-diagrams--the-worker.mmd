@@ -1,0 +1,26 @@
+classDiagram
+  class Worker {
+    +start()
+    +drain(limit)
+    +beat()
+  }
+  class Scheduler {
+    <<interface>>
+    +claim()
+    +heartbeat()
+    +end()
+  }
+  class HttpScheduler
+  class Handler {
+    <<interface>>
+    +run(task)
+  }
+  class FencedStore {
+    +put(resource, value, effectKey, token)
+    +get(resource)
+  }
+  class TargetServer
+  Worker --> Scheduler
+  Worker --> Handler
+  HttpScheduler ..|> Scheduler
+  TargetServer --> FencedStore

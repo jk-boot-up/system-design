@@ -19,7 +19,7 @@ The JDK server, `java.net.http.HttpClient` for scraping, and Jackson for JSON an
 ## Consequences
 
 - What a framework would give is written by hand and tested: limits on bodies, 405 with `Allow`, problem details (RFC 9457), an orderly stop, health.
-- In the running stack a metrics server with 24 targets and about 10 300 series used @MEMA@ of memory in all.
+- In the running stack a metrics server with 24 targets and about 10 300 series used 132 to 173 MB of memory in all.
 - The JDK server speaks HTTP/1.1 without encryption. TLS ends in front of it (see 12-security-design).
 
 ## When to choose differently

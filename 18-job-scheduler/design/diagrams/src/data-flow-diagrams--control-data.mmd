@@ -1,0 +1,7 @@
+flowchart LR
+  N1[Node] -->|"alive, every 3 s"| L[(scheduler_node)]
+  N1 -->|"renew, take, give back"| S[(shard_lease)]
+  L -->|number of live nodes| N1
+  S -->|epochs| N1
+  D[(PostgreSQL clock)] -->|"time, 5 samples every 3 s"| N1
+  D -->|"job_changed, task_ready"| N1

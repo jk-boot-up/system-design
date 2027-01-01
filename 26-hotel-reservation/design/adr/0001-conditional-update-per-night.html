@@ -101,12 +101,12 @@ the laboratory, on its own tables; the service refuses to start with it.</p>
 <h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
 <ul>
 <li>The nights are the last rows a hold touches. They stay locked for one round trip and the commit, not for the whole transaction.</li>
-<li>Bookings of one room type for one night still go one after the other. That is the limit of a single hot night, and <a href="../14-capacity-and-performance.html">chapter 14</a> gives the measured number.</li>
+<li>Bookings of one room type for one night still go one after the other. Measured on one node, without HTTP: 2,180 stays of three nights a second with the conditional update, 1,145 with versions (and 1,106 repeated tries), 911 with <code>FOR UPDATE</code>, which ran first on colder code. See <a href="../14-capacity-and-performance.html">chapter 14</a>.</li>
 <li>With the version column, <code>Moved</code> is a normal event. After eight tries the guest gets <code>503 BUSY</code> with the advice to repeat the request.</li>
 </ul>
 <h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
 <ul>
-<li><strong>Pessimistic</strong>, when the decision needs more than one comparison, for example rules such as &quot;no arrival on Saturday unless seven nights&quot;. It costs little more here.</li>
+<li><strong>Pessimistic</strong>, when the decision needs more than one comparison, for example rules such as &quot;no arrival on Saturday unless seven nights&quot;. Over the whole booking the difference is small, because at 40 bookings a second all three are far from their limit.</li>
 <li><strong>Optimistic</strong>, when people edit the same record for minutes and collisions are rare: price lists, hotel descriptions.</li>
 <li><strong>A queue per room type</strong>, when one night is wanted thousands of times a second. No hotel is; a concert is.</li>
 </ul>

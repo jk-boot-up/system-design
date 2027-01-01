@@ -1,0 +1,22 @@
+classDiagram
+  class Agent { loop() keepLease() deliver() }
+  class TaskRunner { work(task) }
+  class BlobCache { get(sha256) }
+  class SandboxClient { compile() load() run() }
+  class Sandbox { main loop }
+  class Preflight { openWalls() }
+  class Cage { compile() load() run() reset() }
+  class Processes { usage() killAll() }
+  class Classifier { classify() }
+  class RerunPolicy { again() better() }
+  class Checker { matches() }
+  Agent --> TaskRunner
+  TaskRunner --> SandboxClient
+  TaskRunner --> BlobCache
+  TaskRunner --> Classifier
+  TaskRunner --> RerunPolicy
+  TaskRunner --> Checker
+  SandboxClient ..> Sandbox : socket file
+  Sandbox --> Preflight
+  Sandbox --> Cage
+  Cage --> Processes

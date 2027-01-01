@@ -8,29 +8,10 @@ machine. Everything that people look at, such as charts and histories, is comput
 
 ## 2. Parts
 
-```mermaid
-flowchart TB
-  subgraph gateway[exchange-gateway, Spring Boot, any number]
-    REST[REST and live stream] --- LINK[engine link]
-    PROJ[projector]
-  end
-  subgraph primary[engine, primary]
-    DOOR[door ring] --> ENG[engine thread: number, risk, match]
-    ENG --> JR[journal ring] --> J[(journal file)]
-    ENG --> ER[event ring] --> PUB[publisher]
-    PUB --> EF[(event file)] --> FEED[feed thread]
-  end
-  subgraph standby[engine, standby]
-    SJ[(journal file)] --> SE[same engine code]
-  end
-  LINK --> DOOR
-  J --> SJ
-  SJ -. confirmed .-> PUB
-  FEED --> LINK
-  FEED --> PROJ --> DB[(PostgreSQL)]
-  primary -. who leads .- DB
-  standby -. who leads .- DB
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/high-level-design--parts.dark.svg">
+  <img alt="Parts diagram" src="diagrams/high-level-design--parts.light.svg">
+</picture>
 
 | Part | Task | Why it is separate |
 |---|---|---|

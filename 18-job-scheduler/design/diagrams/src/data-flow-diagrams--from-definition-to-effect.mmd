@@ -1,0 +1,10 @@
+flowchart LR
+  C[Job owner] -->|"definition, up to 256 KiB"| A[API]
+  A -->|job, job_task| D[(PostgreSQL)]
+  D -->|"id, shard, fire time (next 60 s)"| W[Timing wheel]
+  W -->|ids that are due| F[Firing transaction]
+  F -->|job_run, task_run, next fire time| D
+  D -->|"payload, attempt, token"| K[Worker]
+  K -->|effect, token, effect key| T[Target]
+  K -->|outcome, error text| D
+  D -->|runs, attempts| C

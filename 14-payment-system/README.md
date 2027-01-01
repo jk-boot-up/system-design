@@ -11,7 +11,7 @@ Java 25, Spring Boot 4.2, PostgreSQL 18, Kafka 4.1. The card provider is simulat
 You need Docker with 4 GB and, for tests and load, JDK 25 ([prerequisites](PREREQUISITES.md)).
 
 ```
-./run.sh up        # build and start; at most 1.9 GB of memory
+./run.sh up        # build and start; at most 2.0 GB of memory
 ./run.sh demo      # the story in the terminal, every claim checked
 ./run.sh test      # unit tests, and tests on real PostgreSQL and Kafka
 ./run.sh load      # a minute of load, then both sides' books are compared
@@ -40,7 +40,7 @@ A request is written down as an operation and committed before the provider is c
 
 | Runs here | |
 |---|---|
-| Two payment nodes, PostgreSQL, Kafka, provider, shop | 1,984 MB of limits together |
+| Two payment nodes, PostgreSQL, Kafka, provider, shop | 2,048 MB of limits together |
 | Double presses across nodes, a killed node, lost answers, an outage of the provider, reversed webhooks, reconciliation | In `./run.sh demo`, checked |
 
 | Does not run here | Why not | What stands in for it |

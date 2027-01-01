@@ -12,9 +12,9 @@ public record SearchProperties(Role role, @DefaultValue("2") int shards, String 
                                @DefaultValue Leaf leaf, @DefaultValue Root root, @DefaultValue Builder builder) {
     public enum Role { LEAF, ROOT, BUILDER }
 
-    /** {@code maxLag}: the leaf reports ready once it is at most this many changes behind the log. */
+    /** {@code searchThreads}: 0 means one for each processor. {@code maxLag}: the leaf reports ready once it is at most this many changes behind the log. */
     public record Leaf(@DefaultValue("0") int shard, @DefaultValue("data/index") Path directory, @DefaultValue("200ms") Duration poll, @DefaultValue("1s") Duration refresh,
-                       @DefaultValue("30s") Duration commit, @DefaultValue("10s") Duration rankPoll, @DefaultValue("500") int batch, @DefaultValue("4") int searchThreads,
+                       @DefaultValue("30s") Duration commit, @DefaultValue("10s") Duration rankPoll, @DefaultValue("500") int batch, @DefaultValue("0") int searchThreads,
                        @DefaultValue("1000") long maxLag, @DefaultValue("3s") Duration warmUp) { }
 
     /** {@code replicas}: one entry per shard, the copies separated by a bar: {@code http://a:8080|http://b:8080}. */

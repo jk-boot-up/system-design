@@ -22,6 +22,7 @@ x-environment: &environment
   EDITOR_DEV_TOKENS: "true"          # anybody may be anybody: never outside this computer
   EDITOR_PUBLIC_URLS: http://localhost:21310,http://localhost:21311
   EDITOR_ALLOWED_ORIGINS: http://localhost:21310,http://localhost:21311
+  EDITOR_COMPRESS_MESSAGES: ${EDITOR_COMPRESS_MESSAGES:-false}
   LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
 
 services:

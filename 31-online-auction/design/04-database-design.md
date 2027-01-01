@@ -78,7 +78,7 @@ refuse a number that is given twice. If the locking ever had a mistake, the data
 | `settlement_due (next_attempt_at) WHERE status = 'DUE'` | The settlement worker |
 
 `auction` has a fill factor of 70. A normal bid changes no indexed column, so PostgreSQL can write the new version of the row into the same page and leave the indexes alone (a heap-only update). Only an extension touches
-`auction_due`. In the load test 98.7 % of all updates were of this kind (15,379 of 15,575).
+`auction_due`. In the load test 99.8 % of all updates were of this kind (16,394 of 16,425).
 
 ## The transaction of a batch
 
@@ -100,5 +100,5 @@ Isolation is PostgreSQL's default, `READ COMMITTED`. It is enough because each t
 
 ## Growth
 
-Around 10 million accepted bids a day at about 300 bytes with indexes (296 measured after the load test) are 3 GB a day. Two steps, in this order: partition `bid` by month and move months older than 90 days to cheap storage; later split everything by
+Around 10 million accepted bids a day at about 300 bytes with indexes (measured after the load test) are 3 GB a day. Two steps, in this order: partition `bid` by month and move months older than 90 days to cheap storage; later split everything by
 `auction_id` over several databases. All tables of `auction` except `outbox` carry the auction's number, and no transaction touches two auctions except the closing job, which works per database anyway.

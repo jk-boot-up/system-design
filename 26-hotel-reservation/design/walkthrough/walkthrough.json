@@ -506,7 +506,7 @@
      ]
     },
     {
-     "say": "The race laboratory repeats this with a hundred guests at once. @RACE@ That is why the service refuses to start with this strategy.",
+     "say": "The race laboratory repeats this with a hundred guests at once. In one run, twenty-one guests were promised three rooms, and the counter still said three. That is why the service refuses to start with this strategy.",
      "active": [
       "n1",
       "pg"
@@ -522,8 +522,8 @@
      "state": {
       "title": "Laboratory, 3 rooms, 100 guests",
       "rows": {
-       "Promised": "@PROM@",
-       "Counter says": "@CNT@",
+       "Promised": "21",
+       "Counter says": "3",
        "Rooms that exist": "3"
       }
      },
@@ -936,21 +936,22 @@
       {
        "from": "n2",
        "to": "pg",
-       "label": "room 1, same dates",
+       "label": "Eva: room 1",
        "kind": "error"
       },
       {
        "from": "pg",
        "to": "n2",
-       "label": "one_guest_per_room",
+       "label": "refused",
        "kind": "res"
       }
      ],
      "state": {
-      "title": "room_assignments",
+      "title": "room_assignments, room 1",
       "rows": {
-       "Room 1": "[Mon, Tue) Alba",
-       "Room 1 again": "[Tue, Wed) Boris: fine · [Tue, Thu) Eva: refused"
+       "Alba": "Mon to Tue",
+       "Boris": "Tue to Wed: fine",
+       "Eva": "Tue to Thu: refused"
       }
      },
      "ok": [
@@ -1549,7 +1550,7 @@
       {
        "from": "n1",
        "to": "pg",
-       "label": "at most 6 searches",
+       "label": "max 6 searches",
        "kind": "req"
       },
       {
@@ -1779,7 +1780,7 @@
      }
     },
     {
-     "say": "On this laptop, two nodes and one small PostgreSQL were measured. @MEASURED@ That is the reason for one database instead of eight services.",
+     "say": "On this laptop, two nodes and one small PostgreSQL were measured. A hundred ninety bookings a second over many nights, a hundred sixty-six when everybody wants the same two. Forty are needed. That is the reason for one database instead of eight services.",
      "active": [
       "n1",
       "n2",
@@ -1802,8 +1803,8 @@
      "state": {
       "title": "Measured here",
       "rows": {
-       "Holds a second, many nights": "@SPREAD@",
-       "Holds a second, one hot night": "@HOT@",
+       "Holds a second, many nights": "190",
+       "Holds a second, one hot night": "166",
        "Needed at the peak": "40"
       }
      },

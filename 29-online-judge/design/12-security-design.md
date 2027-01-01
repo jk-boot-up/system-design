@@ -14,16 +14,10 @@ The assumption: every submission is an attack, and sooner or later one wall fail
 
 ## The walls of the sandbox
 
-```mermaid
-flowchart TB
-  P[Program] --> U[Own user without rights<br/>no capability, no new privileges]
-  U --> S[System call filter<br/>an allow list]
-  S --> L[Limits for the process<br/>time, tasks, files, addresses]
-  L --> C[Limits for the container<br/>memory, processes, processor]
-  C --> N[Namespaces<br/>no network, no shared memory, own process tree]
-  N --> R[Read-only file system]
-  R --> K[Kernel of the virtual machine]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/security-design--the-walls-of-the-sandbox.dark.svg">
+  <img alt="The walls of the sandbox diagram" src="diagrams/security-design--the-walls-of-the-sandbox.light.svg">
+</picture>
 
 | Attack | Sample in `src/test/resources/attacks` | Stopped by | And if that failed |
 |---|---|---|---|

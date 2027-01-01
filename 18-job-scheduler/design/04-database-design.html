@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 Database design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Job scheduler</a>
+  <span class="src">04-database-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="04-database-design">04 Database design</h1>
+<p>PostgreSQL 18. The full definition is <code>services/scheduler-service/src/main/resources/db/migration/V1__scheduler.sql</code>.</p>
+<figure class="diagram"><img alt="Database design diagram" src="diagrams/database-design--database-design.light.svg" data-light="diagrams/database-design--database-design.light.svg" data-dark="diagrams/database-design--database-design.dark.svg" loading="lazy"></figure>
+<h2 id="every-index-has-one-question">Every index has one question <a class="headerlink" href="#every-index-has-one-question" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Index</th>
+<th>Question</th>
+<th>Why it stays small</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>job_due (shard, next_fire_at) WHERE ACTIVE</code></td>
+<td>Which jobs of my shards are due in the next minute?</td>
+<td>paused and finished jobs are not in it</td>
+</tr>
+<tr>
+<td><code>job_run (job_id, trigger_key)</code> unique</td>
+<td>Has this fire time been fired?</td>
+<td></td>
+</tr>
+<tr>
+<td><code>job_run_active (job_id) WHERE ACTIVE</code></td>
+<td>Is the run before still going?</td>
+<td>only open runs</td>
+</tr>
+<tr>
+<td><code>job_run_finished (finished_at)</code></td>
+<td>What is old enough to delete?</td>
+<td></td>
+</tr>
+<tr>
+<td><code>task_run_ready (priority, available_at) WHERE READY</code></td>
+<td>What should the next worker get?</td>
+<td>only waiting tasks, never the history</td>
+</tr>
+<tr>
+<td><code>task_run_running (id) WHERE RUNNING</code></td>
+<td>Whose lease has run out?</td>
+<td>only running tasks</td>
+</tr>
+</tbody>
+</table>
+<p>The last one looks odd, because the question is about <code>lease_until</code>. With that column in the index, every heartbeat would write to the index. Without it, a heartbeat is an update inside one page (PostgreSQL calls it heap-only). The reaper reads all running tasks once a second instead, and there are only as many as there are worker slots.</p>
+<h2 id="locks-and-the-order-they-are-taken-in">Locks, and the order they are taken in <a class="headerlink" href="#locks-and-the-order-they-are-taken-in" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Locks</th>
+<th>Waits for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fire</td>
+<td>shard leases of this node (shared), job rows in order of id</td>
+<td>an edit of the same job</td>
+</tr>
+<tr>
+<td>Take a shard</td>
+<td>that lease row; skips locked ones</td>
+<td>firing transactions of the old owner</td>
+</tr>
+<tr>
+<td>Claim</td>
+<td>task rows; skips locked ones</td>
+<td>nobody</td>
+</tr>
+<tr>
+<td>Heartbeat</td>
+<td>task rows</td>
+<td>the end of the same task</td>
+</tr>
+<tr>
+<td>End, cancel, retry, reap</td>
+<td><strong>run row first</strong>, then task rows</td>
+<td>other ends in the same run</td>
+</tr>
+</tbody>
+</table>
+<p>A deadlock needs a circle of waiting. Ending always starts with the run, firing never touches old tasks, and claiming never waits. So there is no circle. <code>QueueIT.everythingAtOnceEndsCleanly</code> tries to find one.</p>
+<h2 id="choices-in-the-columns">Choices in the columns <a class="headerlink" href="#choices-in-the-columns" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Identifiers are UUID version 7.</strong> They begin with the time, so new rows go to the right-hand edge of the index. Random identifiers would touch a different page for almost every insert.</li>
+<li><strong><code>trigger_key</code></strong> is <code>time:2027-01-01T09:00:00Z</code> for a planned run and <code>request:&lt;key&gt;</code> for a requested one. One unique key protects both.</li>
+<li><strong>States are text with a check</strong>, not an enum type. A new state is then an ordinary migration.</li>
+<li><strong><code>depends_on</code> is an array.</strong> The children of a task are found by reading at most 50 rows of one run. A separate table of edges would be tidier and would add rows to every run.</li>
+<li><strong><code>task_attempt</code> is written when an attempt ends.</strong> A claim is hot, so it updates one row and inserts none. The running attempt is visible in <code>task_run</code>.</li>
+</ul>
+<h2 id="growth-and-cleaning">Growth and cleaning <a class="headerlink" href="#growth-and-cleaning" title="Permanent link">#</a></h2>
+<p>A finished one-task run leaves three rows, 1.1 kB with indexes, measured. The reaper loop deletes runs older than seven days, 500 at a time and once a second, which is up to 43 million a day and node. Above some tens of millions of runs per day, partition <code>job_run</code>, <code>task_run</code> and <code>task_attempt</code> by day and drop whole partitions instead: dropping leaves nothing for vacuum to do.
+The price is that the unique key must then contain the partition column, so <code>scheduled_for</code> has to join it.</p>
+<h2 id="durability">Durability <a class="headerlink" href="#durability" title="Permanent link">#</a></h2>
+<p><code>synchronous_commit</code> stays on. Turning it off would make claims faster, but after a crash of the database the last claims would be forgotten while their workers go on, and the sequence for tokens could give a number twice. A fencing token that is not unique protects nothing.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

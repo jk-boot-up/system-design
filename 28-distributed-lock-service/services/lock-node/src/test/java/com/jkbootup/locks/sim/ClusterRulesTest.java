@@ -249,6 +249,23 @@ class ClusterRulesTest {
         }
     }
 
+    @Test
+    void readsThatArriveDuringARoundShareTheNextOne() {
+        SimCluster c = new SimCluster(21, 5, true, 1000);
+        Node leader = c.awaitLeader();
+        c.runFor(200);
+        long before = leader.server.raft().rounds();
+        int[] done = {0};
+        long start = c.now;
+        for (int i = 0; i < 200; i++) {                                 // ten reads in every millisecond, each in a turn of its own
+            c.at(start + i / 10, () -> leader.run(() -> leader.server.read(c.now, t -> 1, r -> done[0]++)));
+        }
+        c.runFor(100);
+        assertEquals(200, done[0]);
+        long rounds = leader.server.raft().rounds() - before;
+        assertTrue(rounds <= 15, rounds + " rounds for 200 reads");
+    }
+
     // ---------------------------------------------------------------- leases
 
     @Test

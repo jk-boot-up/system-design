@@ -1,0 +1,24 @@
+flowchart TD
+  A[new order] --> B{form is right?}
+  B -- no --> R1[refused: BAD_REQUEST, UNKNOWN_SYMBOL, TOO_LARGE]
+  B -- yes --> C{client order id seen?}
+  C -- yes --> R2[the earlier outcome again]
+  C -- no --> D{halted? outside the band? too valuable?}
+  D -- yes --> R3[refused and remembered]
+  D -- no --> E{post-only that would trade, or fill-or-kill that cannot?}
+  E -- yes --> R3
+  E -- no --> F{money or shares free?}
+  F -- no --> R3
+  F -- yes --> G[reserve, ACCEPTED]
+  G --> H{best price of the other side within my limit?}
+  H -- no --> K{may it rest?}
+  H -- yes --> I{oldest order there is my own?}
+  I -- yes --> X[cancel my remainder: SELF_TRADE]
+  I -- no --> T[trade the smaller quantity, settle]
+  T --> V{moved more than 20% in this window?}
+  V -- yes --> Y[HALTED, cancel my remainder]
+  V -- no --> Z{anything left?}
+  Z -- yes --> H
+  Z -- no --> DONE[finished]
+  K -- yes --> L[append to the level]
+  K -- no --> N[cancel the remainder: NOT_FILLED]

@@ -25,6 +25,10 @@ wait_for() { # text, command...
 }
 in_sync() { [ "$(state $A standbyInSync)" = True ] || [ "$(state $B standbyInSync)" = True ]; }
 same_place() { [ "$(state $A last)" = "$(state $B last)" ]; }
+history_is_complete() { # the history may be minutes late after a load test
+  local seen want; seen=$(curl -s "$GW/actuator/prometheus" | awk '/^exchange_projector_next_event/ {printf "%d", $2}')
+  find_primary; want=$(state $PU events); [ "$want" != down ] && [ "${seen:-0}" -gt "$want" ]
+}
 find_primary() { if [ "$(state $A role)" = PRIMARY ]; then P=engine-a; PU=$A; S=engine-b; SU=$B; else P=engine-b; PU=$B; S=engine-a; SU=$A; fi; }
 # Two fresh accounts for each run, and client order ids that no earlier run used.
 R=$(( $(date +%s) % 9000 + 1 )); ADA=$(( R % 4000 + 100 )); BEN=$(( ADA + 4000 )); N=$(( $(date +%s) % 100000000 * 10 ))

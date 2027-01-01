@@ -2,35 +2,19 @@
 
 ## System boundary
 
-```mermaid
-flowchart LR
-  subgraph us [Job scheduler]
-    SS[scheduler-service]
-    PG[(PostgreSQL)]
-  end
-  subgraph teams [Other teams]
-    OW[Services that own jobs]
-    WK[Workers with their handlers]
-    TG[Targets]
-  end
-  OW --> SS
-  WK --> SS
-  SS --- PG
-  WK --> TG
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/system-module-service-diagrams--system-boundary.dark.svg">
+  <img alt="System boundary diagram" src="diagrams/system-module-service-diagrams--system-boundary.light.svg">
+</picture>
 
 The scheduler never calls anybody. Owners call it, workers call it, and the effect happens between worker and target. So it needs no address of any other system, and an outage of a target cannot block it.
 
 ## Modules of scheduler-service
 
-```mermaid
-flowchart TB
-  api --> node
-  api --> store
-  node --> store
-  node --> core
-  store --> core
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/system-module-service-diagrams--modules-of-scheduler-service.dark.svg">
+  <img alt="Modules of scheduler-service diagram" src="diagrams/system-module-service-diagrams--modules-of-scheduler-service.light.svg">
+</picture>
 
 | Module | Holds | May be replaced by |
 |---|---|---|

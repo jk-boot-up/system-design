@@ -30,7 +30,23 @@ All were finished after 10.5 s: **477 tasks per second**. Firing alone: 5000 in 
 **Size.** A finished run with one task takes 1101 bytes in all tables and indexes, free space included; a job takes 605 bytes.
 **Memory** after the load: schedulers 241 and 211 MiB of 320, workers 107 and 101 of 160, PostgreSQL 148 of 320, target 69 of 128.
 
-@DIAG@
+## What limits the burst
+
+The same load again later that day, twice on one freshly started stack, with samples of `docker stats` and `pg_stat_activity` every five seconds. The second time `synchronous_commit` was off, which is a way to find the limit and **not** a setting to use.
+
+| | Waits for each commit to reach the disk | Does not wait |
+|---|---|---|
+| Creating 5000 jobs | 312 per second | 518 per second |
+| 5000 due at once, fired after | 1361 ms | 2452 ms |
+| 5000 due at once, finished after | 11.5 s, 436 per second | 8.1 s, 619 per second |
+| Processor use of all containers in the burst, one sample | 361 % of the 400 % there are | 350 % |
+| What PostgreSQL's sessions waited for, one sample | 9 of 10 for the write-ahead log | nothing, they were computing |
+
+Two limits lie close together. The four cores are almost used up by PostgreSQL, two schedulers and two workers; and with normal commits the sessions stand in line for the write-ahead log. Taking the second limit away gained 42 %, part of which may come from Java code that was warmer in the second round. `pg_test_fsync` on the same volume made 7388 single syncs per second, so the disk alone would allow more.
+
+There are only two runs with normal settings, 477 and 436 tasks per second. They differ by 9 %, so read every number here as "about". The size of a run was 1271 bytes in the repeat, and 1840 after both rounds, because deleted rows still took space.
+
+
 ## Recovery times, from the smoke test
 
 | What | Seen |

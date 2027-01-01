@@ -1,0 +1,13 @@
+flowchart LR
+  subgraph trusted[Trusted network]
+    j1[judge-service] --> pg[(PostgreSQL)]
+    j2[judge-service] --> pg
+  end
+  subgraph fleet[Runner fleet]
+    r1[agent + sandbox]
+    r2[agent + sandbox]
+    r3[agent + sandbox]
+  end
+  r1 --> j1
+  r2 --> j2
+  r3 --> j1

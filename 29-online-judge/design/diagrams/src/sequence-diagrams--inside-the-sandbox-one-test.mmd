@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant A as Agent
+  participant S as Supervisor
+  participant L as Launcher
+  participant K as Kernel
+  participant P as Program, user 20101
+  A->>S: RUN limits, input
+  S->>L: start
+  L->>K: limits: processor, tasks, files, addresses
+  L->>P: change user, drop every right, clear environment, exec
+  S->>P: input on standard input
+  loop every 15 ms
+    S->>K: tasks, memory and time of user 20101
+  end
+  P->>S: output, counted while it is read
+  P-->>L: ends
+  S->>K: kill everything of user 20101
+  S-->>A: facts: stop reason, exit code, time, memory, output
+  A->>A: compare with the expected answer

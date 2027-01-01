@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Job scheduler</a>
+  <span class="src">STATUS.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="status">Status</h1>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit tests</td>
+<td>2027-01-01: scheduler-service 66, worker-service 14, all passed</td>
+</tr>
+<tr>
+<td>Container tests (PostgreSQL 18.7)</td>
+<td>2027-01-01: 35, all passed: firing 10, queue 12, whole nodes 7, HTTP 6</td>
+</tr>
+<tr>
+<td>Smoke test on the compose stack</td>
+<td>2027-01-01: 17 of 17, with a killed worker, a frozen worker and a killed scheduler</td>
+</tr>
+<tr>
+<td><code>./run.sh demo</code></td>
+<td>ran to its end; both endings of the frozen worker were seen, with and without the token</td>
+</tr>
+<tr>
+<td>Load test</td>
+<td>run twice; <a href="tests/performance/results.html">results</a>: 477 and 436 tasks per second in a burst of 5000, 99 % fired within 86 ms at 204 runs per second</td>
+</tr>
+<tr>
+<td>Timing wheel benchmark</td>
+<td>run twice</td>
+</tr>
+<tr>
+<td>Documents, decision records, animation</td>
+<td>written from the code and the numbers above; animation opened in a browser, every step</td>
+</tr>
+<tr>
+<td>Kubernetes overlays</td>
+<td>render with <code>kubectl kustomize</code>; <strong>not</strong> applied to a cluster</td>
+</tr>
+<tr>
+<td>GitHub workflows</td>
+<td>written; <strong>not</strong> run</td>
+</tr>
+</tbody>
+</table>
+<h2 id="a-finding-worth-keeping">A finding worth keeping <a class="headerlink" href="#a-finding-worth-keeping" title="Permanent link">#</a></h2>
+<p>One container test failed on 2027-01-01 and counted 6 missed fire times where it expected 5. The code was right. The test had set the overdue time with <code>date_trunc('hour', now())</code>, and PostgreSQL works that out in the time zone of the session, which the driver takes from the computer: India, half an hour away from UTC. The &quot;full hour&quot; was therefore half past in UTC, and in every second half hour one
+more fire time of <code>0 * * * *</code> fitted in. The test now calculates in UTC and stays half an hour away from the nearest fire time. The scheduler itself never rounds times in SQL.</p>
+<h2 id="known-weaknesses">Known weaknesses <a class="headerlink" href="#known-weaknesses" title="Permanent link">#</a></h2>
+<ul>
+<li>One PostgreSQL primary takes every write. Ends of tasks are single transactions; batching them is the next step for throughput and is not written.</li>
+<li>No fairness between tenants beyond priorities and a limit on jobs.</li>
+<li>One worker token opens the payloads of all tenants.</li>
+<li>Changes of job definitions are not recorded with their author.</li>
+<li>The goals for 100 million executions a day and 99.95 % are arithmetic, not measurements.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

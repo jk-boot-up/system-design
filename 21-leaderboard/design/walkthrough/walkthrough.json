@@ -1327,7 +1327,7 @@
      }
     },
     {
-     "say": "@@REBUILDSAY@@",
+     "say": "We measured it. One million four hundred thousand entries were back in eleven seconds. Meanwhile new scores are safe in PostgreSQL, and the head of the board is read from there. This is why Redis needs no disk here. There is one way to recover, and it is used after every kind of loss.",
      "active": [
       "n1",
       "s0",
@@ -1352,9 +1352,9 @@
      "state": {
       "title": "Filling all four shards, measured",
       "rows": {
-       "entries": "@@ENTRIES@@",
-       "time": "@@REBUILD@@",
-       "scores refused meanwhile": "none",
+       "entries": "1,400,030",
+       "time": "11.0 seconds",
+       "new scores meanwhile": "safe in PostgreSQL",
        "answers come from": "shards"
       }
      }
@@ -1591,7 +1591,7 @@
    "summary": "Exact at the top, honest estimates in the tail, and a crowd at the head",
    "steps": [
     {
-     "say": "The season now has a million players. Someone far down asks for a rank. In PostgreSQL the rank is the number of rows ahead, and each of them has to be touched. @@SQLSAY@@",
+     "say": "The season now has a million players. Someone far down asks for a rank. In PostgreSQL the rank is the number of rows ahead, and each of them has to be touched. At rank 500,000 that took about 38 milliseconds of pure computing. One core can answer only 26 such questions a second.",
      "active": [
       "viewer",
       "n2",
@@ -1615,10 +1615,10 @@
      "state": {
       "title": "Counting in PostgreSQL, measured",
       "rows": {
-       "rank 100": "@@SQL100@@ ms",
-       "rank 100,000": "@@SQL100K@@ ms",
-       "rank 500,000": "@@SQL500@@ ms",
-       "rank 990,000": "@@SQL990@@ ms"
+       "rank 100": "0.2 ms",
+       "rank 100,000": "10.9 ms",
+       "rank 500,000": "37.7 ms",
+       "rank 990,000": "97.0 ms"
       }
      }
     },
@@ -1830,7 +1830,7 @@
      }
     },
     {
-     "say": "@@LOADSAY@@",
+     "say": "Here is what one computer reached, with everything on it, even the load generator. About two thousand ranks and nearly five hundred whole games a second. Games are slower because each one waits twice for the disk. Reads are limited by the processor, not by the shards.",
      "active": [
       "n1",
       "n2"
@@ -1843,10 +1843,10 @@
      "state": {
       "title": "Measured on one computer, a million players",
       "rows": {
-       "head of the board": "@@TOPRPS@@ a second",
-       "rank, all shards": "@@EXRPS@@ a second",
-       "rank, auto": "@@AUTORPS@@ a second",
-       "whole games": "@@GAMERPS@@ a second"
+       "head of the board": "1,701 a second",
+       "rank, all shards": "1,176 a second",
+       "rank, auto": "2,250 a second",
+       "whole games": "479 a second"
       }
      }
     }

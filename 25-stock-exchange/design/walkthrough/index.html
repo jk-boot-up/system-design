@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#141b2e;--panel2:#1b243d;--line:#2a3554;--fg:#e8edf7;--mut:#93a0bd;--accent:#6d8cff;--req:#6d8cff;--res:#2fc46b;--evt:#f5a524;--err:#f0525b;--node:#18213a;--glow:rgba(109,140,255,.55)}
+[data-theme="medium"]{--bg:#283041;--panel:#333b50;--panel2:#3d465c;--line:#56607a;--fg:#eef1f7;--mut:#b7bfd2;--accent:#8aa5ff;--req:#8aa5ff;--res:#4fd88a;--evt:#ffb84d;--err:#ff7078;--node:#2f3850;--glow:rgba(138,165,255,.55)}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d3d9e8;--fg:#18202f;--mut:#5b6780;--accent:#3d63f2;--req:#3d63f2;--res:#138a45;--evt:#c77700;--err:#cc2b35;--node:#ffffff;--glow:rgba(61,99,242,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sub{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{background:var(--panel);color:var(--mut);border:0;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.btn{border:1px solid var(--line);border-radius:10px}
+.btn:hover,.seg button:hover{color:var(--fg)}
+.btn.on{border-color:var(--accent);color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside.left{display:none}}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+aside.right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.scn{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.scn small{display:block;color:var(--mut);font-size:12px}
+.scn.on{background:var(--panel2);border-color:var(--accent)}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px}
+.stage svg{width:100%;height:100%;max-height:calc(100vh - 150px)}
+.edge{stroke:var(--line);stroke-width:2;fill:none}
+.edge.dashed{stroke-dasharray:6 6}
+.edge.hot{stroke:var(--accent);stroke-width:3}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node text{fill:var(--fg);font-size:21px;font-weight:650}
+.node text.tech{fill:var(--mut);font-size:16px;font-weight:500}
+.node text.icon{font-size:28px}
+.node.active rect{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 10px var(--glow))}
+.node.ok rect{stroke:var(--res);stroke-width:3}
+.node.bad rect{stroke:var(--err);stroke-width:3}
+.node.dim{opacity:.35}
+.badge rect{rx:9}
+.badge text{font-size:14px;font-weight:700;fill:#fff}
+.pkt circle{stroke:#fff;stroke-width:2}
+.pkt text{font-size:17px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--fg)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.say{font-size:16px;min-height:5.5em}
+.kv{width:100%;border-collapse:collapse;font-size:13px}
+.kv td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:first-child{color:var(--mut);white-space:nowrap}
+.kv tr.changed td{color:var(--evt);font-weight:600}
+.log{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:220px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log .req{color:var(--req)}.log .res{color:var(--res)}.log .event{color:var(--evt)}.log .error{color:var(--err)}
+footer{display:flex;gap:10px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.progress{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:120px;cursor:pointer}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.count{color:var(--mut);font-size:13px;min-width:90px;text-align:right}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div class="grow"></div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--req)"></i>request</span><span><i style="background:var(--res)"></i>response</span>
+    <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
+  </div>
+  <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
+  </div>
+  <a class="btn" href="../README.html" title="Back to the design document">⟵ Design</a>
+</header>
+<main>
+  <aside class="left"><div id="scenarios" role="list" aria-label="Scenarios"></div></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="right">
+    <div class="card"><h3>Narration</h3><div class="say" id="say" aria-live="polite"></div></div>
+    <div class="card"><h3 id="stateTitle">State</h3><table class="kv"><tbody id="state"></tbody></table></div>
+    <div class="card"><h3>Message log</h3><ul class="log" id="log"></ul></div>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="restart" title="Restart scenario">⟲</button>
+  <button class="btn" id="prev" title="Previous step (←)">◀</button>
+  <button class="btn" id="play" title="Play / pause (space)">▶ Play</button>
+  <button class="btn" id="next" title="Next step (→)">▶|</button>
+  <div class="progress" id="progress" title="Jump to a step"><div id="bar"></div></div>
+  <span class="count" id="count"></span>
+  <label class="sub">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
+  <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
+</footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
+<script>
+window.WALKTHROUGH = {"title": "Stock exchange", "subtitle": "An order book with one sequence, one thread, two disks, and no lost order", "nodes": [{"id": "mem", "label": "Members", "kind": "client", "tech": "Ada, Ben, Cleo", "x": 134, "y": 70}, {"id": "door", "label": "Door ring", "kind": "queue", "tech": "16,384 places", "x": 407, "y": 70}, {"id": "eng", "label": "Engine thread", "kind": "service", "tech": "number · risk · match", "x": 680, "y": 70}, {"id": "wit", "label": "Witness row", "kind": "db", "tech": "who may lead?", "x": 953, "y": 70}, {"id": "gw", "label": "Gateway", "kind": "edge", "tech": "HTTP · public book", "x": 134, "y": 240}, {"id": "pub", "label": "Publisher", "kind": "service", "tech": "waits for commit", "x": 407, "y": 240}, {"id": "jr", "label": "Journal thread", "kind": "service", "tech": "one force per batch", "x": 680, "y": 240}, {"id": "ef", "label": "Event file", "kind": "storage", "tech": "80 bytes each", "x": 407, "y": 400}, {"id": "jf", "label": "Journal file", "kind": "storage", "tech": "64 bytes each", "x": 680, "y": 400}, {"id": "sb", "label": "Standby", "kind": "service", "tech": "same engine code", "x": 953, "y": 400}, {"id": "db", "label": "PostgreSQL", "kind": "db", "tech": "orders · candles", "x": 134, "y": 560}, {"id": "ppl", "label": "Price watchers", "kind": "client", "tech": "10 pictures a second", "x": 407, "y": 560}, {"id": "sn", "label": "Snapshot", "kind": "storage", "tech": "made by the standby", "x": 680, "y": 560}, {"id": "sd", "label": "Standby's disk", "kind": "storage", "tech": "its own journal", "x": 953, "y": 560}], "edges": [{"from": "mem", "to": "gw"}, {"from": "gw", "to": "door"}, {"from": "door", "to": "eng"}, {"from": "eng", "to": "jr"}, {"from": "eng", "to": "pub"}, {"from": "jr", "to": "jf"}, {"from": "jf", "to": "sb"}, {"from": "sb", "to": "sd"}, {"from": "sb", "to": "pub", "dashed": true}, {"from": "pub", "to": "ef"}, {"from": "ef", "to": "gw"}, {"from": "gw", "to": "db"}, {"from": "gw", "to": "ppl"}, {"from": "sb", "to": "sn"}, {"from": "eng", "to": "wit", "dashed": true}, {"from": "sb", "to": "wit", "dashed": true}], "scenarios": [{"id": "path", "title": "One order, from the door to the answer", "summary": "Match at once, tell later", "steps": [{"say": "Ben wants fifteen shares of Quillfeather Paper, for at most one hundred dollars and two cents each. He sends the order with his own number, seven. That number will matter if the answer gets lost.", "active": ["mem", "gw"], "packets": [{"from": "mem", "to": "gw", "label": "buy 15 at 100.02", "kind": "req"}], "state": {"title": "Order 41", "rows": {"last command": "40", "stage": "on its way", "forced here": "40", "confirmed by standby": "40", "commit number": "40"}}}, {"say": "The gateway turns the request into sixty-four bytes. At the door ring the order draws a ticket. This is the moment that counts: from here on, its place is fixed.", "active": ["gw", "door"], "packets": [{"from": "gw", "to": "door", "label": "64 bytes", "kind": "req"}], "state": {"title": "Order 41", "rows": {"last command": "40", "stage": "has a ticket", "forced here": "40", "confirmed by standby": "40", "commit number": "40"}}}, {"say": "One thread takes orders out of the ring. It gives this one the next number, forty-one, and the time. The number becomes the order's identity. The time is written down because a replay must see the same clock.", "active": ["door", "eng"], "packets": [{"from": "door", "to": "eng", "label": "command", "kind": "req"}], "state": {"title": "Order 41", "rows": {"last command": "41", "stage": "numbered", "forced here": "40", "confirmed by standby": "40", "commit number": "40"}}, "badges": [{"node": "eng", "text": "41", "tone": "ok"}]}, {"say": "The same thread checks Ben's money and matches the order. Five events come out. But look at the publisher: it holds them back. If the power failed now, nothing of this would be on a disk.", "active": ["eng", "pub"], "packets": [{"from": "eng", "to": "pub", "label": "5 events", "kind": "event"}], "state": {"title": "Order 41", "rows": {"last command": "41", "stage": "matched, held back", "forced here": "40", "confirmed by standby": "40", "commit number": "40"}}, "badges": [{"node": "pub", "text": "waits", "tone": "warn"}]}, {"say": "Meanwhile the journal thread writes the command. As soon as it is in the file, the standby receives the same bytes. Both disks now work at the same time, so we wait for the slower one and not for the sum.", "active": ["eng", "jr", "jf", "sb", "sd"], "packets": [{"from": "eng", "to": "jr", "label": "41", "kind": "req"}, {"from": "jr", "to": "jf", "label": "write", "kind": "req"}, {"from": "jf", "to": "sb", "label": "same 64 bytes", "kind": "req"}, {"from": "sb", "to": "sd", "label": "write", "kind": "req"}], "state": {"title": "Order 41", "rows": {"last command": "41", "stage": "being stored twice", "forced here": "40", "confirmed by standby": "40", "commit number": "40"}}}, {"say": "Our disk is done, the standby confirms, and the commit number moves to forty-one. Only now may anybody hear about the order.", "active": ["jf", "sb", "pub"], "packets": [{"from": "sb", "to": "pub", "label": "confirmed 41", "kind": "res"}], "state": {"title": "Order 41", "rows": {"last command": "41", "stage": "committed", "forced here": "41", "confirmed by standby": "41", "commit number": "41"}}, "ok": ["pub", "jf", "sd"]}, {"say": "The publisher appends the events to the event file. The gateway reads them from there and answers Ben: filled, ten at one hundred and one cent, five at one hundred and two cents.", "active": ["pub", "ef", "gw", "mem"], "packets": [{"from": "pub", "to": "ef", "label": "events 118–122", "kind": "event"}, {"from": "ef", "to": "gw", "label": "events 118–122", "kind": "event"}, {"from": "gw", "to": "mem", "label": "FILLED", "kind": "res"}], "state": {"title": "Order 41", "rows": {"last command": "41", "stage": "answered", "forced here": "41", "confirmed by standby": "41", "commit number": "41"}}, "ok": ["mem"]}, {"say": "Here the matching took {{MATCH}} at the median, and the whole way about {{CALM50S}}. Nearly all of that is the two disks. That is why the engine never waits for them: while one batch is being stored, the next orders are already matched.", "active": ["eng", "jr", "sd"], "packets": [], "state": {"title": "Where the time goes", "rows": {"matching": "{{MATCH}}", "one forced write": "{{FORCE}}", "door to outcome": "{{DOOR50}}", "member to answer": "{{CALM50}}"}}}]}, {"id": "book", "title": "Price first, then time", "summary": "Inside the book, share by share", "steps": [{"say": "An order book is two lists of waiting orders. Ada sells ten shares at one hundred and two cents. Nobody buys at that price, so her order rests in the book.", "active": ["mem", "eng"], "packets": [{"from": "mem", "to": "gw", "label": "sell 10 at 100.02", "kind": "req"}, {"from": "gw", "to": "door", "label": "command", "kind": "req"}], "state": {"title": "Order book of QFTHR", "rows": {"sell 100.02": "#37 Ada 10", "sell 100.01": "empty", "buy 99.99": "#31 Cleo 20", "buy 99.98": "#29 Cleo 30"}}}, {"say": "A minute later Ada sells ten more, one cent cheaper. This is the better offer now. A bitmap remembers which prices have orders, so the engine finds the best one with three instructions at most.", "active": ["eng"], "packets": [{"from": "door", "to": "eng", "label": "sell 10 at 100.01", "kind": "req"}], "state": {"title": "Order book of QFTHR", "rows": {"sell 100.02": "#37 Ada 10", "sell 100.01": "#38 Ada 10", "buy 99.99": "#31 Cleo 20", "buy 99.98": "#29 Cleo 30"}}}, {"say": "Cleo also sells ten at the same price. She came later, so she stands behind Ada. Inside a price, only time decides.", "active": ["eng"], "packets": [{"from": "door", "to": "eng", "label": "sell 10 at 100.01", "kind": "req"}], "state": {"title": "Order book of QFTHR", "rows": {"sell 100.02": "#37 Ada 10", "sell 100.01": "#38 Ada 10 → #40 Cleo 10", "buy 99.99": "#31 Cleo 20", "buy 99.98": "#29 Cleo 30"}}}, {"say": "Cleo changes her mind and cancels. Her order is unlinked from the queue. That takes two writes, wherever in the queue it stands. Most orders end like this, so it has to be cheap.", "active": ["eng"], "packets": [{"from": "door", "to": "eng", "label": "cancel #40", "kind": "req"}], "state": {"title": "Order book of QFTHR", "rows": {"sell 100.02": "#37 Ada 10", "sell 100.01": "#38 Ada 10", "buy 99.99": "#31 Cleo 20", "buy 99.98": "#29 Cleo 30"}}}, {"say": "Now Ben buys fifteen, up to one hundred and two cents. The engine begins with the best price. Ben takes all ten of order thirty-eight. He offered more, but he pays what the waiting order asked for.", "active": ["eng", "pub"], "packets": [{"from": "door", "to": "eng", "label": "buy 15 at 100.02", "kind": "req"}, {"from": "eng", "to": "pub", "label": "10 at 100.01", "kind": "event"}], "state": {"title": "Order book of QFTHR", "rows": {"sell 100.02": "#37 Ada 10", "sell 100.01": "empty", "buy 99.99": "#31 Cleo 20", "buy 99.98": "#29 Cleo 30", "Ben still wants": "5"}}}, {"say": "Five are missing. The next price is one hundred and two cents, still within his limit. He takes five from order thirty-seven, and five of it stay in the book, at the same place in the queue.", "active": ["eng", "pub"], "packets": [{"from": "eng", "to": "pub", "label": "5 at 100.02", "kind": "event"}], "state": {"title": "Order book of QFTHR", "rows": {"sell 100.02": "#37 Ada 5", "sell 100.01": "empty", "buy 99.99": "#31 Cleo 20", "buy 99.98": "#29 Cleo 30", "Ben still wants": "0"}}, "ok": ["eng"]}, {"say": "Ben had reserved one thousand five hundred dollars and thirty cents. He paid ten cents less. The difference is free again at once, in the same step, so money and orders never disagree.", "active": ["eng"], "packets": [], "state": {"title": "Ben's money", "rows": {"reserved for the order": "1500.30", "paid": "1500.20", "free again": "0.10", "still reserved": "0.00"}}, "ok": ["eng"]}, {"say": "If Ada now asks for only three shares instead of five, she keeps her place, because nobody behind her is hurt. If she asks for more, or for another price, she goes to the end. Otherwise people would queue with one share and grow later.", "active": ["eng"], "packets": [{"from": "door", "to": "eng", "label": "replace #37: 3", "kind": "req"}], "state": {"title": "Order book of QFTHR", "rows": {"sell 100.02": "#37 Ada 3", "sell 100.01": "empty", "buy 99.99": "#31 Cleo 20", "buy 99.98": "#29 Cleo 30"}}}]}, {"id": "risk", "title": "What the exchange refuses", "summary": "The check stands next to the book", "steps": [{"say": "Ada has ten thousand dollars. She sends two orders at the same moment, each for eight thousand. Alone, each one is fine. Together they are not.", "active": ["mem", "gw"], "packets": [{"from": "mem", "to": "gw", "label": "two orders", "kind": "req"}], "state": {"title": "Ada's account", "rows": {"money": "10000.00", "reserved": "0.00", "free": "10000.00", "last outcome": "—"}}}, {"say": "If another service checked the money before the door, it could look twice before either order had arrived. Both would pass. So the check is made behind the door, in the one thread that also matches.", "active": ["gw", "door"], "packets": [{"from": "gw", "to": "door", "label": "8000.00", "kind": "req"}, {"from": "gw", "to": "door", "label": "8000.00", "kind": "req"}], "state": {"title": "Ada's account", "rows": {"money": "10000.00", "reserved": "0.00", "free": "10000.00", "last outcome": "—"}}}, {"say": "The first one comes out of the ring. Eight thousand are reserved. The money still belongs to Ada, but no other order can use it.", "active": ["door", "eng"], "packets": [{"from": "door", "to": "eng", "label": "8000.00", "kind": "req"}], "state": {"title": "Ada's account", "rows": {"money": "10000.00", "reserved": "8000.00", "free": "2000.00", "last outcome": "accepted"}}, "ok": ["eng"]}, {"say": "The second finds two thousand free, and is refused. No lock was needed for this, and no luck.", "active": ["door", "eng", "pub"], "packets": [{"from": "door", "to": "eng", "label": "8000.00", "kind": "req"}, {"from": "eng", "to": "pub", "label": "refused", "kind": "error"}], "state": {"title": "Ada's account", "rows": {"money": "10000.00", "reserved": "8000.00", "free": "2000.00", "last outcome": "INSUFFICIENT_FUNDS"}}, "bad": ["mem"]}, {"say": "Ada types six hundred and fifty instead of one hundred. The last trade was at one hundred, and the band ends ten percent above it. An order that reaches through the whole book is almost always a mistake.", "active": ["eng"], "packets": [{"from": "door", "to": "eng", "label": "buy at 650.00", "kind": "req"}], "state": {"title": "Ada's account", "rows": {"money": "10000.00", "reserved": "8000.00", "free": "2000.00", "last outcome": "PRICE_BAND"}}, "bad": ["mem"]}, {"say": "Sometimes many normal orders push the price, step by step. If a trade lies more than twenty percent from where the minute began, the instrument stops. Cancels are still allowed. An operator looks, and resumes.", "active": ["eng", "pub"], "packets": [{"from": "eng", "to": "pub", "label": "HALTED", "kind": "event"}], "state": {"title": "Price of QFTHR in this minute", "rows": {"minute began at": "100.00", "trades": "92.00 · 85.00 · 79.00", "distance": "21%", "state": "HALTED"}}, "bad": ["eng"]}]}, {"id": "batch", "title": "A thousand orders, one forced write", "summary": "How a slow disk carries a fast engine", "steps": [{"say": "A disk needs milliseconds for a forced write. If each order had its own, and one takes {{FORCE}}, we would manage about {{ONEBYONE}} orders in a second. Let us watch what happens instead.", "active": ["jr", "jf"], "packets": [], "state": {"title": "Group commit", "rows": {"commands matched": "0", "in the journal ring": "0", "being forced": "none", "committed": "0"}}}, {"say": "The first order arrives in a quiet moment. The journal thread takes it alone and starts to force it.", "active": ["eng", "jr", "jf"], "packets": [{"from": "eng", "to": "jr", "label": "1", "kind": "req"}, {"from": "jr", "to": "jf", "label": "force 1", "kind": "req"}], "state": {"title": "Group commit", "rows": {"commands matched": "1", "in the journal ring": "0", "being forced": "command 1", "committed": "0"}}}, {"say": "The disk is busy now. The engine does not care. It matches the next three hundred orders, and they collect in the ring.", "active": ["door", "eng", "jr"], "packets": [{"from": "door", "to": "eng", "label": "orders", "kind": "req"}, {"from": "eng", "to": "jr", "label": "2–301", "kind": "req"}], "state": {"title": "Group commit", "rows": {"commands matched": "301", "in the journal ring": "300", "being forced": "command 1", "committed": "0"}}, "badges": [{"node": "jr", "text": "300 wait", "tone": "warn"}]}, {"say": "The first write is done. The journal thread takes everything that has collected, three hundred commands, and writes them in one piece. One forced write, three hundred orders.", "active": ["jr", "jf", "pub"], "packets": [{"from": "jr", "to": "jf", "label": "force 2–301", "kind": "req"}], "state": {"title": "Group commit", "rows": {"commands matched": "301", "in the journal ring": "0", "being forced": "commands 2–301", "committed": "1"}}, "ok": ["jf"]}, {"say": "This regulates itself. If the disk is slow, more orders collect, and each write carries more. A thousand and twenty-four is the most for one write. The latency grows a little; the throughput stays.", "active": ["eng", "jr", "jf"], "packets": [{"from": "eng", "to": "jr", "label": "302–1325", "kind": "req"}, {"from": "jr", "to": "jf", "label": "force", "kind": "req"}], "state": {"title": "Group commit", "rows": {"commands matched": "1325", "in the journal ring": "0", "being forced": "commands 302–1325", "committed": "301"}}}, {"say": "And if the disk stops? The rings fill up, the network thread no longer reads, and the senders' own connections become full. Everybody slows down. Nobody's order is thrown away.", "active": ["mem", "gw", "door", "eng", "jr"], "packets": [], "state": {"title": "Group commit", "rows": {"commands matched": "17709", "in the journal ring": "16384", "being forced": "commands 302–1325", "committed": "301"}}, "bad": ["jf"], "badges": [{"node": "door", "text": "full", "tone": "bad"}, {"node": "jr", "text": "full", "tone": "bad"}]}, {"say": "On this computer the whole path carried {{MAX}} commands in a second, with {{PERBATCH}} commands for each forced write on average. Every answer was on two disks.", "active": ["eng", "jr", "jf", "sb", "sd"], "packets": [], "state": {"title": "Measured here", "rows": {"commands a second": "{{MAX}}", "commands for each force": "{{PERBATCH}}", "one force, median": "{{FORCE}}", "lost": "0"}}, "ok": ["jf", "sd"]}]}, {"id": "fair", "title": "One member floods the door", "summary": "A turn for each connection", "steps": [{"say": "Ada's program has gone wild. It sends sixty thousand orders as fast as the cable allows. In the same moment Cleo sends one.", "active": ["mem", "gw"], "packets": [{"from": "mem", "to": "gw", "label": "60,000 orders", "kind": "error"}, {"from": "mem", "to": "gw", "label": "1 order", "kind": "req"}], "state": {"title": "Who is next?", "rows": {"Ada has sent": "60,000", "Cleo has sent": "1", "taken in this round": "—", "Cleo's place": "?"}}, "bad": ["mem"]}, {"say": "If the exchange read one connection until it is empty, Cleo would stand behind sixty thousand orders. She did nothing wrong, and the price would be gone.", "active": ["gw", "door"], "packets": [], "state": {"title": "Who is next?", "rows": {"Ada has sent": "60,000", "Cleo has sent": "1", "taken in this round": "all of Ada", "Cleo's place": "60,001"}}, "bad": ["door"]}, {"say": "So the network thread takes turns. At most thirty-two commands from one connection, then the next one. Ada gets thirty-two places.", "active": ["gw", "door"], "packets": [{"from": "gw", "to": "door", "label": "32 of Ada", "kind": "req"}], "state": {"title": "Who is next?", "rows": {"Ada has sent": "60,000", "Cleo has sent": "1", "taken in this round": "32 of Ada", "Cleo's place": "?"}}}, {"say": "Then it is Cleo's turn. Her single order is the thirty-third. A few microseconds later than without the flood.", "active": ["gw", "door", "eng"], "packets": [{"from": "gw", "to": "door", "label": "1 of Cleo", "kind": "req"}, {"from": "door", "to": "eng", "label": "33 commands", "kind": "req"}], "state": {"title": "Who is next?", "rows": {"Ada has sent": "59,968 left", "Cleo has sent": "0 left", "taken in this round": "32 of Ada, 1 of Cleo", "Cleo's place": "33"}}, "ok": ["door"]}, {"say": "Ada's other orders wait in her own connection, not in our memory. When its buffer is full, her program cannot send any more. She slows down herself and nobody else.", "active": ["mem", "gw"], "packets": [], "state": {"title": "Who is next?", "rows": {"Ada has sent": "59,968 left", "Cleo has sent": "answered", "taken in this round": "32 of Ada", "Cleo's place": "done"}}, "ok": ["eng"]}]}, {"id": "failover", "title": "The primary dies", "summary": "About two seconds, and no order lost", "steps": [{"say": "Engine A leads, and engine B follows. B has the same commands on its disk and the same books in memory, because it runs the same code. The witness row says: epoch one, A leads, in sync.", "active": ["eng", "sb", "wit"], "packets": [{"from": "jf", "to": "sb", "label": "commands", "kind": "event"}, {"from": "sb", "to": "pub", "label": "confirmed", "kind": "res"}], "state": {"title": "The two nodes", "rows": {"engine a": "leads, command 1202", "engine b": "follows, command 1202", "witness": "epoch 1 · A · in sync"}}, "ok": ["sb"]}, {"say": "Engine A is killed, in the middle of its work. Ben had just sent an order. He gets no answer. The gateway keeps the order in its list.", "active": ["gw"], "packets": [{"from": "gw", "to": "door", "label": "order of Ben", "kind": "error"}], "state": {"title": "The two nodes", "rows": {"engine a": "dead", "engine b": "hears nothing", "witness": "epoch 1 · A · in sync"}}, "bad": ["door", "eng", "pub", "jr"], "dim": ["jf", "ef"]}, {"say": "B hears nothing. Silence can mean two things: A is dead, or only the line is broken. B cannot tell which, so it may not decide alone. It waits one and a half seconds.", "active": ["sb"], "packets": [], "state": {"title": "The two nodes", "rows": {"engine a": "dead", "engine b": "silence for 1.5 s", "witness": "epoch 1 · A · in sync"}}, "bad": ["eng"], "dim": ["door", "pub", "jr", "jf", "ef"]}, {"say": "Then it asks the witness for one careful change: if the epoch is still one, and B was in sync, make it two, and B leads. In sync means that B has everything anybody was ever told.", "active": ["sb", "wit"], "packets": [{"from": "sb", "to": "wit", "label": "epoch 1 → 2?", "kind": "req"}], "state": {"title": "The two nodes", "rows": {"engine a": "dead", "engine b": "asks", "witness": "epoch 2 · B · alone"}}, "ok": ["wit"], "dim": ["door", "eng", "pub", "jr", "jf", "ef"]}, {"say": "B leads. It has nothing to load, because its books are already in memory. The gateway tries both addresses, and only B lets it in. It sends Ben's order again.", "active": ["gw", "sb"], "packets": [{"from": "sb", "to": "wit", "label": "epoch 2", "kind": "res"}], "state": {"title": "The two nodes", "rows": {"engine a": "dead", "engine b": "leads, command 1203", "witness": "epoch 2 · B · alone"}}, "ok": ["sb"], "dim": ["door", "eng", "pub", "jr", "jf", "ef"]}, {"say": "In the test on this computer, an order sent at the moment of the kill was confirmed after {{FAILMS}} milliseconds. Ben noticed a slow answer and nothing else. His order was sent twice, and his own number made sure that it counts once.", "active": ["mem", "gw", "sb"], "packets": [{"from": "gw", "to": "mem", "label": "ACCEPTED", "kind": "res"}], "state": {"title": "The two nodes", "rows": {"engine a": "dead", "engine b": "leads, command 1203", "witness": "epoch 2 · B · alone", "Ben waited": "{{FAILMS}} ms"}}, "ok": ["mem", "sb"], "dim": ["door", "eng", "pub", "jr", "jf", "ef"]}]}, {"id": "split", "title": "The line breaks, and both are alive", "summary": "Two leaders would be worse than none", "steps": [{"say": "This is the dangerous case. Both engines are healthy, but the line between them is cut. If both led, each would sell the same shares.", "active": ["eng", "sb"], "packets": [{"from": "jf", "to": "sb", "label": "lost", "kind": "error"}], "state": {"title": "The two nodes", "rows": {"engine a": "leads, hears nothing", "engine b": "healthy, hears nothing", "witness": "epoch 1 · A · in sync"}}, "bad": ["sb"]}, {"say": "A goes on matching, but the results pile up. As long as the witness says in sync, A may not tell anybody anything without B's confirmation. This rule protects us, and not a clock.", "active": ["eng", "pub"], "packets": [{"from": "eng", "to": "pub", "label": "held back", "kind": "event"}], "state": {"title": "The two nodes", "rows": {"engine a": "results wait", "engine b": "silence", "witness": "epoch 1 · A · in sync"}}, "badges": [{"node": "pub", "text": "waits", "tone": "warn"}]}, {"say": "After one second A asks the witness: if I still lead in epoch one, write down that B is no longer in sync. B would ask half a second later. So normally the healthy leader wins.", "active": ["eng", "wit"], "packets": [{"from": "eng", "to": "wit", "label": "may I go alone?", "kind": "req"}], "state": {"title": "The two nodes", "rows": {"engine a": "asks", "engine b": "silence for 1.0 s", "witness": "epoch 1 · A · alone"}}, "ok": ["wit"]}, {"say": "The row has changed. A releases its results and works alone. The members saw one slow second.", "active": ["eng", "pub", "ef", "gw"], "packets": [{"from": "pub", "to": "ef", "label": "released", "kind": "event"}, {"from": "ef", "to": "gw", "label": "events", "kind": "event"}], "state": {"title": "The two nodes", "rows": {"engine a": "leads alone", "engine b": "silence for 1.1 s", "witness": "epoch 1 · A · alone"}}, "ok": ["eng", "pub"]}, {"say": "Now B asks. The row says that it may have missed something. So B does not take over, however long the silence lasts. It waits for A to come back.", "active": ["sb", "wit"], "packets": [{"from": "sb", "to": "wit", "label": "may I lead?", "kind": "req"}, {"from": "wit", "to": "sb", "label": "not in sync", "kind": "error"}], "state": {"title": "The two nodes", "rows": {"engine a": "leads alone", "engine b": "stays standby", "witness": "epoch 1 · A · alone"}}, "bad": ["sb"]}, {"say": "What if both ask in the same instant? Each request changes the row only if it still looks as expected. The database lets one succeed, and the other one fails. We tried it forty times in a row: always exactly one.", "active": ["eng", "sb", "wit"], "packets": [{"from": "eng", "to": "wit", "label": "alone?", "kind": "req"}, {"from": "sb", "to": "wit", "label": "lead?", "kind": "req"}], "state": {"title": "The two nodes", "rows": {"engine a": "wins or loses", "engine b": "loses or wins", "witness": "one change only", "both win": "never"}}, "ok": ["wit"]}]}, {"id": "rejoin", "title": "An order nobody confirmed disappears", "summary": "The old leader comes home with too much", "steps": [{"say": "Engine A had lost its line and the witness, but it was still running. It took one more order from Cleo, number one thousand two hundred and three, and wrote it into its journal. It could not get a confirmation, so Cleo never got an answer.", "active": ["eng", "jr", "jf"], "packets": [{"from": "jr", "to": "jf", "label": "1203", "kind": "req"}], "state": {"title": "Two journals", "rows": {"engine a": "1202 [1] · 1203 [1]", "engine b": "1202 [1]", "Cleo": "no answer"}}, "badges": [{"node": "pub", "text": "waits", "tone": "warn"}]}, {"say": "Meanwhile B took over, with epoch two. Its own command one thousand two hundred and three is a different one. The same number, two different orders. That must not stay like this.", "active": ["sb", "sd", "wit"], "packets": [{"from": "sb", "to": "sd", "label": "1203 in epoch 2", "kind": "req"}], "state": {"title": "Two journals", "rows": {"engine a": "1202 [1] · 1203 [1]", "engine b": "1202 [1] · 1203 [2] · 1204 [2]", "Cleo": "no answer"}}, "bad": ["jf"]}, {"say": "A wakes up and asks to go on alone. Epoch one is over, says the witness. So A ends itself, at once and without a farewell. It starts again and reads its disk.", "active": ["eng", "wit"], "packets": [{"from": "eng", "to": "wit", "label": "alone in epoch 1?", "kind": "req"}, {"from": "wit", "to": "eng", "label": "no, epoch 2", "kind": "error"}], "state": {"title": "Two journals", "rows": {"engine a": "ends itself", "engine b": "1202 [1] · 1203 [2] · 1204 [2]", "Cleo": "no answer"}}, "bad": ["eng"]}, {"say": "A introduces itself to B: I have one thousand two hundred and three commands, the last from epoch one. B looks into its own journal. Its last command from epoch one is one thousand two hundred and two. That is where both agree.", "active": ["jf", "sb"], "packets": [{"from": "jf", "to": "sb", "label": "1203, epoch 1", "kind": "req"}, {"from": "sb", "to": "jf", "label": "keep up to 1202", "kind": "res"}], "state": {"title": "Two journals", "rows": {"engine a": "1202 [1] · 1203 [1]", "engine b": "1202 [1] · 1203 [2] · 1204 [2]", "common": "1202"}}}, {"say": "A cuts off what follows, and builds its state again. The lost order hurts nobody: Cleo was never told that it was accepted. She sends it again, and now it gets a proper place.", "active": ["jf", "sb", "sd"], "packets": [{"from": "sb", "to": "jf", "label": "1203, 1204", "kind": "event"}], "state": {"title": "Two journals", "rows": {"engine a": "1202 [1] · 1203 [2] · 1204 [2]", "engine b": "1202 [1] · 1203 [2] · 1204 [2]", "common": "1204"}}, "ok": ["jf", "sd"]}, {"say": "Every one thousand and twenty-four commands, both compare a fingerprint of everything they ever said. If one bit differed, the follower would stop, and would never lead. Trust is good; a digest is cheap.", "active": ["eng", "sb"], "packets": [{"from": "jf", "to": "sb", "label": "digest at 1024", "kind": "event"}], "state": {"title": "Two journals", "rows": {"engine a": "digest equal", "engine b": "digest equal", "witness": "epoch 2 · B · in sync"}}, "ok": ["eng", "sb"]}]}, {"id": "repeat", "title": "The answer gets lost", "summary": "The same order twice is one order", "steps": [{"say": "Ben sends an order with his number seven. It is accepted as order forty-one, and stored on two disks. But on the way back, the connection breaks.", "active": ["mem", "gw", "eng"], "packets": [{"from": "mem", "to": "gw", "label": "number 7", "kind": "req"}, {"from": "gw", "to": "mem", "label": "lost", "kind": "error"}], "state": {"title": "Memory of client order ids", "rows": {"Ben · 7": "order 41", "orders of Ben in the book": "1", "Ben knows": "nothing"}}, "bad": ["mem"]}, {"say": "Was it accepted? Ben cannot know. If he does nothing, he may miss his trade. If he sends it again, he may buy twice. This question comes up in every system where a message costs money.", "active": ["mem"], "packets": [], "state": {"title": "Memory of client order ids", "rows": {"Ben · 7": "order 41", "orders of Ben in the book": "1", "Ben knows": "nothing"}}, "badges": [{"node": "mem", "text": "?", "tone": "warn"}]}, {"say": "So he sends exactly the same order, with the same number. The engine looks at its memory first. Ben and seven: known, order forty-one. Nothing changes in the book.", "active": ["mem", "gw", "door", "eng"], "packets": [{"from": "mem", "to": "gw", "label": "number 7 again", "kind": "req"}, {"from": "gw", "to": "door", "label": "command", "kind": "req"}, {"from": "door", "to": "eng", "label": "command", "kind": "req"}], "state": {"title": "Memory of client order ids", "rows": {"Ben · 7": "order 41", "orders of Ben in the book": "1", "Ben knows": "nothing"}}, "ok": ["eng"]}, {"say": "The gateway answers with the order as it stands now, and marks it as repeated. Ben has his answer, and one order.", "active": ["ef", "gw", "mem"], "packets": [{"from": "ef", "to": "gw", "label": "repeated, #41", "kind": "event"}, {"from": "gw", "to": "mem", "label": "order 41", "kind": "res"}], "state": {"title": "Memory of client order ids", "rows": {"Ben · 7": "order 41", "orders of Ben in the book": "1", "Ben knows": "order 41"}}, "ok": ["mem"]}, {"say": "Refusals are remembered too. And the memory belongs to the state that the standby has. Otherwise the repeat after a takeover would count twice, just when everybody is repeating.", "active": ["eng", "sb"], "packets": [{"from": "jf", "to": "sb", "label": "same commands", "kind": "event"}], "state": {"title": "Memory of client order ids", "rows": {"Ben · 7": "order 41, on both nodes", "orders of Ben in the book": "1", "Ben knows": "order 41"}}, "ok": ["sb"]}, {"say": "The memory holds the last two hundred and sixty-two thousand one hundred and forty-four numbers. It forgets by count and never by time, because both nodes must forget the same one in the same step.", "active": ["eng", "sb"], "packets": [], "state": {"title": "Memory of client order ids", "rows": {"places": "262,144", "forgets": "the oldest, at each new one", "depends on a clock": "no"}}}]}, {"id": "market", "title": "What everybody sees", "summary": "Prices for many, history for ever", "steps": [{"say": "A trade has happened. Now others want to know: thousands of people who watch the price, and the history of each member. None of them may slow down the engine.", "active": ["ef", "gw"], "packets": [{"from": "pub", "to": "ef", "label": "trade", "kind": "event"}], "state": {"title": "Readers of the event file", "rows": {"newest event": "122", "gateway": "117", "history": "60", "engine waits for them": "never"}}}, {"say": "Events always have eighty bytes. So event one hundred and twenty-two begins at byte nine thousand six hundred and eighty. A reader is only a number: where am I? That costs the exchange nothing.", "active": ["ef", "gw"], "packets": [{"from": "ef", "to": "gw", "label": "118–122", "kind": "event"}], "state": {"title": "Readers of the event file", "rows": {"newest event": "122", "gateway": "122", "history": "60", "engine waits for them": "never"}}, "ok": ["gw"]}, {"say": "The gateway keeps the public book in memory. Each event carries the new total at a price, not the change. So hearing something twice does no harm.", "active": ["gw"], "packets": [], "state": {"title": "Order book of QFTHR", "rows": {"sell 100.02": "5 in 1 order", "sell 100.01": "empty", "buy 99.99": "20 in 1 order", "buy 99.98": "30 in 1 order"}}, "ok": ["gw"]}, {"say": "Viewers get at most ten pictures in a second. Whoever is slow skips some. Nobody needs the book of two seconds ago. Trades are different: each one counts, and comes in a list.", "active": ["gw", "ppl"], "packets": [{"from": "gw", "to": "ppl", "label": "book + trades", "kind": "event"}], "state": {"title": "A slow viewer", "rows": {"pictures made": "10 a second", "pictures received": "3 a second", "waiting in a queue": "0"}}, "ok": ["ppl"]}, {"say": "The history goes into tables. The rows and the position in the feed change in one transaction. If the gateway dies in between, neither has happened, and it reads the same events again. Each one counts once.", "active": ["gw", "db"], "packets": [{"from": "gw", "to": "db", "label": "rows + position", "kind": "req"}], "state": {"title": "Readers of the event file", "rows": {"newest event": "122", "gateway": "122", "history": "122", "engine waits for them": "never"}}, "ok": ["db"]}, {"say": "If the database is away for ten minutes, trading goes on, and so do the live prices. The history is late, and then it catches up. It can even be built again from event number one.", "active": ["gw", "ef", "ppl"], "packets": [{"from": "gw", "to": "db", "label": "later", "kind": "error"}], "state": {"title": "Readers of the event file", "rows": {"newest event": "9000", "gateway": "9000", "history": "122", "engine waits for them": "never"}}, "ok": ["ppl"], "bad": ["db"]}]}, {"id": "grow", "title": "Recovery, and the way to ten times more", "summary": "Snapshots, then cutting by instrument", "steps": [{"say": "After a day the journal holds a hundred million commands. Starting from the first one would take minutes. So from time to time the whole state is saved.", "active": ["jf", "sb"], "packets": [], "state": {"title": "Starting a node", "rows": {"commands in the journal": "100,000,000", "snapshot at": "none", "to replay": "100,000,000"}}}, {"say": "Saving means standing still, for the books must not move meanwhile. Therefore the standby does it. It falls a little behind, and then catches up. No member notices.", "active": ["sb", "sn"], "packets": [{"from": "sb", "to": "sn", "label": "whole state", "kind": "req"}], "state": {"title": "Starting a node", "rows": {"commands in the journal": "100,000,000", "snapshot at": "99,750,000", "to replay": "250,000"}}, "ok": ["sn"]}, {"say": "A node that starts loads the snapshot and applies the rest. The same commands in the same order give the same books, the same numbers and the same events. The snapshot saves time, and the journal is the truth.", "active": ["jf", "sb", "sn"], "packets": [{"from": "sn", "to": "sb", "label": "state", "kind": "req"}, {"from": "sd", "to": "sb", "label": "250,000 commands", "kind": "req"}], "state": {"title": "Starting a node", "rows": {"snapshot at": "99,750,000", "to replay": "250,000", "replay speed here": "{{REPLAY}} commands/s"}}, "ok": ["sb"]}, {"say": "How much can one thread do? The matching alone did {{FLAT}} commands in a second on this laptop. Four threads that share a lock did {{LOCK4}}. Orders for the same share cannot be served in parallel, so more threads only wait.", "active": ["eng"], "packets": [], "state": {"title": "Matching alone, commands a second", "rows": {"one thread, flat arrays": "{{FLAT}}", "one thread, JDK collections": "{{COLL}}", "four threads, one lock": "{{LOCK4}}"}}, "ok": ["eng"]}, {"say": "For ten times more, we cut by instrument. Each group gets its own sequencer, its own journal and its own standby. Two instruments do not need a common order.", "active": ["door", "eng", "jr", "jf"], "packets": [], "state": {"title": "Four groups", "rows": {"group 1": "A–F, own sequencer", "group 2": "G–M, own sequencer", "group 3": "N–S, own sequencer", "group 4": "T–Z, own sequencer"}}}, {"say": "One thing ties them together: money. An account cannot spend the same dollar in two groups. So each group gets a part of the limit, and moving it is a command as well. That is the price of growing, and it should be said aloud.", "active": ["eng", "wit"], "packets": [], "state": {"title": "Ada's limit of 10000.00", "rows": {"group 1": "4000.00", "group 2": "2000.00", "group 3": "3000.00", "group 4": "1000.00"}}}]}]};
+</script>
+<script>
+/*
+ * Walkthrough engine: animates a system diagram step by step.
+ * Data (window.WALKTHROUGH) = { title, subtitle, nodes[], edges[], scenarios[] }
+ *   node:     { id, label, kind, tech, x, y }          kind: client | edge | service | db | cache | queue | search | external | job
+ *   edge:     { from, to, dashed }
+ *   scenario: { id, title, summary, steps[] }
+ *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
+ *             packet kind: req | res | event | error
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
+ */
+(function () {
+  'use strict';
+  const W = window.WALKTHROUGH;
+  const $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICONS = { client: '👤', edge: '🛡', service: '⚙', db: '🛢', cache: '⚡', queue: '📨', search: '🔎', external: '🌐', job: '⏱', analytics: '📊', storage: '🗂' };
+  const NODE_W = 228, NODE_H = 78;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
+  const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
+
+  // ---------- diagram ----------
+  const svg = document.createElementNS(NS, 'svg');
+  const maxX = Math.max(...W.nodes.map(n => n.x)) + NODE_W / 2 + 20, maxY = Math.max(...W.nodes.map(n => n.y)) + NODE_H / 2 + 30;
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', W.title + ' architecture diagram');
+  const gEdges = el('g'), gNodes = el('g'), gPkts = el('g');
+  svg.append(gEdges, gNodes, gPkts);
+  $('#stage').append(svg);
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  const edgeEls = {};
+  for (const e of W.edges || []) {
+    const a = nodesById[e.from], b = nodesById[e.to];
+    if (!a || !b) { console.error('edge with unknown node', e); continue; }
+    const line = el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'edge' + (e.dashed ? ' dashed' : '') });
+    gEdges.append(line);
+    edgeEls[e.from + '>' + e.to] = edgeEls[e.to + '>' + e.from] = line;
+  }
+  const nodeEls = {};
+  for (const n of W.nodes) {
+    const g = el('g', { class: 'node', transform: `translate(${n.x - NODE_W / 2},${n.y - NODE_H / 2})` });
+    g.append(el('rect', { width: NODE_W, height: NODE_H, rx: n.kind === 'db' || n.kind === 'cache' ? 18 : 12 }));
+    g.append(el("text", { x: 16, y: 48, class: "icon" }, ICONS[n.kind] || "■"));
+    g.append(el("text", { x: 56, y: 34 }, n.label));
+    if (n.tech) g.append(el("text", { x: 56, y: 57, class: "tech" }, n.tech));
+    const title = el('title', {}, `${n.label}${n.tech ? ' — ' + n.tech : ''}`);
+    g.append(title);
+    gNodes.append(g);
+    nodeEls[n.id] = g;
+  }
+
+  // ---------- scenario list ----------
+  W.scenarios.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'scn';
+    b.innerHTML = `${esc(s.title)}<small>${esc(s.summary || '')}</small>`;
+    b.onclick = () => { pause(); select(i); };
+    $('#scenarios').append(b);
+  });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- rendering a step ----------
+  function scenario() { return W.scenarios[state.scenario]; }
+
+  function select(i) {
+    state.scenario = i;
+    state.step = -1;
+    state.prevRows = {};
+    document.querySelectorAll('.scn').forEach((b, j) => b.classList.toggle('on', j === i));
+    $('#log').innerHTML = '';
+    show(0);
+  }
+
+  function show(i) {
+    const steps = scenario().steps;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i <= state.step) {          // going back, or the same step again: rebuild the log up to this step
+      $('#log').innerHTML = '';
+      state.prevRows = {};
+      for (let k = 0; k < i; k++) appendLog(steps[k]);
+    }
+    state.step = i;
+    const st = steps[i];
+    clearAnimations();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle('active', (st.active || []).includes(id));
+      g.classList.toggle('ok', (st.ok || []).includes(id));
+      g.classList.toggle('bad', (st.bad || []).includes(id));
+      g.classList.toggle('dim', (st.dim || []).includes(id));
+      g.querySelectorAll('.badge').forEach(b => b.remove());
+    }
+    Object.values(edgeEls).forEach(l => l.classList.remove('hot'));
+    for (const b of st.badges || []) badge(b);
+    $('#say').textContent = st.say;
+    renderState(currentState(steps, i));
+    appendLog(st);
+    $('#count').textContent = `Step ${i + 1} / ${steps.length}`;
+    $('#bar').style.width = `${((i + 1) / steps.length) * 100}%`;
+    animatePackets(st.packets || []);
+    speak(st.say);
+    if (state.playing) schedule();
+  }
+
+  function badge({ node, text, tone }) {
+    const g = nodeEls[node];
+    if (!g) return;
+    const color = { ok: 'var(--res)', bad: 'var(--err)', warn: 'var(--evt)' }[tone] || 'var(--accent)';
+    const w = Math.max(34, text.length * 8.5 + 18);
+    const b = el('g', { class: 'badge', transform: `translate(${NODE_W - w + 8},-10)` });
+    b.append(el('rect', { width: w, height: 24, rx: 12, style: `fill:${color}` }), el('text', { x: w / 2, y: 17, 'text-anchor': 'middle' }, text));
+    g.append(b);
+  }
+
+  // the most recent state at or before step i, so the panel keeps showing the latest known values
+  function currentState(steps, i) {
+    for (let k = i; k >= 0; k--) if (steps[k].state) return steps[k].state;
+    return null;
+  }
+
+  function renderState(s) {
+    const box = $('#state'), card = box.closest('.card');
+    if (!s) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    $('#stateTitle').textContent = s.title || 'State';
+    box.innerHTML = Object.entries(s.rows || {}).map(([k, v]) => {
+      const changed = state.prevRows[k] !== undefined && state.prevRows[k] !== String(v);
+      return `<tr class="${changed ? 'changed' : ''}"><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    }).join('');
+    state.prevRows = Object.fromEntries(Object.entries(s.rows || {}).map(([k, v]) => [k, String(v)]));
+  }
+
+  function appendLog(st) {
+    const lines = [];
+    for (const p of st.packets || []) lines.push([p.kind || 'req', `${nodesById[p.from]?.label} → ${nodesById[p.to]?.label}: ${p.label}`]);
+    if (st.log) lines.push(['', st.log]);
+    for (const [cls, text] of lines) {
+      const li = document.createElement('li');
+      li.className = cls;
+      li.textContent = text;
+      $('#log').append(li);
+    }
+    $('#log').scrollTop = $('#log').scrollHeight;
+  }
+
+  // ---------- packets ----------
+  function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
+
+  // Where the line from one box to another leaves the first one, with room for the dot: a message never covers the name of a box.
+  function border(from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const t = Math.min(0.5, (NODE_W / 2 + 14) / Math.abs(dx || 1e-9), (NODE_H / 2 + 14) / Math.abs(dy || 1e-9));
+    return { x: from.x + dx * t, y: from.y + dy * t };
+  }
+
+  function animatePackets(packets) {
+    const dur = 900 / state.speed;
+    packets.forEach((p, k) => {
+      const from = nodesById[p.from], to = nodesById[p.to];
+      if (!from || !to) { console.error('packet with unknown node', p); return; }
+      const a = border(from, to), b = border(to, from);
+      const line = edgeEls[p.from + '>' + p.to];
+      if (line) line.classList.add('hot');
+      const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
+      const g = el('g', { class: 'pkt', opacity: 0 });
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', to.x > from.x ? { x: -8, y: -16, 'text-anchor': 'end' } : { x: 8, y: -16 }, p.label));
+      gPkts.append(g);
+      const start = performance.now() + k * dur * 0.6;
+      const frame = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e},${a.y + (b.y - a.y) * e})`);
+        g.setAttribute('opacity', now < start ? 0 : 1);
+        if (t < 1) state.anim.push(requestAnimationFrame(frame));
+      };
+      state.anim.push(requestAnimationFrame(frame));
+    });
+  }
+
+  // ---------- narration ----------
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
+  }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
+
+  let speaking = false;
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    speaking = false;
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
+    speaking = true;
+    synth.speak(u);
+  }
+
+  function setNarration(on) {
+    state.narrate = on;
+    store('wt-narrate', on ? 'on' : 'off');
+    const b = $('#narrate');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
+    b.setAttribute('aria-pressed', on);
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
+  }
+
+  // ---------- playback ----------
+  function schedule(afterSpeech) {
+    clearTimeout(state.timer);
+    if (state.narrate && speaking && !afterSpeech) return;     // wait for the sentence to finish
+    const delay = state.narrate ? 600 : Math.max(1800, 2600 / state.speed);
+    state.timer = setTimeout(next, delay);
+  }
+
+  function next() {
+    const steps = scenario().steps;
+    if (state.step < steps.length - 1) show(state.step + 1);
+    else if (state.scenario < W.scenarios.length - 1 && $('#autoNext').checked) select(state.scenario + 1);
+    else pause();
+  }
+
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
+
+  $('#play').onclick = () => (state.playing ? pause() : play());
+  $('#prev').onclick = () => { pause(); show(state.step - 1); };
+  $('#next').onclick = () => { pause(); show(state.step + 1); };
+  $('#restart').onclick = () => { pause(); select(state.scenario); };
+  $('#narrate').onclick = () => setNarration(!state.narrate);
+  $('#speed').value = String(state.speed);
+  $('#speed').onchange = e => { state.speed = +e.target.value; store('wt-speed', state.speed); };
+  $('#progress').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pause();
+    show(Math.floor(((e.clientX - r.left) / r.width) * scenario().steps.length));
+  };
+
+  // ---------- themes ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store('sd-theme', t);
+    document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('on', b.dataset.setTheme === t));
+  }
+  document.querySelectorAll('[data-set-theme]').forEach(b => (b.onclick = () => setTheme(b.dataset.setTheme)));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); show(state.step + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); show(state.step - 1); }
+    else if (e.key.toLowerCase() === 'n') setNarration(!state.narrate);
+    else if (e.key.toLowerCase() === 't') {
+      const order = ['light', 'medium', 'dark'];
+      setTheme(order[(order.indexOf(document.documentElement.dataset.theme) + 1) % 3]);
+    }
+  });
+
+  // ---------- start ----------
+  $('#title').textContent = W.title;
+  $('#subtitle').textContent = W.subtitle || '';
+  document.title = W.title + ' — walkthrough';
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  setNarration(state.narrate);
+  const hash = location.hash.replace('#', '');
+  const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
+  select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
+
+  // test hook: lets automated checks walk every step
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
+})();
+
+</script>
+</body>
+</html>

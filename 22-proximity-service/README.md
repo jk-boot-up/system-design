@@ -45,7 +45,7 @@ Nine [decision records](design/adr/README.md), each with the price of the altern
 | Search, three indexes, PostGIS, change feed, cache, friends on two nodes, privacy, failures | **Runs** | – |
 | 200 million places | Does not: about 150 bytes each make 30 GB, and this computer has 8 GB | 200,000 generated places with a city as dense as a real one |
 | Eight shards by ranges of cells | Not built: with 200,000 places there is nothing to divide | The arithmetic and the borders in [14](design/14-capacity-and-performance.md) |
-| 10 million connected phones | Does not: 13.3 million deliveries a second need about a hundred nodes | 1,000 phones with 10 friends each, on two nodes |
+| 10 million connected phones | Does not: 13.3 million deliveries a second need about 200 nodes | 1,000 phones with 10 friends each, on two nodes |
 | Redis cluster with sharded channels | Not run: one small Redis is enough for the local load | Keys already carry the hash tag; described in [0006](design/adr/0006-one-channel-for-each-person.md) |
 | A read replica | Not in the stack, to save 300 MB | `ReplicaIT` starts a real one and checks the feed's rule on it |
 | Kubernetes | Files are rendered, not applied: a cluster would take the memory that the stack needs | Compose with two nodes of each service |

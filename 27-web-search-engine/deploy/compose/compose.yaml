@@ -16,10 +16,16 @@ x-environment: &environment
   SEARCH_FAULTS: "true"                                        # local only: lets the tests slow a leaf down
   LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
 
+# A leaf counts on one processor, like a small machine of its own. This is not a hard limit ("cpus: 1"): with one, the kernel stops the whole program for up to
+# 90 ms as soon as a second thread, such as the compiler of the virtual machine, has used up the share. The leaves then stall all the time.
+x-leaf-environment: &leaf-environment
+  <<: *environment
+  SEARCH_ROLE: leaf
+  JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=1 -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+
 x-leaf: &leaf
   <<: *search
   mem_limit: 288m
-  cpus: 1.0                                                    # each leaf stands for a machine of its own
   depends_on: { builder: { condition: service_completed_successfully } }
   healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200'"], interval: 3s, timeout: 3s, retries: 60 }
 
@@ -41,22 +47,22 @@ services:
 
   leaf-0a:
     <<: *leaf
-    environment: { <<: *environment, SEARCH_ROLE: leaf, SEARCH_SHARD: "0" }
+    environment: { <<: *leaf-environment, SEARCH_SHARD: "0" }
     ports: ["127.0.0.1:21710:8080"]
     volumes: ["index-0a:/data/index"]
   leaf-0b:
     <<: *leaf
-    environment: { <<: *environment, SEARCH_ROLE: leaf, SEARCH_SHARD: "0" }
+    environment: { <<: *leaf-environment, SEARCH_SHARD: "0" }
     ports: ["127.0.0.1:21711:8080"]
     volumes: ["index-0b:/data/index"]
   leaf-1a:
     <<: *leaf
-    environment: { <<: *environment, SEARCH_ROLE: leaf, SEARCH_SHARD: "1" }
+    environment: { <<: *leaf-environment, SEARCH_SHARD: "1" }
     ports: ["127.0.0.1:21712:8080"]
     volumes: ["index-1a:/data/index"]
   leaf-1b:
     <<: *leaf
-    environment: { <<: *environment, SEARCH_ROLE: leaf, SEARCH_SHARD: "1" }
+    environment: { <<: *leaf-environment, SEARCH_SHARD: "1" }
     ports: ["127.0.0.1:21713:8080"]
     volumes: ["index-1b:/data/index"]
 

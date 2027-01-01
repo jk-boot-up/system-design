@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant M as Member
+  participant G as Gateway
+  participant E as Engine
+  M->>G: POST /orders (clientOrderId 7)
+  G->>E: new order
+  E-->>G: accepted as order 41
+  G--xM: the line breaks
+  M->>G: POST /orders (clientOrderId 7) again
+  G->>E: new order
+  Note over E: account and number 7 are in the window
+  E-->>G: repeated, order 41
+  G->>G: wait until the history has this event, read order 41
+  G-->>M: 200, order 41, repeated true

@@ -6,9 +6,10 @@ uid=$1 report=$2 cpu=$3 processes=$4 space=$5 folder=$6
 shift 6
 exec 3>"$report"
 cd "$folder" || exit 126
+exec 4>&2 2>/dev/null                                    # this shell says nothing itself: what it remarks about a killed program is not that program's output
 started=$EPOCHREALTIME
 (
-  exec 3>&-                                            # the program gets its three standard streams and nothing else
+  exec 2>&4 3>&- 4>&-                                  # the program gets its three standard streams and nothing else
   echo 1000 > /proc/self/oom_score_adj                 # if the container runs out of memory, the kernel takes this one first
   ulimit -c 0 -f 4096 -n 128 -t "$cpu" -u "$processes" # no core files, small files, few descriptors, seconds of processor, tasks
   ulimit -v "$space"

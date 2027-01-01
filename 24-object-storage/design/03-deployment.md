@@ -13,6 +13,8 @@
 
 Zone a has the nodes 1, 2 and 3, zone b has 4 and 5, zone c has 6 and 7. The zones are names in a setting: all seven share one disk. This shows the logic of losing a zone, not the independence of real zones.
 
+The gateways use 55% of their limit as heap and not 60%: threads, classes and network buffers need the rest.
+
 The times are short, so that one can watch: a node is given up after 20 seconds and not after 15 minutes.
 
 ## In production

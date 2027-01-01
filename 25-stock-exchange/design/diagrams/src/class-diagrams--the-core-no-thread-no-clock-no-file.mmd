@@ -1,0 +1,27 @@
+classDiagram
+  class MatchingEngine {
+    +apply(Command, EventSink)
+    +write(DataOutput)
+    +read(Rules, DataInput)$
+    +digest() long
+  }
+  class Command { 64 bytes, reused }
+  class Event { 80 bytes, reused }
+  class BookSide { +best() int; +append(slot); +remove(slot) }
+  class PriceBitmap { +atOrAbove(price); +atOrBelow(price) }
+  class OrderPool { id, account, price, open, next, prev }
+  class Accounts { +check() reason; +settle() }
+  class DedupWindow { +find(key); +remember(key, outcome) }
+  class LongLongMap { flat hash table }
+  class Rules { instruments and limits; +fingerprint() }
+  MatchingEngine --> Command : reads
+  MatchingEngine --> Event : fills
+  MatchingEngine *-- "2 for each instrument" BookSide
+  MatchingEngine *-- OrderPool
+  MatchingEngine *-- Accounts
+  MatchingEngine *-- DedupWindow
+  MatchingEngine *-- LongLongMap : order id to slot
+  MatchingEngine --> Rules
+  BookSide *-- PriceBitmap
+  BookSide --> OrderPool
+  DedupWindow *-- LongLongMap

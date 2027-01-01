@@ -26,6 +26,8 @@ import java.util.concurrent.locks.LockSupport;
  */
 public final class LoadGenerator {
     private static final int WINDOW = 512, KEEP_OPEN = 200, FIRST_MEMBER = 9_000;
+    /** Both sides start cold: until their code is compiled, latencies describe the compiler. Orders of this time are sent and checked, but not measured. */
+    private static final long WARM_UP = 5_000_000_000L;
 
     private final String[] hosts;
     private final String secret;
@@ -80,8 +82,8 @@ public final class LoadGenerator {
         double took = (System.nanoTime() - start) / 1e9;
         for (Member m : all) m.finish();
         long done = orders.get() + cancels.get();
-        System.out.printf("plan: %s, %d members, %d s%n", rate == 0 ? "as fast as possible, " + WINDOW + " orders under way per member" : rate + " commands/s", members, seconds);
-        System.out.printf("sent: %d orders + %d cancels in %.1f s = %.0f commands/s%n", orders.get(), cancels.get(), took, done / took);
+        System.out.printf("plan: %s, %d members, 5 s of warm-up, then %d s measured%n", rate == 0 ? "as fast as possible, " + WINDOW + " orders under way per member" : rate + " commands/s", members, seconds);
+        System.out.printf("sent: %d orders + %d cancels in %.1f s, warm-up included = %.0f commands/s%n", orders.get(), cancels.get(), took, done / took);
         System.out.printf("answered: %d of %d orders, %d trade reports, %d refused%n", answers.get(), orders.get(), trades.get(), rejects.get());
         System.out.println("order until durable answer: " + latency.summary());
         if (answers.get() != orders.get()) System.exit(1);
@@ -122,7 +124,7 @@ public final class LoadGenerator {
 
         void send() {
             SplittableRandom random = new SplittableRandom(account);
-            long every = rate == 0 ? 0 : 1_000_000_000L * members / rate, end = start + seconds * 1_000_000_000L;
+            long every = rate == 0 ? 0 : 1_000_000_000L * members / rate, end = start + WARM_UP + seconds * 1_000_000_000L;
             long n = 0, sent = 0;
             try {
                 for (long i = 0; ; i++) {
@@ -169,7 +171,8 @@ public final class LoadGenerator {
                     int n = e.clientOrderId - base;
                     if ((e.type == Event.ACCEPTED || e.type == Event.REJECTED) && n > last && e.clientOrderId != 0) {
                         last = n;
-                        latency.record(System.nanoTime() - planned[n & planned.length - 1]);
+                        long plan = planned[n & planned.length - 1];
+                        if (plan - start >= WARM_UP) latency.record(System.nanoTime() - plan);
                         answered.incrementAndGet();
                         if (e.type == Event.ACCEPTED) open.add(new long[]{e.orderId, e.symbol}); else rejects.incrementAndGet();
                     } else if (e.type == Event.TRADE) {

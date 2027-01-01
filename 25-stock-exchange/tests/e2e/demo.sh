@@ -23,6 +23,7 @@ say() { # who, client, side, type, price, quantity
   else note "$1: $3 $6 at $5 ($4) -> refused: $(j 'd["code"]')"; fi
 }
 curl -sf -o /dev/null "$GW/actuator/health/readiness" || { echo "Start the stack first: ./run.sh up" >&2; exit 1; }
+wait_for "the history to catch up" history_is_complete
 wait_for "a standby in sync" in_sync
 OP=$(token 1 true); TA=$(token $ADA false); TB=$(token $BEN false)
 for t in "$ADA" "$BEN"; do

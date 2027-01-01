@@ -5,7 +5,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Bytes that requests may hold in buffers at one time. A gateway of 192 MB heap can carry about a dozen full stripes; the next request waits a moment and is
+ * Bytes that requests may hold in buffers at one time. A gateway with a heap of 176 MB can carry about ten full stripes; the next request waits a moment and is
  * then told to slow down. Refusing one request is better than an out-of-memory error, which ends all of them.
  */
 public final class MemoryBudget {

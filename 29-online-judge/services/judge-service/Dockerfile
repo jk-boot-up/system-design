@@ -25,5 +25,6 @@ WORKDIR /app
 COPY --from=cds /app ./
 USER 10001
 EXPOSE 8080
-ENV SERVER_PORT=8080 JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+# Two memory arenas instead of eight for each core: with many threads, the C library otherwise keeps far more than it uses.
+ENV MALLOC_ARENA_MAX=2 SERVER_PORT=8080 JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=45 -XX:MaxDirectMemorySize=32m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
 ENTRYPOINT ["sh", "-c", "exec java $( [ -f app.jsa ] && echo -XX:SharedArchiveFile=app.jsa ) org.springframework.boot.loader.launch.JarLauncher"]

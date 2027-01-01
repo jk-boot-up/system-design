@@ -1,0 +1,5 @@
+flowchart LR
+  person([Contestant]) --> judge[Online judge]
+  admin([Contest administrator]) --> judge
+  judge --> metrics[Prometheus and alerts]
+  judge --> scaler[Autoscaler of the cluster]

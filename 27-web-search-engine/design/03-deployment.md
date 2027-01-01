@@ -34,8 +34,9 @@ flowchart TB
   builder --> pg
 ```
 
-The limits add up to 320 + 4 × 288 + 384 + 160 = **2016 MB**; the builder ends before the leaves start, so at most 1632 MB are in use afterwards. Every leaf may use one
-processor, so that it behaves like a machine of its own and not like a thread of one large machine. The start order is a chain of conditions: the database is healthy, the
+The limits add up to 320 + 4 × 288 + 384 + 160 = **2016 MB**; the builder ends before the leaves start, so at most 1632 MB are in use afterwards. Every leaf counts on one
+processor (`ActiveProcessorCount=1`), like a small machine of its own. A hard limit would be worse: the kernel stops the whole program for the rest of each 100 ms as soon as its share is used up, and measured
+95th percentiles of the leaves rose to 65 to 154 ms. For the same reason the Kubernetes files *request* processors and set no limit. The start order is a chain of conditions: the database is healthy, the
 builder has *ended successfully*, the leaves have caught up with the log, then the root starts.
 
 ## In Kubernetes

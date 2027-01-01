@@ -1724,7 +1724,7 @@
       "rows": {
        "tasks per second in the burst": "477",
        "as a full day": "41 million",
-       "limit": "transactions that end tasks"
+       "limit": "commits, and 4 shared cores"
       }
      },
      "ok": [

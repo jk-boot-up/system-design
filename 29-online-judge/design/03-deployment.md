@@ -4,22 +4,10 @@
 
 `./run.sh up` starts seven containers with 1 920 MB of memory limits in total.
 
-```mermaid
-flowchart TB
-  subgraph net[Compose network]
-    J[judge-service 448 MB<br/>127.0.0.1:21980] --> P[(PostgreSQL 256 MB<br/>127.0.0.1:21932)]
-    A1[agent-1 160 MB<br/>127.0.0.1:21981] --> J
-    A2[agent-2 160 MB<br/>127.0.0.1:21982] --> J
-  end
-  subgraph none1[No network]
-    S1[sandbox-1 448 MB<br/>1 processor]
-  end
-  subgraph none2[No network]
-    S2[sandbox-2 448 MB<br/>1 processor]
-  end
-  A1 <-->|volume link-1| S1
-  A2 <-->|volume link-2| S2
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/deployment--on-this-computer.dark.svg">
+  <img alt="On this computer diagram" src="diagrams/deployment--on-this-computer.light.svg">
+</picture>
 
 The sandbox gets 448 MB: about 45 MB for the supervisor, up to 256 MB for the compiler or a program with its virtual machine, 32 MB for the folder of the submission, and the rest as distance to the hard limit.
 Swap is off (`memswap_limit` equals `mem_limit`), because a program that swaps becomes slow instead of being stopped, and slows its neighbours.
@@ -30,18 +18,10 @@ The Docker socket is mounted nowhere. A runner that starts a new container for e
 
 `deploy/k8s` holds a base and two overlays. judge-service is an ordinary web service with three copies. A runner is a pod with two containers.
 
-```mermaid
-flowchart LR
-  E[Edge] --> J[judge-service<br/>3 to 12 pods]
-  J --> D[(PostgreSQL<br/>primary and standby)]
-  subgraph pool[Own node pool, tainted]
-    R[runner pods, 2 to 200<br/>agent + sandbox, gVisor]
-  end
-  R --> J
-  M[Metrics adapter] --> H[Autoscaler]
-  J -. judge_runners_desired .-> M
-  H -.-> R
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/deployment--in-kubernetes.dark.svg">
+  <img alt="In Kubernetes diagram" src="diagrams/deployment--in-kubernetes.light.svg">
+</picture>
 
 | Topic | Compose | Kubernetes | Why it differs |
 |---|---|---|---|

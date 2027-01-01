@@ -1937,7 +1937,7 @@
      ]
     },
     {
-     "say": "Ten times more. Most webhooks tell us what we already know, so we write them in batches. The ledger is cut by month, and the daily report is read in slices, because forty million rows do not fit into memory.",
+     "say": "Ten times more. Most webhooks tell us what we already know, so we write them in batches. The ledger is cut by month, and the daily report is read in slices, because twenty million rows should not sit in memory.",
      "active": [
       "db",
       "lg",

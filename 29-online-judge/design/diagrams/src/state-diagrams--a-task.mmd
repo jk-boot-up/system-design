@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> QUEUED
+  QUEUED --> LEASED: claim, attempt + 1
+  LEASED --> LEASED: heartbeat, lease + 15 s
+  LEASED --> DONE: result with the current attempt
+  LEASED --> QUEUED: lease ran out or given back, attempts left
+  LEASED --> FAILED: third attempt lost
+  QUEUED --> CANCELLED: a lower test failed
+  LEASED --> CANCELLED: a lower test failed

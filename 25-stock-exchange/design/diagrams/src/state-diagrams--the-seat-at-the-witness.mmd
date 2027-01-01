@@ -1,0 +1,5 @@
+stateDiagram-v2
+  [*] --> Alone: first node claims epoch 1
+  Alone --> InSync: standby has everything
+  InSync --> Alone: leader goes on alone, same epoch
+  InSync --> Alone: standby takes over, epoch + 1

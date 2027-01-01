@@ -5,12 +5,14 @@ import com.jkbootup.cache.cluster.NodeInfo;
 import com.jkbootup.cache.resp.RespError;
 import com.jkbootup.cache.store.CacheStore;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.Supplier;
 
 /**
  * Moves entries to where a new map wants them: to a node that joined, to a node that came back empty, and to the next holder of the
@@ -22,6 +24,7 @@ final class Rebalancer {
 
     private final CacheStore store;
     private final Replicator replicator;
+    private Set<String> foreignBefore = Set.of();
     final LongAdder moved = new LongAdder(), dropped = new LongAdder();
 
     Rebalancer(CacheStore store, Replicator replicator) {
@@ -41,13 +44,14 @@ final class Rebalancer {
     }
 
     /** Runs after every change of the map, on its own thread. */
-    void onChange(ClusterMap before, ClusterMap after, NodeInfo self) {
+    void onChange(ClusterMap before, ClusterMap after, Supplier<ClusterMap> current, NodeInfo self) {
         for (int i = 0; i < store.segmentCount(); i++) {
             List<CompletableFuture<Object>> batch = new ArrayList<>();
             List<String> leave = new ArrayList<>();
             for (String key : store.keysOfSegment(i)) {
                 for (NodeInfo to : targets(before, after, self, key)) send(batch, to, key);
-                if (!self.equals(after.primary(key)) && !self.equals(after.replica(key))) leave.add(key);
+                // Only what was ours before. An entry that was never ours came from a node that knows a newer map than we do: keep it.
+                if (holds(before, self, key) && !holds(after, self, key) && !holds(current.get(), self, key)) leave.add(key);
                 if (batch.size() >= BATCH) await(batch);
             }
             await(batch);
@@ -56,6 +60,30 @@ final class Rebalancer {
                 dropped.increment();
             }
         }
+    }
+
+    static boolean holds(ClusterMap map, NodeInfo self, String key) {
+        return self.equals(map.primary(key)) || self.equals(map.replica(key));
+    }
+
+    /**
+     * Forgets entries that belong to others and came here by a map that never reached us. An entry has to be foreign in two rounds, so
+     * that one which is only ahead of its map is spared. Left alone it would be harmless until the key becomes ours again, and then old.
+     */
+    void sweep(ClusterMap map, NodeInfo self) {
+        if (!map.contains(self)) return;
+        Set<String> foreign = new HashSet<>();
+        for (int i = 0; i < store.segmentCount(); i++)
+            for (String key : store.keysOfSegment(i))
+                if (!holds(map, self, key)) {
+                    if (foreignBefore.contains(key)) {
+                        store.forget(key);
+                        dropped.increment();
+                    } else {
+                        foreign.add(key);
+                    }
+                }
+        foreignBefore = foreign;
     }
 
     /** Sends everything again to nodes that missed something. */

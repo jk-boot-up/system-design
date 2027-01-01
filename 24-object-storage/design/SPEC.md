@@ -51,7 +51,7 @@ in production a deployment of its own.
 | Down, lost | 5 s, 15 min (locally 4 s, 20 s) | most silent nodes come back; copying their data at once would be waste |
 | Hedge | 300 ms | a slow shard is replaced by calculation and not waited for |
 | Delete grace | 5 min (locally 10 s) | readers of the old version may finish |
-| Buffers per gateway | 80 MiB of 192 MiB heap | then new requests wait up to 5 s, and are then told to slow down |
+| Buffers per gateway | 64 MiB of 176 MiB heap | then new requests wait up to 5 s, and are then told to slow down |
 
 ## Rules that must always hold
 

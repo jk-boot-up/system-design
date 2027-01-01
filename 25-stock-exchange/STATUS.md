@@ -4,8 +4,7 @@ Only what was really run is listed as run.
 
 | Part | State |
 |---|---|
-| matching-engine | compiles; 83 unit and in-process tests run, the last failing one (snapshot round of the standby) is fixed and waits for its run; 4 container tests wait in the queue |
-| exchange-gateway | compiles; 31 unit tests passed; 7 container tests wait in the queue |
-| Compose stack, smoke, load, demo | written, waits in the queue |
-| Documents | written except README, PREREQUISITES and measured numbers |
-| Animation | not written yet |
+| matching-engine | 87 tests, none failed: 83 unit and in-process tests, 4 on a real PostgreSQL |
+| exchange-gateway | 38 tests, none failed: 31 unit tests, 7 on a real PostgreSQL. Runs again after the history was made faster |
+| Compose stack | smoke, load, web page and demo ran once; the smoke test after the load failed because the history was minutes late. The history is faster now and the test waits for it; both run again |
+| Documents and animation | rendered; measured numbers are missing |

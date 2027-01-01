@@ -162,6 +162,7 @@ class ContainmentIT {
     @Test void theEndlessLoopIsStoppedByProcessorTime() throws Exception {
         Seen s = attack("endless_loop.py");
         assertThat(s.get("stop")).isEqualTo("CPU");
+        assertThat(s.text("stderr")).as("remarks of the launcher").isEmpty();
         assertThat(s.number("cpu")).isBetween(1200L, 2100L);
     }
 

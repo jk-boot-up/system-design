@@ -8,7 +8,7 @@ What was really run, and what was not. Times are local.
 | Unit tests, runner | run 2026-12-31 | 61 passed, 0 failed |
 | Container tests, judge-service (PostgreSQL) | run 2027-01-01 | 22 passed, 0 failed |
 | Containment tests, runner (real sandbox image) | run 2027-01-01 after the repair of the hang | 18 passed, 2 failed; repaired, see below, next run open |
-| Compose stack, smoke, attack script | run 2027-01-01 | passed, before the repairs below; to be run again |
+| Compose stack, smoke, attack script | run 2027-01-01 | passed twice, the second time with the repaired measurements; a last run with the final code is open |
 | Load test | not run yet | |
 | Kubernetes | not applied to a cluster | |
 
@@ -26,4 +26,4 @@ The earliest run of `ContainmentIT` did not fail, it **hung for 4.4 hours** unti
 - **Shared memory was counted many times.** The process spawner was stopped for memory with 14 processes, so the limit of 64 was never reached and the test failed. The supervisor added up the resident memory of all processes, and after a fork they
   share nearly all of it. A correct program with several processes would have got a wrong `MEMORY_LIMIT`. Now the supervisor asks the container how much it grew. Three tests cover it, one of them with a hog that hides behind four children.
 - **Wall times were always 0.** The launcher's `time` wrote nothing, and processor time silently came from the coarse watch in steps of 10 ms. The launcher now uses the shell's own clock and `times`, and a report without measurements breaks the run instead of counting as 0.
-- **The compile bomb was none.** The compiler refused it at once as ambiguous. The new sample is accepted by the language and slow to compile.
+- **The compile bomb was none, twice.** The compiler refused the earliest sample at once as ambiguous, and the next one after 5.4 s as too long, by itself and below the limit of 8 s. The sample now has twelve such methods, which add up to far more than the limit.

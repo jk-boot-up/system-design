@@ -30,7 +30,7 @@ final class Comparison {
         LoadTest.Step onRedis = (c, turn) -> {
             if (!r.acquire("own-" + c, "holder-" + turn, 10_000) || !r.release("own-" + c, "holder-" + turn)) throw new IllegalStateException();
         };
-        LoadTest.phase("warm-up, not counted", clients, 2, 2, onRedis);
+        LoadTest.phase("warm-up, not counted", clients, 5, 2, onRedis);
         LoadTest.phase("one Redis, key that expires", clients, seconds, 2, onRedis);
 
         List<Connection> connections = new ArrayList<>();
@@ -45,7 +45,7 @@ final class Comparison {
             long token = rows.get(c).acquire("own-" + c, "holder", 10_000).orElseThrow();
             if (!rows.get(c).release("own-" + c, token)) throw new IllegalStateException();
         };
-        LoadTest.phase("warm-up, not counted", clients, 2, 2, onDatabase);
+        LoadTest.phase("warm-up, not counted", clients, 5, 2, onDatabase);
         LoadTest.phase("one PostgreSQL, a row", clients, seconds, 2, onDatabase);
         for (Connection c : connections) c.close();
 
@@ -56,7 +56,7 @@ final class Comparison {
             Grant g = sessions.get(c).acquire("compare/own-" + c, Duration.ZERO).orElseThrow();
             sessions.get(c).release(g);
         };
-        LoadTest.phase("warm-up, not counted", clients, 2, 2, here);
+        LoadTest.phase("warm-up, not counted", clients, 5, 2, here);
         LoadTest.phase("this service, five nodes", clients, seconds, 2, here);
         sessions.forEach(LockSession::close);
         redis.close();

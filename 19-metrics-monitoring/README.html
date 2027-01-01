@@ -103,11 +103,11 @@ curl -X POST 'http://127.0.0.1:20903/faults?clear'
 </tr>
 <tr>
 <td>Against PostgreSQL with the same samples</td>
-<td>@OURB@ bytes instead of @PGB@</td>
+<td>2.25 bytes instead of 93.5</td>
 </tr>
 <tr>
 <td>Against Prometheus with the same samples</td>
-<td>@PROMQ@ queries, @PROMN@ numbers, no difference</td>
+<td>38 queries, 8 751 numbers, no difference</td>
 </tr>
 <tr>
 <td>Appending in one thread</td>
@@ -115,7 +115,7 @@ curl -X POST 'http://127.0.0.1:20903/faults?clear'
 </tr>
 <tr>
 <td>Over HTTP, with graphs being drawn</td>
-<td>@LOADS@ samples a second, push p99 @PUSH99@ ms</td>
+<td>304 166 samples a second, push p99 164.2 ms</td>
 </tr>
 <tr>
 <td>90 days of 10 series</td>

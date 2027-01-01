@@ -45,7 +45,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </header>
 <main>
 <h1 id="status">Status</h1>
-<p>Kept current while building. &quot;Done&quot; means it was really run on the development computer.</p>
+<p>&quot;Done&quot; means it was really run on the development computer (Apple M2, 8 GB), on 1 January 2027.</p>
 <table>
 <thead>
 <tr>
@@ -55,31 +55,44 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </thead>
 <tbody>
 <tr>
-<td>Code of <code>metrics-server</code>, <code>alert-router</code>, <code>demo-shop</code></td>
-<td>compiles</td>
+<td>Unit and container tests</td>
+<td>done: <code>metrics-server</code> 121, <code>alert-router</code> 14, <code>demo-shop</code> 5; none failed, none skipped</td>
 </tr>
 <tr>
-<td>Unit tests</td>
-<td>run on 1 January 2027: <code>metrics-server</code> 119, <code>alert-router</code> 14, <code>demo-shop</code> 5, all pass; benchmark run</td>
+<td>Yardsticks (part of the 121)</td>
+<td>done: the same sums as PostgreSQL; 38 queries and 8 751 numbers equal to Prometheus</td>
 </tr>
 <tr>
-<td>Container tests (PostgreSQL and Prometheus as yardsticks)</td>
-<td>written, not yet run</td>
+<td>Benchmark of the store</td>
+<td>done, see <code>tests/performance/results.md</code></td>
 </tr>
 <tr>
-<td>Compose, <code>run.sh</code>, smoke test, load test</td>
-<td>written, not yet run</td>
+<td>Compose, smoke test, demo, load test</td>
+<td>done: all smoke checks pass; 304 166 samples a second over HTTP, no failed request</td>
 </tr>
 <tr>
-<td>Kubernetes, workflow</td>
-<td>overlays render; workflows not run</td>
+<td>Documents, diagrams, animation</td>
+<td>done: rendered, animation looked at in light and dark</td>
 </tr>
 <tr>
-<td>Documents, decision records, animation</td>
-<td>written; rendering waits for the browser queue; values that still miss a measurement stand between @ signs</td>
+<td>Kubernetes</td>
+<td>both overlays render; never applied to a cluster</td>
+</tr>
+<tr>
+<td>GitHub workflows</td>
+<td>written, never run</td>
 </tr>
 </tbody>
 </table>
+<h2 id="known-limits">Known limits <a class="headerlink" href="#known-limits" title="Permanent link">#</a></h2>
+<ul>
+<li>Targets are listed in a file; there is no discovery.</li>
+<li>There is no query layer over many servers. Each server answers for itself.</li>
+<li>A pattern in a selector has no time limit of its own; only the query as a whole is limited.</li>
+<li>The alert router is one instance. Its state survives a restart, but while it is away nobody is told.</li>
+<li>One token for all callers of the API.</li>
+<li>A million series were tested in the index only, not as a running server: that needs about 2.6 GB for the series alone.</li>
+</ul>
 
 </main>
 <script>

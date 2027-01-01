@@ -1,5 +1,6 @@
 # Status
 
-- storage-node: complete; unit and HTTP tests pass.
-- object-gateway: complete; unit tests pass. Container tests, stack, load test: waiting for their turn.
-- Documents and walkthrough written, not rendered yet; `14-capacity-and-performance` waits for the measurements.
+- storage-node: complete; 31 unit and HTTP tests pass.
+- object-gateway: complete; 32 unit tests and all container tests (ObjectStorageIT, HttpIT on PostgreSQL 18.7) pass.
+- Stack: the smoke journey ran through to its last step once and was then cut off by a time limit; to be repeated, with the load test.
+- Documents and walkthrough rendered once; `14-capacity-and-performance` waits for the measurements.

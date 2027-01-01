@@ -64,6 +64,7 @@ public class Projection {
      */
     public long apply(List<Wire.Event> events) {
         return tx.execute(s -> {
+            db.execute("SET LOCAL synchronous_commit = off");           // if the database loses its last moment, rows and position go back together and we read again
             long next = db.queryForObject("SELECT next_event FROM feed_position FOR UPDATE", Long.class);
             if (events.isEmpty() || events.getLast().seq() < next) return next;
             if (events.getFirst().seq() > next) return next;            // a gap: read again from there

@@ -18,6 +18,7 @@ x-node-env: &node-env
   CACHE_PASSWORD: ${CACHE_PASSWORD:-local-development-password}
   CAPACITY_MB: "64"
   EVICTION: ${EVICTION:-TINY_LFU}
+  HOT_KEY_PER_SECOND: "100"       # the default is 500; a laptop cannot make a real rush
 
 x-catalog: &catalog
   build: { context: ../../services, dockerfile: catalog-api/Dockerfile }

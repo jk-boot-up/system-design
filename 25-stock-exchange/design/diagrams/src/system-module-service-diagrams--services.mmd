@@ -1,0 +1,6 @@
+flowchart LR
+  GW[exchange-gateway] -->|order port 9000| ME[matching-engine, two nodes]
+  ME -->|replication port 9001| ME
+  ME -->|witness row| PG[(PostgreSQL)]
+  GW -->|history| PG
+  MON[Prometheus] -->|9100 and 8080| ME & GW

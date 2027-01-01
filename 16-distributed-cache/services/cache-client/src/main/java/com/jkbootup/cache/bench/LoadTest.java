@@ -38,7 +38,9 @@ public final class LoadTest {
     }
 
     public static void main(String[] args) throws Exception {
+        // Java remembers for ten seconds that a name was not found. A node that comes back after a crash would stay invisible for that long.
         java.security.Security.setProperty("networkaddress.cache.ttl", "1");
+        java.security.Security.setProperty("networkaddress.cache.negative.ttl", "0");
         switch (args.length == 0 ? "cache" : args[0]) {
             case "cache" -> cache();
             case "hotkey" -> hotKey();

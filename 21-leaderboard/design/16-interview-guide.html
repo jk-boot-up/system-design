@@ -140,7 +140,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <ul>
 <li>10 million players a day × 5 rounds = 50 million scores a day. Divided by 86,400 seconds: <strong>579 a second</strong>, and five times that in the evening: <strong>about 2,900</strong>.</li>
 <li>Every player looks ten times a day at head, rank and neighbours: 300 million reads a day = <strong>3,472 a second</strong>, at peak <strong>about 17,400</strong>.</li>
-<li>Memory: 30 million (season) + 20 million (week) + 10 million (day) = 60 million entries. At about @@BYTES@@ bytes each, measured, that is <strong>@@REDISGB@@ GB</strong>.</li>
+<li>Memory: 30 million (season) + 20 million (week) + 10 million (day) = 60 million entries. At about 100 bytes each, measured, that is <strong>6.0 GB</strong>.</li>
 <li>One write to a sorted set takes microseconds. So the number of players sets the number of Redis servers, and the durable writes set the limit for scores.</li>
 </ul>
 <p>Say the conclusion aloud: &quot;This is not a throughput problem. It is a counting problem, with a small durability problem next to it.&quot;</p>
@@ -148,7 +148,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p><strong>Exact and fresh against cheap at any size.</strong> One sorted set gives both until it is full. With shards, an exact rank costs a call to each of them. An estimate costs none and is wrong by a known amount. The good answer is not to choose one, but to see who needs what: the top wants exact numbers, the tail wants a quick and honest &quot;about&quot;.</p>
 <h2 id="deep-dives">Deep dives <a class="headerlink" href="#deep-dives" title="Permanent link">#</a></h2>
 <p><strong>Why can a sorted set count, and an index cannot?</strong>
-Both find a player in log n steps. The index does not know how many entries it skipped on the way. A sorted set stores with every link how many places it jumps, so the sum along the search path is the rank. We measured counting in PostgreSQL with a million players: @@SQL100@@ ms at rank 100 and @@SQL990@@ ms at rank 990,000. The skip list needs about 1.6 microseconds anywhere.</p>
+Both find a player in log n steps. The index does not know how many entries it skipped on the way. A sorted set stores with every link how many places it jumps, so the sum along the search path is the rank. We measured counting in PostgreSQL with a million players: 0.2 ms at rank 100 and 97.0 ms at rank 990,000. The skip list needs about 1.6 microseconds anywhere.</p>
 <p><strong>How do you break ties by time?</strong>
 Put the time into the number. The score goes into the upper 31 bits, and 2^22 − 1 minus the seconds since the start into the lower 22. Together 53 bits, exactly what a double can count. Mention the price: whole seconds, and boards of at most 48.5 days.</p>
 <p><strong>Redis and the database disagree. What now?</strong>

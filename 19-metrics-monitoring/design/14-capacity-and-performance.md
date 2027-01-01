@@ -39,7 +39,12 @@ Apple M2 (8 cores, 8 GB), macOS 26.3; Docker Desktop with 4 cores and 3.8 GB; Ja
 
 ### One server over HTTP
 
-@LOADTABLE@
+| What | Count | p50 ms | p95 ms | p99 ms |
+|---|---|---|---|---|
+| graph: one number, 1 machine | 75 | 3.7 | 150.0 | 171.1 |
+| graph: rate of 1 machine, summed | 75 | 9.1 | 147.3 | 185.5 |
+| graph: rate of all machines, summed | 75 | 931.4 | 1680.9 | 1965.6 |
+| push of 500 samples | 36500 | 1.9 | 7.3 | 164.2 |
 
 The load generator and the server each had two cores and 384 MB, in the same Docker network.
 
@@ -47,8 +52,8 @@ The load generator and the server each had two cores and 384 MB, in the same Doc
 
 | | Bytes a sample | 960 000 samples written in | 5 minutes of 100 series summed in |
 |---|---|---|---|
-| Ours | @OURB@ | @OURW@ ms | @OURQ@ ms |
-| PostgreSQL 18, table with primary key | @PGB@ | @PGW@ ms | @PGQ@ ms |
+| Ours | 2.25 | 4 646 ms | 3.37 ms |
+| PostgreSQL 18, table with primary key | 93.5 | 6 276 ms | 5.44 ms |
 
 Read this with care. PostgreSQL gives transactions, updates and joins for its bytes; its durability was the default for the container; the query times are single values of the last of 30 rounds and include the driver.
 
@@ -56,7 +61,7 @@ Read this with care. PostgreSQL gives transactions, updates and joins for its by
 
 1. **Memory, by the number of series.** It grows with labels, not with time. This is the limit that is hit first, and nearly always by accident.
 2. **The append lock.** All writes go through one lock. The benchmark shows what one thread can do behind it: about 40 times what a million series need. More threads do not help, and are not needed.
-3. **Over HTTP the text is the work, not the store.** Over HTTP we measured @LOADS@ samples a second against 2.8 million in the process. Most of the difference is parsing numbers and building label sets for each push; the graphs that were drawn meanwhile took their share. A scrape is cheaper than a push, because it recognises its lines from the last time.
+3. **Over HTTP the text is the work, not the store.** Over HTTP we measured 304 166 samples a second against 2.8 million in the process. Most of the difference is parsing numbers and building label sets for each push; the graphs that were drawn meanwhile took their share. A scrape is cheaper than a push, because it recognises its lines from the last time.
 4. **Queries.** A selector that reads 20 million samples needs 320 MB for the numbers alone. That is why the limit exists, why it is lower in a small heap (one query may fill a quarter of it), and why only four run at a time.
 5. **The start.** Three hours of log are read before the server is ready. With 720 million samples and the measured speed that takes about 330 s. The other server covers this time.
 

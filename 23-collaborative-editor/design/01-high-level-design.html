@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Collaborative editor</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="high-level-design">High-level design</h1>
+<h2 id="the-parts">The parts <a class="headerlink" href="#the-parts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it does</th>
+<th>What it does not do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The page (<code>static/</code>)</td>
+<td>Holds a replica, shows typing at once, keeps unsent edits, undoes</td>
+<td>Decide who may do what</td>
+</tr>
+<tr>
+<td><code>editor-service</code></td>
+<td>Checks rights and edits, puts updates in one order, tells everybody, writes snapshots</td>
+<td>Keep anything that cannot be read again from the database</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>The log, the snapshots, roles, sites</td>
+<td>Take part in merging</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>Tells other servers &quot;there is something new&quot; and passes cursors on</td>
+<td>Store anything</td>
+</tr>
+</tbody>
+</table>
+<figure class="diagram"><img alt="The parts diagram" src="diagrams/high-level-design--the-parts.light.svg" data-light="diagrams/high-level-design--the-parts.light.svg" data-dark="diagrams/high-level-design--the-parts.dark.svg" loading="lazy"></figure>
+<h2 id="how-an-edit-travels">How an edit travels <a class="headerlink" href="#how-an-edit-travels" title="Permanent link">#</a></h2>
+<ol>
+<li>The text box changes. The page finds out what changed, turns positions into names, applies the edit to its own tree and shows it. All of this is local.</li>
+<li>If no update is on its way, the edit is sent. Otherwise it waits and travels with whatever else is typed until the receipt comes. A slow line makes larger updates, not more of them.</li>
+<li>The session of the document takes all updates that wait in its inbox, up to 64, into one transaction. It locks the document's row, reads what other servers have stored meanwhile, checks the updates against its replica and appends the new ones.</li>
+<li>After the commit it applies them to its replica and tells its clients. The author gets a receipt instead of the text.</li>
+<li>It publishes the new head number. Another server that has the document open reads the missing updates from the log and tells its own clients.</li>
+</ol>
+<h2 id="three-decisions-that-carry-the-design">Three decisions that carry the design <a class="headerlink" href="#three-decisions-that-carry-the-design" title="Permanent link">#</a></h2>
+<p><strong>The merge needs no order, and the log has one all the same.</strong> A conflict-free replicated data type (CRDT) would converge with any order of delivery. But &quot;what have I missed?&quot; is a hard question for a set and a trivial one for a list. One number per document makes catching up, cutting the log and finding gaps simple. The price is a row lock per document, held for one short transaction. See <a href="adr/0003-one-log-order-per-document.html">ADR 0003</a>.</p>
+<p><strong>Any server serves any document.</strong> There is no owner to elect, no routing by document and no hand-over when a server dies. Two servers with the same document open meet in the database. See <a href="adr/0006-any-server-serves-any-document.html">ADR 0006</a>.</p>
+<p><strong>The database is the only truth.</strong> Sessions, replicas, cursors and queues can all vanish. A server that starts knows nothing and needs nothing.</p>
+<h2 id="why-the-pieces-fail-well">Why the pieces fail well <a class="headerlink" href="#why-the-pieces-fail-well" title="Permanent link">#</a></h2>
+<p>A client keeps an edit until it has a receipt, and an edit has a counter. Everything else follows. If anything between key press and receipt breaks, the client sends the edit again, and the server either stores it or says &quot;I have that&quot;. There is no state in which somebody must decide whether it happened.</p>
+<p>The opposite direction is just as simple: a client that says &quot;I have read up to 812&quot; gets 813 and onwards, from any server. If the log does not reach back that far, it gets the whole document and puts its unsent edits on top.</p>
+<h2 id="what-grows-with-what">What grows with what <a class="headerlink" href="#what-grows-with-what" title="Permanent link">#</a></h2>
+<p>Work per edit is a transaction shared by a batch, plus one message for each reader. Memory is one replica for each open document on each server that has it open. The narrow place is a single very popular document: all of its updates go through one row lock, and every update goes to every reader. <a href="14-capacity-and-performance.html">Capacity and performance</a> has the numbers and what to change at ten and a hundred times the load.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

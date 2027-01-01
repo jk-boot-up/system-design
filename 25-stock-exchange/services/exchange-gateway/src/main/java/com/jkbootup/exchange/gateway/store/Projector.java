@@ -19,7 +19,7 @@ import java.util.List;
 @Component
 public class Projector implements SmartLifecycle {
     private static final Logger log = LoggerFactory.getLogger(Projector.class);
-    private static final int BATCH = 2_000;
+    private static final int BATCH = 5_000;
 
     private final Projection projection;
     private final GatewayProperties properties;

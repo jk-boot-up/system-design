@@ -18,13 +18,13 @@ Counting measured on the season board with a million players, from an index and 
 
 | Rank | Time in PostgreSQL |
 |---|---|
-| 100 | @@SQL100@@ ms |
-| 10,000 | @@SQL10K@@ ms |
-| 100,000 | @@SQL100K@@ ms |
-| 500,000 | @@SQL500@@ ms |
-| 990,000 | @@SQL990@@ ms |
+| 100 | 0.2 ms |
+| 10,000 | 1.2 ms |
+| 100,000 | 10.9 ms |
+| 500,000 | 37.7 ms |
+| 990,000 | 97.0 ms |
 
-The average player is in the middle. At 500,000 a count keeps one processor core busy for @@SQL500@@ ms, so one core answers about @@SQLPERCORE@@ such questions a second. The peak in [14](../14-capacity-and-performance.md) asks for 5,800 ranks a second.
+The average player is in the middle. At 500,000 a count keeps one processor core busy for 37.7 ms, so one core answers about 26 such questions a second. The peak in [14](../14-capacity-and-performance.md) asks for 5,800 ranks a second.
 
 ## Decision
 
@@ -34,10 +34,10 @@ The open boards are sorted sets in Redis. PostgreSQL keeps the truth and the sam
 
 - Two stores can differ. [0003](0003-ledger-and-outbox.md) and [0006](0006-redis-without-disk.md) deal with that; it is the price of this decision.
 - The head and the neighbours do not suffer without Redis: an index does those just as well. Only counting does. It is limited to four at a time per node and to 500 ms.
-- All open boards must fit into memory: @@BYTES@@ bytes per entry, measured.
+- All open boards must fit into memory: 100 bytes per entry, measured.
 
 ## When to choose differently
 
-- **Up to about ten thousand players**, count in SQL. At rank 10,000 it takes @@SQL10K@@ ms, and there is no second store to run.
+- **Up to about ten thousand players**, count in SQL. At rank 10,000 it takes 1.2 ms, and there is no second store to run.
 - If only the head is ever shown, SQL is enough at any size.
 - If ranks may be an hour old, compute them once an hour with a window function and store them.

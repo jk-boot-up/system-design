@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Online judge</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Online judge</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="online-judge">Online judge</h1>
+<p>People send programs, the judge runs them and says whether they solve the problem. The input of this system is code from strangers, so the heart of it is a cage: a container without network, without rights and without anything worth stealing. Around it: a fair queue, tests shared out over several runners with one verdict, contests with a board
+that freezes, and a collection of hostile programs that must all be contained.</p>
+<p><strong><a href="design/walkthrough/index.html">Watch the animated walkthrough</a></strong> · <a href="design/README.html">Design documents</a> · <a href="design/adr/README.html">Decision records</a> · <a href="design/16-interview-guide.html">Interview guide</a> · <a href="STATUS.html">Status</a></p>
+<h2 id="run-it">Run it <a class="headerlink" href="#run-it" title="Permanent link">#</a></h2>
+<pre><code class="language-bash">./run.sh up       # build and start; then open http://localhost:21980
+./run.sh demo     # the story in the terminal: verdicts, a hostile program, thirty programs against one
+./run.sh attack   # every hostile sample through the front door, each followed by an honest program
+./run.sh test     # unit tests, container tests, and the journey on the running stack
+./run.sh load     # the measurements in tests/performance/results.md
+./run.sh down     # remove the containers and volumes of this system
+</code></pre>
+<p>See <a href="PREREQUISITES.html">PREREQUISITES.md</a>. The stack has memory limits of 1 920 MB in total.</p>
+<h2 id="what-is-inside">What is inside <a class="headerlink" href="#what-is-inside" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="services/judge-service"><code>services/judge-service</code></a></td>
+<td>Java 25, Spring Boot 4.2: API, fair queue in PostgreSQL, verdicts, contests, search for copies, a small browser page</td>
+</tr>
+<tr>
+<td><a href="services/runner"><code>services/runner</code></a></td>
+<td>Java 25, plain JDK: the <strong>agent</strong> (network, no programs) and the <strong>sandbox</strong> (programs, no network), the launcher, the system call filter, the hostile samples</td>
+</tr>
+<tr>
+<td><a href="examples"><code>examples</code></a></td>
+<td>Programs that earn each verdict</td>
+</tr>
+<tr>
+<td><a href="deploy"><code>deploy</code></a></td>
+<td>Compose stack; Kubernetes base with a production overlay on gVisor</td>
+</tr>
+<tr>
+<td><a href="tests"><code>tests</code></a></td>
+<td>Journey, attacks, demo, load test with results</td>
+</tr>
+</tbody>
+</table>
+<p>Three pieces of code to read first:</p>
+<ul>
+<li><a href="services/runner/src/main/java/com/jkbootup/judge/runner/sandbox/Cage.java"><code>Cage.java</code></a>: one run from start to the last kill.</li>
+<li><a href="services/judge-service/src/main/java/com/jkbootup/judge/core/TestPlan.java"><code>TestPlan.java</code></a>: one verdict from many runners.</li>
+<li><a href="services/judge-service/src/main/java/com/jkbootup/judge/core/FairShare.java"><code>FairShare.java</code></a>: the fair order in two lines.</li>
+</ul>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not <a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Here</th>
+<th>Not here, and why</th>
+<th>What stands in for it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Isolation</td>
+<td>Container with nine walls</td>
+<td><strong>gVisor and microVMs</strong>: Docker Desktop offers only the runtime <code>runc</code>, and a microVM needs nested virtualisation with at least 128 MB more for each guest. The overlay in <code>deploy/k8s/overlays/prod</code> is rendered, never applied</td>
+<td>The same image with the filter, and the supervisor's own inspection</td>
+</tr>
+<tr>
+<td>Fleet</td>
+<td>Two runners</td>
+<td><strong>The 168 runners of a large contest</strong>: at 608 MB for each that is 100 GB of memory; Docker has 4 GB here</td>
+<td>Pretended runners in the load test, which show what judge-service can feed</td>
+</tr>
+<tr>
+<td>Autoscaling</td>
+<td>The plan is computed, tested and shown as a metric</td>
+<td><strong>Adding machines</strong>: there is one machine</td>
+<td><code>judge_runners_desired</code>, and <code>GET /api/v1/admin/queue</code></td>
+</tr>
+<tr>
+<td>Steady times</td>
+<td>Processor time, repeated runs</td>
+<td><strong>Cores for one program alone</strong>: the virtual machine has 4 cores and shares them with everything else</td>
+<td>A measurement with and without noise</td>
+</tr>
+<tr>
+<td>Kubernetes</td>
+<td>Both overlays render</td>
+<td><strong>Applying them</strong>: a cluster with its own memory needs does not fit beside the stack</td>
+<td>Compose</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

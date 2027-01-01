@@ -50,8 +50,10 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p>The question &quot;handed in before?&quot; comes ahead of &quot;banned?&quot; and &quot;newest?&quot;. A retry of an accepted score must get the answer it missed, whatever has happened since.</p>
 <h2 id="how-a-rank-is-found">How a rank is found <a class="headerlink" href="#how-a-rank-is-found" title="Permanent link">#</a></h2>
 <figure class="diagram"><img alt="How a rank is found diagram" src="diagrams/flow-diagrams--how-a-rank-is-found.light.svg" data-light="diagrams/flow-diagrams--how-a-rank-is-found.light.svg" data-dark="diagrams/flow-diagrams--how-a-rank-is-found.dark.svg" loading="lazy"></figure>
+<p>The estimate is made first because it costs no call. Only when it says that the player is near the top, where a wrong number would be noticed, are the shards asked. In the fallback the four places protect the scores: counting is the one slow query of the system, and it must not take all the connections that the write side needs.</p>
 <h2 id="finding-a-place-in-the-skip-list">Finding a place in the skip list <a class="headerlink" href="#finding-a-place-in-the-skip-list" title="Permanent link">#</a></h2>
 <figure class="diagram"><img alt="Finding a place in the skip list diagram" src="diagrams/flow-diagrams--finding-a-place-in-the-skip-list.light.svg" data-light="diagrams/flow-diagrams--finding-a-place-in-the-skip-list.light.svg" data-dark="diagrams/flow-diagrams--finding-a-place-in-the-skip-list.dark.svg" loading="lazy"></figure>
+<p>The walk goes right while the next player is still ahead, and down when they are not. It never goes back. With one node in four climbing to the next lane, a list of a million has about ten lanes and a walk takes a few dozen steps.</p>
 
 </main>
 <script>

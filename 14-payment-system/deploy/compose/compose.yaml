@@ -1,4 +1,4 @@
-# The whole system on one computer: PostgreSQL, Kafka, two payment nodes, the simulated provider and a demo shop. Memory limits add up to 1.9 GB.
+# The whole system on one computer: PostgreSQL, Kafka, two payment nodes, the simulated provider and a demo shop. Memory limits add up to 2.0 GB.
 # The secrets below are for this computer only. A deployment gets its own from the platform (see design/12-security-design.md).
 name: payment-system
 
@@ -55,7 +55,7 @@ services:
   provider:
     build: ../../services/provider-simulator
     image: payment-system/provider-simulator:0.1.0
-    mem_limit: 256m
+    mem_limit: 320m
     environment:
       PROVIDER_API_KEY: local-provider-key-0123456789
       WEBHOOK_SECRET: local-webhook-secret-0123456789

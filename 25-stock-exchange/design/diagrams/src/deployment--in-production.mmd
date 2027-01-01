@@ -1,0 +1,16 @@
+flowchart TB
+  subgraph za[Zone A]
+    E0[engine-0, own NVMe disk] ; G1[gateway]
+  end
+  subgraph zb[Zone B, a few kilometres away]
+    E1[engine-1, own NVMe disk] ; G2[gateway]
+  end
+  subgraph zc[Zone C]
+    W[(witness database)]; G3[gateway]
+  end
+  E0 <-->|private line| E1
+  E0 -.-> W
+  E1 -.-> W
+  LB[load balancer] --> G1 & G2 & G3
+  G1 & G2 & G3 --> E0 & E1
+  G1 & G2 & G3 --> H[(history database with replicas)]

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API catalogue</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online judge</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="api-catalogue">API catalogue</h1>
+<p>People call <code>/api/v1</code> with a signed token. Agents call <code>/internal/v1</code> with the runner token. Neither token opens the other side. Errors are RFC 9457 problem documents; <code>type</code> is <code>urn:online-judge:&lt;code&gt;</code>.</p>
+<h2 id="people">People <a class="headerlink" href="#people" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /api/v1/dev/token</code> <code>{userId}</code></td>
+<td>A token. Only with <code>JUDGE_DEV_TOKENS=true</code>; stands in for a login service</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/problems</code>, <code>GET /api/v1/problems/{slug}</code></td>
+<td>Statement, samples, limits for each language</td>
+</tr>
+<tr>
+<td><code>POST /api/v1/submissions</code></td>
+<td>202 with <code>Location</code>; 200 if the key was used for the same program before</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/submissions/{id}?wait=0..20</code></td>
+<td>The submission; with <code>wait</code> the answer comes when the verdict is there</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/submissions</code></td>
+<td>Your last 20</td>
+</tr>
+<tr>
+<td><code>PUT /api/v1/contests/{id}/registration</code></td>
+<td>204, also when repeated</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/contests/{id}/scoreboard</code></td>
+<td>The public board, at most one second old</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-http">POST /api/v1/submissions
+Authorization: Bearer YW5h.1767270000.…
+Idempotency-Key: 5f0c…
+
+{&quot;problem&quot;: &quot;tide-marks&quot;, &quot;language&quot;: &quot;PYTHON&quot;, &quot;source&quot;: &quot;…&quot;, &quot;contestId&quot;: 3}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>401</td>
+<td><code>unauthorized</code></td>
+<td>No valid token</td>
+</tr>
+<tr>
+<td>403</td>
+<td><code>not-registered</code></td>
+<td>Register for the contest before you submit</td>
+</tr>
+<tr>
+<td>404</td>
+<td><code>not-found</code></td>
+<td>Does not exist, or belongs to somebody else; the answer does not say which</td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>contest-closed</code>, <code>not-in-contest</code></td>
+<td>Outside the contest</td>
+</tr>
+<tr>
+<td>413</td>
+<td><code>source-too-large</code></td>
+<td>More than 65 536 bytes</td>
+</tr>
+<tr>
+<td>422</td>
+<td><code>idempotency-key-reused</code></td>
+<td>The key was used for a different program</td>
+</tr>
+<tr>
+<td>429</td>
+<td><code>too-many-pending</code></td>
+<td>Too many waiting submissions; <code>Retry-After</code> is set</td>
+</tr>
+</tbody>
+</table>
+<h2 id="administrators">Administrators <a class="headerlink" href="#administrators" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /api/v1/contests</code></td>
+<td>Creates a contest with start, end, freeze and problems</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/admin/contests/{id}/scoreboard</code></td>
+<td>The real board, also during the freeze</td>
+</tr>
+<tr>
+<td><code>DELETE /api/v1/admin/contests/{id}/freeze</code></td>
+<td>Reveals the final board; only after the end</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/admin/contests/{id}/similarity?threshold=0.6</code></td>
+<td>Pairs of accepted programs that look alike</td>
+</tr>
+<tr>
+<td><code>PUT /api/v1/admin/problems/{slug}/tests/{no}</code></td>
+<td>Corrects a test</td>
+</tr>
+<tr>
+<td><code>POST /api/v1/admin/problems/{slug}/rejudge</code></td>
+<td>Judges all submissions of the problem again</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/admin/queue</code></td>
+<td>Waiting and running tasks, age of the oldest, desired runners</td>
+</tr>
+</tbody>
+</table>
+<h2 id="agents">Agents <a class="headerlink" href="#agents" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /internal/v1/tasks/claim</code> <code>{runner, waitSeconds}</code></td>
+<td>200 with a task, or 204 when there was none for that long</td>
+</tr>
+<tr>
+<td><code>GET /internal/v1/blobs/{sha256}</code></td>
+<td>Test data, may be kept for ever</td>
+</tr>
+<tr>
+<td><code>POST /internal/v1/tasks/{id}/heartbeat</code> <code>{attempt}</code></td>
+<td>204, or 409: stop working on it</td>
+</tr>
+<tr>
+<td><code>POST /internal/v1/tasks/{id}/result</code></td>
+<td>204, also when repeated; 409 when the attempt is over; 422 when incomplete</td>
+</tr>
+<tr>
+<td><code>POST /internal/v1/tasks/{id}/release</code></td>
+<td>The runner could not do it; somebody else tries at once</td>
+</tr>
+</tbody>
+</table>
+<h2 id="between-agent-and-sandbox">Between agent and sandbox <a class="headerlink" href="#between-agent-and-sandbox" title="Permanent link">#</a></h2>
+<p>A byte for the operation, then fields with a length in front: <code>PING</code>, <code>COMPILE</code>, <code>LOAD</code>, <code>RUN</code>. One conversation at a time; hanging up makes the supervisor kill and wipe everything. No field may be longer than 16 MB, and the length is checked before memory is
+reserved.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 | Tool | Version | For |
 |---|---|---|
-| Docker with Compose | 4 GB and 4 processors for its machine; the stack is limited to 1.9 GB | `up`, `demo`, container tests |
+| Docker with Compose | 4 GB and 4 processors for its machine; the stack is limited to 2.0 GB | `up`, `demo`, container tests |
 | JDK | 25 | Tests and the load test. Gradle 9.9.4 comes with the wrapper |
 | Bash and curl | macOS bash 3.2 is enough | `run.sh`, smoke test |
 | Node.js and Playwright | Optional | The browser check of the shop, and rebuilding the documents with `tools/docs.sh` |

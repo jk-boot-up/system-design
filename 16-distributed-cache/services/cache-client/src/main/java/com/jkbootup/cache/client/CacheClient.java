@@ -23,6 +23,9 @@ import java.util.concurrent.atomic.LongAdder;
  * Talks to the cluster. It holds the cluster map and computes the owner of a key itself, so a request makes one network trip and there
  * is no proxy to size, pay for and lose. The price is that the client can be behind: a node that does not own a key says so (MOVED),
  * and the client fetches the newer map and asks again.
+ *
+ * <p>The application should set the security properties {@code networkaddress.cache.ttl} to 1 and {@code networkaddress.cache.negative.ttl}
+ * to 0 at its start. Java otherwise remembers for ten seconds that the name of a dead node was not found, also when it is back.
  */
 public final class CacheClient implements AutoCloseable {
     public record Settings(List<String> seeds, String password, Duration timeout, int connectionsPerNode, boolean readReplicaOnFailure) {

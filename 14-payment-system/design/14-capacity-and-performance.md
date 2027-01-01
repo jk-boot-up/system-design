@@ -44,7 +44,7 @@ One payment cost 70 ms of processor time over all containers. The peak would nee
 
 ## The bottleneck, and what comes after it
 
-1. **Here: processor time.** About twenty round trips to the database for each payment, each with parsing on both sides. First remedies: join the reads at the start of a request, cache the merchant for a minute, log less.
+1. **Here: processor time.** About thirty round trips to the database for each payment, each with parsing on both sides. First remedies: join the reads at the start of a request, cache the merchant for a minute, log less.
 2. **Next: commits.** Each waits for the disk, and with a synchronous standby for a network round trip of a millisecond or so. Commits of many connections share one disk write, so the rate can grow while each one waits.
 3. **Not the ledger.** Booking without a shared balance reached 2,539 a second on this laptop's PostgreSQL. With a shared balance row it was 540, and that row would have been the limit for the whole company.
 4. **Not the relay.** It sends up to 500 events in a batch; the outbox was empty within a second or two after each run.
@@ -55,7 +55,7 @@ One payment cost 70 ms of processor time over all containers. The peak would nee
 - Process webhooks for operations that are already resolved in batches: that removes 4,600 commits a second, as most webhooks tell us what we know.
 - Partition `journal_line`, `operation` and `webhook_event` by month. Move reads of merchants to a replica, with the lag shown.
 - Connections through a pooler (PgBouncer in transaction mode). Our advisory locks are bound to transactions, so this works.
-- The report has 40 million rows a day. `ReconciliationService` reads it into memory; that has to become a stream in slices of some thousand rows, each with its own transaction. The unique reference already makes this safe.
+- The report has more than 20 million rows a day, one for each capture and refund. `ReconciliationService` reads it into memory; that has to become a stream in slices of some thousand rows, each with its own transaction. The unique reference already makes this safe.
 
 ## A hundred times more: 23,000 a second
 

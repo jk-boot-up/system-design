@@ -12,5 +12,5 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("editor")
 public record EditorProperties(String node, String tokenSecret, boolean devTokens, Duration tokenTtl, List<String> publicUrls, List<String> allowedOrigins,
                                int snapshotEvery, Duration observeEvery, double messagesPerSecond, double messageBurst,
-                               int outboundMessages, long outboundChars, String redisHost, int redisPort) {
+                               int outboundMessages, long outboundChars, boolean compressMessages, String redisHost, int redisPort) {
 }

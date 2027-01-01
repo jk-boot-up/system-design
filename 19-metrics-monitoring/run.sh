@@ -23,11 +23,17 @@ wait_for() { # seconds, description, command...
   for _ in $(seq 1 "$n"); do if "$@" >/dev/null 2>&1; then return 0; fi; sleep 1; done; echo "waited $n s in vain for: $what" >&2; exit 1; }
 has() { curl -s "$1" | grep -q "$2"; }
 
+# settled <server> <query> <least value>: after a disturbance (a smoke test, a fault) the windows need a moment to fill again
+settled() {
+  for _ in $(seq 60); do [ "$(val "$1" "($2) >= $3")" != nothing ] && return; sleep 1; done
+  note "still not at $3 after a minute: $2"
+}
+
 demo() {
   wait_ready; curl -s -X DELETE $S/inbox >/dev/null; curl -s -X POST "$S/faults?clear" >/dev/null
   say "Scraping: who is watched, and what comes in"
   curl -s $A/api/v1/targets | python3 -c 'import json,sys; t=json.load(sys.stdin)["data"]; print("   %d targets, %d answer, %d samples in one round" % (len(t), sum(x["health"]=="up" for x in t), sum(x["samples"] for x in t)))'
-  sleep 5; note "requests a second in the shop: $(val $A 'sum(rate(http_requests_total[30s]))')"
+  settled $A 'sum(rate(http_requests_total[30s]))' 45; note "requests a second in the shop: $(val $A 'sum(rate(http_requests_total[30s]))')"
   note "95% of checkouts are faster than $(val $A 'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route="/checkout"}[30s])))') s"
 
   say "An alert waits, fires, and is told once although two servers saw it"
@@ -44,7 +50,7 @@ demo() {
   curl -s $A/api/v1/status/cardinality | python3 -c 'import json,sys; [print("   %6d %s" % (m["count"], m["name"])) for m in json.load(sys.stdin)["data"]["seriesByMetric"][:3]]'
   curl -s -X POST "$S/faults?users=50000" >/dev/null; sleep 5; note "50 000 customers: over the sample limit of the target, so the whole scrape is refused:"
   curl -s $A/api/v1/targets | python3 -c 'import json,sys; print("   " + next(x["error"] for x in json.load(sys.stdin)["data"] if x["job"]=="shop"))'
-  curl -s -X POST "$S/faults?clear" >/dev/null
+  curl -s -X POST "$S/faults?clear" >/dev/null; settled $A 'up{job="shop"}' 1; settled $B 'up{job="shop"}' 1
 
   say "A server is killed without warning"
   note "samples of the last minute before: $(val $A 'count_over_time(up{job="shop"}[1m])')"

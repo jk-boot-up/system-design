@@ -124,13 +124,13 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </tr>
 <tr>
 <td>Redis</td>
-<td>60,000,000 × @@BYTES@@ bytes (measured)</td>
-<td>@@REDISGB@@ GB</td>
+<td>60,000,000 × 100 bytes (measured)</td>
+<td>6.0 GB</td>
 </tr>
 <tr>
 <td><code>board_best</code></td>
-<td>60,000,000 × @@PGBYTES@@ bytes with both indexes (measured)</td>
-<td>@@PGGB@@ GB</td>
+<td>60,000,000 × 216 bytes with both indexes (measured)</td>
+<td>13.0 GB</td>
 </tr>
 </tbody>
 </table>
@@ -149,13 +149,13 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tbody>
 <tr>
 <td>Redis</td>
-<td>memory: @@REDISGB@@ GB at 3 GB each and 75 % full</td>
-<td>@@REDISN@@ servers, 16 shards</td>
+<td>memory: 6.0 GB at 3 GB each and 75 % full</td>
+<td>3 servers, 16 shards</td>
 </tr>
 <tr>
 <td>Redis, work</td>
-<td>5,787 ranks × 5 % near the top × 16 shards + 5,787 neighbours × 16 + 2,894 raises × 2 = @@REDISCALLS@@ calls a second</td>
-<td>one core does several times that</td>
+<td>5,787 ranks × 5 % near the top × 16 shards + 5,787 neighbours × 16 + 2,894 raises × 2 = 103,010 calls a second</td>
+<td>about 34,000 scripts a second for each of 3 servers. This was not measured; test it before buying, and add servers if one core does not keep up</td>
 </tr>
 <tr>
 <td>PostgreSQL</td>
@@ -164,15 +164,120 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </tr>
 <tr>
 <td>Service</td>
-<td>@@NODEARITH@@</td>
-<td>@@NODEN@@, three at least for safety</td>
+<td>23,148 requests a second in all ÷ 776 for one node (two nodes reached 1,551 here, sharing 8 cores with everything else)</td>
+<td>30 at full load, 60 with half of it in reserve</td>
 </tr>
 </tbody>
 </table>
 <p>The 5 % is an assumption: how many of those who ask are among the best 10,000. Neighbours are always exact, and that makes them the larger part of the work in Redis. If it grows too large, show the neighbours only on demand.</p>
 <h2 id="measured-here">Measured here <a class="headerlink" href="#measured-here" title="Permanent link">#</a></h2>
 <p>Full output, machine and commands are in <a href="../tests/performance/results.html">the results</a>. All parts, load generator included, share 8 cores.</p>
-<p>@@TABLE@@</p>
+<table>
+<thead>
+<tr>
+<th>Load</th>
+<th>A second</th>
+<th>p50</th>
+<th>p95</th>
+<th>p99</th>
+<th>Served</th>
+<th>Refused</th>
+<th>Failed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>head of the board</td>
+<td>1,701</td>
+<td>13.5 ms</td>
+<td>51.9 ms</td>
+<td>113.7 ms</td>
+<td>10,225</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>rank, counted in all shards</td>
+<td>1,176</td>
+<td>21.4 ms</td>
+<td>64.5 ms</td>
+<td>109.0 ms</td>
+<td>7,074</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>rank, auto (mostly estimated)</td>
+<td>2,250</td>
+<td>9.9 ms</td>
+<td>38.4 ms</td>
+<td>62.7 ms</td>
+<td>13,530</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>five neighbours each way</td>
+<td>1,031</td>
+<td>21.9 ms</td>
+<td>82.2 ms</td>
+<td>184.2 ms</td>
+<td>6,210</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>whole game (run and score)</td>
+<td>479</td>
+<td>57.4 ms</td>
+<td>145.0 ms</td>
+<td>236.5 ms</td>
+<td>3,843</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>mixed, as fast as possible</td>
+<td>1,551</td>
+<td>11.1 ms</td>
+<td>73.3 ms</td>
+<td>120.9 ms</td>
+<td>12,436</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>mixed, steady at half of that</td>
+<td>775</td>
+<td>1.5 ms</td>
+<td>11.0 ms</td>
+<td>32.4 ms</td>
+<td>11,625</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>mixed, overloaded</td>
+<td>66</td>
+<td>14158.3 ms</td>
+<td>16948.8 ms</td>
+<td>17295.0 ms</td>
+<td>1,279</td>
+<td>3,098</td>
+<td>18,873</td>
+</tr>
+<tr>
+<td>mixed, steady again</td>
+<td>681</td>
+<td>8.7 ms</td>
+<td>221.5 ms</td>
+<td>484.4 ms</td>
+<td>3,405</td>
+<td>470</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
 <table>
 <thead>
 <tr>
@@ -183,15 +288,15 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tbody>
 <tr>
 <td>Filling all shards from PostgreSQL</td>
-<td>@@ENTRIES@@ entries in @@REBUILD@@</td>
+<td>1,400,030 entries in 11.0 seconds</td>
 </tr>
 <tr>
 <td>Memory of both Redis servers</td>
-<td>@@REDISMB@@</td>
+<td>133 MB</td>
 </tr>
 <tr>
 <td>Rank by counting in SQL, places 100 / 500,000 / 990,000</td>
-<td>@@SQL100@@ / @@SQL500@@ / @@SQL990@@ ms</td>
+<td>0.2 / 37.7 / 97.0 ms</td>
 </tr>
 <tr>
 <td>Skip list, a million players: rank / move</td>
@@ -204,11 +309,16 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </tbody>
 </table>
 <h2 id="what-limits-it">What limits it <a class="headerlink" href="#what-limits-it" title="Permanent link">#</a></h2>
-<p>@@LIMITS@@</p>
+<ul>
+<li><strong>Whole games: the commit.</strong> Each game is two transactions, and each waits for the disk. 479 games a second are about 958 commits.</li>
+<li><strong>Reads: processor time of the whole computer.</strong> A head comes from memory and still reaches only 1,701 a second, in the same range as ranks that ask every shard. So the stores are not the limit. HTTP, JSON, Docker's port forwarding and the load generator are, all on the same cores.</li>
+<li><strong>Noise.</strong> Other builds ran beside the test. Differences of a third between two lines mean nothing here; the estimate (&quot;auto&quot;) and the count in all shards differ by nearly two.</li>
+<li><strong>Overload, three times too much: bad, and worth knowing.</strong> Of 23,250 requests 1,279 were served, 3,098 refused at once, and 18,873 failed at the client, mostly by its own limit of 10 seconds. The limit of 32 requests per node protects the database and the memory. It cannot help requests that wait for a connection in front of the service, in Docker's port forwarding and in the generator, which opens thousands of connections from one process. Load has to be shed at the edge as well. Nothing crashed, and in the five seconds after the overload the service again answered 681 of 775 requests a second and refused the rest.</li>
+</ul>
 <h2 id="ten-times-more">Ten times more <a class="headerlink" href="#ten-times-more" title="Permanent link">#</a></h2>
 <ul>
 <li><strong>100 million scores a day and more.</strong> 29,000 at peak are too many commits for one primary. Put a log in front, partitioned by player, and write bests in batches of a few hundred. The answer to the player then says &quot;received&quot;, and the board follows within a second.</li>
-<li><strong>600 million entries</strong>: about @@REDIS10@@ GB, so ten times the Redis servers. Filling an empty shard from the database no longer takes seconds. Give each shard a replica, and keep the filling for the case that both are lost.</li>
+<li><strong>600 million entries</strong>: about 60 GB, so ten times the Redis servers. Filling an empty shard from the database no longer takes seconds. Give each shard a replica, and keep the filling for the case that both are lost.</li>
 <li>Exact ranks now ask over a hundred shards. Lower <code>exact-up-to</code>, or keep a separate small sorted set with only the best 10,000 of all shards.</li>
 </ul>
 <h2 id="a-hundred-times-more">A hundred times more <a class="headerlink" href="#a-hundred-times-more" title="Permanent link">#</a></h2>

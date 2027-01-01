@@ -24,7 +24,7 @@ A replay is allowed only for minutes that are final, and only one runs at a time
 ## Consequences
 
 - Before and after are kept for each run, for each ad. That is what one shows to an advertiser who asks.
-- Published minutes hide the live rows. A click that arrives after the replay waits for the next run.
+- Published minutes hide the live rows. A click that arrives after the replay waits for the next run, and until then only the live table `click_rejected_minute` shows it as late; the report API does not.
 - The raw log must cover the range. The job checks that and fails rather than count too few.
 - The table of rows from old runs grows. Runs that are not in force can be deleted after the bill is paid; this is not built.
 

@@ -2,25 +2,10 @@
 
 ## On this computer
 
-```mermaid
-flowchart TB
-  subgraph compose [Compose project job-scheduler, 1.4 GB]
-    PG[(postgres 320 MB<br/>:20832)]
-    S1[scheduler-1 320 MB<br/>:20881]
-    S2[scheduler-2 320 MB<br/>:20882<br/>clock 10 minutes fast]
-    W1[worker-1 160 MB<br/>:20891]
-    W2[worker-2 160 MB<br/>:20892]
-    T[target 128 MB<br/>:20895]
-  end
-  S1 --> PG
-  S2 --> PG
-  W1 --> S1
-  W1 --> S2
-  W2 --> S1
-  W2 --> S2
-  W1 --> T
-  W2 --> T
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/deployment--on-this-computer.dark.svg">
+  <img alt="On this computer diagram" src="diagrams/deployment--on-this-computer.light.svg">
+</picture>
 
 `./run.sh up` builds and starts it. All ports are on `127.0.0.1`. Two of everything that can fail, because the interesting behaviour begins with two.
 

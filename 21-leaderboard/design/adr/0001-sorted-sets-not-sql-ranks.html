@@ -107,38 +107,38 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tbody>
 <tr>
 <td>100</td>
-<td>@@SQL100@@ ms</td>
+<td>0.2 ms</td>
 </tr>
 <tr>
 <td>10,000</td>
-<td>@@SQL10K@@ ms</td>
+<td>1.2 ms</td>
 </tr>
 <tr>
 <td>100,000</td>
-<td>@@SQL100K@@ ms</td>
+<td>10.9 ms</td>
 </tr>
 <tr>
 <td>500,000</td>
-<td>@@SQL500@@ ms</td>
+<td>37.7 ms</td>
 </tr>
 <tr>
 <td>990,000</td>
-<td>@@SQL990@@ ms</td>
+<td>97.0 ms</td>
 </tr>
 </tbody>
 </table>
-<p>The average player is in the middle. At 500,000 a count keeps one processor core busy for @@SQL500@@ ms, so one core answers about @@SQLPERCORE@@ such questions a second. The peak in <a href="../14-capacity-and-performance.html">14</a> asks for 5,800 ranks a second.</p>
+<p>The average player is in the middle. At 500,000 a count keeps one processor core busy for 37.7 ms, so one core answers about 26 such questions a second. The peak in <a href="../14-capacity-and-performance.html">14</a> asks for 5,800 ranks a second.</p>
 <h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
 <p>The open boards are sorted sets in Redis. PostgreSQL keeps the truth and the same order in an index, for the days without Redis.</p>
 <h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
 <ul>
 <li>Two stores can differ. <a href="0003-ledger-and-outbox.html">0003</a> and <a href="0006-redis-without-disk.html">0006</a> deal with that; it is the price of this decision.</li>
 <li>The head and the neighbours do not suffer without Redis: an index does those just as well. Only counting does. It is limited to four at a time per node and to 500 ms.</li>
-<li>All open boards must fit into memory: @@BYTES@@ bytes per entry, measured.</li>
+<li>All open boards must fit into memory: 100 bytes per entry, measured.</li>
 </ul>
 <h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
 <ul>
-<li><strong>Up to about ten thousand players</strong>, count in SQL. At rank 10,000 it takes @@SQL10K@@ ms, and there is no second store to run.</li>
+<li><strong>Up to about ten thousand players</strong>, count in SQL. At rank 10,000 it takes 1.2 ms, and there is no second store to run.</li>
 <li>If only the head is ever shown, SQL is enough at any size.</li>
 <li>If ranks may be an hour old, compute them once an hour with a window function and store them.</li>
 </ul>

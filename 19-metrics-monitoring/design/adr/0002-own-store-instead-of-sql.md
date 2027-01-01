@@ -8,10 +8,10 @@ The load is one-sided: 66 667 small writes a second that never change, all of th
 
 | Option | What it gives | What it costs |
 |---|---|---|
-| PostgreSQL, one row a sample | joins, SQL, backups, people who know it | measured by `PostgresYardstickIT`: **@PGB@ bytes a sample** with its primary key; deleting old rows is work of its own |
+| PostgreSQL, one row a sample | joins, SQL, backups, people who know it | measured by `PostgresYardstickIT`: **93.5 bytes a sample** with its primary key; deleting old rows is work of its own |
 | PostgreSQL with a time-series extension | SQL and compression | the extension decides what is possible; still one server for writes |
 | Wide-column store (Cassandra, HBase) | writes scale out | a cluster to run; compression is general, not made for time and value; the label index has to be built on top anyway |
-| Own store: memory head, log, compressed blocks | **@OURB@ bytes a sample** in the same test, @RATIO@ times less; deleting a day is deleting a folder | about 1 500 lines that must be right; no transactions, no updates, no joins |
+| Own store: memory head, log, compressed blocks | **2.25 bytes a sample** in the same test, 41 times less; deleting a day is deleting a folder | about 1 500 lines that must be right; no transactions, no updates, no joins |
 
 ## Decision
 

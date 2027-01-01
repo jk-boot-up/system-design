@@ -38,10 +38,10 @@ curl -X POST 'http://127.0.0.1:20903/faults?clear'
 | What | Result |
 |---|---|
 | Bytes a sample: constant, counter, gauge | 0.42, 2.23, 6.08 (16 without compression) |
-| Against PostgreSQL with the same samples | @OURB@ bytes instead of @PGB@ |
-| Against Prometheus with the same samples | @PROMQ@ queries, @PROMN@ numbers, no difference |
+| Against PostgreSQL with the same samples | 2.25 bytes instead of 93.5 |
+| Against Prometheus with the same samples | 38 queries, 8 751 numbers, no difference |
 | Appending in one thread | 2.8 million samples a second |
-| Over HTTP, with graphs being drawn | @LOADS@ samples a second, push p99 @PUSH99@ ms |
+| Over HTTP, with graphs being drawn | 304 166 samples a second, push p99 164.2 ms |
 | 90 days of 10 series | 196 ms raw, 6 ms from hourly windows |
 
 How, on which machine, and what limits them: [results](tests/performance/results.md).

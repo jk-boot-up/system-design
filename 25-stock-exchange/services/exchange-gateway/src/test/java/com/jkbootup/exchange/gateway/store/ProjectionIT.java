@@ -40,7 +40,7 @@ class ProjectionIT {
     @BeforeAll
     static void start() {
         DB.start();
-        DriverManagerDataSource ds = new DriverManagerDataSource(DB.getJdbcUrl(), DB.getUsername(), DB.getPassword());
+        DriverManagerDataSource ds = new DriverManagerDataSource(DB.getJdbcUrl() + (DB.getJdbcUrl().contains("?") ? "&" : "?") + "reWriteBatchedInserts=true", DB.getUsername(), DB.getPassword());
         jdbc = new JdbcTemplate(ds);
         jdbc.execute("CREATE TABLE leadership (epoch int)");            // the engines are often faster and make their witness table first
         Flyway.configure().dataSource(ds).baselineOnMigrate(true).baselineVersion("0").load().migrate();

@@ -16,12 +16,15 @@ looks like four quiet colleagues.
 
 ## Decision
 
-Reads and renewals use the heartbeat round. All that arrive in one turn of the loop share it. A new leader also waits until its own marker entry is
+Reads and renewals use the heartbeat round. Only one round is on its way at a time, and all requests that arrive meanwhile share the next one. A new leader also waits until its own marker entry is
 committed, since before that it does not know how far its predecessor came. Whoever can live with old answers asks for `?consistency=local`.
 
 ## Consequences
 
 - A leader that is cut off answers `outcome-unknown` and not a comfortable lie (`aDeposedLeaderDoesNotAnswerALinearizableRead`).
+- Sharing must be arranged, it does not come by itself. The earlier version began a round in every turn of the loop, and under load almost every read had
+  its own: 64 clients got 4,127 reads a second, *fewer* than changes, since changes are gathered by the slow disk. With one round at a time: @READLIN@.
+  A read may now wait for up to two rounds.
 - Reads cost the leader messages, so they do not get faster with more followers. Watches and local reads do.
 - An answer is right at some moment between question and arrival, and may be out of date when it is read. A read can never replace taking the lock.
 

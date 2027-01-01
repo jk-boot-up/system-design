@@ -5,21 +5,10 @@ this system is code, and the author may be hostile.**
 
 ## The parts
 
-```mermaid
-flowchart LR
-  P[People<br/>browser] -->|HTTPS, signed token| J[judge-service<br/>API, queue, verdicts, boards]
-  J --> D[(PostgreSQL<br/>queue, results, test data)]
-  subgraph R1[Runner 1]
-    A1[Agent<br/>network, starts nothing] <-->|socket file| S1[Sandbox<br/>starts programs, no network]
-  end
-  subgraph R2[Runner 2]
-    A2[Agent] <-->|socket file| S2[Sandbox]
-  end
-  A1 -->|claim, heartbeat, result| J
-  A2 -->|claim, heartbeat, result| J
-  J -.->|desired runners| H[Autoscaler]
-  H -.-> R2
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/high-level-design--the-parts.dark.svg">
+  <img alt="The parts diagram" src="diagrams/high-level-design--the-parts.light.svg">
+</picture>
 
 | Part | Does | Never does |
 |---|---|---|

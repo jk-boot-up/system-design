@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Job scheduler</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="01-high-level-design">01 High-level design</h1>
+<h2 id="three-questions">Three questions <a class="headerlink" href="#three-questions" title="Permanent link">#</a></h2>
+<p>A scheduler answers three questions, and each has its own mechanism here.</p>
+<ol>
+<li><strong>When is it time?</strong> A timing wheel in memory waits for the fire times of the next minute.</li>
+<li><strong>Who may fire?</strong> Leases on 64 shards make one node responsible for each job.</li>
+<li><strong>Who does the work, and what if they vanish?</strong> Leases with fencing tokens on tasks.</li>
+</ol>
+<p>The first is about speed, the other two about being right when machines fail. The database holds the truth for all three. Everything in memory is a copy that can be thrown away.</p>
+<figure class="diagram"><img alt="Three questions diagram" src="diagrams/high-level-design--three-questions.light.svg" data-light="diagrams/high-level-design--three-questions.light.svg" data-dark="diagrams/high-level-design--three-questions.dark.svg" loading="lazy"></figure>
+<h2 id="the-life-of-one-firing">The life of one firing <a class="headerlink" href="#the-life-of-one-firing" title="Permanent link">#</a></h2>
+<p><strong>Loading.</strong> Every 10 seconds the trigger loop reads the fire times of its shards that have come into the 60-second window. The query uses the partial index <code>job_due (shard, next_fire_at)</code>. Each time becomes a timer in the wheel.</p>
+<p><strong>Waiting.</strong> The wheel turns every 10 milliseconds. A timer 45 seconds away lies on the coarsest level it needs, where one slot is 41 seconds wide, and moves down twice on its way. A job that is created with a fire time inside the window is announced by a notification and
+gets its timer at once.</p>
+<p><strong>Firing.</strong> All jobs that became due in this turn go to a fire thread in batches of up to 500. One transaction checks the shard leases, locks the job rows, asks the misfire planner what to do, inserts runs and tasks, and moves each job to its next time. The new times come back to the loop, and those inside the window become timers again.</p>
+<p><strong>Claiming.</strong> Workers have been waiting inside the claim call. The commit sends a notification, the waiting claims wake up, and each takes as many tasks as its worker has free slots.</p>
+<p><strong>Ending.</strong> The worker reports the end with its token. If other tasks wait for this one, their counters go down. If it was the last, the run is finished.</p>
+<h2 id="what-each-part-may-assume">What each part may assume <a class="headerlink" href="#what-each-part-may-assume" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>May assume</th>
+<th>Must not assume</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trigger loop</td>
+<td>it is the only thread that touches the wheel</td>
+<td>that a timer is still right when it goes off: the job may have been paused</td>
+</tr>
+<tr>
+<td>Firing transaction</td>
+<td>nothing; it checks lease, state and time itself</td>
+<td>that the node still owns the shard</td>
+</tr>
+<tr>
+<td>Shard manager</td>
+<td>leases end no earlier than it calculates</td>
+<td>that other nodes see the same number of live nodes</td>
+</tr>
+<tr>
+<td>Worker</td>
+<td>nobody else has its token</td>
+<td>that nobody else works on the task</td>
+</tr>
+<tr>
+<td>Target</td>
+<td>a larger token is newer</td>
+<td>that a request comes only once</td>
+</tr>
+</tbody>
+</table>
+<p>The right-hand column is the design. Each part was written as if its neighbour could be wrong at any time.</p>
+<h2 id="when-something-fails">When something fails <a class="headerlink" href="#when-something-fails" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>What happens</th>
+<th>Delay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A worker dies</td>
+<td>its lease runs out, the reaper ends the attempt, another worker claims</td>
+<td>up to 15 s + 1 s + backoff</td>
+</tr>
+<tr>
+<td>A worker freezes and wakes up</td>
+<td>its token is old: the scheduler and the target refuse it</td>
+<td>none for others</td>
+</tr>
+<tr>
+<td>A scheduler node dies</td>
+<td>its leases run out, others take its shards and load them; the misfire policy judges what is late</td>
+<td>up to 10 s + 3 s</td>
+</tr>
+<tr>
+<td>A scheduler node stops as planned</td>
+<td>it gives the shards back</td>
+<td>up to 3 s</td>
+</tr>
+<tr>
+<td>A notification is lost</td>
+<td>a waiting claim is served by the probe; a new job by the regular load</td>
+<td>0.2 s; up to 12 s</td>
+</tr>
+<tr>
+<td>The database is away</td>
+<td>nothing fires; claims get 503 and are repeated; running tasks go on until their lease ends</td>
+<td>the length of the outage</td>
+</tr>
+<tr>
+<td>A worker cannot reach any scheduler</td>
+<td>it stops its tasks one second before their leases end</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="why-the-parts-are-not-separate-services">Why the parts are not separate services <a class="headerlink" href="#why-the-parts-are-not-separate-services" title="Permanent link">#</a></h2>
+<p>Triggering, queueing and the API could be three services. They share one database and one kind of failure, and the busiest of them uses a fraction of a processor core. Splitting them would add network calls between steps that now share a transaction. The worker is separate, because it belongs to
+other people and scales with the work and not with the number of jobs.</p>
+<p>Decisions with their alternatives: <a href="adr/README.html">decision records</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

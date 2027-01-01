@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online judge</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="capacity-and-performance">Capacity and performance</h1>
+<h2 id="the-estimate">The estimate <a class="headerlink" href="#the-estimate" title="Permanent link">#</a></h2>
+<p><strong>People and requests.</strong> A contest of two hours with 20 000 people who send 5 programs each:</p>
+<ul>
+<li>20 000 × 5 = 100 000 submissions in 7 200 s = <strong>14 a second</strong> on average; three times that in the busiest minutes: <strong>42 a second</strong>.</li>
+<li>Every person looks at the board every 10 seconds: 20 000 ÷ 10 = <strong>2 000 requests a second</strong> for the same page. Computed once a second on each node, that is 3 computations a second with three nodes.</li>
+<li>Waiting for a verdict costs one long poll for each open submission, which is a parked virtual thread and no database connection.</li>
+</ul>
+<p><strong>Runners.</strong> One submission makes 1 + 10 ÷ 5 = 3 tasks. Measured below, one runner finishes @PERRUNNER@ submissions a second, so one submission takes @RSEC@ runner-seconds. At the peak: 42 × @RSEC@ = <strong>@NEED@ runners</strong>. Problems with larger tests need more: at 4 runner-seconds it is 42 × 4 = 168. Plan with the larger number.</p>
+<p><strong>Memory and machines.</strong> A runner has limits of 160 + 448 = 608 MB and one core for the sandbox. 168 runners need 168 cores and 168 × 608 MB ≈ 100 GB, for example 6 machines with 32 cores and 64 GB each, with a little air.</p>
+<p><strong>Storage.</strong> Source 2 KB, three task rows and ten result rows 2 KB: 4 KB for a submission. 100 000 × 4 KB = 400 MB for a contest. At 10 million submissions a year: 40 GB.</p>
+<p><strong>Bandwidth.</strong> Test data is fetched once for each runner and then kept: 168 runners × 5 problems × 5 MB = 4.2 GB at the start of a contest. Spread over the first minute that is 70 MB a second, and the largest load on the network of the whole contest. Let the runners fetch it before the start.</p>
+<h2 id="measured-on-this-computer">Measured on this computer <a class="headerlink" href="#measured-on-this-computer" title="Permanent link">#</a></h2>
+<p>Apple silicon notebook with 8 GB, Docker with 4 processors and 4 GB, shared with other work. Commands, dates and full tables are in <a href="../tests/performance/results.html">results.md</a>.</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>judge-service and PostgreSQL with 16 pretended runners</td>
+<td><strong>@SUBS@ submissions accepted a second</strong>, <strong>@TASKS@ tasks finished a second</strong></td>
+</tr>
+<tr>
+<td>Accepting a submission under that load</td>
+<td>p50 @IP50@ ms, p95 @IP95@ ms, p99 @IP99@ ms</td>
+</tr>
+<tr>
+<td>Two real runners, 6 people</td>
+<td><strong>@REAL@ submissions</strong>, @TESTS@ tests a second</td>
+</tr>
+<tr>
+<td>From sending to the verdict with real runners</td>
+<td>p50 @VP50@ ms, p95 @VP95@ ms, p99 @VP99@ ms</td>
+</tr>
+<tr>
+<td>Accepting while only real runners work</td>
+<td>p50 @AP50@ ms, p99 @AP99@ ms</td>
+</tr>
+<tr>
+<td>One program beside thirty of somebody else</td>
+<td>verdict after @ANA@ s; the last of the thirty after @GREG@ s</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The sandboxes are the bottleneck.</strong> In the run with real runners each sandbox used nearly all of its one core, while judge-service and PostgreSQL stayed below 15 % each. This is the healthy picture: the expensive part is the part that can be multiplied.</p>
+<p>With pretended runners the limit moves to judge-service and PostgreSQL. One submission there costs about ten small transactions: one to accept, three claims, three results, and some reads. All of it, the load generator included, shares four processors.</p>
+<h2 id="noise">Noise <a class="headerlink" href="#noise" title="Permanent link">#</a></h2>
+<p>The same program, test 10, eight runs, on a quiet computer and beside eight endless loops in another container:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Quiet, p50</th>
+<th>Busy, p50</th>
+<th>Busy, largest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Processor time</td>
+<td>@QCPU@ ms</td>
+<td>@NCPU@ ms</td>
+<td>@NCMAX@ ms</td>
+</tr>
+<tr>
+<td>Wall time</td>
+<td>@QWALL@ ms</td>
+<td>@NWALL@ ms</td>
+<td>@NWMAX@ ms</td>
+</tr>
+</tbody>
+</table>
+<p>@NOISETEXT@ See <a href="adr/0005-processor-time.html">decision record 0005</a>.</p>
+<h2 id="where-the-time-of-a-verdict-goes">Where the time of a verdict goes <a class="headerlink" href="#where-the-time-of-a-verdict-goes" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Starting.</strong> Each test is a new process. A Java virtual machine needs a few tenths of a second of a core before the program does anything; Python much less. This is why Java takes longer above, although it calculates faster.</li>
+<li><strong>Compiling.</strong> One more start, and the compiler runs for about half a second of processor time for a small Java program.</li>
+<li><strong>Cleaning.</strong> After each test at least one look through <code>/proc</code>, and a kill if anything is left.</li>
+<li><strong>Messages.</strong> Three claims and three results, a few milliseconds each.</li>
+</ul>
+<p>Ideas with their price: a virtual machine with a snapshot of the started compiler saves most of a compilation but needs work for every new version; running several tests in one process saves starts but lets one test influence the next, so it was not done.</p>
+<h2 id="at-ten-times-the-size">At ten times the size <a class="headerlink" href="#at-ten-times-the-size" title="Permanent link">#</a></h2>
+<p>420 submissions a second. That is more than what was measured here for one small database, so:</p>
+<ol>
+<li>Runners: 1 680. Only money, if the cloud has them. Ask for them before the contest.</li>
+<li>The queue: one queue table for each contest, in its own database if needed. Nothing joins across contests.</li>
+<li><code>NOTIFY</code> holds a lock at each commit. Replace it by a short poll in each node, which hands the tasks to the waiting agents.</li>
+<li>Results in batches: an agent reports five tests in one message already; now insert them in one statement.</li>
+<li>Test data from an object store with a cache in each zone.</li>
+</ol>
+<h2 id="at-a-hundred-times-the-size">At a hundred times the size <a class="headerlink" href="#at-a-hundred-times-the-size" title="Permanent link">#</a></h2>
+<p>4 200 submissions a second is more than any contest known to us; it would be a worldwide exam. Then the unit is a <strong>cell</strong>: one judge-service, one database and one fleet for some tens of thousands of people, and a thin layer in front that knows which cell a contest lives in. Boards are merged from the cells once a second. The isolation does not change with the size.
+Only the number of cages does.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

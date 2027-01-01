@@ -34,7 +34,7 @@ The application changes the database and then *deletes* the key. It does not wri
 Each node pings the voters four times per second, and the voters ping everybody. When a voter notices a difference between the map and what it hears, it proposes a new map with the next epoch. With two of three votes the map is valid and spreads with the next pings. Clients fetch it twice per second and at once after a `MOVED`.
 
 ## How it grows
-Start one more node with the same list of voters. It pings them, they vote it in, and the ring gives it about 1/n of the keys, taken in small pieces from everybody. The old owners send these entries to it in batches of 256 and forget what they no longer hold. Until an entry has arrived it is an ordinary miss.
+Start one more node with the same list of voters. It pings them, they vote it in, and the ring gives it about 1/n of the keys, taken in small pieces from everybody. The old owners send these entries to it in batches of 256 and forget what they no longer hold. Entries may arrive before the map does, so a node keeps what it did not hold before, and a sweep every five seconds removes what is foreign in two rounds. Until an entry has arrived it is an ordinary miss.
 
 ## What limits the whole
 1. **The network of the fullest node.** At 600 bytes per answer, 1 Gbit/s is about 200,000 answers per second.

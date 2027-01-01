@@ -29,7 +29,7 @@ How to lead a 45-minute conversation about an online judge, with answers that th
 ## The estimate
 
 - 20 000 people × 5 programs = 100 000 submissions in 7 200 seconds: **14 a second** on average. People hurry at the start and at the end, so plan for three times that: **42 a second**.
-- One submission is one compilation and ten tests. Take 4 seconds of one core for it, a little more than what is measured here under load.
+- One submission is one compilation and ten tests. Take 4 seconds of one core for it. The small programs here need well under one second in all, but contests have more tests and programs that use their limits.
 - 42 × 4 = **168 runners** keep up with the peak. If the waiting time may be 20 seconds, a short peak may queue and about 100 are enough, but a contest is the wrong moment to save.
 - Store: 100 000 × 4 KB = 400 MB for a contest. The store is not the problem. The machines are, and the isolation.
 

@@ -11,9 +11,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -28,7 +28,8 @@ final class Webhooks {
     private final long delayMillis;
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(2)).build();
     private final ScheduledExecutorService timer = Executors.newScheduledThreadPool(1, Thread.ofPlatform().daemon().name("webhooks").factory());
-    private final Semaphore open = new Semaphore(32);
+    // 32 deliveries at a time. What waits is a small object in this queue and not a thread with a stack: under load thousands wait.
+    private final ExecutorService senders = Executors.newFixedThreadPool(32, Thread.ofVirtual().factory());
     private final AtomicInteger next = new AtomicInteger();
     final AtomicLong delivered = new AtomicLong();
     private final JsonMapper json;
@@ -55,12 +56,11 @@ final class Webhooks {
     }
 
     private void later(String body, int attempt, long millis) {
-        timer.schedule(() -> { Thread.startVirtualThread(() -> deliver(body, attempt)); }, millis, TimeUnit.MILLISECONDS);
+        timer.schedule(() -> { senders.execute(() -> deliver(body, attempt)); }, millis, TimeUnit.MILLISECONDS);
     }
 
     private void deliver(String body, int attempt) {
         boolean ok = false;
-        open.acquireUninterruptibly();
         try {
             String t = Long.toString(System.currentTimeMillis() / 1000);
             String url = urls.get(Math.floorMod(next.getAndIncrement(), urls.size()));             // the next attempt goes to the next node
@@ -69,8 +69,6 @@ final class Webhooks {
             ok = r.statusCode() == 200;
         } catch (Exception e) {
             // not reachable: the same as a bad answer
-        } finally {
-            open.release();
         }
         if (ok) delivered.incrementAndGet();
         else if (attempt < 10) later(body, attempt + 1, 500L << (attempt - 1));

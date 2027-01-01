@@ -9,10 +9,17 @@ Apple M2 (8 cores, 8 GB), macOS 26.3; Docker Desktop with 4 cores and 3.8 GB; Ja
 Command: `./run.sh load` (`tests/performance/load.sh 60 100 500 4 2`). One metrics server with 384 MB and 2 cores, production block length, empty volume. The generator runs in a container of the same network with 2 cores. Four threads push samples of 100 machines with 500 series each, 15 pretended seconds apart, as fast as they are taken. Two viewers draw three graphs over the newest 15 minutes, one after the other, with 0.2 s between graphs.
 
 ```
-@LOADRAW@
+100 machines × 500 series, 4 pushers, 2 viewers, 60 s
+samples stored: 18,250,000 = 304,166 a second; failed requests: 0
+milliseconds                                count      p50      p95      p99
+graph: one number, 1 machine                   75      3.7    150.0    171.1
+graph: rate of 1 machine, summed               75      9.1    147.3    185.5
+graph: rate of all machines, summed            75    931.4   1680.9   1965.6
+push of 500 samples                         36500      1.9      7.3    164.2
+server after the test: memory 341.1MiB / 384MiB
 ```
 
-What limits them: @LIMITS@
+What limits them: we did not profile it, so this is what the numbers suggest, not a proof. Half of the pushes are answered within 2 ms. The graph over all 100 machines reads every pushed series of its name and takes about a second, and two viewers keep asking for it. The slowest 1 of 100 pushes waits 164 ms, which fits four pushers and two such queries that share two cores. No request failed. Memory ended at 341 of 384 MB; part of that is files in the cache of the system, so it is not the size of the heap.
 
 ## The store alone
 
@@ -59,7 +66,8 @@ How to read it:
 Command: `./gradlew test -PwithContainers --tests '*YardstickIT'` in `services/metrics-server`.
 
 ```
-@YARD@
+YARDSTICK postgres: 960000 samples; write 6276 ms sql, 4646 ms ours; 93.5 bytes/sample sql, 2.25 ours (41 times less); last of 30 queries 5.44 ms sql, 3.37 ms ours
+YARDSTICK prometheus: 38 queries, 8751 numbers compared, 0 queries differ
 ```
 
 - **PostgreSQL** gets one statement per scrape round with arrays, a primary key on series and time, and default settings. Both stores must give the same sum.
@@ -68,5 +76,8 @@ Command: `./gradlew test -PwithContainers --tests '*YardstickIT'` in `services/m
 ## The stack while the demo runs
 
 ```
-@STATS@
+metrics-monitoring-metrics-a-1 132MiB / 384MiB
+metrics-monitoring-alert-router-1 111.1MiB / 192MiB
+metrics-monitoring-demo-shop-1 118.9MiB / 224MiB
+metrics-monitoring-metrics-b-1 172.8MiB / 384MiB
 ```

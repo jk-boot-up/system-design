@@ -45,8 +45,71 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </header>
 <main>
 <h1 id="status">Status</h1>
-<p>Work in progress. Run so far: payment simulator 7 of 7 tests; reservation service 35 unit tests passed, container tests 7 of 38 (one broken SQL text, fixed; being run again).
-Stack, smoke and load test: not run yet.</p>
+<p>Last run on 1 January 2027, on an Apple M2 with 8 GB.</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Command</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit tests, reservation service</td>
+<td><code>./gradlew test -PwithContainers</code></td>
+<td>35 of 35 passed</td>
+</tr>
+<tr>
+<td>Container tests, real PostgreSQL 18.7 and Redis 8.4.8</td>
+<td>the same run</td>
+<td>39 of 39 passed</td>
+</tr>
+<tr>
+<td>Payment simulator</td>
+<td><code>./gradlew test</code></td>
+<td>7 of 7 passed</td>
+</tr>
+<tr>
+<td>Smoke test, two nodes, also with the provider and Redis stopped</td>
+<td><code>./run.sh demo</code></td>
+<td>Passed</td>
+</tr>
+<tr>
+<td>Load test</td>
+<td><code>./run.sh load</code></td>
+<td>No failed request; <a href="tests/performance/results.html">numbers</a></td>
+</tr>
+<tr>
+<td>Kubernetes overlays <code>dev</code> and <code>prod</code></td>
+<td><code>kubectl kustomize</code></td>
+<td>Both render</td>
+</tr>
+<tr>
+<td>Animation</td>
+<td><code>tools/docs.sh</code> opens every step in a browser</td>
+<td>9 scenarios, 58 steps, no error</td>
+</tr>
+</tbody>
+</table>
+<h2 id="found-by-the-tests-and-corrected">Found by the tests and corrected <a class="headerlink" href="#found-by-the-tests-and-corrected" title="Permanent link">#</a></h2>
+<ul>
+<li>A node that started second waited for the other to create the demo hotels, longer than its socket timeout, and stopped. It no longer waits.</li>
+<li>Room types with more than 999 rooms got a room number twice. Numbers now grow with the count.</li>
+<li>The pause after a Redis failure used the wall clock, so a corrected clock could have kept the cache switched off. It now uses the monotonic clock.</li>
+</ul>
+<h2 id="not-run">Not run <a class="headerlink" href="#not-run" title="Permanent link">#</a></h2>
+<ul>
+<li>The manifests were not applied to a cluster, and the GitHub workflows have not run yet.</li>
+<li>No failure of PostgreSQL was provoked while guests were booking; the runbook for it is untested.</li>
+<li>One load run of about a minute; no endurance test, and no test with tables of production size.</li>
+</ul>
+<h2 id="known-limits">Known limits <a class="headerlink" href="#known-limits" title="Permanent link">#</a></h2>
+<ul>
+<li>No user interface. One room type per reservation. Dates cannot be changed, only cancelled and booked again.</li>
+<li>Limits on requests per client are left to a gateway that is not part of this project.</li>
+<li>The events use a Redis stream; if Redis loses it, it must be filled again from the outbox by hand.</li>
+</ul>
 
 </main>
 <script>

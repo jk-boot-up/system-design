@@ -30,6 +30,8 @@ send() { curl -sf "$collector/v1/clicks" -H 'Content-Type: application/json' -H 
 
 billed() { sql "SELECT coalesce(sum(clicks), 0) FROM ad_minute WHERE ad_id = '$1'"; }
 refused() { sql "SELECT coalesce(sum(clicks), 0) FROM ad_rejected_minute WHERE ad_id = '$1' AND reason = '$2'"; }
+# The live table, not the view: when a replay is in force for a minute, the view shows its rows, and a click that came after it waits for the next one.
+late() { sql "SELECT coalesce(sum(clicks), 0) FROM click_rejected_minute WHERE ad_id = '$1' AND reason = 'LATE'"; }
 judged() { sql "SELECT (SELECT coalesce(sum(clicks), 0) FROM click_minute) + (SELECT coalesce(sum(clicks), 0) FROM click_rejected_minute) + (SELECT count(*) FROM poison_record)"; }
 in_log() { compose exec -T -e KAFKA_HEAP_OPTS=-Xmx64m kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic clicks.raw | awk -F: '{n += $3} END {print n + 0}'; }
 equals() { local want=$1; shift; [ "$("$@")" = "$want" ]; }

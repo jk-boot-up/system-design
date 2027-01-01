@@ -1,0 +1,22 @@
+sequenceDiagram
+  participant M as Member
+  participant G as Gateway
+  participant E as Primary: engine thread
+  participant J as Primary: journal thread
+  participant S as Standby
+  participant P as Primary: publisher
+  M->>G: POST /orders (clientOrderId 7)
+  G->>E: 64 bytes, ticket in the door ring
+  Note over E: number 41, time, risk, match
+  E->>J: command 41
+  E->>P: events of 41 (held back)
+  par both disks at the same time
+    J->>J: write and force
+  and
+    J->>S: same 64 bytes
+    S->>S: write and force
+    S-->>P: confirmed up to 41
+  end
+  Note over P: commit number is now 41
+  P->>G: events 118 to 122 through the feed
+  G-->>M: 201, FILLED, prices of the fills

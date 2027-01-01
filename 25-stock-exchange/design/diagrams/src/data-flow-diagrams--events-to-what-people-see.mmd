@@ -1,0 +1,8 @@
+flowchart LR
+  E[(event file)] -->|LEVEL, TRADE| B[public book in memory]
+  B -->|ten times a second at most| L((live stream))
+  E -->|events of my command| A((answer to the member))
+  E -->|batches up to 2,000| P[fold into few rows]
+  P --> T[(orders, trades, candles, balances, book levels)]
+  P --> N[(next event wanted)]
+  T --> H((history))

@@ -1,0 +1,15 @@
+flowchart TD
+  A[End reported, or lease ran out] --> B{Token is the current one?}
+  B -- no --> C{Same end already recorded?}
+  C -- yes --> D[204, nothing to do]
+  C -- no --> X[409 lease-lost]
+  B -- yes --> E{Outcome}
+  E -- SUCCEEDED --> F[Lower the counter of each child;<br/>zero means READY]
+  E -- RELEASED --> G[READY at once,<br/>attempt not counted]
+  E -- FAILED or lease lost --> H{Attempts left?}
+  H -- yes --> I[READY after a random backoff]
+  H -- no --> J[FAILED; descendants become UPSTREAM_FAILED]
+  E -- FAILED_FOR_GOOD --> J
+  F --> Z{All tasks ended?}
+  J --> Z
+  Z -- yes --> Y[Finish the run]

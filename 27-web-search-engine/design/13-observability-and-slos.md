@@ -9,7 +9,7 @@
 | Speed | 95 % within 100 ms, 99 % within 250 ms, without the cache | `search_request_seconds{cached="false"}` |
 | Freshness | 99 % of changes searchable within 5 s | `search_leaf_lag` stays near 0 |
 
-Completeness is an objective of its own. A root that drops slow shards has wonderful times and bad answers; whoever watches only the times would even praise it.
+Completeness is an objective of its own. A root that drops slow shards may have good times, always status 200, and bad answers; whoever watches only these would see nothing.
 
 These are targets for a real installation. What this computer reached is in [14](14-capacity-and-performance.md).
 

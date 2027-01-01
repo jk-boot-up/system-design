@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online judge</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="security-design">Security design</h1>
+<h2 id="what-is-protected-and-from-whom">What is protected, and from whom <a class="headerlink" href="#what-is-protected-and-from-whom" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Worth protecting</th>
+<th>From</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The host and the network behind it</td>
+<td>A program that breaks out</td>
+</tr>
+<tr>
+<td>Expected answers and hidden inputs</td>
+<td>A program that reads or carries them out</td>
+</tr>
+<tr>
+<td>Other people's programs and verdicts</td>
+<td>A program that leaves something behind for the next one</td>
+</tr>
+<tr>
+<td>Capacity</td>
+<td>A program or a person who takes everything</td>
+</tr>
+<tr>
+<td>The board</td>
+<td>Forged results, a stolen runner token, copied programs</td>
+</tr>
+</tbody>
+</table>
+<p>The assumption: every submission is an attack, and sooner or later one wall fails. So each attack must meet more than one.</p>
+<h2 id="the-walls-of-the-sandbox">The walls of the sandbox <a class="headerlink" href="#the-walls-of-the-sandbox" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The walls of the sandbox diagram" src="diagrams/security-design--the-walls-of-the-sandbox.light.svg" data-light="diagrams/security-design--the-walls-of-the-sandbox.light.svg" data-dark="diagrams/security-design--the-walls-of-the-sandbox.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Attack</th>
+<th>Sample in <code>src/test/resources/attacks</code></th>
+<th>Stopped by</th>
+<th>And if that failed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Processes without end</td>
+<td><code>spawner.py</code>, <code>Threads.java</code></td>
+<td>64 tasks for the user</td>
+<td>160 tasks for the container</td>
+</tr>
+<tr>
+<td>Leaves a process behind</td>
+<td><code>orphan.py</code></td>
+<td>Kill of the whole user after every run</td>
+<td>Supervisor ends if anything survives; the container restarts</td>
+</tr>
+<tr>
+<td>Takes all memory</td>
+<td><code>memory_hog.py</code>, <code>MemoryHog.java</code></td>
+<td>Watch on resident memory; Java heap limit</td>
+<td>Container limit; the kernel takes the submission before the supervisor</td>
+</tr>
+<tr>
+<td>Never ends</td>
+<td><code>endless_loop.py</code>, <code>sleeper.py</code></td>
+<td>Processor time and clock, checked every 15 ms</td>
+<td>Kernel limit in whole seconds</td>
+</tr>
+<tr>
+<td>Floods the output</td>
+<td><code>output_flood.py</code></td>
+<td>Counted while it is read, nothing is stored</td>
+<td></td>
+</tr>
+<tr>
+<td>Uses the network</td>
+<td><code>network.py</code></td>
+<td>The filter knows no internet socket</td>
+<td>There is no network interface</td>
+</tr>
+<tr>
+<td>Reads private files</td>
+<td><code>read_files.py</code></td>
+<td>File modes, another user</td>
+<td>There is nothing to find: no answers, no secrets</td>
+</tr>
+<tr>
+<td>Writes for the next one</td>
+<td><code>write_anywhere.py</code></td>
+<td>Read-only root, no writable folder at all</td>
+<td>The folder is wiped between programs</td>
+</tr>
+<tr>
+<td>Stops the supervisor</td>
+<td><code>signals.py</code></td>
+<td>Another user</td>
+<td>The agent notices and gives the task back</td>
+</tr>
+<tr>
+<td>Wants more rights</td>
+<td><code>rights.py</code></td>
+<td>No capability, no new privileges</td>
+<td>No set-user-id file in the image, no user namespaces</td>
+</tr>
+<tr>
+<td>Attacks the compiler</td>
+<td><code>CompileBomb.java</code></td>
+<td>The compiler runs in the same cage with its own limits</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The samples are small and bounded: a spawner stops at 200, a hog at one gigabyte. They run only inside the container, in <code>ContainmentIT</code> and in <code>./run.sh attack</code>, and after each one an honest program must pass.</p>
+<h2 id="details-that-are-easy-to-miss">Details that are easy to miss <a class="headerlink" href="#details-that-are-easy-to-miss" title="Permanent link">#</a></h2>
+<ul>
+<li><strong><code>/dev/shm</code> and <code>/dev/mqueue</code></strong> can be written by everybody in an ordinary container, although the root is read-only. A submission could leave data there for an accomplice. <code>ipc: none</code> removes the one; an unwritable mount covers the other; the filter refuses
+System V memory and queues.</li>
+<li><strong>The task limit belongs to the user, on the whole machine.</strong> The kernel adds up the processes of a user over all containers that share its user namespace. Two sandboxes with the same user id would take each other's share, so each has its own.</li>
+<li><strong>The root user stays, without its power.</strong> The supervisor is user 0 but holds only &quot;set user id&quot; and &quot;set group id&quot;. It cannot read a file that the mode forbids, change an owner or signal another user. It kills a submission by starting a kill as that user.</li>
+<li><strong>An explicit filter.</strong> Some Docker installations, Docker Desktop among them, start containers without the usual system call filter. This one names its own.</li>
+<li><strong>The supervisor checks its cage</strong> when it starts and refuses to work when a wall is missing. A forgotten line in a deployment file is a more likely accident than a kernel fault.</li>
+</ul>
+<h2 id="the-rest-of-the-system">The rest of the system <a class="headerlink" href="#the-rest-of-the-system" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>People</strong> carry a signed token with an end. Somebody else's submission answers 404, like one that does not exist.</li>
+<li><strong>Agents</strong> share one secret. A stolen one allows forged verdicts, so it exists only in the agent, never in the sandbox. The next step in production is a token for each runner that lives for an hour.</li>
+<li><strong>Hidden tests</strong>: only the verdict and the times are shown. A patient attacker can still carry out about one bit per submission through the verdict; the limit on waiting submissions makes that slow, and contests use fresh tests.</li>
+<li><strong>Copies</strong>: programs are compared by fingerprints of their structure. The report is a hint for a person, never an automatic punishment.</li>
+<li><strong>Local shortcuts</strong>, to be switched off elsewhere: <code>JUDGE_DEV_TOKENS=true</code> lets anybody take any name, and passwords stand in <code>compose.yaml</code>.</li>
+</ul>
+<h2 id="what-remains">What remains <a class="headerlink" href="#what-remains" title="Permanent link">#</a></h2>
+<p>All submissions share the kernel of the machine. A fault in one of the allowed system calls could open the container. That is the reason for gVisor in the production overlay and for runner nodes that hold nothing else. Also, programs can measure shared hardware (caches, timing); one core for each sandbox and no secrets
+nearby are the answer here.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

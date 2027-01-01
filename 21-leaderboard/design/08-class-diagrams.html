@@ -47,6 +47,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <h1 id="08-class-diagrams">08 Class diagrams</h1>
 <h2 id="the-core-without-any-framework">The core, without any framework <a class="headerlink" href="#the-core-without-any-framework" title="Permanent link">#</a></h2>
 <figure class="diagram"><img alt="The core, without any framework diagram" src="diagrams/class-diagrams--the-core-without-any-framework.light.svg" data-light="diagrams/class-diagrams--the-core-without-any-framework.light.svg" data-dark="diagrams/class-diagrams--the-core-without-any-framework.dark.svg" loading="lazy"></figure>
+<p><code>Standing</code> decides the order, and everything else relies on it: the list, the merge, the neighbours. So a change of the tie rule is a change in one method, plus its twins in Redis (the order of members) and in PostgreSQL (the collation).</p>
 <h2 id="stores-and-services">Stores and services <a class="headerlink" href="#stores-and-services" title="Permanent link">#</a></h2>
 <figure class="diagram"><img alt="Stores and services diagram" src="diagrams/class-diagrams--stores-and-services.light.svg" data-light="diagrams/class-diagrams--stores-and-services.light.svg" data-dark="diagrams/class-diagrams--stores-and-services.dark.svg" loading="lazy"></figure>
 <p><code>ShardStoreContract</code> is one test class that runs against both implementations. The skip list shows what a sorted set does, and Redis shows that the skip list does it right.</p>

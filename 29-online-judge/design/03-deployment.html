@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deployment</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online judge</a>
+  <span class="src">03-deployment.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="deployment">Deployment</h1>
+<h2 id="on-this-computer">On this computer <a class="headerlink" href="#on-this-computer" title="Permanent link">#</a></h2>
+<p><code>./run.sh up</code> starts seven containers with 1 920 MB of memory limits in total.</p>
+<figure class="diagram"><img alt="On this computer diagram" src="diagrams/deployment--on-this-computer.light.svg" data-light="diagrams/deployment--on-this-computer.light.svg" data-dark="diagrams/deployment--on-this-computer.dark.svg" loading="lazy"></figure>
+<p>The sandbox gets 448 MB: about 45 MB for the supervisor, up to 256 MB for the compiler or a program with its virtual machine, 32 MB for the folder of the submission, and the rest as distance to the hard limit.
+Swap is off (<code>memswap_limit</code> equals <code>mem_limit</code>), because a program that swaps becomes slow instead of being stopped, and slows its neighbours.</p>
+<p>The Docker socket is mounted nowhere. A runner that starts a new container for each submission would need that socket, and whoever holds it owns the host.</p>
+<h2 id="in-kubernetes">In Kubernetes <a class="headerlink" href="#in-kubernetes" title="Permanent link">#</a></h2>
+<p><code>deploy/k8s</code> holds a base and two overlays. judge-service is an ordinary web service with three copies. A runner is a pod with two containers.</p>
+<figure class="diagram"><img alt="In Kubernetes diagram" src="diagrams/deployment--in-kubernetes.light.svg" data-light="diagrams/deployment--in-kubernetes.light.svg" data-dark="diagrams/deployment--in-kubernetes.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Compose</th>
+<th>Kubernetes</th>
+<th>Why it differs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Network of the sandbox</td>
+<td>none</td>
+<td>shared inside the pod; seccomp allows no internet socket; a policy allows only judge-service and the name service</td>
+<td>Containers of one pod share one network</td>
+</tr>
+<tr>
+<td>User 0 in the container</td>
+<td>real user 0 without rights</td>
+<td>mapped to a powerless user (<code>hostUsers: false</code>), or a gVisor kernel in prod</td>
+<td>Docker Desktop has no per-container user mapping</td>
+</tr>
+<tr>
+<td>Kernel</td>
+<td>shared with the virtual machine</td>
+<td>gVisor in prod</td>
+<td>A kernel fault is the one hole that a container cannot close</td>
+</tr>
+<tr>
+<td>Processor</td>
+<td><code>cpus: 1.0</code></td>
+<td>whole core, request equal to limit</td>
+<td>Exclusive cores with the static CPU manager</td>
+</tr>
+</tbody>
+</table>
+<p>Runner nodes are kept apart by a taint: if a submission did reach the node, it would find only other submissions there. The seccomp profile must lie on each node before the pods start; put it into the node image.</p>
+<h2 id="rolling-out">Rolling out <a class="headerlink" href="#rolling-out" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>judge-service</strong>: graceful shutdown of up to 25 seconds; long polls end by themselves. Migrations run at start-up and only add.</li>
+<li><strong>Runner</strong>: on SIGTERM the agent finishes the task in hand and claims no other. If it is killed anyway, the lease runs out and another runner repeats the task.</li>
+<li><strong>A new language version</strong> changes running times. Deploy it between contests and judge a set of known programs before and after.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

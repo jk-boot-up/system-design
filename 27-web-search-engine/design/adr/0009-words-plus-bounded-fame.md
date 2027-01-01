@@ -20,6 +20,7 @@ Words alone are easily fooled: in the generated web, as in the real one, some pa
 - The bound keeps pruning exact ([0005](0005-block-max-pruning.md)): no page can gain more than 1.5.
 - A new page has no rank and starts with its words only. It can be found at once but rises only after the next rank job.
 - The ranks live outside the segments, so a nightly job changes four bytes for each page and no index file.
+- It does not defeat every trick. For "the violin rosin" a page that repeats exactly these words still comes first in the generated web: 6.15 points for words and 0.46 for links, against 5.02 and 1.43 for the museum's home page. Against this, engines use signs of spam, which are not built here.
 - Both parts are in every answer as `textScore` and `linkScore`, so nobody has to guess why a page is at the top.
 - The weight 1.5 and the 3 were chosen by looking at results of the generated web. Real pages need judged queries.
 

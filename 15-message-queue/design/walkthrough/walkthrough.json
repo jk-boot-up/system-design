@@ -1202,7 +1202,7 @@
       {
        "from": "b1",
        "to": "p",
-       "label": "not enough replicas",
+       "label": "refused",
        "kind": "error"
       }
      ],

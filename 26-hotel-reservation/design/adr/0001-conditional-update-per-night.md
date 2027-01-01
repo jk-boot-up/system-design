@@ -30,11 +30,11 @@ the laboratory, on its own tables; the service refuses to start with it.
 ## Consequences
 
 - The nights are the last rows a hold touches. They stay locked for one round trip and the commit, not for the whole transaction.
-- Bookings of one room type for one night still go one after the other. That is the limit of a single hot night, and [chapter 14](../14-capacity-and-performance.md) gives the measured number.
+- Bookings of one room type for one night still go one after the other. Measured on one node, without HTTP: 2,180 stays of three nights a second with the conditional update, 1,145 with versions (and 1,106 repeated tries), 911 with `FOR UPDATE`, which ran first on colder code. See [chapter 14](../14-capacity-and-performance.md).
 - With the version column, `Moved` is a normal event. After eight tries the guest gets `503 BUSY` with the advice to repeat the request.
 
 ## When to choose differently
 
-- **Pessimistic**, when the decision needs more than one comparison, for example rules such as "no arrival on Saturday unless seven nights". It costs little more here.
+- **Pessimistic**, when the decision needs more than one comparison, for example rules such as "no arrival on Saturday unless seven nights". Over the whole booking the difference is small, because at 40 bookings a second all three are far from their limit.
 - **Optimistic**, when people edit the same record for minutes and collisions are rare: price lists, hotel descriptions.
 - **A queue per room type**, when one night is wanted thousands of times a second. No hotel is; a concert is.

@@ -33,5 +33,6 @@ editor:
   message-burst: 200
   outbound-messages: 1000
   outbound-chars: 4000000
+  compress-messages: ${EDITOR_COMPRESS_MESSAGES:false}
   redis-host: ${REDIS_HOST:localhost}
   redis-port: ${REDIS_PORT:21379}

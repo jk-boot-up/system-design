@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Plain JDK HTTP server, no framework: starts in a fraction of a second and fits into 128 MB.
+# Plain JDK HTTP server, no framework: starts in a fraction of a second and needs little memory; its books grow with the load.
 FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY gradlew settings.gradle.kts build.gradle.kts ./
@@ -13,5 +13,5 @@ RUN useradd --system --uid 10001 app
 COPY --from=build /src/build/install/provider-simulator/lib /app/lib
 USER 10001
 EXPOSE 8080
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
 ENTRYPOINT ["java", "-cp", "/app/lib/*", "com.jkbootup.payment.provider.ProviderSimulator"]

@@ -51,6 +51,7 @@ final class LoadTest {
         });
         System.out.println("| check: holders at the same time or tokens out of order | | " + together.get() + " | | | | | |");
         phase("read, linearizable", 64, seconds, 1, (c, turn) -> client.look("load/own-" + c));
+        phase("warm-up of the followers, not counted", 64, 5, 1, (c, turn) -> client.lookLocally("load/own-" + c));
         phase("read, any node, may be old", 64, seconds, 1, (c, turn) -> client.lookLocally("load/own-" + c));
         sessions.forEach(LockSession::close);
     }

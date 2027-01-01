@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> ACTIVE
+  [*] --> SKIPPED: missed, or overlap forbidden
+  ACTIVE --> SUCCEEDED: all tasks succeeded
+  ACTIVE --> FAILED: all ended, one not well
+  ACTIVE --> CANCELLED
+  FAILED --> ACTIVE: retry

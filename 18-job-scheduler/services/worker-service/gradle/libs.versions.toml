@@ -1,6 +1,6 @@
 [versions]
 java = "25"
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 
 [libraries]
 # Only for its table of versions: the worker itself uses no Spring.

@@ -53,7 +53,7 @@ demo() {
   local hats=acme.hats-$id; minute=$(($(now_ms) / 60000 * 60000 + 60000))
   impressions "$hats" 20 3000 | group "h$id" 0 | send > /dev/null
   impressions "$hats" 3 490000 | group "o$id" 480000 | send > /dev/null
-  wait_for 60 "late clicks" equals 3 refused "$hats" LATE; show_ad "$hats"
+  wait_for 60 "late clicks" equals 3 late "$hats"; note "live count: $(billed "$hats") billed, $(late "$hats") late"
   note "Three clicks happened eight minutes ago. Their minute was closed, so they are kept but not billed."
   note "Waiting until the present minute is closed (up to 80 s) …"; wait_for 150 "a closed minute" final_after "$minute"
   replay --last-minutes 15 --reason "demo"

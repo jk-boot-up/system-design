@@ -10,30 +10,10 @@ A scheduler answers three questions, and each has its own mechanism here.
 
 The first is about speed, the other two about being right when machines fail. The database holds the truth for all three. Everything in memory is a copy that can be thrown away.
 
-```mermaid
-flowchart TB
-  subgraph node [One scheduler node]
-    API[HTTP API<br/>virtual threads]
-    SM[Shard manager<br/>every 3 s]
-    TL[Trigger loop<br/>owns the wheel, every 10 ms]
-    FT[Fire threads<br/>batches of 500]
-    RS[Ready signal<br/>one probe per 200 ms]
-    RP[Reaper<br/>every 1 s]
-    LI[Listener<br/>LISTEN]
-    CK[Database clock]
-  end
-  SM -->|shards and epochs| TL
-  CK -->|time| TL
-  TL -->|due jobs| FT
-  LI -->|job changed| TL
-  LI -->|task ready| RS
-  API -->|waiting claims| RS
-  API --> DB[(PostgreSQL)]
-  SM --> DB
-  FT --> DB
-  RP --> DB
-  RS --> DB
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/high-level-design--three-questions.dark.svg">
+  <img alt="Three questions diagram" src="diagrams/high-level-design--three-questions.light.svg">
+</picture>
 
 ## The life of one firing
 

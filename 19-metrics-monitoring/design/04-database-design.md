@@ -72,7 +72,7 @@ One series has seven chunks where a raw one has one: COUNT, SUM, MIN, MAX, FIRST
 
 ## What a block costs beside its samples
 
-Labels and posting lists are stored once per block, so a short block is expensive. Measured in the local stack: a raw block of two minutes holds only 13 samples a series and takes 7 bytes a sample. A block of two hours from `PostgresYardstickIT` holds 480 a series and takes @OURB@. This is the reason for two hours, and for merging.
+Labels and posting lists are stored once per block, so a short block is expensive. Measured in the local stack: a raw block with 13 samples a series takes 7 bytes a sample, and the first block after a start, with 2 samples a series, takes 27. A block of two hours from `PostgresYardstickIT` holds 480 a series and takes 2.25. This is the reason for two hours, and for merging.
 
 ## Who may write what
 

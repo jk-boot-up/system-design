@@ -48,7 +48,7 @@ public class LeafService {
         this.conf = props.leaf();
         this.pages = pages;
         this.index = ShardIndex.open(new CommitStore(conf.directory()), MergePolicy.standard());
-        this.places = new Semaphore(conf.searchThreads(), true);
+        this.places = new Semaphore(conf.searchThreads() > 0 ? conf.searchThreads() : Runtime.getRuntime().availableProcessors(), true);
         this.searches = Timer.builder("search.leaf").description("time to search one shard").register(metrics);
         metrics.gauge("search.leaf.lag", this, s -> s.head - s.index.sequence());
         metrics.gauge("search.leaf.segments", index, i -> i.snapshot().parts().size());

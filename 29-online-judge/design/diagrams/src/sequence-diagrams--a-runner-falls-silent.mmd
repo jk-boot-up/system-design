@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant A as Agent 1
+  participant J as judge-service
+  participant B as Agent 2
+  A->>J: claim
+  J-->>A: task 7, attempt 1, lease 15 s
+  Note over A: machine hangs, no heartbeat
+  J->>J: sweep finds the lease run out, task back in the queue with its old tag
+  B->>J: claim
+  J-->>B: task 7, attempt 2
+  Note over A: wakes up
+  A->>J: result of task 7, attempt 1
+  J-->>A: 409 stale-attempt
+  B->>J: result of task 7, attempt 2
+  J-->>B: 204

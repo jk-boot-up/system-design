@@ -19,7 +19,7 @@ Written by hand, with the JDK only: the order book, the ring buffers, the journa
 ./run.sh up      # two engines, gateway, PostgreSQL: 1,216 MB. Then open http://127.0.0.1:21501
 ./run.sh demo    # price first, then time; what is refused; the same order twice; the primary dies and comes back
 ./run.sh test    # unit and container tests of both services, and the smoke test
-./run.sh load    # orders over the real order port, a minute
+./run.sh load    # orders over the real order port, about two minutes
 ./run.sh bench   # the matching core alone: one thread, a lock, a ring, collections
 ./run.sh down    # stop everything and delete its data
 ```

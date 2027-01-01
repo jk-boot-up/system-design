@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Events</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Stock exchange</a>
+  <span class="src">10-event-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="events">Events</h1>
+<p>One file, one order, no gaps. An event has 80 bytes; event <em>n</em> begins at byte 80 × (<em>n</em> − 1). Every command causes at least one event, and its last event carries the flag <code>LAST</code>, so a
+reader knows when it has heard everything.</p>
+<h2 id="fields">Fields <a class="headerlink" href="#fields" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Byte</th>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>event number</td>
+<td>1, 2, 3, …</td>
+</tr>
+<tr>
+<td>8</td>
+<td>command number</td>
+<td>which command caused it</td>
+</tr>
+<tr>
+<td>16</td>
+<td>time</td>
+<td>the time of the command, in nanoseconds since 1970</td>
+</tr>
+<tr>
+<td>24</td>
+<td>order</td>
+<td>the incoming order in a trade</td>
+</tr>
+<tr>
+<td>32</td>
+<td>other order</td>
+<td>the resting order in a trade; the amount of a deposit</td>
+</tr>
+<tr>
+<td>40, 44</td>
+<td>account, other account</td>
+<td>0 in public events</td>
+</tr>
+<tr>
+<td>48</td>
+<td>price</td>
+<td>cents</td>
+</tr>
+<tr>
+<td>52</td>
+<td>quantity</td>
+<td>see below</td>
+</tr>
+<tr>
+<td>56</td>
+<td>remaining</td>
+<td>open after this event; number of orders for <code>LEVEL</code></td>
+</tr>
+<tr>
+<td>60</td>
+<td>client order id</td>
+<td>of the incoming order</td>
+</tr>
+<tr>
+<td>64</td>
+<td>other remaining</td>
+<td>open quantity of the resting order after the trade</td>
+</tr>
+<tr>
+<td>68</td>
+<td>symbol</td>
+<td>2 bytes</td>
+</tr>
+<tr>
+<td>70, 71</td>
+<td>type, side</td>
+<td>side of the incoming order</td>
+</tr>
+<tr>
+<td>72</td>
+<td>reason</td>
+<td>for refusals and cancels</td>
+</tr>
+<tr>
+<td>73</td>
+<td>flags</td>
+<td>1 <code>LAST</code>, 2 <code>REPEATED</code>, 4 <code>KEPT_PRIORITY</code></td>
+</tr>
+<tr>
+<td>76</td>
+<td>checksum</td>
+<td>CRC-32C of bytes 0 to 75</td>
+</tr>
+</tbody>
+</table>
+<h2 id="types">Types <a class="headerlink" href="#types" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Number</th>
+<th>Type</th>
+<th>Meaning</th>
+<th>Who uses it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>ACCEPTED</code></td>
+<td>The order has an id. Quantity as asked</td>
+<td>answer, <code>orders</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>REJECTED</code></td>
+<td>A rule said no; with <code>REPEATED</code>, the earlier outcome</td>
+<td>answer</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>TRADE</code></td>
+<td>Two orders met. Price of the resting order</td>
+<td>both members, <code>trades</code>, <code>candles</code>, <code>balances</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>CANCELED</code></td>
+<td>What was open is gone: <code>BY_OWNER</code>, <code>NOT_FILLED</code>, <code>SELF_TRADE</code>, <code>VOLATILITY</code></td>
+<td>answer, <code>orders</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>REPLACED</code></td>
+<td>New price and open quantity; same id</td>
+<td>answer, <code>orders</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>LEVEL</code></td>
+<td>The <strong>new total</strong> at a price, not the change. 0 means the level is gone</td>
+<td>public book</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>DEPOSITED</code></td>
+<td>Money or shares arrived</td>
+<td><code>balances</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>HALTED</code></td>
+<td>Trading stopped, by <code>VOLATILITY</code> or an operator</td>
+<td>public book</td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>RESUMED</code></td>
+<td>Trading goes on</td>
+<td>public book</td>
+</tr>
+</tbody>
+</table>
+<h2 id="an-example">An example <a class="headerlink" href="#an-example" title="Permanent link">#</a></h2>
+<p>Two sell orders wait: 10 at 100.01 (order 38) and 10 at 100.02 (order 37). Order 41 buys 15 at up to 100.02.</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Type</th>
+<th>Price</th>
+<th>Quantity</th>
+<th>Remaining</th>
+<th>Flags</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>118</td>
+<td><code>ACCEPTED</code> #41</td>
+<td>100.02</td>
+<td>15</td>
+<td>15</td>
+<td></td>
+</tr>
+<tr>
+<td>119</td>
+<td><code>TRADE</code> #41 with #38</td>
+<td>100.01</td>
+<td>10</td>
+<td>5</td>
+<td></td>
+</tr>
+<tr>
+<td>120</td>
+<td><code>LEVEL</code> sell</td>
+<td>100.01</td>
+<td>0</td>
+<td>0 orders</td>
+<td></td>
+</tr>
+<tr>
+<td>121</td>
+<td><code>TRADE</code> #41 with #37</td>
+<td>100.02</td>
+<td>5</td>
+<td>0</td>
+<td></td>
+</tr>
+<tr>
+<td>122</td>
+<td><code>LEVEL</code> sell</td>
+<td>100.02</td>
+<td>5</td>
+<td>1 order</td>
+<td><code>LAST</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="rules-for-readers">Rules for readers <a class="headerlink" href="#rules-for-readers" title="Permanent link">#</a></h2>
+<ol>
+<li>Keep the next wanted number together with the result of the work, in one transaction.</li>
+<li>After any break, log in with that number. Do not ask &quot;what did I miss?&quot;.</li>
+<li>An event number that is lower than the wanted one was already counted: skip it.</li>
+<li>Unknown types are to be skipped, so that new ones can be added.</li>
+</ol>
+<p><code>LEVEL</code> carries totals on purpose. A reader that applies it twice still has the right book; with changes instead of totals it would be wrong for ever.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

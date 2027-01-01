@@ -1,0 +1,35 @@
+erDiagram
+  feed_position { bigint next_event }
+  orders { bigint id PK
+    int account
+    int client_order_id
+    int price
+    int quantity
+    int open
+    int filled
+    bigint filled_value
+    text status }
+  trades { bigint event_seq PK
+    smallint symbol
+    int price
+    int quantity
+    bigint taker_order
+    bigint maker_order }
+  candles { smallint symbol PK
+    timestamptz minute PK
+    int open
+    int high
+    int low
+    int close
+    bigint volume }
+  book_levels { smallint symbol PK
+    smallint side PK
+    int price PK
+    int quantity }
+  balances { int account PK
+    smallint symbol PK
+    bigint amount }
+  leadership { int epoch
+    text leader
+    boolean in_sync }
+  orders ||--o{ trades : "taker or maker"

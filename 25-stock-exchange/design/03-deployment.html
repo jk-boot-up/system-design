@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deployment</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Stock exchange</a>
+  <span class="src">03-deployment.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="deployment">Deployment</h1>
+<h2 id="on-this-computer">On this computer <a class="headerlink" href="#on-this-computer" title="Permanent link">#</a></h2>
+<p><code>./run.sh up</code> starts the Docker Compose project <code>stock-exchange</code>.</p>
+<figure class="diagram"><img alt="On this computer diagram" src="diagrams/deployment--on-this-computer.light.svg" data-light="diagrams/deployment--on-this-computer.light.svg" data-dark="diagrams/deployment--on-this-computer.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Port</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>21501</td>
+<td>Gateway: web page, REST, live stream, health, metrics</td>
+</tr>
+<tr>
+<td>21511, 21512</td>
+<td>Order port of engine-a and engine-b (binary)</td>
+</tr>
+<tr>
+<td>21521, 21522</td>
+<td>Admin port of engine-a and engine-b: <code>/health/live</code>, <code>/health/ready</code>, <code>/state</code>, <code>/metrics</code>, <code>/snapshot</code></td>
+</tr>
+<tr>
+<td>21532</td>
+<td>PostgreSQL</td>
+</tr>
+<tr>
+<td>21590</td>
+<td>Prometheus, only with the profile <code>metrics</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each engine has its own volume for journal, events and snapshots. An engine that lost its place ends with code 3, and Compose starts it again; it then reads the witness row and follows.</p>
+<h2 id="in-production">In production <a class="headerlink" href="#in-production" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="In production diagram" src="diagrams/deployment--in-production.light.svg" data-light="diagrams/deployment--in-production.light.svg" data-dark="diagrams/deployment--in-production.dark.svg" loading="lazy"></figure>
+<p>The manifests in <code>deploy/k8s</code> describe this with one base and two overlays (<code>kubectl kustomize deploy/k8s/overlays/prod</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>StatefulSet</code> with two pods for the engine</td>
+<td>A node must come back with its name and its journal</td>
+</tr>
+<tr>
+<td><code>podManagementPolicy: Parallel</code></td>
+<td>The second node must not wait until the first is ready: the first may be waiting for the second</td>
+</tr>
+<tr>
+<td><code>updateStrategy: OnDelete</code></td>
+<td>A new version goes to the standby first, by hand, outside trading hours</td>
+</tr>
+<tr>
+<td>Whole CPUs, requests equal to limits</td>
+<td>With the static CPU manager the engine's threads keep their cores</td>
+</tr>
+<tr>
+<td>A headless service that also lists pods that are not ready</td>
+<td>The nodes find each other before they are ready; clients try both</td>
+</tr>
+<tr>
+<td>Anti-affinity by host</td>
+<td>Both copies on one machine would be one copy</td>
+</tr>
+<tr>
+<td><code>Deployment</code> with autoscaling for the gateway</td>
+<td>It has no state of its own</td>
+</tr>
+</tbody>
+</table>
+<p>The distance between the two zones is part of the latency of every order: 100 km of glass fibre are about 1 ms for the way there and back.</p>
+<h2 id="a-new-version">A new version <a class="headerlink" href="#a-new-version" title="Permanent link">#</a></h2>
+<ol>
+<li>After the close, take a snapshot on the primary: <code>POST /snapshot</code>.</li>
+<li>Start the standby with the new version. It loads its snapshot and follows. Digests are compared at every 1,024th command.</li>
+<li>Stop the primary. The standby takes over within about two seconds.</li>
+<li>Start the old primary with the new version.</li>
+</ol>
+<p>If the new version changes the rules of matching, this is not allowed while commands flow, because both nodes would compute different things from the same command. The digests
+would stop the standby. Such a change starts from a snapshot of the closed exchange, on both nodes.</p>
+<h2 id="storage">Storage <a class="headerlink" href="#storage" title="Permanent link">#</a></h2>
+<p>Journal and event files grow. 100 million commands a day are 6.4 GB for the journal and, with about three events each, 24 GB for the events. Segments of closed days are copied to
+an archive and removed after a snapshot made later than them. That job is not part of this repository; the manifests give 50 GB for each node.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

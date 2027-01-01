@@ -1,0 +1,11 @@
+flowchart TD
+  R[Run ended] --> A{Ended by itself?}
+  A -- yes --> B{Processor time over the limit<br/>and under the kill line?}
+  B -- no --> D[Take it]
+  B -- yes --> C{Fewer than 3 runs?}
+  C -- yes --> X[Run again, the best counts]
+  C -- no --> D
+  A -- stopped by the clock --> E{Little processor time used,<br/>and only one run so far?}
+  E -- yes --> X
+  E -- no --> D
+  A -- stopped by processor, memory or output --> D

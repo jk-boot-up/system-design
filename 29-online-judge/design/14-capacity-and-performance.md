@@ -29,7 +29,7 @@ Apple silicon notebook with 8 GB, Docker with 4 processors and 4 GB, shared with
 | Accepting while only real runners work | p50 @AP50@ ms, p99 @AP99@ ms |
 | One program beside thirty of somebody else | verdict after @ANA@ s; the last of the thirty after @GREG@ s |
 
-**The sandboxes are the bottleneck.** In the run with real runners each sandbox used about 90 % of its one core, while judge-service and PostgreSQL stayed near 10 % and 5 %. This is the healthy picture: the expensive part is the part that can be multiplied.
+**The sandboxes are the bottleneck.** In the run with real runners each sandbox used nearly all of its one core, while judge-service and PostgreSQL stayed below 15 % each. This is the healthy picture: the expensive part is the part that can be multiplied.
 
 With pretended runners the limit moves to judge-service and PostgreSQL. One submission there costs about ten small transactions: one to accept, three claims, three results, and some reads. All of it, the load generator included, shares four processors.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The payment system on this computer.
-#   ./run.sh up      build and start everything (about 1.9 GB of memory at most), then open http://localhost:20480
+#   ./run.sh up      build and start everything (about 2.0 GB of memory at most), then open http://localhost:20480
 #   ./run.sh demo    the story in the terminal: double presses, lost answers, a killed node, a repaired day
 #   ./run.sh test    unit tests of all services, and the tests on real PostgreSQL and Kafka
 #   ./run.sh measure the comparisons behind the decision records (about two minutes)

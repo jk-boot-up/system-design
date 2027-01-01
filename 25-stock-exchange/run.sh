@@ -3,7 +3,7 @@
 #   ./run.sh up      build and start two engines, the gateway and PostgreSQL
 #   ./run.sh demo    tell the story of an order book in the terminal, including the death of the primary
 #   ./run.sh test    unit and container tests of both services, and the smoke test if the stack is up
-#   ./run.sh load    measure orders on the running stack, about a minute
+#   ./run.sh load    measure orders on the running stack, about two minutes
 #   ./run.sh bench   measure the core alone, without disk and network
 #   ./run.sh down    stop everything and delete its data
 set -euo pipefail

@@ -31,7 +31,7 @@ objects:
   parity-shards: 2
   stripe-bytes: 4194304
   small-limit: 131072
-  buffer-bytes: ${OBJECTS_BUFFER_BYTES:83886080}
+  buffer-bytes: ${OBJECTS_BUFFER_BYTES:67108864}
   buffer-patience: 5s
   node-timeout: 5s
   hedge-after: 300ms

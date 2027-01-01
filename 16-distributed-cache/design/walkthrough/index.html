@@ -194,7 +194,7 @@ window.WALKTHROUGH = {"title": "Distributed cache", "subtitle": "Where a key liv
   function show(i) {
     const steps = scenario().steps;
     i = Math.max(0, Math.min(steps.length - 1, i));
-    if (i < state.step) {           // going back: rebuild the log up to this step
+    if (i <= state.step) {          // going back, or the same step again: rebuild the log up to this step
       $('#log').innerHTML = '';
       state.prevRows = {};
       for (let k = 0; k < i; k++) appendLog(steps[k]);
@@ -265,16 +265,24 @@ window.WALKTHROUGH = {"title": "Distributed cache", "subtitle": "Where a key liv
   // ---------- packets ----------
   function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
 
+  // Where the line from one box to another leaves the first one, with room for the dot: a message never covers the name of a box.
+  function border(from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const t = Math.min(0.5, (NODE_W / 2 + 14) / Math.abs(dx || 1e-9), (NODE_H / 2 + 14) / Math.abs(dy || 1e-9));
+    return { x: from.x + dx * t, y: from.y + dy * t };
+  }
+
   function animatePackets(packets) {
     const dur = 900 / state.speed;
     packets.forEach((p, k) => {
-      const a = nodesById[p.from], b = nodesById[p.to];
-      if (!a || !b) { console.error('packet with unknown node', p); return; }
+      const from = nodesById[p.from], to = nodesById[p.to];
+      if (!from || !to) { console.error('packet with unknown node', p); return; }
+      const a = border(from, to), b = border(to, from);
       const line = edgeEls[p.from + '>' + p.to];
       if (line) line.classList.add('hot');
       const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
       const g = el('g', { class: 'pkt', opacity: 0 });
-      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', { x: 14, y: -12 }, p.label));
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', to.x > from.x ? { x: -8, y: -16, 'text-anchor': 'end' } : { x: 8, y: -16 }, p.label));
       gPkts.append(g);
       const start = performance.now() + k * dur * 0.6;
       const frame = now => {

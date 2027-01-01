@@ -1051,13 +1051,13 @@
       {
        "from": "rules",
        "to": "router",
-       "label": "firing, replica=a",
+       "label": "firing, a",
        "kind": "event"
       },
       {
        "from": "twin",
        "to": "router",
-       "label": "firing, replica=b",
+       "label": "firing, b",
        "kind": "event"
       }
      ],
@@ -1486,7 +1486,7 @@
       {
        "from": "twin",
        "to": "router",
-       "label": "TargetDown: server a",
+       "label": "a is down",
        "kind": "event"
       }
      ],

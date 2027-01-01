@@ -2,24 +2,17 @@
 
 ## From far away
 
-```mermaid
-flowchart TB
-  MEM[Member with a browser or a program] --> EX[Stock exchange]
-  OP[Operator: deposits, halts] --> EX
-  PUB[Everybody: prices] --> EX
-  EX --> MON[Monitoring]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/system-module-service-diagrams--from-far-away.dark.svg">
+  <img alt="From far away diagram" src="diagrams/system-module-service-diagrams--from-far-away.light.svg">
+</picture>
 
 ## Services
 
-```mermaid
-flowchart LR
-  GW[exchange-gateway] -->|order port 9000| ME[matching-engine, two nodes]
-  ME -->|replication port 9001| ME
-  ME -->|witness row| PG[(PostgreSQL)]
-  GW -->|history| PG
-  MON[Prometheus] -->|9100 and 8080| ME & GW
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/system-module-service-diagrams--services.dark.svg">
+  <img alt="Services diagram" src="diagrams/system-module-service-diagrams--services.light.svg">
+</picture>
 
 | Service | State | How many | If all are gone |
 |---|---|---|---|
@@ -29,19 +22,10 @@ flowchart LR
 
 ## Modules of the engine
 
-```mermaid
-flowchart TB
-  main[EngineMain, Config] --> ha
-  main --> ops
-  ha[ha: node, pipeline, replication, witness] --> net[net: order port, feeds]
-  ha --> log[log: record files, snapshots]
-  ha --> ring[ring: rings, cursors, idling]
-  ha --> core
-  net --> ring
-  net --> log
-  log --> core[core: matching, risk, records]
-  load[load: load generator] --> net
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/system-module-service-diagrams--modules-of-the-engine.dark.svg">
+  <img alt="Modules of the engine diagram" src="diagrams/system-module-service-diagrams--modules-of-the-engine.light.svg">
+</picture>
 
 `core` depends on nothing but the JDK, and not on threads, files or sockets. `ring` and `log` know nothing about trading, except that snapshots know whose state they store.
 
@@ -61,12 +45,7 @@ Each ring has one reader. Each counter has one writer. That is the complete lock
 
 ## Modules of the gateway
 
-```mermaid
-flowchart TB
-  api[api: controllers, tokens, problems] --> wire
-  api --> store
-  store[store: projection, projector] --> wire[wire: records, link to the leader, answers]
-  wire --> core[core: money, candles, public book]
-  store --> core
-  api --> core
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/system-module-service-diagrams--modules-of-the-gateway.dark.svg">
+  <img alt="Modules of the gateway diagram" src="diagrams/system-module-service-diagrams--modules-of-the-gateway.light.svg">
+</picture>

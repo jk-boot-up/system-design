@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Collaborative editor</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="interview-guide">Interview guide</h1>
+<h2 id="the-question">The question <a class="headerlink" href="#the-question" title="Permanent link">#</a></h2>
+<p>&quot;Design a text editor in which several people write in the same document at the same time.&quot;</p>
+<h2 id="questions-to-ask-first">Questions to ask first <a class="headerlink" href="#questions-to-ask-first" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it matters</th>
+<th>Assumed here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plain text or rich text, tables, comments?</td>
+<td>Marks and tables need rules of their own for merging</td>
+<td>Plain text; how to add marks is discussed</td>
+</tr>
+<tr>
+<td>How many people in one document?</td>
+<td>The work grows with writers times readers</td>
+<td>Usually 2 to 5, at most about 100 writers</td>
+</tr>
+<tr>
+<td>Must people be able to work offline? For how long?</td>
+<td>Minutes can be handled by transforming edits, days hardly</td>
+<td>Yes, for any time</td>
+</tr>
+<tr>
+<td>May the server read the text?</td>
+<td>Without that, clients must do the server's work</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>How large does a document get?</td>
+<td>Decides between &quot;send everything&quot; and &quot;load in parts&quot;</td>
+<td>Up to a million letters</td>
+</tr>
+<tr>
+<td>How fast must others see an edit?</td>
+<td>One region or many</td>
+<td>200 ms within one region</td>
+</tr>
+<tr>
+<td>Is history needed?</td>
+<td>Decides whether the log may be cut</td>
+<td>Only undo of one's own edits</td>
+</tr>
+</tbody>
+</table>
+<p>Say early what the difficult point is: <em>each writer looks at an old version, and still all must end with the same text, without waiting for each other</em>. That tells the interviewer where you will spend the time.</p>
+<h2 id="a-plan-for-45-minutes">A plan for 45 minutes <a class="headerlink" href="#a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>Topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>Questions, scope, the difficult point</td>
+</tr>
+<tr>
+<td>5–10</td>
+<td>Estimate: connections, edits a second, storage</td>
+</tr>
+<tr>
+<td>10–15</td>
+<td>Interface: hello, update, receipt; what is a position?</td>
+</tr>
+<tr>
+<td>15–27</td>
+<td>The merge: why positions fail, transformation or names, the tree, tombstones</td>
+</tr>
+<tr>
+<td>27–35</td>
+<td>The server: one order for each document, storing, telling, catching up</td>
+</tr>
+<tr>
+<td>35–41</td>
+<td>Failures: lost answer, dead server, offline; snapshots</td>
+</tr>
+<tr>
+<td>41–45</td>
+<td>A crowd on one document, several regions, questions</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-estimate">The estimate <a class="headerlink" href="#the-estimate" title="Permanent link">#</a></h2>
+<p>One million people a day, 5 % of them at the busiest moment: 50,000 connections. One in five is typing: 10,000 people, about 3 keys a second each (40 words a minute): <strong>30,000 updates a second</strong>. With two other readers for each document that is 60,000 messages out, about 110 bytes each: 6.6 MB a second. Nothing here is large except the number of small transactions. So the design should make one transaction carry several updates where it can, and the data should be split by document.</p>
+<p>Storage: 1,000,000 people × 2,000 keys = 2 billion updates a day, about 100 bytes each with the row around it: 200 GB a day. That is why the log is cut after snapshots. What stays is about two snapshots and a thousand updates for each document. <a href="14-capacity-and-performance.html">Capacity</a> has the full arithmetic.</p>
+<h2 id="the-central-choice">The central choice <a class="headerlink" href="#the-central-choice" title="Permanent link">#</a></h2>
+<p><strong>Operational transformation</strong>: edits carry positions, and an edit that was made without knowledge of another is shifted before it is applied. With a central server that puts all edits in one order, the rules stay manageable. Letters need no names and there are no tombstones. The price: every pair of kinds of edits needs a rule, a client that was away must be transformed against everything it missed, and proofs are famously easy to get wrong.</p>
+<p><strong>Names (CRDT)</strong>: every letter has a name for ever, and edits refer to names. Merging is the same as collecting facts. The price is memory for names and tombstones, and an algorithm that is hard to explain in one sentence.</p>
+<p>Here names win for one reason above all: an edit can be applied to any version, so <em>any</em> server may take it, resent edits are harmless, and offline time costs nothing. If the product had only short sessions, always online, on one server for each document, transformation would be a good choice as well. See <a href="adr/0001-names-instead-of-positions.html">ADR 0001</a>.</p>
+<h2 id="going-deeper">Going deeper <a class="headerlink" href="#going-deeper" title="Permanent link">#</a></h2>
+<p><strong>How is the place of a new letter chosen?</strong>
+To the right of its left neighbour if that has no right child, otherwise to the left of its right neighbour. Siblings are ordered by name. Draw &quot;ct&quot; with &quot;a&quot; and &quot;u&quot; typed into the middle: both hang left of t, and everybody reads &quot;caut&quot;.</p>
+<p><strong>Why not remember only the left neighbour?</strong>
+Then two words typed backwards at the same place come out mixed letter by letter (&quot;emgiglsk&quot;). Backwards typing sounds rare, but every jump back to insert something before the last insertion does it. With two sides, a word is a chain either way.</p>
+<p><strong>Does a name for each letter not cost far too much?</strong>
+Not if runs are stored as one object. How much that helps depends on corrections, because each one breaks a run. In our simulation, where one key press in seven is a correction, a run covers about 3 letters and a snapshot is 4 times the plain text. That is the bad end: 216,000 letters with all their past fit into 871 KB and open in 65 ms.</p>
+<p><strong>Can tombstones ever be removed?</strong>
+Only if no edit can still arrive that hangs on them. With people who are offline for weeks nobody can know that. So: drop the text at once, join tombstones to runs, keep the skeleton. If a document must be cleaned, copy its text into a new one and make edits of the old one impossible.</p>
+<p><strong>If the merge needs no order, why have a sequence number?</strong>
+For everything around the merge. &quot;I have read up to 812&quot; is one number. Without order a client would send a list with one entry for each site, and cutting the log would need agreement on what everybody has seen.</p>
+<p><strong>Where exactly is the sequence number given?</strong>
+In the database, under a lock on the document's row, held until the commit. A database sequence would give 813 before 812 is visible, and a reader would skip 812 for ever. This is a favourite trap.</p>
+<p><strong>The server commits and dies before it answers. What now?</strong>
+The client sends the edit again, to any server. Its site and counter say that it is known. This works because the check happens under the same lock as the append.</p>
+<p><strong>What is lost if the message bus loses messages?</strong>
+Time. The bus says &quot;there is something new&quot;; what is new is read from the log. A question to the database every two seconds finds what the bus lost.</p>
+<p><strong>How does undo work with others around?</strong>
+Per person, as a new edit: undoing typed text deletes it, undoing a deletion types it again under new names. Rewinding is impossible, because others have built on it.</p>
+<p><strong>How does a cursor of somebody else stay right?</strong>
+It names the letter to its left. It never needs correction, whatever is typed before it. If the letter is deleted, its tombstone still has a position.</p>
+<h2 id="questions-that-often-follow">Questions that often follow <a class="headerlink" href="#questions-that-often-follow" title="Permanent link">#</a></h2>
+<p><strong>How would you add bold text?</strong> As marks that name their first and last letter and the kind of format, with the newest mark winning for each letter. The delicate question is whether text typed at the edge becomes bold. That is a property of the mark: bold grows at its end, a link does not.</p>
+<p><strong>A thousand people watch one document.</strong> Watching costs one message each, for each batch. Gather edits for 50 to 100 ms before telling, and put servers that only read between the writer's server and the watchers. The lock is not the problem, the messages are.</p>
+<p><strong>A thousand people write in one document.</strong> Then the lock becomes the narrow place, with the time of a commit times the number of batches. Batches grow with the load, so it holds longer than one expects. Beyond that: one owner server for this document that keeps the order in memory and commits larger groups. But first ask what a thousand people do in one text.</p>
+<p><strong>Several regions?</strong> Each document gets a home region that orders its log. Typing is still immediate everywhere, because it is local. Only seeing others takes the distance. Several logs for one document would also work with this merge, at the price of one number for each region.</p>
+<p><strong>Could clients talk to each other directly?</strong> The merge allows it. But then who checks rights, who stores, and how does somebody join when nobody else is there? A server answers all three.</p>
+<p><strong>How do you test this?</strong> Random edits from several writers, with random delay, order and repetition, and the comparison of all texts at the end; fixed seeds so that a failure can be repeated. And the same recorded sessions for every implementation of the algorithm.</p>
+<p><strong>Would you write this yourself?</strong> For a product, take a proven library such as Yjs or Automerge first, and spend the time on the server and the editor around it. Here it is written by hand because it is the subject.</p>
+<h2 id="mistakes-that-are-often-made">Mistakes that are often made <a class="headerlink" href="#mistakes-that-are-often-made" title="Permanent link">#</a></h2>
+<ul>
+<li>Starting with WebSocket, Kafka and microservices, and never saying what happens to two edits at the same place.</li>
+<li>Locking paragraphs. It is easy, and it is a different product.</li>
+<li>&quot;The last writer wins&quot; for a whole text: a letter typed at the same moment as another would delete a page.</li>
+<li>Saying &quot;we use a CRDT&quot; and stopping there. Tombstones, names, snapshots and catching up are where the work is.</li>
+<li>Waiting for the server before a letter appears.</li>
+<li>Sending a receipt before the commit.</li>
+<li>Forgetting that the client's answer can get lost as well as its question.</li>
+<li>Promising that merged text makes sense. It has all the letters; the sense is for people.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

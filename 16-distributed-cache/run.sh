@@ -59,9 +59,10 @@ case "${1:-help}" in
     say "A product that does not exist"
     note "asked twice: $(source_of $API1/api/v1/products/9999$P), then $(source_of $API1/api/v1/products/9999$P). The absence is cached too."
     say "A key that everybody wants"
-    before=$(curl -s $API1/api/v1/stats | field near)
+    near=$(curl -s $API1/api/v1/stats | field near); shared=$(curl -s $API1/api/v1/stats | field shared)
     curl -s -Z --parallel-max 40 -o /dev/null "$API1/api/v1/products/$P?n=[1-30000]"
-    note "30,000 reads of one product; $(( $(curl -s $API1/api/v1/stats | field near) - before )) of them were answered from its own memory"
+    note "30,000 reads of one product through one service:"
+    note "$(( $(curl -s $API1/api/v1/stats | field near) - near )) answered from its own memory, $(( $(curl -s $API1/api/v1/stats | field shared) - shared )) joined a request on its way, the rest asked $(curl -s $API1/api/v1/products/$P/location | field owner)"
     say "The owner of the key is killed"
     OWNER=$(curl -s $API1/api/v1/products/$P/location | field owner)
     before=$(loads); docker kill distributed-cache-"$OWNER"-1 >/dev/null

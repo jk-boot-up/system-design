@@ -43,8 +43,7 @@ public final class CacheNode implements AutoCloseable {
     private final ScheduledExecutorService timer = Executors.newScheduledThreadPool(2, Thread.ofPlatform().daemon().name("node-timer-", 0).factory());
     private final ExecutorService mover = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("node-mover").factory());
     private volatile View view = new View(ClusterMap.NONE, Long.MIN_VALUE);
-    private volatile boolean cutOff;
-    private long servingSince;
+    private final CutOff cutOff;
     private boolean leaving;
 
     public CacheNode(NodeConfig config) throws IOException {
@@ -55,6 +54,7 @@ public final class CacheNode implements AutoCloseable {
         this.links = new PeerLinks(config.password());
         this.replicator = new Replicator(links);
         this.rebalancer = new Rebalancer(store, replicator);
+        this.cutOff = new CutOff(config.membership().fenceAfter());
         this.membership = new Membership(self, config.voters(), config.membership(), millis(), () -> System.currentTimeMillis() / 1000);
         this.server = new RespServer(config, new CommandHandler(this), metrics);
         this.admin = new AdminServer(this, config.adminPort());
@@ -62,6 +62,7 @@ public final class CacheNode implements AutoCloseable {
         timer.scheduleWithFixedDelay(guard(store::tick), 250, 250, TimeUnit.MILLISECONDS);
         timer.scheduleWithFixedDelay(guard(hotKeys::rotate), 1, 1, TimeUnit.SECONDS);
         timer.scheduleWithFixedDelay(guard(this::repair), 1, 1, TimeUnit.SECONDS);
+        timer.scheduleWithFixedDelay(() -> mover.execute(guard(() -> rebalancer.sweep(view.map(), self))), 5, 5, TimeUnit.SECONDS);
         Log.info("started", "address", self.address(), "capacityBytes", config.capacityBytes(), "policy", config.policy());
     }
 
@@ -83,7 +84,7 @@ public final class CacheNode implements AutoCloseable {
             out = action.get();
             ClusterMap after = membership.map();
             view = new View(after, membership.servingUntil());
-            noticeCutOff();
+            cutOff.update(millis(), before.contains(self), view.serving());
             if (after.epoch() != before.epoch()) changed(before, after);
         }
         for (Outgoing o : out)
@@ -109,30 +110,17 @@ public final class CacheNode implements AutoCloseable {
         }
     }
 
-    /** Remembers that this node could not hear a majority for a while, until it has been well for two seconds. */
-    private void noticeCutOff() {
-        long now = millis();
-        if (!view.serving()) {
-            if (view.map().contains(self)) cutOff = true;
-            servingSince = 0;
-        } else if (servingSince == 0) {
-            servingSince = now;
-        } else if (now - servingSince > 2000) {
-            cutOff = false;
-        }
-    }
-
     private void changed(ClusterMap before, ClusterMap after) {
         Log.info("map-changed", "epoch", after.epoch(), "nodes", String.join(",", after.nodes().stream().map(NodeInfo::id).toList()));
         // While this node was away, others answered for its keys, and deletes went to them. Nothing that it still has can be trusted.
-        if ((cutOff || !after.contains(self)) && !leaving && before.epoch() > 0) {
+        if (before.contains(self) && !leaving && (cutOff.happened() || !after.contains(self))) {
             Log.warn("forgetting-everything", "entries", store.size());
             store.clear();
-            cutOff = false;
+            cutOff.forgotten();
         }
         mover.execute(guard(() -> {
             long start = millis(), count = rebalancer.moved.sum();
-            rebalancer.onChange(before, after, self);
+            rebalancer.onChange(before, after, () -> view.map(), self);
             Log.info("rebalanced", "epoch", after.epoch(), "moved", rebalancer.moved.sum() - count, "millis", millis() - start);
         }));
     }

@@ -33,7 +33,7 @@ The point of the estimate is the last sentence: this is **not** a problem that n
 
 ## The trade-off at the centre
 
-A general database can change, join and delete any row. Metrics need none of that. By giving it up we get about @RATIO@ times less space than a table with a primary key, writes that are only appends, and deleting by removing a folder. Everything else follows from this trade.
+A general database can change, join and delete any row. Metrics need none of that. By giving it up we get about 41 times less space than a table with a primary key, writes that are only appends, and deleting by removing a folder. Everything else follows from this trade.
 
 ## Deep dives, with answers
 

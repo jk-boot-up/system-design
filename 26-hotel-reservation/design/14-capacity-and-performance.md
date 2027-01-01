@@ -31,15 +31,48 @@ A search answer with 30 offers is about 6 kB. At the peak: 4,050 × 6 kB = 24 MB
 
 ## Machines
 
-@NODES@
+Measured here: 1,252 searches a second on two nodes, so 626 per node, on a shared laptop. For 4,050 searches: 4,050 ÷ 626 = 6.5, so 7 pods, and 10 with a zone lost. The manifests allow 3 to 12.
+For bookings, the two nodes reached 190 a second with every step; 40 are needed. One PostgreSQL primary and its standby are enough.
 
 ## Measured on this computer
 
-@MEASURE@
+One run of `./run.sh load` on an Apple M2 with 8 GB; Docker had 4 processors and 4 GB, and the load generator ran on the same computer. Method and details: [results](../tests/performance/results.md).
+
+| Part | Requests a second | p50 | p95 | p99 |
+|---|---|---|---|---|
+| Searching only | 1,252 | 19.6 ms | 59.3 ms | 97.7 ms |
+| Booking, 20 room types and 100 nights: hold | 190 | 53.0 ms | 138.2 ms | 184.2 ms |
+| … the payment that follows | 190 | 79.3 ms | 195.4 ms | 249.1 ms |
+| Booking, everybody wants the same two nights: hold | 166 | 70.5 ms | 195.9 ms | 331.6 ms |
+| … the payment that follows | 166 | 90.9 ms | 222.8 ms | 332.3 ms |
+| Usual mix: search | 1,020 | 19.8 ms | 68.2 ms | 139.4 ms |
+| Usual mix: hold | 20 | 67.0 ms | 144.9 ms | 208.2 ms |
+| Usual mix: pay | 20 | 87.4 ms | 166.1 ms | 211.7 ms |
+
+The same race inside one node, 3,000 attempts for the same three nights, 8 at a time:
+
+| Strategy | Rooms | Attempts a second | p50 | p99 | Retries | Promised |
+|---|---|---|---|---|---|---|
+| Pessimistic | plenty | 911 | 4.1 ms | 53.6 ms | 0 | 3,000 |
+| Optimistic | plenty | 1,145 | 0.8 ms | 163.4 ms | 1,106 | 3,000 |
+| Conditional | plenty | 2,180 | 2.8 ms | 14.5 ms | 0 | 3,000 |
+| Pessimistic | 100 | 6,493 | 1.2 ms | 5.2 ms | 0 | 100 |
+| Optimistic | 100 | 13,888 | 0.2 ms | 5.2 ms | 50 | 100 |
+| Conditional | 100 | 10,714 | 0.6 ms | 5.2 ms | 0 | 100 |
+
+One run, always in this order, so the pessimistic strategy went first on colder code; and runs of one to three seconds vary. Read the table for the shape: the optimistic strategy repeated 1,106 of its tries and has the longest tail, and the conditional
+update needs no repetition. A comparison to a few percent would need many runs in changing order.
+
+**Against the goals** of the [specification](SPEC.md): search stays below 200 ms at p99 in both parts. Hold stays below 300 ms when bookings are spread (184 ms), and misses it with 32 guests on the same two nights (332 ms). That part sends bookings at four times
+the expected peak of the whole platform to a single night of a single room type.
 
 ## The bottleneck
 
-@BOTTLENECK@
+Not where one would look first. Putting every booking on the same two nights lowers the rate only from 190 to 166 a second. The row lock is held for one round trip and a commit, and the rest of a booking happens outside it. What takes the time is the
+sum of two requests, three commits and a payment written to disk, all on one shared processor; the parts were not measured separately.
+
+The laboratory shows how far the row itself goes: 2,180 stays of three nights a second on one node, one after the other on the same rows. In production, the round trip between node and database would be longer, and the lock with it: with 1 ms for
+the round trip and 1 ms for the commit, about 500 a second per night. That is arithmetic, not a measurement.
 
 ## At ten times the size
 
@@ -47,7 +80,7 @@ A search answer with 30 offers is about 6 kB. At the peak: 4,050 × 6 kB = 24 MB
 
 - **Search** grows first. More nodes, and Redis split by key over several servers; each night is one key, so they spread by themselves. Search becomes its own service with its own release.
 - **PostgreSQL** takes 2,400 small changes a second. One primary still does this, with fast disks; the log is written once per commit, and group commit helps when many arrive together. Reports move to a standby.
-- **Connections**: a pooler in front, because 60 nodes × 10 would be 600.
+- **Connections**: a pooler in front, because 65 nodes (40,500 ÷ 626) × 10 would be 650.
 
 ## At a hundred times
 

@@ -152,7 +152,47 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </tbody>
 </table>
 <h3 id="one-server-over-http">One server over HTTP <a class="headerlink" href="#one-server-over-http" title="Permanent link">#</a></h3>
-<p>@LOADTABLE@</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Count</th>
+<th>p50 ms</th>
+<th>p95 ms</th>
+<th>p99 ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>graph: one number, 1 machine</td>
+<td>75</td>
+<td>3.7</td>
+<td>150.0</td>
+<td>171.1</td>
+</tr>
+<tr>
+<td>graph: rate of 1 machine, summed</td>
+<td>75</td>
+<td>9.1</td>
+<td>147.3</td>
+<td>185.5</td>
+</tr>
+<tr>
+<td>graph: rate of all machines, summed</td>
+<td>75</td>
+<td>931.4</td>
+<td>1680.9</td>
+<td>1965.6</td>
+</tr>
+<tr>
+<td>push of 500 samples</td>
+<td>36500</td>
+<td>1.9</td>
+<td>7.3</td>
+<td>164.2</td>
+</tr>
+</tbody>
+</table>
 <p>The load generator and the server each had two cores and 384 MB, in the same Docker network.</p>
 <h3 id="against-others-with-the-same-samples">Against others with the same samples <a class="headerlink" href="#against-others-with-the-same-samples" title="Permanent link">#</a></h3>
 <table>
@@ -167,15 +207,15 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tbody>
 <tr>
 <td>Ours</td>
-<td>@OURB@</td>
-<td>@OURW@ ms</td>
-<td>@OURQ@ ms</td>
+<td>2.25</td>
+<td>4 646 ms</td>
+<td>3.37 ms</td>
 </tr>
 <tr>
 <td>PostgreSQL 18, table with primary key</td>
-<td>@PGB@</td>
-<td>@PGW@ ms</td>
-<td>@PGQ@ ms</td>
+<td>93.5</td>
+<td>6 276 ms</td>
+<td>5.44 ms</td>
 </tr>
 </tbody>
 </table>
@@ -184,7 +224,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <ol>
 <li><strong>Memory, by the number of series.</strong> It grows with labels, not with time. This is the limit that is hit first, and nearly always by accident.</li>
 <li><strong>The append lock.</strong> All writes go through one lock. The benchmark shows what one thread can do behind it: about 40 times what a million series need. More threads do not help, and are not needed.</li>
-<li><strong>Over HTTP the text is the work, not the store.</strong> Over HTTP we measured @LOADS@ samples a second against 2.8 million in the process. Most of the difference is parsing numbers and building label sets for each push; the graphs that were drawn meanwhile took their share. A scrape is cheaper than a push, because it recognises its lines from the last time.</li>
+<li><strong>Over HTTP the text is the work, not the store.</strong> Over HTTP we measured 304 166 samples a second against 2.8 million in the process. Most of the difference is parsing numbers and building label sets for each push; the graphs that were drawn meanwhile took their share. A scrape is cheaper than a push, because it recognises its lines from the last time.</li>
 <li><strong>Queries.</strong> A selector that reads 20 million samples needs 320 MB for the numbers alone. That is why the limit exists, why it is lower in a small heap (one query may fill a quarter of it), and why only four run at a time.</li>
 <li><strong>The start.</strong> Three hours of log are read before the server is ready. With 720 million samples and the measured speed that takes about 330 s. The other server covers this time.</li>
 </ol>

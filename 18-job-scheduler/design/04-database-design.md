@@ -2,39 +2,10 @@
 
 PostgreSQL 18. The full definition is `services/scheduler-service/src/main/resources/db/migration/V1__scheduler.sql`.
 
-```mermaid
-erDiagram
-  job ||--|{ job_task : "has"
-  job ||--o{ job_run : "fires"
-  job_run ||--|{ task_run : "consists of"
-  task_run ||--o{ task_attempt : "was tried"
-  job { uuid id PK
-    text tenant_name UK
-    smallint shard
-    text cron
-    timestamptz next_fire_at }
-  job_task { text task_key PK
-    text handler
-    text_array depends_on }
-  job_run { uuid id PK
-    text trigger_key UK
-    timestamptz scheduled_for
-    text state }
-  task_run { uuid id PK
-    text state
-    smallint waiting_on
-    timestamptz available_at
-    bigint fencing_token
-    timestamptz lease_until }
-  task_attempt { bigint fencing_token PK
-    text worker_id
-    text outcome }
-  shard_lease { smallint shard PK
-    text owner
-    bigint epoch }
-  scheduler_node { text node_id PK
-    timestamptz alive_until }
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/database-design--database-design.dark.svg">
+  <img alt="Database design diagram" src="diagrams/database-design--database-design.light.svg">
+</picture>
 
 ## Every index has one question
 

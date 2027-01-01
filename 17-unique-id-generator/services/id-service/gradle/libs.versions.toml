@@ -1,6 +1,6 @@
 [versions]
 java = "25"
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 testcontainers = "2.0.5"
 jmh = "1.37"
 

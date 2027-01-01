@@ -80,16 +80,7 @@ tenant with a flood of urgent tasks delays the others. [16](16-interview-guide.m
 
 ## Components
 
-```mermaid
-flowchart LR
-  O[Job owners] -->|define, run now| S1
-  subgraph nodes [Scheduler nodes, all equal]
-    S1[scheduler-1<br/>shards 0-31<br/>timing wheel]
-    S2[scheduler-2<br/>shards 32-63<br/>timing wheel]
-  end
-  S1 --> P[(PostgreSQL<br/>jobs, runs, tasks, leases)]
-  S2 --> P
-  W1[Workers] -->|claim, heartbeat, end| S1
-  W1 --> S2
-  W1 -->|effect with token| T[Target systems]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/spec--components.dark.svg">
+  <img alt="Components diagram" src="diagrams/spec--components.light.svg">
+</picture>

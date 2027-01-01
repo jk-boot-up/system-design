@@ -52,7 +52,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <pre><code class="language-bash">./run.sh up      # PostgreSQL, two Redis servers, two service nodes; then open http://localhost:21181 and play
 ./run.sh demo    # the story in the terminal
 ./run.sh smoke   # the checked journey, with one Redis stopped on the way
-./run.sh test    # 102 tests, 35 of them on real PostgreSQL and Redis
+./run.sh test    # 104 tests, 35 of them on real PostgreSQL and Redis
 ./run.sh load    # a million players, about a minute of load
 ./run.sh down    # stop and delete the data
 </code></pre>
@@ -75,7 +75,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr>
 <td>Why not simply SQL?</td>
 <td><a href="design/adr/0001-sorted-sets-not-sql-ranks.html">ADR 0001</a></td>
-<td>@@SQL100@@ ms at rank 100, @@SQL990@@ ms at rank 990,000</td>
+<td>0.2 ms at rank 100, 97.0 ms at rank 990,000</td>
 </tr>
 <tr>
 <td>How are ties decided?</td>
@@ -95,12 +95,12 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr>
 <td>What if Redis is empty?</td>
 <td><a href="services/leaderboard-service/src/main/java/com/jkbootup/leaderboard/service/Rebuilder.java">Rebuilder</a></td>
-<td>@@ENTRIES@@ entries filled in @@REBUILD@@</td>
+<td>1,400,030 entries filled in 11.0 seconds</td>
 </tr>
 <tr>
 <td>How fast is all of it?</td>
 <td><a href="tests/performance/results.html">results</a></td>
-<td>@@TOPRPS@@ heads, @@EXRPS@@ exact ranks, @@GAMERPS@@ whole games a second</td>
+<td>1,701 heads, 1,176 exact ranks, 479 whole games a second</td>
 </tr>
 </tbody>
 </table>
@@ -121,13 +121,13 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </tr>
 <tr>
 <td>A board with a million players</td>
-<td>yes, @@REDISMB@@ of Redis memory together</td>
+<td>yes, 133 MB of Redis memory together</td>
 <td></td>
 </tr>
 <tr>
 <td>60 million entries on the open boards</td>
 <td>no</td>
-<td>about @@REDISGB@@ GB of Redis memory; the virtual machine for Docker has 4 GB. The million is measured and scaled by arithmetic in <a href="design/14-capacity-and-performance.html">14</a></td>
+<td>about 6.0 GB of Redis memory; the virtual machine for Docker has 4 GB. The million is measured and scaled by arithmetic in <a href="design/14-capacity-and-performance.html">14</a></td>
 </tr>
 <tr>
 <td>100 shards on many servers</td>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 API catalogue</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Job scheduler</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="09-api-catalogue">09 API catalogue</h1>
+<p>Errors have the content type <code>application/problem+json</code> (RFC 9457) and a stable <code>type</code>. All times are ISO 8601. Unknown fields are refused, because a misspelled <code>misfirePolcy</code> that is silently ignored is found out in the wrong night.</p>
+<h2 id="for-job-owners-with-a-client-token">For job owners, with a client token <a class="headerlink" href="#for-job-owners-with-a-client-token" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Does</th>
+<th>Repeating it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PUT /v1/jobs/{name}</code></td>
+<td>creates or replaces a job</td>
+<td>same result; an unchanged schedule keeps its next fire time</td>
+</tr>
+<tr>
+<td><code>GET /v1/jobs/{name}</code></td>
+<td>one job with its tasks</td>
+<td></td>
+</tr>
+<tr>
+<td><code>GET /v1/jobs?after=&amp;limit=</code></td>
+<td>page of jobs by name, without tasks</td>
+<td></td>
+</tr>
+<tr>
+<td><code>DELETE /v1/jobs/{name}</code></td>
+<td>deletes the job and its history</td>
+<td>204 again</td>
+</tr>
+<tr>
+<td><code>POST /v1/jobs/{name}/pause</code>, <code>/resume</code></td>
+<td>stops and continues firing</td>
+<td>no change</td>
+</tr>
+<tr>
+<td><code>POST /v1/jobs/{name}/runs</code></td>
+<td>runs now; needs <code>Idempotency-Key</code></td>
+<td>200 with the same run instead of 201</td>
+</tr>
+<tr>
+<td><code>GET /v1/jobs/{name}/runs?limit=</code></td>
+<td>latest runs</td>
+<td></td>
+</tr>
+<tr>
+<td><code>GET /v1/runs/{id}</code></td>
+<td>run, tasks, attempts</td>
+<td></td>
+</tr>
+<tr>
+<td><code>POST /v1/runs/{id}/cancel</code></td>
+<td>stops everything that has not ended</td>
+<td>no change</td>
+</tr>
+<tr>
+<td><code>POST /v1/runs/{id}/retry</code></td>
+<td>continues a failed run</td>
+<td>no change while it is active</td>
+</tr>
+<tr>
+<td><code>POST /v1/schedules/preview</code></td>
+<td>the next fire times of an expression</td>
+<td></td>
+</tr>
+<tr>
+<td><code>GET /v1/cluster</code></td>
+<td>nodes, shards, wheel, queue depth</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>A job with everything in it:</p>
+<pre><code class="language-json">{
+  &quot;cron&quot;: &quot;30 2 * * *&quot;, &quot;zone&quot;: &quot;Europe/Berlin&quot;,
+  &quot;misfirePolicy&quot;: &quot;FIRE_ONCE&quot;, &quot;misfireGraceMs&quot;: 5000, &quot;maxCatchUp&quot;: 24,
+  &quot;allowOverlap&quot;: false, &quot;spreadMs&quot;: 600000, &quot;priority&quot;: 5,
+  &quot;tasks&quot;: [
+    { &quot;key&quot;: &quot;extract&quot;, &quot;handler&quot;: &quot;record&quot;, &quot;payload&quot;: { &quot;resource&quot;: &quot;raw&quot; }, &quot;timeoutMs&quot;: 600000 },
+    { &quot;key&quot;: &quot;report&quot;, &quot;handler&quot;: &quot;record&quot;, &quot;payload&quot;: { &quot;resource&quot;: &quot;report&quot; }, &quot;dependsOn&quot;: [&quot;extract&quot;],
+      &quot;maxAttempts&quot;: 5, &quot;backoffBaseMs&quot;: 1000, &quot;backoffCapMs&quot;: 60000 }
+  ]
+}
+</code></pre>
+<p>Everything except <code>tasks</code> and <code>handler</code> has a default. Use <code>&quot;runAt&quot;: &quot;2027-01-01T09:00:00Z&quot;</code> for one moment. With neither <code>cron</code> nor <code>runAt</code> the job runs on request only.</p>
+<h2 id="for-workers-with-the-worker-token">For workers, with the worker token <a class="headerlink" href="#for-workers-with-the-worker-token" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Request</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /v1/tasks/claim</code></td>
+<td><code>workerId</code>, <code>handlers</code>, <code>max</code> (1–100), <code>waitMs</code> (0–20000)</td>
+<td><code>leaseMs</code> and tasks, each with <code>taskId</code>, <code>fencingToken</code>, <code>payload</code>, <code>attempt</code>, <code>timeoutMs</code>, <code>scheduledFor</code></td>
+</tr>
+<tr>
+<td><code>POST /v1/tasks/heartbeat</code></td>
+<td><code>workerId</code>, <code>tasks</code>: list of <code>taskId</code> and <code>fencingToken</code></td>
+<td><code>held</code>: the tasks that are still yours. <strong>Stop all others.</strong></td>
+</tr>
+<tr>
+<td><code>POST /v1/tasks/{id}/end</code></td>
+<td><code>fencingToken</code>, <code>outcome</code>, <code>error</code></td>
+<td>204; the same end again is 204 too</td>
+</tr>
+</tbody>
+</table>
+<p>Outcomes: <code>SUCCEEDED</code>, <code>FAILED</code> (try again if attempts are left), <code>FAILED_FOR_GOOD</code>, <code>RELEASED</code> (hand back, not counted).</p>
+<p>A claim whose answer is lost on the way leaves tasks with a worker that does not know it. Nothing special happens: no heartbeat comes, the lease runs out, and the task is claimed again. It costs one attempt.</p>
+<h2 id="errors">Errors <a class="headerlink" href="#errors" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>type</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td><code>about:blank</code></td>
+<td>not JSON, or an unknown field</td>
+</tr>
+<tr>
+<td>401</td>
+<td><code>urn:problem:scheduler:unauthorized</code></td>
+<td>wrong or missing token, or the wrong kind</td>
+</tr>
+<tr>
+<td>404</td>
+<td><code>…:not-found</code></td>
+<td>also for things of another tenant</td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>…:lease-lost</code></td>
+<td>the attempt is over; drop the work</td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>…:not-failed</code></td>
+<td>retry of a run that has not failed</td>
+</tr>
+<tr>
+<td>409</td>
+<td><code>…:job-limit</code></td>
+<td>too many jobs</td>
+</tr>
+<tr>
+<td>413</td>
+<td><code>…:too-large</code></td>
+<td>body over 256 KiB</td>
+</tr>
+<tr>
+<td>422</td>
+<td><code>…:invalid-request</code></td>
+<td>understood, but wrong; the text says what</td>
+</tr>
+<tr>
+<td>503</td>
+<td><code>…:store-unavailable</code></td>
+<td>the database is away; repeat after <code>Retry-After</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="for-operators">For operators <a class="headerlink" href="#for-operators" title="Permanent link">#</a></h2>
+<p><code>GET /</code> is the dashboard. <code>/actuator/health/liveness</code>, <code>/actuator/health/readiness</code> and <code>/actuator/prometheus</code> need no token and must not be reachable from outside. Workers have <code>/healthz</code> and <code>/metrics</code>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

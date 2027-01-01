@@ -63,7 +63,10 @@ turns them into light and dark SVG and renders the HTML pages.
   step says *why*, not only what. Spell symbols the way they are said ("two to the power of 32").
 - `state` shows the data structure changing (queue, ring, tree, table), with values that follow from the step before. Every scenario has it.
 - Nodes are 228×78: centres at least 238 apart sideways or 100 apart vertically; keep the drawing about 1150×640 so text stays readable.
-- Look at it: take a screenshot of several steps in light and dark, and fix overlaps and cut-off labels.
+- Amy only, in tests too: play it with `tools/systemkit/heavy.sh browser node tools/systemkit/play.cjs <folder> <folder for pictures> [scenario:step ...]`.
+  It fails when Amy does not speak or when another voice is used. Never block `amy.js` in a test: the page then falls back to the voice of the
+  computer, and macOS plays that aloud.
+- Look at it: the same command takes pictures of steps in light and dark. Fix overlaps and cut-off labels.
 
 ## 7. Heavy commands take turns
 

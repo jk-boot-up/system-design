@@ -118,7 +118,9 @@ public class BiddingService {
     /** Decides one batch in one transaction and tells the world after the commit, never before. */
     private List<Object> handle(long auctionId, List<Command> commands) {
         batchSize.record(commands.size());
-        Batch batch = tx.execute(status -> decide(auctionId, commands));
+        long[] clock = {System.nanoTime()};
+        Batch batch = tx.execute(status -> decide(auctionId, commands, clock));
+        phase("commit", clock);
         if (batch.after() != null) {
             AuctionView view = AuctionView.of(batch.after());
             remember(view);
@@ -127,8 +129,16 @@ public class BiddingService {
         return batch.replies();
     }
 
-    private Batch decide(long auctionId, List<Command> commands) {
+    /** Where the time of a batch goes: waiting for the row (with the connection), reading and deciding, writing, committing. */
+    private void phase(String name, long[] clock) {
+        long now = System.nanoTime();
+        metrics.timer("auction.bid.batch.time", "phase", name).record(now - clock[0], TimeUnit.NANOSECONDS);
+        clock[0] = now;
+    }
+
+    private Batch decide(long auctionId, List<Command> commands, long[] clock) {
         Auction before = store.lock(auctionId).orElse(null);
+        phase("lock", clock);
         if (before == null) return new Batch(commands.stream().<Object>map(c -> Problems.noAuction(auctionId)).toList(), null, false);
         Instant now = Endings.notBefore(before.lastEventAt(), time.now());
 
@@ -158,12 +168,14 @@ public class BiddingService {
             known.put(c.bidder() + '\n' + c.key(), bid);             // the same bid twice in one batch
             if (d.outbid() != null) outbid.add(d.outbid());
         }
+        phase("decide", clock);
         if (!accepted.isEmpty()) {
             store.insertBids(accepted);
             store.save(state);
             outbid.remove(state.leader());                           // lost the lead and won it back within this batch: no news
             endings.tellOutbid(state, outbid);
         }
+        phase("write", clock);
         return new Batch(replies, state, ended.isPresent() || !accepted.isEmpty());
     }
 

@@ -27,11 +27,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.CRC32C;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /** Cuts a stream into stripes, codes each and sends its shards to different nodes. While one stripe travels, the next is being read. */
 @Component
 public class BlobWriter {
+    private static final Logger LOG = LoggerFactory.getLogger(BlobWriter.class);
     private static final int STRIPES_IN_FLIGHT = 2;
     private final ShardStore shards;
     private final NodeDirectory nodes;
@@ -130,9 +133,13 @@ public class BlobWriter {
         return new Stripe(blob, seq, code.k, code.m, length, shardLength, home, crcs);
     }
 
-    /** Tries the chosen node, then spares. Returns the node that has the shard, or 0. */
+    /**
+     * Tries the chosen node, then spares, then the chosen node once more: with few nodes there may be no spare, and most failures are a full queue or a busy
+     * moment and not a dead machine. A put may be repeated without harm. Returns the node that has the shard, or 0.
+     */
     private int send(Placement.Node first, Queue<Placement.Node> spares, ShardId id, byte[] data, int offset, int length, int crc) {
-        for (Placement.Node n = first; n != null; n = spares.poll()) {
+        boolean again = false;
+        for (Placement.Node n = first; n != null; ) {
             try {
                 shards.put(nodes.ref(n.id()), id, data, offset, length, crc, false);
                 nodes.trust(n.id());
@@ -140,7 +147,10 @@ public class BlobWriter {
             } catch (IOException | RuntimeException e) {
                 nodes.doubt(n.id());
                 metrics.counter("objects.node.errors", "node", Integer.toString(n.id()), "op", "put").increment();
+                LOG.warn("node {} did not take shard {}: {}", n.id(), id, e.toString());
             }
+            n = spares.poll();
+            if (n == null && !again) { n = first; again = true; }
         }
         return 0;
     }

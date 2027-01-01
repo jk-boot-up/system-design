@@ -1,0 +1,22 @@
+sequenceDiagram
+  participant L as Trigger loop
+  participant F as Fire thread
+  participant P as PostgreSQL
+  participant A as Claim request
+  participant W as Worker
+  W->>A: claim, wait up to 15 s
+  A->>P: any ready task? no
+  Note over A: waits for a signal
+  L->>P: fire times of my shards, next 60 s
+  P-->>L: job 7 at 09:00:00.000
+  Note over L: wheel turns every 10 ms
+  L->>F: job 7 is due
+  F->>P: begin, check lease and epoch (FOR SHARE)
+  F->>P: lock job 7, is it still due?
+  F->>P: insert run and task, next time 10:00, notify
+  F->>P: commit
+  F-->>L: job 7 next at 10:00
+  P-->>A: notification task_ready
+  A->>P: claim, SKIP LOCKED
+  P-->>A: task, token 41
+  A-->>W: task, token 41, lease 15 s

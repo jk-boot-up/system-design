@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online judge</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="runbooks">Runbooks</h1>
+<p>Commands are for the local stack, started in the folder of this system. <code>C</code> stands for <code>docker compose -f deploy/compose/compose.yaml</code>, and SQL runs with <code>$C exec postgres psql -U judge</code>.</p>
+<h2 id="people-wait-for-their-verdicts">People wait for their verdicts <a class="headerlink" href="#people-wait-for-their-verdicts" title="Permanent link">#</a></h2>
+<ol>
+<li>Look at the queue: <code>select kind, state, count(*), min(created_at) from run_task where state in ('QUEUED','LEASED') group by 1, 2;</code></li>
+<li>Nothing is leased although tasks wait: no runner claims. <code>curl localhost:21981/health</code> says <code>SANDBOX DOWN</code> if the sandbox is the reason; go to the next runbook.</li>
+<li>Many are leased: the fleet is too small. Compare <code>judge_runners_desired</code> with the number of runners; if the autoscaler has reached its maximum, raise it.</li>
+<li>One person fills the queue: the fair order already protects the others. Check that they really wait less before you do anything.</li>
+</ol>
+<h2 id="a-sandbox-does-not-start">A sandbox does not start <a class="headerlink" href="#a-sandbox-does-not-start" title="Permanent link">#</a></h2>
+<p><code>$C logs sandbox-1</code> names the open wall.</p>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Repair</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>open wall: network</code></td>
+<td><code>network_mode: none</code> is missing. In Kubernetes, set <code>JUDGE_PREFLIGHT_WAIVE=network</code> and make sure that the policy and the filter are in place</td>
+</tr>
+<tr>
+<td><code>open wall: seccomp</code></td>
+<td>The profile was not found or not applied</td>
+</tr>
+<tr>
+<td><code>open wall: shm</code></td>
+<td><code>ipc: none</code> is missing, or the mount over <code>/dev/shm</code></td>
+</tr>
+<tr>
+<td><code>open wall: memory</code> or <code>pids</code></td>
+<td>The limit is missing in the deployment</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Never waive a wall to end an incident.</strong> Contestants can wait; a host cannot be cleaned.</p>
+<h2 id="internal-errors-appear">Internal errors appear <a class="headerlink" href="#internal-errors-appear" title="Permanent link">#</a></h2>
+<ol>
+<li><code>select s.id, s.user_id, t.attempt, t.runner from run_task t join submission s on s.id = t.submission_id where t.state = 'FAILED' order by t.id desc limit 20;</code></li>
+<li>One submission, many runners: that program kills sandboxes. Keep its source, read the kernel log of the runner nodes, and treat it as a possible break-out until it is explained.</li>
+<li>Many submissions, one runner: a bad machine. Stop its agent; its tasks move to others after 15 seconds.</li>
+<li>After the repair, judge the problem again.</li>
+</ol>
+<h2 id="a-test-is-wrong">A test is wrong <a class="headerlink" href="#a-test-is-wrong" title="Permanent link">#</a></h2>
+<ol>
+<li>Correct it: <code>PUT /api/v1/admin/problems/{slug}/tests/{no}</code> with the new expected output, and the input if that was wrong.</li>
+<li>Judge again: <code>POST /api/v1/admin/problems/{slug}/rejudge</code>. The board repairs itself as the verdicts arrive.</li>
+<li>Tell the contestants. Some of them changed a correct program because of the wrong verdict, and no software can give that time back.</li>
+</ol>
+<p>A rejudge runs with half the weight of practice, so it does not hold up the contest. With thousands of submissions it takes a while; watch <code>judge_queue_tasks</code>.</p>
+<h2 id="a-runner-must-be-repaired">A runner must be repaired <a class="headerlink" href="#a-runner-must-be-repaired" title="Permanent link">#</a></h2>
+<p><code>$C stop agent-1</code>. The agent finishes its task and claims no other. Then stop the sandbox. Without a clean stop the lease ends after 15 seconds and another runner repeats the task; nobody has to do anything.</p>
+<h2 id="you-suspect-a-break-out">You suspect a break-out <a class="headerlink" href="#you-suspect-a-break-out" title="Permanent link">#</a></h2>
+<ol>
+<li>Take the network away from the machine and keep it running. Do not log in with credentials that open anything else.</li>
+<li>Stop all agents: submissions queue up and are not lost.</li>
+<li>Change the runner token: it was in the agent's memory on that machine. Then restart judge-service and the agents with the new one.</li>
+<li>Check results that this runner sent since the suspected time: <code>select * from run_task where runner = '…' and finished_at &gt; '…';</code> and judge those submissions again.</li>
+<li>Build new nodes from the image. Never clean an old one.</li>
+</ol>
+<h2 id="the-database-is-down">The database is down <a class="headerlink" href="#the-database-is-down" title="Permanent link">#</a></h2>
+<p>New submissions are answered with a server error, readiness turns off, and agents repeat a finished result for a few seconds before they give up. After the restart, open leases have run out and the tasks run again. Waiting people see their polls end and ask again. Nothing needs repair by hand; check that no submission older than
+one hour is without a verdict.</p>
+<h2 id="starting-over-on-this-computer">Starting over on this computer <a class="headerlink" href="#starting-over-on-this-computer" title="Permanent link">#</a></h2>
+<p><code>./run.sh down</code> removes the containers and volumes of this system only. <code>./run.sh up</code> creates the problems again from fixed seeds.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

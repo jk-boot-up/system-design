@@ -16,7 +16,10 @@ Limits for each block: the largest frequency and the shortest page length in it.
 dropped as soon as the rest cannot save it.
 
 ## Consequences
-{{PRUNING}}
+- "the violin rosin" in shard 0 (10 031 pages): 35 pages scored instead of 9 721, and 17 blocks unpacked instead of 84.
+- In the benchmark with 50 000 pages a middling query takes 0.33 ms instead of 1.84 ms, and 39 pages are scored instead of 43 301.
+- It does not help every query. When all words are about equally common, the limits lie close together, little can be skipped, and the checking itself costs time. Without the links in the score the slowest twentieth takes 3.0 ms with pruning and 2.1 ms without. A planner could see this from the word counts and switch
+  pruning off; that is not built.
 - The result is exactly that of a search without skipping, including the order of equal scores. 500 random queries check it.
 - The number of pages found becomes a lower limit, "at least", for searches with any word.
 - The fame of a page belongs into the limit. If it is forgotten, famous pages with weak words disappear silently.

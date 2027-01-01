@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +51,19 @@ class PlacesIT {
     private final HttpClient http = HttpClient.newHttpClient();
 
     /** What the load balancer does in production: no question before the node says that its index is loaded. */
-    @BeforeEach void ready() throws InterruptedException { Until.await(Duration.ofSeconds(60), () -> call("GET", "/actuator/health/readiness", null, null).statusCode() == 200); }
+    @BeforeEach void ready() throws InterruptedException {
+        var last = new AtomicReference<String>("no answer yet");
+        try {
+            Until.await(Duration.ofSeconds(60), () -> {
+                var r = call("GET", "/actuator/health/readiness", null, null);
+                last.set(r.statusCode() + " " + r.body());
+                return r.statusCode() == 200;
+            });
+        } catch (AssertionError e) {
+            var feed = Thread.getAllStackTraces().entrySet().stream().filter(t -> t.getKey().getName().startsWith("scheduling")).map(t -> t.getKey() + " " + List.of(t.getValue())).toList();
+            throw new AssertionError("the node is not ready; last answer: " + last.get() + "; places in the index: " + index.size() + "; feed threads: " + feed, e);
+        }
+    }
 
     private HttpResponse<String> call(String method, String path, String user, String body, String... headers) {
         try {

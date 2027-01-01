@@ -17,7 +17,7 @@ node could not read would stop all five.
   <img alt="A confirmed read or a renewal diagram" src="diagrams/data-flow-diagrams--a-confirmed-read-or-a-renewal.light.svg">
 </picture>
 
-There is no disk in this picture. All reads and renewals that arrive in the same turn share the round.
+There is no disk in this picture. One round is on its way at a time; all reads and renewals that arrive meanwhile wait for it and share the next one.
 
 ## A watch
 

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One thread owns the books</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Stock exchange</a>
+  <span class="src">0001-one-thread-owns-the-books.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="one-thread-owns-the-books">One thread owns the books</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>An order book looks like a data structure with many writers: thousands of members send orders at the same moment. But the rules of a market say that orders of
+one instrument are handled one after the other. Whoever is first gets the trade. So the work on one book cannot be done in parallel, however many processors
+there are. The question is only how to line the orders up.</p>
+<p>Risk checks make it stricter. An account has one amount of money for all instruments, so orders in <em>different</em> books also depend on each other.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A lock around each book</td>
+<td>Threads wait for each other, the processor moves the lock from core to core, and the order of arrival becomes the order in which the lock happens to be won. A replay needs that order, so it has to be written down anyway. Money that is shared by books needs a second lock and a fixed order of taking locks</td>
+</tr>
+<tr>
+<td>Lock-free structures in the book</td>
+<td>Very hard to prove. A trade changes two orders, a price level, two accounts and two totals; no single compare-and-swap covers that</td>
+</tr>
+<tr>
+<td>Database rows with transactions</td>
+<td>Correct and well understood, but each order costs at least one round trip and one log flush: at 1 ms each, 1,000 orders a second for a busy book</td>
+</tr>
+<tr>
+<td><strong>One thread for everything, fed by a ring</strong></td>
+<td>One slow command delays all others. One core is the limit for everything that shares money</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>One thread, called <code>engine</code>, takes commands from a ring, gives each a sequence number, and applies it to books, accounts and the memory of repeated orders. No other
+thread ever reads or writes those structures.</p>
+<p>The benchmark <code>./run.sh bench</code> applies the same million commands in several ways on this machine:</p>
+<table>
+<thead>
+<tr>
+<th>One million commands, 2,000 accounts</th>
+<th>Commands a second</th>
+<th>For each</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Flat arrays, one thread</strong></td>
+<td>1,573,973</td>
+<td>635 ns</td>
+</tr>
+<tr>
+<td>Flat arrays, one thread behind the ring, 1 writer</td>
+<td>1,574,546</td>
+<td>635 ns</td>
+</tr>
+<tr>
+<td>Flat arrays, one thread behind the ring, 4 writers</td>
+<td>1,007,086</td>
+<td>993 ns</td>
+</tr>
+<tr>
+<td>Flat arrays, one lock, 1 thread</td>
+<td>1,993,257</td>
+<td>502 ns</td>
+</tr>
+<tr>
+<td>Flat arrays, one lock, 4 threads</td>
+<td>1,337,935</td>
+<td>747 ns</td>
+</tr>
+<tr>
+<td>JDK collections, one thread</td>
+<td>223,482</td>
+<td>4,475 ns</td>
+</tr>
+</tbody>
+</table>
+<p>The computer was busy with other work (load average about 20 to 35 on 8 cores), and differences below a third are noise. Two things can be read from the table.</p>
+<p>First, four threads with a lock did less than one thread with the same lock: only one of them can work at a time, and the lock moves between the cores. More
+threads buy nothing here. Secondly, a lock that nobody fights for is nearly free, and the ring is not faster than a lock. <strong>Speed of the core is therefore not the reason for the ring.</strong>
+The reasons are that the order of arrival is a visible number, that a slow disk or socket never holds the books, and that the core needs no thought about threads.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>The class <code>MatchingEngine</code> has no synchronisation at all, and can be read from top to bottom.</li>
+<li>It is deterministic, which gives recovery, the standby and the property tests for nothing.</li>
+<li>Everything slow had to leave the thread: disk, sockets, logs and snapshots each have their own place.</li>
+<li>The limit is one core: about 1.57 million commands a second here, for all instruments together. The disk and the network reach their limits long before.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>When one core is not enough for all instruments, cut the exchange by instrument: each group gets its own sequencer, journal and standby. That works as soon as money
+no longer has to be checked across groups, for example when each member gets a share of its limit in every group and moves it on request. When orders are rare and each one
+is large, such as in an auction once a day, a database transaction is simpler and good enough.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

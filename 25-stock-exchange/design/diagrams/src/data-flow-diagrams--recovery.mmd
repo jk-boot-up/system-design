@@ -1,0 +1,5 @@
+flowchart LR
+  S[(newest whole snapshot)] --> M[state at command n]
+  J[(journal from n+1)] --> M2[state at the last command]
+  M --> M2
+  M2 -->|makes the events again| E[(event file, end replaced)]

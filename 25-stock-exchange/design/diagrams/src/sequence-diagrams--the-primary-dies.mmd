@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant G as Gateway
+  participant A as engine-a (epoch 1)
+  participant W as Witness row
+  participant B as engine-b
+  G->>A: order
+  Note over A: killed
+  G->>G: connection closed, order stays in the list
+  Note over B: no message for 1.5 s
+  B->>W: read: epoch 1, a leads, in sync
+  B->>W: if epoch is 1 and in sync: epoch 2, b leads, not in sync
+  W-->>B: done
+  Note over B: state is already in memory, open the door
+  G->>A: login
+  A--xG: nobody there
+  G->>B: login
+  B-->>G: welcome, epoch 2
+  G->>B: feed from the next wanted event, and the order again
+  B-->>G: accepted

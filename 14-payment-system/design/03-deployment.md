@@ -7,7 +7,7 @@
   <img alt="On one computer diagram" src="diagrams/deployment--on-one-computer.light.svg">
 </picture>
 
-The limits add up to 1,984 MB. Two payment nodes are there because most of the interesting questions (who retries, who relays, what if one dies) have no meaning with one. `./run.sh up` builds and starts everything, `./run.sh down` removes it with its data.
+The limits add up to 2,048 MB. Two payment nodes are there because most of the interesting questions (who retries, who relays, what if one dies) have no meaning with one. `./run.sh up` builds and starts everything, `./run.sh down` removes it with its data.
 
 ## In a cluster
 

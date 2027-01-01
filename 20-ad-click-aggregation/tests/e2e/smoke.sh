@@ -44,13 +44,13 @@ trap 'docker unpause ad-click-aggregation-kafka-1 > /dev/null 2>&1 || true; rm -
 n=0; while read -r t; do n=$((n + 1)); expect_code=$(code -A "Phone/$n" "$collector/c/$t"); [ "$expect_code" = 302 ] || fail "redirect during the outage: $expect_code"; done < /tmp/adclicks-$run
 ok "10 people were sent on while Kafka did not answer"; sleep 6
 docker unpause ad-click-aggregation-kafka-1 > /dev/null
-in_books() { [ "$(($(billed "$outage") + $(refused "$outage" LATE)))" = 10 ]; }
-wait_for 90 "the 10 clicks of the outage" in_books; ok "all 10 clicks are in the books: $(billed "$outage") billed, $(refused "$outage" LATE) late"
+in_books() { [ "$(($(billed "$outage") + $(late "$outage")))" = 10 ]; }
+wait_for 90 "the 10 clicks of the outage" in_books; ok "all 10 clicks are in the books: $(billed "$outage") billed, $(late "$outage") late"
 
 echo "a phone was offline, and a replay corrects the bill"
 impressions "$hats" 20 3000 | group "hats$run" 0 | send > /dev/null
 impressions "$hats" 3 490000 | group "offline$run" 480000 | send > /dev/null
-wait_for 60 "3 late clicks" equals 3 refused "$hats" LATE; ok "3 clicks came 8 minutes late: kept, not billed"
+wait_for 60 "3 late clicks" equals 3 late "$hats"; ok "3 clicks came 8 minutes late: kept, not billed"
 last=$(($(now_ms) / 60000 * 60000 + 60000))
 wait_for 150 "the last minute is final" final_after $last
 replay --last-minutes 15 --reason "smoke test" || fail "the replay did not publish"

@@ -27,40 +27,55 @@ import javax.crypto.spec.SecretKeySpec;
 public class LoadTest {
     static final String COLLECTOR = "http://127.0.0.1:21080", REPORT = "http://127.0.0.1:21081";
     static final String SECRET = "local-token-secret-local-token-secret", PARTNER = "local-partner-key-1", OPERATOR = "local-operator-key-1";
-    static final int GROUP = 100, ADS = 400;
+    static final int GROUP = 100, ADS = 250;
     static final HttpClient HTTP = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     public static void main(String[] args) throws Exception {
         int perSecond = args.length > 0 ? Integer.parseInt(args[0]) : 5_000, seconds = args.length > 1 ? Integer.parseInt(args[1]) : 60;
         String run = "load" + System.currentTimeMillis() / 1000;
         long from = System.currentTimeMillis() / 60_000 * 60_000 - 60_000;
-        AtomicLong sent = new AtomicLong(), copies = new AtomicLong(), failed = new AtomicLong();
+        AtomicLong sent = new AtomicLong(), copies = new AtomicLong(), repeated = new AtomicLong(), failed = new AtomicLong();
+        Queue<String> reasons = new ConcurrentLinkedQueue<>();
         Queue<Double> latencies = new ConcurrentLinkedQueue<>(), visible = new ConcurrentLinkedQueue<>();
         System.out.printf("%,d clicks/s for %d s in groups of %d%n", perSecond, seconds, GROUP);
 
         long start = System.nanoTime(), gap = 1_000_000_000L * GROUP / perSecond;
         try (var threads = Executors.newVirtualThreadPerTaskExecutor()) {
             threads.submit(() -> probe(run, seconds, visible));
-            Random random = new Random(1);
+            // A fixed seed would repeat the ids of an earlier run, and the system would rightly drop them as copies.
+            Random random = new Random();
             for (long i = 0; i < (long) perSecond * seconds / GROUP; i++) {
                 long due = start + i * gap, wait = due - System.nanoTime();
                 if (wait > 0) Thread.sleep(wait / 1_000_000, (int) (wait % 1_000_000));
                 long seed = random.nextLong();
                 threads.submit(() -> {
-                    try {
-                        String body = group(run, new Random(seed), copies);
-                        HttpResponse<String> r = post(body);
-                        latencies.add((System.nanoTime() - due) / 1e6);
-                        if (r.statusCode() == 202) sent.addAndGet(GROUP);
-                        else failed.incrementAndGet();
-                    } catch (Exception e) {
-                        failed.incrementAndGet();
+                    String body = group(run, new Random(seed), copies);
+                    // As the API asks of every sender: what was not confirmed is sent again, the same group with the same ids.
+                    for (int attempt = 1; attempt <= 10; attempt++) {
+                        String problem;
+                        try {
+                            int status = post(body).statusCode();
+                            if (status == 202) {
+                                latencies.add((System.nanoTime() - due) / 1e6);
+                                sent.addAndGet(GROUP);
+                                return null;
+                            }
+                            problem = "status " + status;
+                        } catch (java.io.IOException e) {
+                            problem = e.toString();
+                        }
+                        reasons.add(problem);
+                        repeated.incrementAndGet();
+                        Thread.sleep(1_000);
                     }
+                    failed.incrementAndGet();
+                    return null;
                 });
             }
         }
         double took = (System.nanoTime() - start) / 1e9;
-        System.out.printf("accepted %,d clicks in %.1f s = %,.0f clicks/s; %d groups failed%n", sent.get(), took, sent.get() / took, failed.get());
+        System.out.printf("accepted %,d clicks in %.1f s = %,.0f clicks/s; %d groups sent again, %d given up%n", sent.get(), took, sent.get() / took, repeated.get(), failed.get());
+        reasons.stream().collect(java.util.stream.Collectors.groupingBy(r -> r, java.util.stream.Collectors.counting())).forEach((r, n) -> System.out.println("  " + n + " x " + r));
         System.out.println("group of 100, from its due time to the answer:   " + percentiles(latencies, "ms"));
         System.out.println("one click, from its sending to the report:       " + percentiles(visible, "ms"));
 

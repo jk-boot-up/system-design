@@ -1,0 +1,4 @@
+stateDiagram-v2
+  [*] --> Trading
+  Trading --> Halted: operator, or more than 20% in 60 s
+  Halted --> Trading: operator resumes, new window begins

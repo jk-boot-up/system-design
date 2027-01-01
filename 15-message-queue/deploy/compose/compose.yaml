@@ -56,7 +56,7 @@ services:
   tools:
     <<: *node
     mem_limit: 384m
-    healthcheck: { disable: true }
+    healthcheck: { test: ["CMD", "test", "-x", "/app/bin/queue"], interval: 3s }      # `up --wait` of older Compose versions refuses a container without one
     entrypoint: ["sleep", "infinity"]
     command: []
     init: true

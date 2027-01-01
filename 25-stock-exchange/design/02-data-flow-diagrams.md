@@ -2,35 +2,20 @@
 
 ## Commands and events
 
-```mermaid
-flowchart LR
-  C((member)) -->|JSON order| V[check form and token]
-  V -->|64-byte command| S[number and time]
-  S -->|command| J[(journal)]
-  S -->|command| X[risk and matching]
-  X <--> ST[(books, accounts, repeats in memory)]
-  X -->|events, held back| R{committed?}
-  J -->|forced here| R
-  J -->|same bytes| J2[(journal of the standby)]
-  J2 -->|forced there| R
-  R -->|80-byte events| E[(event file)]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/data-flow-diagrams--commands-and-events.dark.svg">
+  <img alt="Commands and events diagram" src="diagrams/data-flow-diagrams--commands-and-events.light.svg">
+</picture>
 
 Two things are worth noticing. Nothing flows from the event file back into matching, so the file can be deleted and made again. And the arrow from the member never touches a
 database.
 
 ## Events to what people see
 
-```mermaid
-flowchart LR
-  E[(event file)] -->|LEVEL, TRADE| B[public book in memory]
-  B -->|ten times a second at most| L((live stream))
-  E -->|events of my command| A((answer to the member))
-  E -->|batches up to 2,000| P[fold into few rows]
-  P --> T[(orders, trades, candles, balances, book levels)]
-  P --> N[(next event wanted)]
-  T --> H((history))
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/data-flow-diagrams--events-to-what-people-see.dark.svg">
+  <img alt="Events to what people see diagram" src="diagrams/data-flow-diagrams--events-to-what-people-see.light.svg">
+</picture>
 
 The position in the feed and the rows change in the same transaction. That is the whole trick behind "each event counts once".
 
@@ -46,10 +31,7 @@ The position in the feed and the rows change in the same transaction. That is th
 
 ## Recovery
 
-```mermaid
-flowchart LR
-  S[(newest whole snapshot)] --> M[state at command n]
-  J[(journal from n+1)] --> M2[state at the last command]
-  M --> M2
-  M2 -->|makes the events again| E[(event file, end replaced)]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/data-flow-diagrams--recovery.dark.svg">
+  <img alt="Recovery diagram" src="diagrams/data-flow-diagrams--recovery.light.svg">
+</picture>

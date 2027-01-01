@@ -1,0 +1,20 @@
+classDiagram
+  class JudgeService { submit() claim() heartbeat() result() release() sweep() rejudge() }
+  class ContestService { create() register() board() reveal() similar() }
+  class QueueStore { add() claim() extend() giveBack() cancelChunksAfter() }
+  class JudgeStore { submissions, tests, results, cells }
+  class Signals { awaitWork() watch() }
+  class TestPlan { split() decide() }
+  class FairShare { add() next() }
+  class Scoreboard { cell() rank() }
+  class Fingerprints { of() similar() }
+  class RunnerPlan { desired() }
+  JudgeService --> QueueStore
+  JudgeService --> JudgeStore
+  JudgeService --> Signals
+  JudgeService --> TestPlan
+  JudgeService --> Scoreboard
+  ContestService --> Scoreboard
+  ContestService --> Fingerprints
+  ContestService --> JudgeStore
+  QueueStore ..> FairShare : same rule in SQL

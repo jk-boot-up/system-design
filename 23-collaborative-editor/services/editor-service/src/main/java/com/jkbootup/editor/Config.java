@@ -61,19 +61,22 @@ class Config {
         return new WebSocketConfigurer() {
             @Override
             public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-                registry.addHandler(socket, "/ws").setHandshakeHandler(new WithoutCompression()).setAllowedOrigins(p.allowedOrigins().toArray(String[]::new));
+                registry.addHandler(socket, "/ws").setHandshakeHandler(new Handshake(p.compressMessages())).setAllowedOrigins(p.allowedOrigins().toArray(String[]::new));
             }
         };
     }
 
-    /**
-     * Browsers offer to compress messages. A key press is 50 bytes and goes to every reader, so the server would run one compressor for each connection
-     * and spend more on it than on everything else together, to save nothing. See tests/performance/results.md.
-     */
-    private static final class WithoutCompression extends DefaultHandshakeHandler {
+    /** Browsers offer to compress messages. Whether the server agrees is a setting, because it is a trade: processor time and memory for bytes. */
+    private static final class Handshake extends DefaultHandshakeHandler {
+        private final boolean compress;
+
+        Handshake(boolean compress) {
+            this.compress = compress;
+        }
+
         @Override
         protected List<WebSocketExtension> filterRequestedExtensions(ServerHttpRequest request, List<WebSocketExtension> requested, List<WebSocketExtension> supported) {
-            return List.of();
+            return compress ? super.filterRequestedExtensions(request, requested, supported) : List.of();
         }
     }
 

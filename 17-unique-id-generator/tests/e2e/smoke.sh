@@ -7,6 +7,8 @@ ok() { echo "  ok  $*"; }
 fail() { echo "FAIL  $*" >&2; exit 1; }
 is() { [ "$1" = "$2" ] || fail "$3: got '$1', expected '$2'"; ok "$3"; }
 
+quietly() { "$@" > "$tmp/out" 2>&1 || { cat "$tmp/out" >&2; fail "$*"; }; }      # silent when it works, and only then
+
 echo "Two nodes, no duplicate"
 wait_code 200 60 $A/actuator/health/readiness; wait_code 200 60 $B/actuator/health/readiness
 wa=$(curl -s $A/v1/node | field worker); wb=$(curl -s $B/v1/node | field worker)
@@ -42,19 +44,19 @@ lab_clock $A 3600000; is "$(new $A snowflake | field type)" urn:problem:ids:wind
 lab_clock $A 0;      later=$(new $A snowflake | ids); [ "$later" -gt "$after" ] || fail "order lost"; ok "with the right time it goes on"
 
 echo "The database freezes"
-dc pause postgres > /dev/null 2>&1
+quietly dc pause postgres
 is "$(code -X POST "$A/v1/ids/snowflake?count=100")" 200 "identifiers go on from the reserved window"
 is "$(code -X POST "$A/v1/series/$s/numbers?count=500")" 200 "numbers go on from the local range"
 wait_code 503 40 -X POST $A/v1/ids/snowflake; is "$(new $A snowflake | field type)" urn:problem:ids:window-ended "when the window ends the node refuses"
 is "$(code -X POST $A/v1/ids/uuid7)" 200 "UUID version 7 needs no database"
 is "$(code $A/actuator/health/readiness)" 200 "the node stays in the load balancer"
-dc unpause postgres > /dev/null 2>&1
+quietly dc unpause postgres
 wait_code 200 40 -X POST $A/v1/ids/snowflake; ok "it recovers by itself"
 wait_code 200 40 -X POST $B/v1/ids/snowflake
 
 echo "A node dies"
 last=$(new $B snowflake 1000 | ids | tail -1)
-dc kill id-2 > /dev/null 2>&1; dc start id-2 > /dev/null 2>&1
+node=$(dc ps -q id-2); quietly docker kill "$node"; quietly docker start "$node"
 wait_code 200 90 -X POST $B/v1/ids/snowflake
 first=$(new $B snowflake | ids); [ "$first" -gt "$last" ] || fail "after the restart $first is not above $last"; ok "after the restart it goes on above the last identifier"
 is "$(code -X POST "$B/v1/series/$s/numbers")" 200 "and takes a new range: $(curl -s -X POST "$B/v1/series/$s/numbers" | ids)"

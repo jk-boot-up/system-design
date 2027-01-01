@@ -62,4 +62,6 @@ curl -s -X POST localhost:21681/api/v1/dev/race -H 'Content-Type: application/js
 | The Kubernetes manifests | Rendered only | A cluster next to the stack does not fit in 4 GB. `kubectl kustomize` checks both overlays |
 | A real card provider | No | Needs a contract. The simulator keeps the same promises: one charge per key, and keys that can be closed |
 
+Measured on this computer with two nodes: 1,252 searches or 190 complete bookings a second, and 166 when everybody wants the same two nights. [How and with what limits](tests/performance/results.md).
+
 [STATUS](STATUS.md) says what was run and with what result.

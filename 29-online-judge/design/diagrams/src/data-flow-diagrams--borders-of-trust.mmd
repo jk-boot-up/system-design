@@ -1,0 +1,16 @@
+flowchart TB
+  subgraph Outside
+    U[Person with a signed token]
+  end
+  subgraph Trusted
+    J[judge-service] --- D[(PostgreSQL)]
+  end
+  subgraph Half[Half trusted: may ask, holds one shared secret]
+    A[Agent]
+  end
+  subgraph Hostile[Hostile: assumed to be under attack]
+    S[Supervisor, user 0 without rights] --> P[Submission, user 20101]
+  end
+  U --> J
+  A --> J
+  A <-->|bounded frames| S

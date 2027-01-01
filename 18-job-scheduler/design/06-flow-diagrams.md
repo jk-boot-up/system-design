@@ -2,43 +2,19 @@
 
 ## What a firing transaction decides for each job
 
-```mermaid
-flowchart TD
-  A[Job came out of the wheel] --> B{Shard still mine,<br/>same epoch?}
-  B -- no --> L[Write nothing,<br/>forget the shard]
-  B -- yes --> C{ACTIVE and due now?}
-  C -- no --> R[Return its real next time]
-  C -- yes --> D{Later than the grace time?}
-  D -- no --> E{Overlap allowed, or<br/>no run active?}
-  D -- yes --> M{Misfire policy}
-  M -- FIRE_ONCE --> E
-  M -- FIRE_ALL --> E
-  M -- SKIP --> K[Record one SKIPPED run]
-  E -- yes --> F[Insert run and tasks]
-  E -- no --> K
-  F --> N[Move the job to its next time]
-  K --> N
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/flow-diagrams--what-a-firing-transaction-decides-for-each-job.dark.svg">
+  <img alt="What a firing transaction decides for each job diagram" src="diagrams/flow-diagrams--what-a-firing-transaction-decides-for-each-job.light.svg">
+</picture>
+
+A job that is not due any more, because somebody moved or paused it, is the ordinary case of a timer that is out of date. It costs one look and nothing else.
 
 ## How an attempt ends
 
-```mermaid
-flowchart TD
-  A[End reported, or lease ran out] --> B{Token is the current one?}
-  B -- no --> C{Same end already recorded?}
-  C -- yes --> D[204, nothing to do]
-  C -- no --> X[409 lease-lost]
-  B -- yes --> E{Outcome}
-  E -- SUCCEEDED --> F[Lower the counter of each child;<br/>zero means READY]
-  E -- RELEASED --> G[READY at once,<br/>attempt not counted]
-  E -- FAILED or lease lost --> H{Attempts left?}
-  H -- yes --> I[READY after a random backoff]
-  H -- no --> J[FAILED; descendants become UPSTREAM_FAILED]
-  E -- FAILED_FOR_GOOD --> J
-  F --> Z{All tasks ended?}
-  J --> Z
-  Z -- yes --> Y[Finish the run]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/flow-diagrams--how-an-attempt-ends.dark.svg">
+  <img alt="How an attempt ends diagram" src="diagrams/flow-diagrams--how-an-attempt-ends.light.svg">
+</picture>
 
 ## How a node finds its share
 

@@ -2,45 +2,26 @@
 
 ## Task
 
-```mermaid
-stateDiagram-v2
-  [*] --> BLOCKED: has parents
-  [*] --> READY: has none
-  BLOCKED --> READY: last parent succeeded
-  READY --> RUNNING: claimed, new token
-  RUNNING --> SUCCEEDED
-  RUNNING --> READY: failed or lease lost, attempts left
-  RUNNING --> READY: handed back
-  RUNNING --> FAILED: no attempts left, or for good
-  BLOCKED --> UPSTREAM_FAILED: a task before it failed
-  FAILED --> READY: run retried
-  UPSTREAM_FAILED --> BLOCKED: run retried
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/state-diagrams--task.dark.svg">
+  <img alt="Task diagram" src="diagrams/state-diagrams--task.light.svg">
+</picture>
 
 `READY` has two meanings on purpose: "may start" and "may start at `available_at`". A task between two attempts is an ordinary ready task with a time in the future, so nothing has to move it when that time comes. `CANCELLED` can follow each of `BLOCKED`, `READY` and `RUNNING`.
 
 ## Run
 
-```mermaid
-stateDiagram-v2
-  [*] --> ACTIVE
-  [*] --> SKIPPED: missed, or overlap forbidden
-  ACTIVE --> SUCCEEDED: all tasks succeeded
-  ACTIVE --> FAILED: all ended, one not well
-  ACTIVE --> CANCELLED
-  FAILED --> ACTIVE: retry
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/state-diagrams--run.dark.svg">
+  <img alt="Run diagram" src="diagrams/state-diagrams--run.light.svg">
+</picture>
 
 ## Job
 
-```mermaid
-stateDiagram-v2
-  [*] --> ACTIVE
-  ACTIVE --> PAUSED: pause
-  PAUSED --> ACTIVE: resume, next time from now
-  ACTIVE --> DONE: one-off has fired
-  DONE --> ACTIVE: given a new time
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/state-diagrams--job.dark.svg">
+  <img alt="Job diagram" src="diagrams/state-diagrams--job.light.svg">
+</picture>
 
 ## Shard, seen by the database
 

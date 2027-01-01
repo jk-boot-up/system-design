@@ -5,8 +5,8 @@
 | Stage | What was really run | State |
 |---|---|---|
 | Code | Three roles in one service: navigation, traffic, fleet; the map page | ✅ compiles |
-| Unit tests | `./gradlew test`: 65 of 65 passed | ✅ |
-| Container tests | Kafka and PostgreSQL: 8 of 11 passed; the other three share one cause, a start point put on a closed road; fix written, to be run | 🔄 |
+| Whole suite | `./gradlew test -PwithContainers`: 76 of 76 passed in 2 min 32 s, 11 of them against Kafka and PostgreSQL in containers | ✅ |
 | Benchmarks | `./gradlew routingBench etaBench` run | ✅ |
-| Compose, smoke, load | | ⏳ |
+| Map page | `tests/e2e/page.cjs` in Chromium against the navigation role alone: all checks passed | ✅ |
+| Compose, smoke, load | Kafka did not start: its log cleaner wanted 128 MB of a 192 MB heap; the buffer is now 8 MB, to be run | 🔄 |
 | Documents, animation, checker | | ⏳ |

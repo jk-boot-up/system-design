@@ -14,7 +14,7 @@ Numbers under "estimate" are arithmetic. Numbers under "measured" come from this
 
 ### Storage
 
-An accepted bid with its two indexes takes 296 bytes, measured after the load test; we count with 300. 10,000,000 × 300 bytes = **3 GB a day**, which is 1.1 TB a year. If bids older than 90 days move to cheap storage, 90 × 3 = 270 GB stay in the database.
+An accepted bid with its two indexes takes 300 bytes, measured after the load test. 10,000,000 × 300 bytes = **3 GB a day**, which is 1.1 TB a year. If bids older than 90 days move to cheap storage, 90 × 3 = 270 GB stay in the database.
 
 An auction row with its index entries is about 400 bytes. 200,000 open auctions are 80 MB. All of that fits into memory, so a bid reads nothing from the disk; it only writes the log.
 

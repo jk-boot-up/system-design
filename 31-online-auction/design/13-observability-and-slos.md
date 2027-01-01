@@ -8,6 +8,7 @@ Both services offer `/actuator/prometheus` and write logs as JSON, one object pe
 |---|---|---|
 | `auction_bid_time_seconds{outcome}` | Time to answer a bid, by result | Always |
 | `auction_bid_batch_size` | Bids in one transaction. Near 1: quiet. Near 64: an auction is at its limit | Bids become slow |
+| `auction_bid_batch_time_seconds{phase}` | Where a batch spends its time: `lock`, `decide`, `write`, `commit` | Bids become slow |
 | `auction_bid_waiting` | Bids in mailboxes on this node | Bids become slow |
 | `auction_bid_refused_early_total` | Bids refused without the lock | Judging the load of a hot auction |
 | `auction_close_lag_seconds` | Time from `endsAt` to the ending | Always |

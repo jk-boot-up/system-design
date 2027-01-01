@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
  */
 public class LoadTest {
     static final String[] NODES = {"http://localhost:22181", "http://localhost:22182"};
+    static final String[] PHASES = {"lock", "decide", "write", "commit"};
     static final HttpClient HTTP = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build();
     static final Pattern MINIMUM = Pattern.compile("\"minimumBid\":(\\d+)"), ID = Pattern.compile("\"id\":(\\d+)"), SEQ = Pattern.compile("\"seq\":(\\d+)");
 
@@ -87,6 +88,9 @@ public class LoadTest {
         // So the strength of the ordering is the number of bids decided under the lock, accepted or not.
         System.out.printf("  decided under the lock %.0f/s in %.0f transactions/s = %.1f bids each; refused early, without the lock %.0f/s; errors %d%n",
             decided, transactions, decided / Math.max(0.01, transactions), early, errors.get());
+        double per = 1000 / Math.max(1, after[0] - before[0]);
+        System.out.printf("  one transaction: wait for the row %.1f ms, read and decide %.1f ms, write %.1f ms, commit %.1f ms%n",
+            (after[3] - before[3]) * per, (after[4] - before[4]) * per, (after[5] - before[5]) * per, (after[6] - before[6]) * per);
         if (auctions == 1) System.out.println("  end state " + HTTP.send(HttpRequest.newBuilder(URI.create(NODES[0] + "/v1/auctions/" + ids[0])).build(), HttpResponse.BodyHandlers.ofString()).body());
     }
 
@@ -141,10 +145,13 @@ public class LoadTest {
     }
 
     static double[] counters() throws Exception {
-        double[] sum = new double[3];
+        double[] sum = new double[7];
         for (String node : NODES) {
             for (String l : HTTP.send(HttpRequest.newBuilder(URI.create(node + "/actuator/prometheus")).build(), HttpResponse.BodyHandlers.ofString()).body().split("\n")) {
                 if (l.startsWith("auction_bid_batch_size_count")) sum[0] += Double.parseDouble(l.substring(l.lastIndexOf(' ')));
+                for (int i = 0; i < PHASES.length; i++) {
+                    if (l.startsWith("auction_bid_batch_time_seconds_sum") && l.contains("\"" + PHASES[i] + "\"")) sum[3 + i] += Double.parseDouble(l.substring(l.lastIndexOf(' ')));
+                }
                 if (l.startsWith("auction_bid_refused_early_total")) sum[2] += Double.parseDouble(l.substring(l.lastIndexOf(' ')));
                 if (l.startsWith("auction_bid_batch_size_sum")) sum[1] += Double.parseDouble(l.substring(l.lastIndexOf(' ')));
             }

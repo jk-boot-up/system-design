@@ -4,20 +4,10 @@
 
 `./run.sh up` starts the Docker Compose project `stock-exchange`.
 
-```mermaid
-flowchart LR
-  subgraph host[127.0.0.1]
-    P1[21501]; P2[21511, 21512]; P3[21521, 21522]; P4[21532]
-  end
-  P1 --> G[gateway, 384 MB]
-  P2 --> EA[engine-a, 320 MB] & EB[engine-b, 320 MB]
-  P3 --> EA & EB
-  P4 --> D[(postgres, 192 MB)]
-  G --> EA & EB
-  G --> D
-  EA <--> EB
-  EA & EB -.-> D
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/deployment--on-this-computer.dark.svg">
+  <img alt="On this computer diagram" src="diagrams/deployment--on-this-computer.light.svg">
+</picture>
 
 | Port | What |
 |---|---|
@@ -31,24 +21,10 @@ Each engine has its own volume for journal, events and snapshots. An engine that
 
 ## In production
 
-```mermaid
-flowchart TB
-  subgraph za[Zone A]
-    E0[engine-0, own NVMe disk] ; G1[gateway]
-  end
-  subgraph zb[Zone B, a few kilometres away]
-    E1[engine-1, own NVMe disk] ; G2[gateway]
-  end
-  subgraph zc[Zone C]
-    W[(witness database)]; G3[gateway]
-  end
-  E0 <-->|private line| E1
-  E0 -.-> W
-  E1 -.-> W
-  LB[load balancer] --> G1 & G2 & G3
-  G1 & G2 & G3 --> E0 & E1
-  G1 & G2 & G3 --> H[(history database with replicas)]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/deployment--in-production.dark.svg">
+  <img alt="In production diagram" src="diagrams/deployment--in-production.light.svg">
+</picture>
 
 The manifests in `deploy/k8s` describe this with one base and two overlays (`kubectl kustomize deploy/k8s/overlays/prod`).
 

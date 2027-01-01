@@ -1,0 +1,15 @@
+flowchart LR
+  U[Person] -- source, key --> J[judge-service]
+  J -- source --> D[(submission)]
+  J -- task with a fair tag --> Q[(run_task)]
+  Q -- claimed task --> A[Agent]
+  D -- source --> A
+  A -- source --> X[Sandbox]
+  X -- class files --> A
+  A -- class files --> F[(artifact)]
+  B[(blob: tests)] -- input and expected --> A
+  A -- input only --> X
+  X -- output and facts --> A
+  A -- verdict for each test --> R[(test_result)]
+  R --> V[(submission.verdict)]
+  V --> C[(scoreboard_cell)]

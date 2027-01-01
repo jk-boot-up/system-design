@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jkbootup.cache.cluster.ClusterMap;
 import com.jkbootup.cache.cluster.NodeInfo;
+import com.jkbootup.cache.store.CacheStore;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -46,6 +47,56 @@ class NodePartsTest {
         assertEveryKeyReachesItsNewNodes(four, map(3, node(1, 1), node(2, 1), node(3, 1)));             // the same node dies
         assertEveryKeyReachesItsNewNodes(four, map(3, node(2, 1), node(3, 1), node(4, 1)));             // another one dies
         assertEveryKeyReachesItsNewNodes(three, map(2, node(1, 1), node(2, 9), node(3, 1)));            // one comes back empty
+    }
+
+    @Test
+    void entriesThatArriveBeforeTheMapThatSentThemAreKept() {
+        CacheStore store = CacheStore.create(1 << 20, 4, "LRU");
+        Rebalancer mover = new Rebalancer(store, new Replicator(new PeerLinks("unused")));
+        NodeInfo joining = node(4, 9);
+        ClusterMap old = map(7, node(1, 1), node(2, 1), node(3, 1)), next = map(8, node(1, 1), node(2, 1), node(3, 1), joining);
+        for (int i = 0; i < 400; i++) if (Rebalancer.holds(next, joining, "k" + i)) store.putCopy("k" + i, new byte[1], 0, 5);
+        int arrived = store.size();
+        assertThat(arrived).isPositive();
+        mover.onChange(ClusterMap.NONE, old, () -> old, joining);        // the joining node is still at the map without itself
+        mover.onChange(old, next, () -> next, joining);
+        mover.sweep(next, joining);
+        mover.sweep(next, joining);
+        assertThat(store.size()).isEqualTo(arrived);
+    }
+
+    @Test
+    void whatBelongsToOthersIsForgottenInTheSecondRound() {
+        CacheStore store = CacheStore.create(1 << 20, 4, "LRU");
+        Rebalancer mover = new Rebalancer(store, new Replicator(new PeerLinks("unused")));
+        ClusterMap three = map(7, node(1, 1), node(2, 1), node(3, 1));
+        for (int i = 0; i < 300; i++) store.putCopy("k" + i, new byte[1], 0, 5);
+        mover.sweep(three, node(1, 1));
+        assertThat(store.size()).isEqualTo(300);
+        mover.sweep(three, node(1, 1));
+        assertThat(store.size()).isLessThan(300).isPositive();
+        for (int i = 0; i < 300; i++) assertThat(store.peek("k" + i) != null).isEqualTo(Rebalancer.holds(three, node(1, 1), "k" + i));
+    }
+
+    @Test
+    void onlyAnAbsenceCountsAsOneNotTheMomentOfJoining() {
+        CutOff joined = new CutOff(800);
+        joined.update(0, false, false);
+        joined.update(100, false, false);                                // the step in which it gets onto the map
+        joined.update(150, true, false);                                 // on the map, not confirmed yet
+        joined.update(300, true, true);
+        assertThat(joined.happened()).isFalse();
+        joined.update(900, true, false);                                 // was serving, now cut off
+        assertThat(joined.happened()).isTrue();
+        joined.update(1000, true, true);
+        assertThat(joined.happened()).isTrue();                          // not yet sure that nothing happened meanwhile
+        joined.update(3100, true, true);
+        assertThat(joined.happened()).isFalse();
+
+        CutOff neverServed = new CutOff(800);
+        neverServed.update(0, true, false);
+        neverServed.update(900, true, false);
+        assertThat(neverServed.happened()).isTrue();
     }
 
     @Test

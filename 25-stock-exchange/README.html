@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock exchange</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Stock exchange</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="stock-exchange">Stock exchange</h1>
+<p>Members send orders; the exchange brings buyers and sellers together, strictly by price and then by time. All orders go through one door, get one number, and are applied by one thread to
+books in memory. Every command is on two disks before anybody hears the outcome. If one machine dies, the other one goes on after about two seconds with every confirmed order.</p>
+<p>Written by hand, with the JDK only: the order book, the ring buffers, the journal, the replication, the takeover and the latency histogram. The gateway around it uses Spring Boot 4.2 and PostgreSQL 18.</p>
+<table>
+<thead>
+<tr>
+<th>Read</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="design/walkthrough/index.html">Animated walkthrough</a></td>
+<td>The system in motion, read aloud</td>
+</tr>
+<tr>
+<td><a href="design/SPEC.html">Specification</a> · <a href="design/README.html">Design documents</a> · <a href="design/adr/README.html">Decisions</a></td>
+<td>What is promised, how it works, and why</td>
+</tr>
+<tr>
+<td><a href="design/16-interview-guide.html">Interview guide</a></td>
+<td>The same in 45 minutes</td>
+</tr>
+<tr>
+<td><a href="tests/performance/results.html">Measured results</a></td>
+<td>How fast, on which machine, and what limits it</td>
+</tr>
+<tr>
+<td><a href="STATUS.html">Status</a> · <a href="PREREQUISITES.html">Prerequisites</a></td>
+<td>What was run; what you need</td>
+</tr>
+</tbody>
+</table>
+<h2 id="run-it">Run it <a class="headerlink" href="#run-it" title="Permanent link">#</a></h2>
+<pre><code class="language-bash">./run.sh up      # two engines, gateway, PostgreSQL: 1,216 MB. Then open http://127.0.0.1:21501
+./run.sh demo    # price first, then time; what is refused; the same order twice; the primary dies and comes back
+./run.sh test    # unit and container tests of both services, and the smoke test
+./run.sh load    # orders over the real order port, a minute
+./run.sh bench   # the matching core alone: one thread, a lock, a ring, collections
+./run.sh down    # stop everything and delete its data
+</code></pre>
+<p>On the web page, press &quot;Fund this account&quot;, send a few orders, and watch the book. Then kill the leading engine and send another one:</p>
+<pre><code class="language-bash">curl -s http://127.0.0.1:21521/state
+docker compose -f deploy/compose/compose.yaml kill -s KILL engine-a
+</code></pre>
+<h2 id="what-is-where">What is where <a class="headerlink" href="#what-is-where" title="Permanent link">#</a></h2>
+<pre><code>25-stock-exchange/
+├─ run.sh                       the one command
+├─ services/matching-engine     core (book, risk, repeats) · ring · log · net · ha · load
+├─ services/exchange-gateway    REST, live stream, web page, history
+├─ deploy/compose               the local stack
+├─ deploy/k8s                   base, dev and prod for Kubernetes
+├─ deploy/observability         Prometheus rules
+├─ tests/e2e                    smoke test and demo
+├─ tests/performance            load test and results
+└─ design                       documents, decisions, diagrams, walkthrough
+</code></pre>
+<p>Good places to begin reading the code: <code>core/MatchingEngine.java</code>, then <code>ha/Pipeline.java</code>, then <code>ha/Replicator.java</code>.</p>
+<h2 id="what-the-tests-try">What the tests try <a class="headerlink" href="#what-the-tests-try" title="Permanent link">#</a></h2>
+<ul>
+<li>The fast book against a simple second one written with the collections of the JDK: eight random streams of 60,000 commands, every event equal.</li>
+<li>Money and shares add up, no book is ever crossed, a replay gives the same bytes, 100,000 commands make no garbage.</li>
+<li>A real process killed by the operating system three times while orders pour in; every confirmed order is still known.</li>
+<li>The line between the nodes cut; the witness hidden; the old leader returning with an order nobody confirmed; a standby that computed something else; a leader with a new, empty disk.</li>
+<li>One member floods the door; one member never reads its answers.</li>
+<li>The witness and the history on a real PostgreSQL, with several writers at once.</li>
+</ul>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not <a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Here?</th>
+<th>Why not, and what stands in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Matching, journal, standby, takeover, history, live prices</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Two machines</td>
+<td>no</td>
+<td>Both engines are containers on one computer and share one disk. Killing a process is real; a fire is not. The code does not know the difference</td>
+</tr>
+<tr>
+<td>A network between two buildings</td>
+<td>no</td>
+<td>The trip takes some 50 µs here. 100 km would add 1 ms to every order</td>
+</tr>
+<tr>
+<td>A core for each thread, spinning</td>
+<td>no</td>
+<td>An engine has seven threads, two engines fourteen; this computer has 8 cores and Docker gets 4. The threads sleep when idle. <code>IDLE=spin</code> turns spinning on</td>
+</tr>
+<tr>
+<td>Kernel bypass</td>
+<td>no</td>
+<td>It needs special network cards. <a href="design/adr/0008-ordinary-sockets.html">The decision</a> says what it would change</td>
+</tr>
+<tr>
+<td>Clocks that agree within a microsecond, arrival times from the network card</td>
+<td>no</td>
+<td>Special hardware. One network thread and its ticket stand in</td>
+</tr>
+<tr>
+<td>100 million commands a day</td>
+<td>not as a full day</td>
+<td>The files would be 30 GB. Rates and replay were measured with shorter runs, and the day is arithmetic in the <a href="design/14-capacity-and-performance.html">capacity document</a></td>
+</tr>
+<tr>
+<td>Kubernetes</td>
+<td>rendered only</td>
+<td>A cluster beside the stack does not fit into the 4 GB of the Docker machine. The manifests are checked with <code>kubectl kustomize</code></td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>
