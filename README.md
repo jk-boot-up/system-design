@@ -30,6 +30,7 @@ reference implementation.
 | [Object storage](24-object-storage/README.md) | Files of any size on seven disks, cut and coded so that two of them may die |
 | [Stock exchange](25-stock-exchange/README.md) | Orders matched by price and time on one thread, and nothing confirmed is lost when a node dies |
 | [Hotel reservation](26-hotel-reservation/README.md) | The last room of a wanted night, sold once, with slow payments and overbooking |
+| [Web search engine](27-web-search-engine/README.md) | From a few words to the ten best pages, while pages change and machines fail |
 | [Distributed lock service](28-distributed-lock-service/README.md) | One holder at a time, agreed by five nodes, and safe even when a holder freezes |
 | [E-commerce platform](e-commerce/README.md) | Online store: catalogue, search, cart, checkout saga, inventory, payments, reviews, recommendations, notifications, analytics |
 
