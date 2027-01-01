@@ -32,6 +32,11 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 
+    constraints {
+        implementation("org.apache.kafka:kafka-clients:4.2.2") { because("CVE-2026-110985, CVE-2026-111108 and CVE-2026-111115 in 4.1.2, the version Spring Boot 4.0 brings") }
+        implementation("org.bouncycastle:bcprov-jdk18on:1.85") { because("CVE-2025-14813 and CVE-2026-8763 in the version MinIO brings") }
+    }
+
     testImplementation(platform(SpringBootPlugin.BOM_COORDINATES))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
