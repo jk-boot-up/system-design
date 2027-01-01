@@ -22,6 +22,7 @@ reference implementation.
 | [Typeahead](13-typeahead-autocomplete/README.md) | The ten most popular completions on every keystroke |
 | [Payment system](14-payment-system/README.md) | Money moved exactly once, with books that always balance |
 | [Distributed cache](16-distributed-cache/README.md) | Answers kept in memory on many nodes, through stampedes, hot keys and the death of a node |
+| [Unique identifier generator](17-unique-id-generator/README.md) | Names for billions of objects, from many nodes, without asking anybody |
 | [Job scheduler](18-job-scheduler/README.md) | Jobs fired on time by exactly one node, without losing work when machines die |
 | [Metrics and monitoring](19-metrics-monitoring/README.md) | A time-series store, its queries and its alerts, written by hand and checked against Prometheus |
 | [Ad click aggregation](20-ad-click-aggregation/README.md) | A billion clicks a day, each counted exactly once, and bills that can be corrected |
