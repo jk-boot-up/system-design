@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 Copies instead of a flush for each message</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Message queue</a>
+  <span class="src">0003-copies-instead-of-fsync.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0003-copies-instead-of-a-flush-for-each-message">0003 Copies instead of a flush for each message</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p><code>write</code> puts bytes into the page cache of the kernel. They survive the death of the process, but not a power cut, until the kernel writes them to disk, which can take half a minute. <code>fsync</code> forces them out and is slow, because the disk must really confirm.</p>
+<p>When may the broker say &quot;safe&quot;?</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Lost when</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>After <code>write</code> on one machine</td>
+<td>this machine loses power or its disk</td>
+<td>nothing</td>
+</tr>
+<tr>
+<td>After <code>fsync</code> on one machine</td>
+<td>its disk dies, or the machine does not come back</td>
+<td>one flush per group of batches</td>
+</tr>
+<tr>
+<td><strong>After <code>write</code> on all in-sync copies</strong></td>
+<td>all of them lose power within the same half minute</td>
+<td>one round trip between machines</td>
+</tr>
+<tr>
+<td>After <code>fsync</code> on all in-sync copies</td>
+<td>all disks are lost</td>
+<td>both</td>
+</tr>
+</tbody>
+</table>
+<p>Measured with this stack, 20,000 messages per second and then full speed, <code>acks=all</code>:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+<th style="text-align:right">Full speed, messages a second</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>after <code>write</code> on all in-sync copies</td>
+<td style="text-align:right">2.23 ms</td>
+<td style="text-align:right">5.64 ms</td>
+<td style="text-align:right">25.17 ms</td>
+<td style="text-align:right">207,414 and 340,768</td>
+</tr>
+<tr>
+<td>after <code>fsync</code> on all in-sync copies</td>
+<td style="text-align:right">3.47 ms</td>
+<td style="text-align:right">12.85 ms</td>
+<td style="text-align:right">25.17 ms</td>
+<td style="text-align:right">118,847</td>
+</tr>
+</tbody>
+</table>
+<p>The flush is cheaper than its reputation, because producers that wait together share one. The disk here is that of a virtual machine, so a server with an ordinary disk can lose more.</p>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>Copies, without a flush for each batch. The three copies stand in three zones with separate power. A disk that dies is far more frequent than three zones without power, and against a dead disk a flush does not help at all: only a copy does.</p>
+<p>Whoever sees it differently sets <code>QUEUE_FLUSH=always</code>. Then every append is forced before it counts, on the leader and on each follower. Producers that wait at the same time share one flush.</p>
+<p>Three moments are forced in any case: when a segment is closed, when the controller decides, and when a broker shuts down.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>After a power cut of one machine its last messages may be missing although it was in the in-sync set. This is why a restarted broker leaves all sets and must catch up first (<code>aQuickRestartCountsAsADeath</code>).</li>
+<li>If the in-sync set has only one member left, this argument no longer holds: then only one machine protects the newest messages. <code>minInSync</code> of two stops <code>acks=all</code> before that.</li>
+<li>All brokers on one computer, as here, have one power supply. This stack is no evidence for the behaviour in a power cut.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>With one machine or one room, or when a regulator asks for &quot;on disk&quot;: <code>always</code>. Use disks with a protected write cache, which confirm a flush in microseconds.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

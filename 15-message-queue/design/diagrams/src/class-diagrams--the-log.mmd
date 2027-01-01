@@ -1,0 +1,32 @@
+classDiagram
+  class PartitionLog {
+    +appendAsLeader(batch, epoch) Appended
+    +appendAsFollower(batches)
+    +read(offset, maxBytes, upTo) LogSlice
+    +flushTo(offset)
+    +truncateTo(offset)
+    +applyRetention(limit)
+    +compact(limit)
+  }
+  class Segment {
+    +append(batches)
+    +find(offset) Found
+    +recover()
+    +seal()
+  }
+  class SparseIndex {
+    +floorPosition(offset)
+    +positionBeforeTime(time)
+  }
+  class ProducerStates {
+    +check(batch) Verdict
+  }
+  class LeaderEpochs {
+    +endOf(epoch) EpochEnd
+  }
+  PartitionLog o-- "1..*" Segment
+  Segment --> SparseIndex
+  PartitionLog --> ProducerStates
+  PartitionLog --> LeaderEpochs
+  PartitionLog ..> LogSlice
+  LogSlice --> Segment : keeps the file open

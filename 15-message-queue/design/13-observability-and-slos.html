@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 Observability and service levels</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Message queue</a>
+  <span class="src">13-observability-and-slos.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="13-observability-and-service-levels">13 Observability and service levels</h1>
+<h2 id="what-we-promise">What we promise <a class="headerlink" href="#what-we-promise" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Objective</th>
+<th>Measured by</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A producer can write</td>
+<td>share of <code>PRODUCE</code> requests without a final failure, seen by clients</td>
+<td>99.99 % per month</td>
+</tr>
+<tr>
+<td>It is quick</td>
+<td><code>queue_produce_seconds</code>, 99th percentile with <code>acks=all</code></td>
+<td>below 25 ms at the planned load</td>
+</tr>
+<tr>
+<td>Nothing confirmed is lost</td>
+<td><code>trial</code>, run all the time against a small topic of its own</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Consumers are not behind because of us</td>
+<td>end-to-end time of the same test topic, 99th percentile</td>
+<td>below 100 ms</td>
+</tr>
+</tbody>
+</table>
+<p>99.99 % is 4.3 minutes per month. One broker that dies costs its partitions about 10 seconds with the cluster's settings (9 s session), and only a third of the partitions with three brokers. Failovers therefore use up
+little of this budget; a controller that stays away during a broker failure would use up all of it.</p>
+<p><strong>A burst is not an incident.</strong> A growing lag is what a queue is for. It becomes a problem when the lag, divided by the speed at which it shrinks, is longer than the messages are kept.</p>
+<h2 id="metrics-of-a-broker">Metrics of a broker <a class="headerlink" href="#metrics-of-a-broker" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Read it as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>queue_under_replicated_partitions</code></td>
+<td>above 0 for minutes: a broker is missing or too slow. <strong>The first number to look at</strong></td>
+</tr>
+<tr>
+<td><code>queue_offline_partitions</code></td>
+<td>above 0: somebody cannot write now</td>
+</tr>
+<tr>
+<td><code>queue_controller_silence_seconds</code></td>
+<td>above 5: the controller is away; the next failure of a broker will not be handled</td>
+</tr>
+<tr>
+<td><code>queue_produce_seconds</code></td>
+<td>with <code>acks=all</code> it contains the followers: a slow disk anywhere shows here</td>
+</tr>
+<tr>
+<td><code>queue_duplicate_batches_total</code></td>
+<td>grows after a failover; grows all the time: answers get lost or time out</td>
+</tr>
+<tr>
+<td><code>queue_request_bytes_held</code></td>
+<td>near 64 MB: clients are being slowed down</td>
+</tr>
+<tr>
+<td><code>queue_log_end</code> minus <code>queue_high_watermark</code></td>
+<td>messages that are not committed yet; normally close to 0</td>
+</tr>
+<tr>
+<td><code>queue_produced_bytes_total</code>, <code>queue_fetched_bytes_total</code>, <code>queue_replicated_bytes_total</code></td>
+<td>the traffic; fetched divided by produced is the number of groups that read everything</td>
+</tr>
+<tr>
+<td><code>queue_partitions_led</code></td>
+<td>should be about equal on all brokers</td>
+</tr>
+<tr>
+<td><code>queue_log_bytes</code></td>
+<td>together with the size of the disk: how many days are left</td>
+</tr>
+<tr>
+<td><code>queue_requests_total{api}</code></td>
+<td>a jump in <code>METADATA</code>: clients are searching for leaders</td>
+</tr>
+</tbody>
+</table>
+<p>The lag of a group is not a metric of the broker, because it is the difference between two numbers on two brokers. <code>queue group NAME</code> computes it.</p>
+<h2 id="alerts">Alerts <a class="headerlink" href="#alerts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Alert</th>
+<th>Condition</th>
+<th>Somebody gets up at night?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Partition offline</td>
+<td><code>queue_offline_partitions &gt; 0</code> for 30 s</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Copies missing</td>
+<td><code>queue_under_replicated_partitions &gt; 0</code> for 10 min</td>
+<td>yes: the next failure stops writing</td>
+</tr>
+<tr>
+<td>Controller silent</td>
+<td><code>queue_controller_silence_seconds &gt; 30</code></td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Disk full in 3 days</td>
+<td>from the growth of <code>queue_log_bytes</code></td>
+<td>no, next morning</td>
+</tr>
+<tr>
+<td>Lag will reach the retention time</td>
+<td>from <code>queue group</code></td>
+<td>the owner of the group</td>
+</tr>
+</tbody>
+</table>
+<p>One alert per cause. When a broker dies, its silence, the missing copies and the slow producers are the same event; only the missing copies ring.</p>
+<h2 id="logs">Logs <a class="headerlink" href="#logs" title="Permanent link">#</a></h2>
+<p>One JSON object per line. What is worth reading: every election (<code>leader 1 -&gt; 2, epoch 6</code>), every change of an in-sync set, every cut of a log (<code>cuts 3 messages</code>), and one line that must never appear: <code>cuts committed messages</code>. If
+it does, a promise was broken; keep the disks and start from there.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

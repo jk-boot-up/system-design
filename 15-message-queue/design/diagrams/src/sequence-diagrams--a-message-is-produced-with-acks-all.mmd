@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant P as Producer
+  participant L as Leader (1)
+  participant F as Follower (2)
+  participant G as Follower (3)
+  Note over F,G: both wait inside a fetch: "send me 57"
+  P->>L: batch, sequence 12 to 14
+  L->>L: check, append at 57 to 59
+  L-->>F: 57 to 59, high watermark 57
+  L-->>G: 57 to 59, high watermark 57
+  F->>L: fetch 60
+  Note over L: 2 has everything before 60
+  G->>L: fetch 60
+  Note over L: all three have it: high watermark 60
+  L-->>P: stored at 57
+  L-->>F: nothing new, high watermark 60

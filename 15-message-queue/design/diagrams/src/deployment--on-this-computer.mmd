@@ -1,0 +1,10 @@
+flowchart LR
+  subgraph docker[Docker, project message-queue]
+    K[controller<br>160 MB] --- V0[(volume)]
+    B1[broker-1<br>320 MB] --- V1[(volume)]
+    B2[broker-2<br>320 MB] --- V2[(volume)]
+    B3[broker-3<br>320 MB] --- V3[(volume)]
+    T[tools<br>512 MB] --> B1 & B2 & B3
+  end
+  H[your program] -->|"20501, 20502, 20503"| docker
+  U[your browser] -->|"20510 to 20513"| docker

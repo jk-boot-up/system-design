@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 Interfaces</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Message queue</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="09-interfaces">09 Interfaces</h1>
+<h2 id="the-binary-protocol-port-9092-locally-20501-to-20503">The binary protocol (port 9092, locally 20501 to 20503) <a class="headerlink" href="#the-binary-protocol-port-9092-locally-20501-to-20503" title="Permanent link">#</a></h2>
+<p>Request: length (4 bytes), number of the request (2), correlation (4), body. Answer: length (4), correlation (4), error (2), body. Answers come in the order of the requests on one connection, so a client may send
+the next request before the last is answered. After an error the body is a text that explains it.</p>
+<p>A connection starts with <code>HELLO</code> (the client's version and the number of the broker it wants, or -1 for any; the answer is a random number) and <code>AUTHENTICATE</code> (role and proof). Everything else is refused before that.</p>
+<table>
+<thead>
+<tr>
+<th>Number</th>
+<th>Request</th>
+<th>From</th>
+<th>Body</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>HELLO</td>
+<td>all</td>
+<td>version, wanted broker</td>
+<td>32 random bytes</td>
+</tr>
+<tr>
+<td>1</td>
+<td>AUTHENTICATE</td>
+<td>all</td>
+<td>role, HMAC-SHA-256 of role and random number</td>
+<td>empty</td>
+</tr>
+<tr>
+<td>10</td>
+<td>METADATA</td>
+<td>client</td>
+<td>empty</td>
+<td>the view: brokers, topics, leaders, in-sync sets</td>
+</tr>
+<tr>
+<td>11</td>
+<td>CREATE_TOPIC</td>
+<td>client</td>
+<td>name, partitions, replicas, minimum in sync, log settings</td>
+<td>empty</td>
+</tr>
+<tr>
+<td>20</td>
+<td>PRODUCE</td>
+<td>client</td>
+<td>acks, timeout, topic, partition, one batch</td>
+<td>first offset, was it a duplicate</td>
+</tr>
+<tr>
+<td>21</td>
+<td>FETCH</td>
+<td>client</td>
+<td>longest wait, fewest bytes, most bytes, list of (topic, partition, offset, most bytes)</td>
+<td>per partition: error, high watermark, first offset, batches</td>
+</tr>
+<tr>
+<td>22</td>
+<td>LIST_OFFSETS</td>
+<td>client</td>
+<td>topic, partition, time (−1 the end, −2 the beginning)</td>
+<td>offset</td>
+</tr>
+<tr>
+<td>30</td>
+<td>GROUP_HEARTBEAT</td>
+<td>client</td>
+<td>group, member, joining, topics, partitions it holds</td>
+<td>generation, session, partitions it may read</td>
+</tr>
+<tr>
+<td>31</td>
+<td>LEAVE_GROUP</td>
+<td>client</td>
+<td>group, member</td>
+<td>empty</td>
+</tr>
+<tr>
+<td>32</td>
+<td>COMMIT_OFFSETS</td>
+<td>client</td>
+<td>group, member, positions</td>
+<td>empty, after they are committed</td>
+</tr>
+<tr>
+<td>33</td>
+<td>FETCH_OFFSETS</td>
+<td>client</td>
+<td>group, partitions</td>
+<td>the saved positions</td>
+</tr>
+<tr>
+<td>34</td>
+<td>DESCRIBE_GROUP</td>
+<td>client</td>
+<td>group</td>
+<td>members, what they read, positions</td>
+</tr>
+<tr>
+<td>40</td>
+<td>REPLICA_FETCH</td>
+<td>broker</td>
+<td>broker, incarnation, like FETCH, plus epoch and last epoch</td>
+<td>like FETCH, plus where the logs part</td>
+</tr>
+<tr>
+<td>41</td>
+<td>BROKER_HEARTBEAT</td>
+<td>broker</td>
+<td>who and where it is, the version of its view, leaving or not</td>
+<td>the new view, as soon as there is one</td>
+</tr>
+<tr>
+<td>42</td>
+<td>ALTER_ISR</td>
+<td>broker</td>
+<td>partition, epoch, version, wished set, incarnations</td>
+<td>the state that is valid now</td>
+</tr>
+<tr>
+<td>43</td>
+<td>CONTROLLER_CREATE_TOPIC</td>
+<td>broker</td>
+<td>like CREATE_TOPIC</td>
+<td>empty</td>
+</tr>
+</tbody>
+</table>
+<h3 id="errors">Errors <a class="headerlink" href="#errors" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>Repeat?</th>
+<th>What it tells the client</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NOT_LEADER, UNKNOWN_PARTITION, STALE_EPOCH</td>
+<td>yes, with a new view</td>
+<td>you asked the wrong broker</td>
+</tr>
+<tr>
+<td>NOT_ENOUGH_REPLICAS</td>
+<td>yes, later</td>
+<td>nothing was stored</td>
+</tr>
+<tr>
+<td>NOT_ENOUGH_REPLICAS_AFTER_APPEND, REQUEST_TIMED_OUT</td>
+<td>yes, the same bytes</td>
+<td>stored, but not confirmed: the outcome is open</td>
+</tr>
+<tr>
+<td>WRONG_NODE</td>
+<td>yes, with a new view</td>
+<td>another broker lives at this address now: after restarts two of them can have exchanged theirs</td>
+</tr>
+<tr>
+<td>COORDINATOR_LOADING, CONTROLLER_UNAVAILABLE</td>
+<td>yes, later</td>
+<td></td>
+</tr>
+<tr>
+<td>CORRUPT_BATCH, BATCH_TOO_LARGE, INVALID_REQUEST, NOT_AUTHORIZED, TOPIC_EXISTS</td>
+<td>no</td>
+<td>the request itself is wrong</td>
+</tr>
+<tr>
+<td>OUT_OF_ORDER_SEQUENCE</td>
+<td>no</td>
+<td>a batch of this producer is missing</td>
+</tr>
+<tr>
+<td>OFFSET_OUT_OF_RANGE</td>
+<td>no</td>
+<td>deleted, or never existed: choose a new offset</td>
+</tr>
+<tr>
+<td>UNKNOWN_MEMBER, NOT_OWNER</td>
+<td>no</td>
+<td>the group went on without you: stop, and join again</td>
+</tr>
+</tbody>
+</table>
+<h2 id="http-port-8080-locally-20511-to-20513-controller-20510">HTTP (port 8080, locally 20511 to 20513, controller 20510) <a class="headerlink" href="#http-port-8080-locally-20511-to-20513-controller-20510" title="Permanent link">#</a></h2>
+<p>For people and monitoring. Messages never pass here. Errors are problem details (RFC 9457).</p>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /health/live</code></td>
+<td>the process answers</td>
+</tr>
+<tr>
+<td><code>GET /health/ready</code></td>
+<td>503 until the broker has a view of the cluster</td>
+</tr>
+<tr>
+<td><code>GET /metrics</code></td>
+<td>Prometheus text (brokers only)</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/cluster</code></td>
+<td>the view this node has</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/partitions</code></td>
+<td>every replica on this broker: role, epoch, in-sync set, offsets, size</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/partitions/{topic}/{partition}/segments</code></td>
+<td>its files</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/groups</code>, <code>GET /api/v1/groups/{group}</code></td>
+<td>groups this broker coordinates; 421 when another one does</td>
+</tr>
+<tr>
+<td><code>POST /api/v1/topics</code></td>
+<td>needs <code>Authorization: Bearer &lt;token&gt;</code>; 201, 400, 401, 409 or 503</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-bash">curl -X POST http://localhost:20511/api/v1/topics -H 'Authorization: Bearer local-admin-token-0123456789' \
+     -H 'Content-Type: application/json' -d '{&quot;name&quot;:&quot;orders&quot;,&quot;partitions&quot;:6,&quot;replicationFactor&quot;:3,&quot;minInSync&quot;:2,&quot;retentionMs&quot;:86400000}'
+</code></pre>
+<h2 id="the-java-client">The Java client <a class="headerlink" href="#the-java-client" title="Permanent link">#</a></h2>
+<pre><code class="language-java">try (var producer = new Producer(&quot;localhost:20501&quot;, secret, Producer.Options.DEFAULT)) {
+    producer.send(&quot;orders&quot;, key, value).thenAccept(sent -&gt; log.info(&quot;stored at {}&quot;, sent.offset()));
+}
+try (var consumer = new Consumer(&quot;localhost:20501&quot;, secret, Consumer.Options.group(&quot;billing&quot;))) {
+    consumer.subscribe(&quot;orders&quot;);
+    while (running) {
+        for (var m : consumer.poll(500)) handle(m);
+        consumer.commit();                // after the work: a crash repeats, it does not skip
+    }
+}
+</code></pre>
+<h2 id="the-command-line">The command line <a class="headerlink" href="#the-command-line" title="Permanent link">#</a></h2>
+<p><code>queue</code> in the <code>tools</code> container: <code>create</code>, <code>topics</code>, <code>produce</code>, <code>consume</code>, <code>group</code>, <code>perf</code>, <code>trial</code>. Without arguments it explains itself.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

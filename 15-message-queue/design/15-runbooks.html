@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Message queue</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="15-runbooks">15 Runbooks</h1>
+<p><code>q</code> stands for <code>docker compose -f deploy/compose/compose.yaml exec -T tools queue</code>. In Kubernetes run the same tool in a pod that has the client secret.</p>
+<h2 id="copies-are-missing">Copies are missing <a class="headerlink" href="#copies-are-missing" title="Permanent link">#</a></h2>
+<p><code>queue_under_replicated_partitions &gt; 0</code></p>
+<ol>
+<li><code>q topics</code> shows which broker is absent from the in-sync sets.</li>
+<li>Marked GONE: the process or the machine is dead. Restart it. It copies what it missed and joins by itself; nothing else is needed.</li>
+<li>Alive but not in the sets: it is too slow. Look at its disk and network. A broker that comes and goes in the sets every few seconds is worse than one that is away, because every change is a write on the controller. Stop it.</li>
+<li>Until it is back: with three copies and a minimum of two, one more failure stops writing. Do not restart anything else.</li>
+</ol>
+<h2 id="a-partition-has-no-leader">A partition has no leader <a class="headerlink" href="#a-partition-has-no-leader" title="Permanent link">#</a></h2>
+<p><code>q topics</code> shows <code>leader NONE</code>.</p>
+<ol>
+<li>The in-sync set next to it names the brokers that have every committed message. Bring back <strong>one of these</strong>. Another one does not help, and the controller will not choose it.</li>
+<li>If that disk is lost for good, a decision is needed that no program should make alone: give up the messages that only it had, or wait. This version has no command for it, on purpose. The way out is to create a new topic and send
+from the source again.</li>
+</ol>
+<h2 id="the-controller-is-away">The controller is away <a class="headerlink" href="#the-controller-is-away" title="Permanent link">#</a></h2>
+<p>Messages flow. What does not work: elections, new topics, changes of in-sync sets.</p>
+<ol>
+<li>Restart it. It reads its journal and gives all brokers one session of grace.</li>
+<li>If its disk is lost: <strong>do not start it empty.</strong> Brokers refuse a view that is older than their own and write <code>did it lose its disk?</code>. Restore the journal from the volume snapshot. This is why the controller's volume needs snapshots although it is only a few megabytes.</li>
+</ol>
+<h2 id="a-group-falls-behind">A group falls behind <a class="headerlink" href="#a-group-falls-behind" title="Permanent link">#</a></h2>
+<p><code>q group NAME</code> shows the lag per partition.</p>
+<table>
+<thead>
+<tr>
+<th>Picture</th>
+<th>Cause</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>all partitions behind, evenly</td>
+<td>the consumers are too slow together</td>
+<td>more members, at most one per partition; then faster handling: write to the database in batches</td>
+</tr>
+<tr>
+<td>one partition far behind</td>
+<td>one key dominates, or one member is stuck</td>
+<td>look for the key; spread it if its order does not matter</td>
+</tr>
+<tr>
+<td>lag grows, members come and go</td>
+<td>the work between two polls takes longer than the allowed gap</td>
+<td>fewer messages per poll, or a longer gap</td>
+</tr>
+<tr>
+<td>lag stands still, one offset repeats</td>
+<td>a message that cannot be handled</td>
+<td>below</td>
+</tr>
+</tbody>
+</table>
+<p>More partitions help only new messages, and they change the partition of each key.</p>
+<h2 id="a-message-that-nobody-can-handle">A message that nobody can handle <a class="headerlink" href="#a-message-that-nobody-can-handle" title="Permanent link">#</a></h2>
+<p>The consumer fails, restarts, reads the same message and fails again. The log does not skip by itself: that would be a silent loss.</p>
+<ol>
+<li>In the consumer: catch the error, write the message to a topic <code>NAME.failed</code> together with its partition, offset and the reason, then commit and go on.</li>
+<li>When the batch itself cannot be read, move the position by hand: stop the group, <code>assign</code> the partition with a small program, <code>seek</code> behind the offset, <code>commit</code>. A commit without membership is accepted only while the group is empty.</li>
+</ol>
+<h2 id="a-disk-is-full">A disk is full <a class="headerlink" href="#a-disk-is-full" title="Permanent link">#</a></h2>
+<p>The broker stops itself with exit code 74 on the first failed write. The others take over.</p>
+<ol>
+<li>Shorten the retention of the largest topics; it is applied to closed segments. In this version settings are fixed when a topic is created, so plan for it: <code>queue_log_bytes</code> and the alert are the real tool.</li>
+<li>Give the volume more space, then start the broker. It cuts the half-written batch and follows.</li>
+</ol>
+<p>If the disks of all brokers fill up at the same pace, they fail one after the other within minutes. Do not restart the first one without fixing the cause.</p>
+<h2 id="restarting-all-brokers">Restarting all brokers <a class="headerlink" href="#restarting-all-brokers" title="Permanent link">#</a></h2>
+<p>One at a time. After each: wait until <code>queue_under_replicated_partitions</code> is 0 on <strong>all</strong> brokers. Then the next.</p>
+<pre><code class="language-bash">for b in 1 2 3; do
+  docker compose -f deploy/compose/compose.yaml restart broker-$b
+  until q topics | grep -v '^broker' | grep -vcE 'in sync \[[0-9], [0-9], [0-9]\]' | grep -qx 0; do sleep 1; done
+done
+</code></pre>
+<h2 id="things-this-version-cannot-do-and-what-to-do-instead">Things this version cannot do, and what to do instead <a class="headerlink" href="#things-this-version-cannot-do-and-what-to-do-instead" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Wish</th>
+<th>Way around</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>more partitions</td>
+<td>create <code>orders-v2</code>, let producers switch, let consumers finish <code>orders</code> first, then switch</td>
+</tr>
+<tr>
+<td>a new broker takes over part of the load</td>
+<td>only new topics are placed on it</td>
+</tr>
+<tr>
+<td>delete a topic</td>
+<td>stop its clients and let the retention empty it</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

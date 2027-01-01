@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Message queue</a>
+  <span class="src">results.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="measured-results">Measured results</h1>
+<p>Apple M2, 8 cores, 8 GB, macOS; Docker with 4 processors and 4 GB; Java 25; 2 January 2027. The Mac was in low power mode and short of memory, so a quiet computer will be faster, above all at the slow end.</p>
+<p>The cluster is one controller and three brokers with 320 MB each. The topic has 6 partitions with three copies, and two copies must be in sync. The load program runs in a fourth container of the same Docker machine: it takes processor time from the brokers. Messages have 200 bytes. Each row comes
+from one run with 10 seconds of warm-up and 10 seconds of measurement.</p>
+<p>What these numbers mean is in <a href="../../design/14-capacity-and-performance.html">document 14</a>.</p>
+<h2 id="a-fixed-rate-how-long-does-a-message-take">A fixed rate: how long does a message take? <a class="headerlink" href="#a-fixed-rate-how-long-does-a-message-take" title="Permanent link">#</a></h2>
+<p><code>./run.sh load</code>, 20,000 messages a second. The time runs from the moment when a message should have been sent, so a broker that stops for a moment makes all waiting messages late.</p>
+<table>
+<thead>
+<tr>
+<th>Guarantee</th>
+<th></th>
+<th style="text-align:right">p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+<th style="text-align:right">p99.9</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>acks=all</code></td>
+<td>confirmed</td>
+<td style="text-align:right">2.23 ms</td>
+<td style="text-align:right">5.64 ms</td>
+<td style="text-align:right">25.17 ms</td>
+<td style="text-align:right">102.76 ms</td>
+</tr>
+<tr>
+<td></td>
+<td>at the consumer</td>
+<td style="text-align:right">2.29 ms</td>
+<td style="text-align:right">5.64 ms</td>
+<td style="text-align:right">26.74 ms</td>
+<td style="text-align:right">104.86 ms</td>
+</tr>
+<tr>
+<td><code>acks=1</code></td>
+<td>confirmed</td>
+<td style="text-align:right">1.70 ms</td>
+<td style="text-align:right">3.21 ms</td>
+<td style="text-align:right">6.16 ms</td>
+<td style="text-align:right">14.94 ms</td>
+</tr>
+<tr>
+<td></td>
+<td>at the consumer</td>
+<td style="text-align:right">2.29 ms</td>
+<td style="text-align:right">4.72 ms</td>
+<td style="text-align:right">10.49 ms</td>
+<td style="text-align:right">18.35 ms</td>
+</tr>
+</tbody>
+</table>
+<p>About 2 ms of each time is the producer itself, which waits that long for more messages. All 199,999 messages arrived in both runs, none failed.</p>
+<h2 id="full-speed-how-much-goes-through">Full speed: how much goes through? <a class="headerlink" href="#full-speed-how-much-goes-through" title="Permanent link">#</a></h2>
+<p>One producer process, no consumer.</p>
+<table>
+<thead>
+<tr>
+<th>Guarantee</th>
+<th style="text-align:right">Messages a second</th>
+<th style="text-align:right">MB a second</th>
+<th style="text-align:right">Messages in a batch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>acks=all</code></td>
+<td style="text-align:right">207,414</td>
+<td style="text-align:right">41.5</td>
+<td style="text-align:right">316</td>
+</tr>
+<tr>
+<td><code>acks=1</code></td>
+<td style="text-align:right">238,929</td>
+<td style="text-align:right">47.8</td>
+<td style="text-align:right">304</td>
+</tr>
+<tr>
+<td><code>acks=0</code></td>
+<td style="text-align:right">483,114</td>
+<td style="text-align:right">96.6</td>
+<td style="text-align:right">267</td>
+</tr>
+</tbody>
+</table>
+<p>The same setting as in the first row gave 340,768 a few minutes later, in the series below. Differences of that size between two runs are normal on this computer; compare factors and not percents. The times of such a run say nothing about the brokers: they show the full buffer of the producer.</p>
+<h2 id="batches">Batches <a class="headerlink" href="#batches" title="Permanent link">#</a></h2>
+<p><code>./run.sh load batches</code>, <code>acks=all</code>, full speed.</p>
+<table>
+<thead>
+<tr>
+<th>Largest batch</th>
+<th style="text-align:right">Messages a second</th>
+<th style="text-align:right">MB a second</th>
+<th style="text-align:right">Messages in a batch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>every message alone</td>
+<td style="text-align:right">1,201</td>
+<td style="text-align:right">0.2</td>
+<td style="text-align:right">1</td>
+</tr>
+<tr>
+<td>4 KB</td>
+<td style="text-align:right">41,124</td>
+<td style="text-align:right">8.2</td>
+<td style="text-align:right">18</td>
+</tr>
+<tr>
+<td>16 KB</td>
+<td style="text-align:right">150,876</td>
+<td style="text-align:right">30.2</td>
+<td style="text-align:right">76</td>
+</tr>
+<tr>
+<td>64 KB, the default</td>
+<td style="text-align:right">340,768</td>
+<td style="text-align:right">68.2</td>
+<td style="text-align:right">319</td>
+</tr>
+<tr>
+<td>256 KB</td>
+<td style="text-align:right">496,574</td>
+<td style="text-align:right">99.3</td>
+<td style="text-align:right">1,211</td>
+</tr>
+<tr>
+<td>64 KB, compressed</td>
+<td style="text-align:right">498,507</td>
+<td style="text-align:right">99.7 (before compression)</td>
+<td style="text-align:right">330</td>
+</tr>
+</tbody>
+</table>
+<h2 id="copies-or-a-flush-to-disk">Copies or a flush to disk <a class="headerlink" href="#copies-or-a-flush-to-disk" title="Permanent link">#</a></h2>
+<p><code>QUEUE_FLUSH=always</code>: every append is forced to the disk before it counts, on the leader and on both followers.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">20,000 a second: p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+<th style="text-align:right">Full speed, messages a second</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>three copies, no flush for each batch</td>
+<td style="text-align:right">2.23 ms</td>
+<td style="text-align:right">5.64 ms</td>
+<td style="text-align:right">25.17 ms</td>
+<td style="text-align:right">207,414 and 340,768</td>
+</tr>
+<tr>
+<td>three copies and a flush on each</td>
+<td style="text-align:right">3.47 ms</td>
+<td style="text-align:right">12.85 ms</td>
+<td style="text-align:right">25.17 ms</td>
+<td style="text-align:right">118,847</td>
+</tr>
+</tbody>
+</table>
+<p>The disk belongs to the virtual machine of Docker. Whether a flush there really reaches the disk of the Mac is not known, so a real server can lose more time.</p>
+<h2 id="when-something-breaks">When something breaks <a class="headerlink" href="#when-something-breaks" title="Permanent link">#</a></h2>
+<p><code>queue trial</code> sends 2,000 messages a second with <code>acks=all</code>, notes what was confirmed, and then reads everything again.</p>
+<table>
+<thead>
+<tr>
+<th>What happened</th>
+<th style="text-align:right">Confirmed</th>
+<th style="text-align:right">Lost</th>
+<th style="text-align:right">Doubled</th>
+<th style="text-align:right">Out of order</th>
+<th style="text-align:right">Longest time without a confirmation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Leader killed (smoke test)</td>
+<td style="text-align:right">24,002</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">4.7 s</td>
+</tr>
+<tr>
+<td>Leader killed (demo)</td>
+<td style="text-align:right">28,002</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">4.3 s</td>
+</tr>
+<tr>
+<td>Leader frozen (smoke test)</td>
+<td style="text-align:right">28,002</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">8.3 s</td>
+</tr>
+<tr>
+<td>Leader frozen for about 6 s (demo)</td>
+<td style="text-align:right">36,002</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">9.1 s</td>
+</tr>
+<tr>
+<td>Controller stopped</td>
+<td style="text-align:right">8,002</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0.3 s</td>
+</tr>
+<tr>
+<td>Leader frozen, but with <code>acks=1</code></td>
+<td style="text-align:right">27,994</td>
+<td style="text-align:right"><strong>12,178</strong></td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">5.9 s</td>
+</tr>
+</tbody>
+</table>
+<h2 id="memory">Memory <a class="headerlink" href="#memory" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Container</th>
+<th style="text-align:right">Highest use, files included</th>
+<th style="text-align:right">Its own memory</th>
+<th style="text-align:right">Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>controller</td>
+<td style="text-align:right">60 MiB</td>
+<td style="text-align:right">53 MiB</td>
+<td style="text-align:right">160 MiB</td>
+</tr>
+<tr>
+<td>each broker</td>
+<td style="text-align:right">323 MiB</td>
+<td style="text-align:right">about 210 MiB</td>
+<td style="text-align:right">320 MiB</td>
+</tr>
+<tr>
+<td>tools</td>
+<td style="text-align:right">289 MiB</td>
+<td style="text-align:right"></td>
+<td style="text-align:right">512 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>The brokers fill their limit with files that the kernel keeps in memory and gives back when needed. No container was restarted and none ran out of memory.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

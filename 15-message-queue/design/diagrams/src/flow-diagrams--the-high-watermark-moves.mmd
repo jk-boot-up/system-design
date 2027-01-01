@@ -1,0 +1,9 @@
+flowchart TD
+  A[a follower asks for offset n] --> B[it has everything before n]
+  B --> C{is a change of the<br>in-sync set on its way?}
+  C -->|no| D[take the members of the set]
+  C -->|yes| E[take the members of the old and the new set]
+  D --> F[lowest end of all of them]
+  E --> F
+  F --> G{higher than before?} -->|no| Z[nothing]
+  G -->|yes| H[raise it, answer waiting producers, wake waiting consumers]

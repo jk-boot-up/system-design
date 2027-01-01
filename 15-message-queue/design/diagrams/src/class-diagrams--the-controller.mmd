@@ -1,0 +1,17 @@
+classDiagram
+  class Controller {
+    lock, network, timer
+  }
+  class ControllerState {
+    +heartbeat(node, now)
+    +tick(now)
+    +alterInSync(...)
+    +createTopic(wish)
+  }
+  class MetadataJournal {
+    +append(change) offset
+    +replay()
+  }
+  Controller --> ControllerState
+  ControllerState ..> MetadataJournal : every change, before it is visible
+  MetadataJournal --> PartitionLog

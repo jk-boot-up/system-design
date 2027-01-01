@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> Filling
+  Filling --> Waiting: full, or its time is up
+  Waiting --> Sent: the batch before it is finished
+  Sent --> Confirmed: an answer with an offset
+  Sent --> Sent: a retriable error or no answer, the same bytes again
+  Sent --> Failed: refused for good, or too old

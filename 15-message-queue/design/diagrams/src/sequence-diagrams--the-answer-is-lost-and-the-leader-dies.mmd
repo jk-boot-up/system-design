@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant P as Producer
+  participant A as Broker 1 (leader, epoch 5)
+  participant B as Broker 2
+  participant C as Controller
+  P->>A: batch, producer 88, sequence 12 to 14
+  A-->>B: batch with offsets 57 to 59
+  Note over A: dies before it answers
+  P--xA: connection lost, outcome unknown
+  C->>C: no heartbeat for one session
+  C-->>B: view 42: partition led by 2, epoch 6
+  P->>B: who leads? then the same bytes again
+  B->>B: producer 88 already wrote 12 to 14, at 57
+  B-->>P: stored at 57 (duplicate)

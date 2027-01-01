@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0006 How many partitions</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Message queue</a>
+  <span class="src">0006-how-many-partitions.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0006-how-many-partitions">0006 How many partitions</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>A partition is the unit of order, of parallel reading, and of placement. The number is fixed when the topic is created, because a change moves keys to other partitions and breaks their order at that moment.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it gives</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One</td>
+<td>total order</td>
+<td>one consumer, one leader: the end of growth</td>
+</tr>
+<tr>
+<td>A few per broker</td>
+<td>enough for the brokers</td>
+<td>the consumers may need more</td>
+</tr>
+<tr>
+<td><strong>From the consumers: peak ÷ what one consumer handles, with room</strong></td>
+<td>never the limit for a few years</td>
+<td>the speed of a consumer must be known or measured</td>
+</tr>
+<tr>
+<td>Thousands, to be safe</td>
+<td>never has to be changed</td>
+<td>see below</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>Calculate from the consumers. Peak 185,000 messages per second, one consumer handles 5,000 when it writes to its database in batches: 37 partitions at least. 48 leaves a third of room and divides evenly among 2, 3, 4, 6, 8, 12, 16 and 24 members and among 6 brokers.</p>
+<p>If a consumer handles each message alone in 2 ms, it reaches 500 per second and the same calculation gives 370. The answer is then not 370 partitions but batches in the consumer.</p>
+<p>What one partition costs here:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Per partition and copy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Files</td>
+<td>3 per closed segment, 2 for the active one</td>
+</tr>
+<tr>
+<td>Memory for the index</td>
+<td>256 KB per 64 MB of log, mapped, not in the heap</td>
+</tr>
+<tr>
+<td>At a failover</td>
+<td>one record in the journal, forced to disk, per partition the dead broker led</td>
+</tr>
+<tr>
+<td>At a restart</td>
+<td>one segment to scan, 64 MB at most</td>
+</tr>
+<tr>
+<td>In the producer</td>
+<td>one open batch of up to 64 KB, and <strong>smaller batches</strong>: the same messages spread over more partitions</td>
+</tr>
+</tbody>
+</table>
+<p>The scan is the hard limit: a broker with 1,000 copies may have to read 1,000 × 64 MB = 64 GB after a crash, more than two minutes at 500 MB/s. With many partitions the segments must be smaller.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>The hash of the key decides the partition, so one dominant key stays on one partition, whatever the number.</li>
+<li>256 is the largest number this version accepts for one topic.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>Without keys there is no order to break, and the number can be raised at any time. If total order is a real requirement (a ledger, a sequencer), one partition is the right answer, and the consumer must be made fast instead.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

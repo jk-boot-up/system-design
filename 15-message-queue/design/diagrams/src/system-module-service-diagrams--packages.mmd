@@ -1,0 +1,9 @@
+flowchart TD
+  cli --> client & broker & cluster & admin
+  admin --> broker
+  broker --> group & cluster & log & net
+  client --> net & cluster & record
+  group --> cluster & net & record
+  cluster --> log & net
+  net --> log
+  log --> record

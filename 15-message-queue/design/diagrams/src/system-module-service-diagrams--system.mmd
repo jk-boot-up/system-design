@@ -1,0 +1,13 @@
+flowchart TB
+  subgraph apps[Applications]
+    P[Producers] ~~~ C[Consumer groups]
+  end
+  subgraph cluster[message-queue]
+    B1[broker 1<br>zone a] <--> B2[broker 2<br>zone b] <--> B3[broker 3<br>zone c]
+    B1 <--> B3
+    K[controller]
+    B1 & B2 & B3 -->|heartbeat| K
+  end
+  M[Prometheus] -->|scrape| cluster
+  P --> B1 & B2 & B3
+  C --> B1 & B2 & B3

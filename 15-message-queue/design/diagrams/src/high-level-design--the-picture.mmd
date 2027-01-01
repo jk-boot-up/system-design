@@ -1,0 +1,10 @@
+flowchart LR
+  P[Producers<br>batches, retries] -->|"acks=all"| L
+  subgraph cluster[Brokers]
+    L[Leader of orders-0] -->|"followers pull"| F1[Follower]
+    L -->|"followers pull"| F2[Follower]
+  end
+  L -->|"committed messages only"| C[Consumer group<br>one reader per partition]
+  C -->|"positions"| O[__offsets<br>an ordinary replicated topic]
+  cluster <-->|"heartbeats and views"| K[Controller<br>who leads, who is in sync]
+  K --> J[(Journal)]

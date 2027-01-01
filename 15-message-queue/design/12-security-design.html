@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 Security</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Message queue</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="12-security">12 Security</h1>
+<p>A message queue sees the data of everybody. Whoever controls it can read, forge and delete events of all services at once.</p>
+<h2 id="who-may-do-what">Who may do what <a class="headerlink" href="#who-may-do-what" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Secret</th>
+<th>Held by</th>
+<th>Allows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>client secret</td>
+<td>producers, consumers, tools</td>
+<td>read and write ordinary topics, create topics, use groups</td>
+</tr>
+<tr>
+<td>cluster secret</td>
+<td>brokers and controller</td>
+<td>also: copy partitions, send heartbeats, change in-sync sets</td>
+</tr>
+<tr>
+<td>admin token</td>
+<td>operators</td>
+<td>create topics over HTTP</td>
+</tr>
+</tbody>
+</table>
+<p>The process does not start when a secret is missing, shorter than 16 characters, or when the first two are equal. There is no default value.</p>
+<p><strong>How a connection proves it.</strong> The server sends 32 random bytes. The client answers with HMAC-SHA-256 over its role and these bytes. The secret itself never travels, a recorded answer is useless on the
+next connection, and a client that knows only the client secret cannot call itself a broker. The comparison takes the same time for right and wrong answers. After a wrong answer the server closes the
+connection.</p>
+<p><strong>What this does not give.</strong> There is one client secret, so a producer of <code>orders</code> can also read <code>salaries</code>. A larger installation needs an identity per application and a list of who may read and write which topic.
+The place for it is <code>Broker.handle</code>, where the role is already known.</p>
+<h2 id="threats">Threats <a class="headerlink" href="#threats" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Defence</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a stranger connects</td>
+<td>nothing is answered before the proof</td>
+<td><code>nothingIsAnsweredBeforeTheProof</code></td>
+</tr>
+<tr>
+<td>a client pretends to be a follower, to read internal topics or to push the high watermark</td>
+<td>requests of the cluster need the cluster secret</td>
+<td><code>aClientMayNotUseRequestsOfTheCluster</code></td>
+</tr>
+<tr>
+<td>one frame of 2 GB</td>
+<td>the length is checked before memory is taken</td>
+<td><code>garbageAndGiantFramesEndTheConnectionAndNothingElse</code></td>
+</tr>
+<tr>
+<td>thousands of clients send at once</td>
+<td>all request buffers together have a limit (64 MB); then the server stops reading and TCP slows the clients down</td>
+<td>the same test checks that every byte is given back</td>
+</tr>
+<tr>
+<td>a small batch that unpacks to gigabytes</td>
+<td>the broker never unpacks; the consumer stops at 64 MB</td>
+<td><code>aBombIsNotUnpacked</code></td>
+</tr>
+<tr>
+<td>a topic named <code>../../etc</code></td>
+<td>names are checked against a short list of characters</td>
+<td><code>topicsAreCheckedAndNotCreatedTwice</code></td>
+</tr>
+<tr>
+<td>a message from the year 2099, so that its segment is never deleted</td>
+<td>more than one hour ahead is refused</td>
+<td>none; read in <code>Broker.produce</code></td>
+</tr>
+<tr>
+<td>a batch with a correct checksum but nonsense inside</td>
+<td>the broker does not notice; the consumer stops at this message with an error</td>
+<td>see below</td>
+</tr>
+<tr>
+<td>listening on the wire</td>
+<td><strong>not covered</strong>: use TLS from a service mesh, or a private network</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The poisoned batch.</strong> The broker checks sizes and checksum, not each message, because looking inside would cost the zero-copy path. A client with the secret can therefore store a batch that no consumer can read.
+The consumer throws an exception that names topic and partition; the operator moves the group's position past it (<a href="15-runbooks.html">runbook</a>). Clients that are trusted less need a validating broker, at the price of processor time.</p>
+<h2 id="data">Data <a class="headerlink" href="#data" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>At rest</strong> the messages lie in plain files. Use encrypted volumes.</li>
+<li><strong>Personal data</strong> in an append-only log cannot be deleted one by one. Three ways out: keep the topic only for a short time; put only an identifier into the message; or encrypt each person's data with
+their own key and delete the key.</li>
+<li><strong>Logs</strong> of the broker contain addresses, topic names and offsets, never keys or values.</li>
+</ul>
+<h2 id="containers">Containers <a class="headerlink" href="#containers" title="Permanent link">#</a></h2>
+<p>User 10001, read-only root file system (Kubernetes), no added privileges, a policy that lets only brokers reach the controller and only monitoring read the metrics.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

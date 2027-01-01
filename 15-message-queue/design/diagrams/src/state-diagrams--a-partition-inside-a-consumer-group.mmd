@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> Free
+  Free --> Owned: granted to the member the target names
+  Owned --> GivingBack: the target names somebody else
+  GivingBack --> Free: a heartbeat no longer lists it
+  GivingBack --> Free: the member was silent for a session
+  Owned --> Free: the member left or was silent for a session

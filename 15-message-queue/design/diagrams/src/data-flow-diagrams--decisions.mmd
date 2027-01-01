@@ -1,0 +1,6 @@
+flowchart LR
+  B[Brokers] -->|"heartbeat: I am alive, I know view 41"| C[Controller]
+  C -->|"view 42, as soon as it exists"| B
+  B -->|"change of the in-sync set"| C
+  C -->|"every decision, forced to disk"| J[(Journal)]
+  K[Clients] -->|"who leads?"| B

@@ -1,0 +1,4 @@
+flowchart LR
+  A[accept] --> R1[reader per connection] --> Q[queue of open answers] --> W1[writer per connection]
+  H[heartbeat] ~~~ K[housekeeping: slow followers, retention, compaction]
+  F[one fetcher per other broker]

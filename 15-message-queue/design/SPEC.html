@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification: a distributed message queue</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Message queue</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification-a-distributed-message-queue">Specification: a distributed message queue</h1>
+<h2 id="the-problem">The problem <a class="headerlink" href="#the-problem" title="Permanent link">#</a></h2>
+<p>Service A has something to tell services B, C and D. If A calls them directly, A is as slow as the slowest and as unavailable as the least
+available of them, and a burst that A survives may bring D down. A message queue stands in between: A hands the message over once, quickly and
+safely; B, C and D take it when they can, each at its own speed, and may come back later and read it again.</p>
+<p>The queue therefore becomes the most trusted machine in the building. When it says &quot;I have it&quot;, the producer deletes its own copy. This system is
+about what it takes to say that sentence truthfully while disks fill up, processes die and machines fall silent, and still take in hundreds of
+megabytes per second.</p>
+<p>Everything that carries a message is written by hand in this repository, in plain Java: the log on disk, the network protocol, the replication,
+the choice of a new leader, the consumer groups. No existing broker runs underneath.</p>
+<h2 id="words">Words <a class="headerlink" href="#words" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Message</strong></td>
+<td>a key (may be empty), a value and a time</td>
+</tr>
+<tr>
+<td><strong>Topic</strong></td>
+<td>a named stream of messages</td>
+</tr>
+<tr>
+<td><strong>Partition</strong></td>
+<td>one append-only log; a topic is a set of partitions</td>
+</tr>
+<tr>
+<td><strong>Offset</strong></td>
+<td>the number of a message in its partition: 0, 1, 2 …</td>
+</tr>
+<tr>
+<td><strong>Batch</strong></td>
+<td>several messages that travel and are stored as one block with one checksum</td>
+</tr>
+<tr>
+<td><strong>Segment</strong></td>
+<td>one file of a partition's log</td>
+</tr>
+<tr>
+<td><strong>Replica</strong></td>
+<td>one copy of a partition; one replica is the <strong>leader</strong>, the others are <strong>followers</strong></td>
+</tr>
+<tr>
+<td><strong>In-sync set</strong></td>
+<td>the replicas that have (nearly) everything the leader has; only they may become leader</td>
+</tr>
+<tr>
+<td><strong>High watermark</strong></td>
+<td>the offset below which every in-sync replica has every message; everything below is <strong>committed</strong></td>
+</tr>
+<tr>
+<td><strong>Leader epoch</strong></td>
+<td>a number that grows with every change of leader</td>
+</tr>
+<tr>
+<td><strong>Consumer group</strong></td>
+<td>consumers that share the work: each partition is read by one member</td>
+</tr>
+<tr>
+<td><strong>Position</strong></td>
+<td>the offset where a group goes on reading a partition</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-it-must-do">What it must do <a class="headerlink" href="#what-it-must-do" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Create a topic</strong> with a number of partitions, a number of replicas, and a rule for how long messages are kept.</li>
+<li><strong>Produce</strong>: append messages to a partition. Messages with the same key go to the same partition and keep their order.</li>
+<li><strong>Consume</strong>: read a partition from any offset, as often as one likes. Reading removes nothing.</li>
+<li><strong>Groups</strong>: members of a group share the partitions, take over from each other when one dies, and save their position.</li>
+<li><strong>Choose the guarantee per producer</strong>: answered at once, after the leader has the message, or after all in-sync replicas have it.</li>
+<li><strong>Keep</strong> messages by age or by size, or keep only the newest message per key.</li>
+<li><strong>Survive</strong> the loss of any single broker without losing a confirmed message and without a person doing anything.</li>
+</ol>
+<h2 id="how-well-it-must-do-it">How well it must do it <a class="headerlink" href="#how-well-it-must-do-it" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Quality</th>
+<th>Target</th>
+<th>Where it is checked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Durability</td>
+<td>no message confirmed with <code>acks=all</code> is lost while at least one in-sync replica survives</td>
+<td><code>ClusterTest</code>, <code>ContainerIT</code>, <code>tests/e2e/smoke.sh</code></td>
+</tr>
+<tr>
+<td>No doubles from retries</td>
+<td>a batch that is sent again is stored once, also when the leader changed in between</td>
+<td><code>ClusterTest</code>, <code>ContainerIT</code></td>
+</tr>
+<tr>
+<td>Order</td>
+<td>messages with one key are read in the order in which one producer sent them</td>
+<td>the same</td>
+</tr>
+<tr>
+<td>Failover</td>
+<td>a partition has a new leader within the broker session (3 s locally) plus one network round trip</td>
+<td><code>trial</code> prints the longest gap that a producer sees: 4.3 to 4.7 s after a kill, up to 9.1 s after a freeze, because the producer first waits for an answer</td>
+</tr>
+<tr>
+<td>Restart</td>
+<td>the time to open the log depends on the size of one segment, not on the size of the log</td>
+<td><code>PartitionLogTest</code></td>
+</tr>
+<tr>
+<td>Speed</td>
+<td>sequential disk writes, batches, no copy of message bytes in the broker</td>
+<td><a href="14-capacity-and-performance.html">capacity and performance</a></td>
+</tr>
+<tr>
+<td>Bounded memory</td>
+<td>no client can make a broker use more memory than configured</td>
+<td><code>ServerTest</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-it-promises-and-what-it-does-not">What it promises, and what it does not <a class="headerlink" href="#what-it-promises-and-what-it-does-not" title="Permanent link">#</a></h2>
+<p><strong>At least once</strong> is the default of a careful consumer: work first, then save the position. A crash between the two repeats the work.
+<strong>At most once</strong> is the same two steps in the other order. <strong>Exactly once</strong> as an effect is possible when the consumer stores the offset in the same
+transaction as its result; the queue helps by giving every message a stable address (partition and offset) and by letting the consumer start
+at any offset. The queue alone cannot promise it, because it cannot see whether the work was done.</p>
+<p><strong>Order</strong> exists inside a partition only. There is no order between partitions, and there cannot be one without giving up the parallelism that
+partitions are for.</p>
+<h2 id="not-built-on-purpose">Not built, on purpose <a class="headerlink" href="#not-built-on-purpose" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Transactions across partitions.</strong> They need a coordinator with a two-phase commit and readers that hide aborted messages.</li>
+<li><strong>A replicated controller.</strong> One controller decides; while it is down messages flow but no new leader can be chosen. <a href="adr/0005-one-controller-with-a-journal.html">ADR 0005</a> says
+why and what a large installation should do instead.</li>
+<li><strong>Moving partitions to new brokers, more partitions for an existing topic, deleting a topic.</strong> The <a href="15-runbooks.html">runbook</a> shows the way around.</li>
+<li><strong>Single-message work queue features</strong>: acknowledging message 7 before message 6, delays, priorities, a dead-letter queue inside the broker.
+<a href="adr/0001-a-log-not-a-queue.html">ADR 0001</a> explains what follows from a log.</li>
+<li><strong>Encryption on the wire.</strong> Connections prove that they know a secret, but the bytes are readable. See <a href="12-security-design.html">security</a>.</li>
+</ul>
+<h2 id="rules-that-hold-at-every-moment">Rules that hold at every moment <a class="headerlink" href="#rules-that-hold-at-every-moment" title="Permanent link">#</a></h2>
+<p>These are the invariants. Every one has a test that tries to break it.</p>
+<ol>
+<li>After a restart, the log is a prefix of what was written: whole, correct batches and then nothing.</li>
+<li>A leader is always a member of the in-sync set. The set is never empty.</li>
+<li>The high watermark never passes an offset that some member of the in-sync set does not have. While a change of the set is on its way, this
+counts for the old and the new set together.</li>
+<li>A consumer never sees a message above the high watermark.</li>
+<li>Two replicas that have the same epoch for the same offset have the same message there.</li>
+<li>A partition never has two readers in one group.</li>
+<li>Only the reader that owns a partition can save the position of its group there.</li>
+</ol>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

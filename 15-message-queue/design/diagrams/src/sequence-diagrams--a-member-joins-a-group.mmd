@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant A as Member A (reads 0 to 3)
+  participant K as Coordinator
+  participant B as Member B
+  B->>K: heartbeat, joining, I hold nothing
+  K->>K: target: A 0 and 1, B 2 and 3
+  K-->>B: granted: nothing yet
+  A->>K: heartbeat, I hold 0 to 3
+  K-->>A: granted: 0 and 1
+  Note over A: still reads 0 and 1, finishes 2 and 3
+  A->>K: save positions of 2 and 3
+  A->>K: heartbeat, I hold 0 and 1
+  K->>K: 2 and 3 are free
+  B->>K: heartbeat, I hold nothing
+  K-->>B: granted: 2 and 3
+  B->>K: positions of 2 and 3?

@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> Settled
+  Settled --> Asked: a follower was behind for longer than the limit
+  Settled --> Asked: a follower outside the set has caught up
+  Asked --> Settled: the controller answered
+  Asked --> Settled: a newer view arrived
+  note right of Asked: the high watermark waits for both sets

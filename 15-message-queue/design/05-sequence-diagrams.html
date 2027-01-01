@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 Sequences</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Message queue</a>
+  <span class="src">05-sequence-diagrams.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="05-sequences">05 Sequences</h1>
+<h2 id="a-message-is-produced-with-acksall">A message is produced with <code>acks=all</code> <a class="headerlink" href="#a-message-is-produced-with-acksall" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="A message is produced with `acks=all` diagram" src="diagrams/sequence-diagrams--a-message-is-produced-with-acks-all.light.svg" data-light="diagrams/sequence-diagrams--a-message-is-produced-with-acks-all.light.svg" data-dark="diagrams/sequence-diagrams--a-message-is-produced-with-acks-all.dark.svg" loading="lazy"></figure>
+<p>Nobody sends a confirmation. The next request of a follower <em>is</em> the confirmation, because it names the offset it needs next. The producer therefore waits for one round trip between brokers on top of its own.</p>
+<h2 id="the-answer-is-lost-and-the-leader-dies">The answer is lost and the leader dies <a class="headerlink" href="#the-answer-is-lost-and-the-leader-dies" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The answer is lost and the leader dies diagram" src="diagrams/sequence-diagrams--the-answer-is-lost-and-the-leader-dies.light.svg" data-light="diagrams/sequence-diagrams--the-answer-is-lost-and-the-leader-dies.light.svg" data-dark="diagrams/sequence-diagrams--the-answer-is-lost-and-the-leader-dies.dark.svg" loading="lazy"></figure>
+<p>Broker 2 never spoke to this producer. It knows the sequence numbers because they are in the batches it copied.</p>
+<h2 id="an-old-leader-wakes-up">An old leader wakes up <a class="headerlink" href="#an-old-leader-wakes-up" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="An old leader wakes up diagram" src="diagrams/sequence-diagrams--an-old-leader-wakes-up.light.svg" data-light="diagrams/sequence-diagrams--an-old-leader-wakes-up.light.svg" data-dark="diagrams/sequence-diagrams--an-old-leader-wakes-up.dark.svg" loading="lazy"></figure>
+<p>Messages 60 to 62 disappear from broker 1. No producer with <code>acks=all</code> had been told that they are safe. A producer with <code>acks=1</code> had been: this is exactly the moment in which it loses messages.</p>
+<h2 id="a-member-joins-a-group">A member joins a group <a class="headerlink" href="#a-member-joins-a-group" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="A member joins a group diagram" src="diagrams/sequence-diagrams--a-member-joins-a-group.light.svg" data-light="diagrams/sequence-diagrams--a-member-joins-a-group.light.svg" data-dark="diagrams/sequence-diagrams--a-member-joins-a-group.dark.svg" loading="lazy"></figure>
+<p>Partitions 0 and 1 are read without a pause. Partitions 2 and 3 rest for about two heartbeats.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

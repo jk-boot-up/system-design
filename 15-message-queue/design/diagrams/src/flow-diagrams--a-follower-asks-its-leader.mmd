@@ -1,0 +1,5 @@
+flowchart TD
+  A[fetch: my epoch, my end, epoch of my last message] --> B{same epoch as the leader?} -->|no| X[wait for the next view]
+  B -->|yes| C{does the leader's log agree<br>with this last message?} -->|no| D[cut to the point the leader names] --> A
+  C -->|yes| E{has the leader deleted<br>what comes next?} -->|yes| F[start again with an empty log<br>at the leader's first offset] --> A
+  E -->|no| G[append, take over the high watermark] --> A

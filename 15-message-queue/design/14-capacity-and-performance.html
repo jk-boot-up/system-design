@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Message queue</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="14-capacity-and-performance">14 Capacity and performance</h1>
+<h2 id="from-users-to-machines">From users to machines <a class="headerlink" href="#from-users-to-machines" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Calculation</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Messages per day</td>
+<td>100,000,000 users × 40 events</td>
+<td>4,000,000,000</td>
+</tr>
+<tr>
+<td>On average</td>
+<td>4,000,000,000 ÷ 86,400 s</td>
+<td>46,300 per second</td>
+</tr>
+<tr>
+<td>At the peak</td>
+<td>× 4</td>
+<td>185,000 per second</td>
+</tr>
+<tr>
+<td>Written by producers at the peak</td>
+<td>185,000 × 600 bytes</td>
+<td>111 MB/s</td>
+</tr>
+<tr>
+<td>Copied between brokers (two more copies)</td>
+<td>111 × 2</td>
+<td>222 MB/s</td>
+</tr>
+<tr>
+<td>Read by four groups</td>
+<td>111 × 4</td>
+<td>444 MB/s</td>
+</tr>
+<tr>
+<td>Leaving all brokers together</td>
+<td>222 + 444</td>
+<td>666 MB/s</td>
+</tr>
+<tr>
+<td>Per day</td>
+<td>4,000,000,000 × 600 bytes</td>
+<td>2.4 TB</td>
+</tr>
+<tr>
+<td>Seven days, three copies</td>
+<td>2.4 × 7 × 3</td>
+<td>50.4 TB</td>
+</tr>
+<tr>
+<td>Compressed three to one by the producers</td>
+<td>÷ 3</td>
+<td>16.8 TB</td>
+</tr>
+<tr>
+<td>Brokers with 4 TB each, filled to 70 %</td>
+<td>16.8 ÷ (4 × 0.7)</td>
+<td>6</td>
+</tr>
+<tr>
+<td>Network per broker, leaving, compressed</td>
+<td>666 ÷ 3 ÷ 6</td>
+<td>37 MB/s, 3 % of a 10 Gbit/s connection</td>
+</tr>
+<tr>
+<td>Writing per disk, compressed</td>
+<td>333 ÷ 3 ÷ 6</td>
+<td>19 MB/s</td>
+</tr>
+<tr>
+<td>Partitions</td>
+<td>185,000 ÷ 5,000 per consumer = 37, with room</td>
+<td>48</td>
+</tr>
+<tr>
+<td>Copies per broker</td>
+<td>48 × 3 ÷ 6</td>
+<td>24</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The space on the disks decides the number of brokers</strong>, by far. Network and disks would be content with one. This is typical for a queue that keeps messages for days, and it is why large installations move old segments to cheap object storage.</p>
+<p><strong>Memory.</strong> Consumers that are at the end should find their messages in the page cache. At the peak one broker writes 19 MB/s; with 9 GB of page cache (16 GB minus heap and system) it holds about eight minutes. A group that is less than eight minutes late never touches the disk.</p>
+<p><strong>When a broker has died</strong> it must copy what it missed. After one hour at the average rate that is 46,300 × 600 ÷ 3 × 3,600 = 33 GB for the whole topic, half of it for this broker (each holds half of the partitions): 17 GB, at 200 MB/s less than two minutes. An empty
+broker copies 2.8 TB: almost four hours. During these hours one more failure stops writing on its partitions.</p>
+<h2 id="measured-here">Measured here <a class="headerlink" href="#measured-here" title="Permanent link">#</a></h2>
+<p>Three brokers with 320 MB each and the load program share four processors. All numbers and conditions are in <a href="../tests/performance/results.html">results.md</a>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Measured</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>acks=all</code>, 20,000 messages a second</td>
+<td style="text-align:right">p50 2.2 ms, p99 25 ms until confirmed; the same until the consumer has it</td>
+</tr>
+<tr>
+<td><code>acks=all</code>, full speed</td>
+<td style="text-align:right">207,000 and 341,000 messages a second in two runs</td>
+</tr>
+<tr>
+<td><code>acks=1</code>, full speed</td>
+<td style="text-align:right">239,000</td>
+</tr>
+<tr>
+<td><code>acks=0</code>, full speed</td>
+<td style="text-align:right">483,000</td>
+</tr>
+<tr>
+<td>Every message sent alone</td>
+<td style="text-align:right">1,200</td>
+</tr>
+<tr>
+<td>Leader killed; leader frozen</td>
+<td style="text-align:right">4.3 to 4.7 s; 8.3 to 9.1 s without a confirmation</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Batches matter more than anything else.</strong> From one message in a batch to 319, the same brokers carry 280 times as much. A message that travels alone pays for a round trip, a checksum, two headers and a wake-up of several threads. That cost is the same for 300 messages.</p>
+<p><strong>Waiting for the copies costs little.</strong> At a fixed rate it is half a millisecond for the median. It shows at the slow end: p99 is 25 ms and not 6, because the slowest of three brokers sets the pace, and here all three compete for the same processors.</p>
+<p><strong>Compression makes it faster.</strong> The producer works more, but each byte is written three times and sent three times, so the saving counts six times.</p>
+<p><strong>A frozen leader costs more time than a dead one.</strong> The controller needs the same three seconds for both. But the system closes the connections of a dead process at once, and a frozen one simply does not answer. The producer waits up to seven seconds for that answer before it asks who leads now. A shorter wait would
+find it faster and would repeat batches whenever a broker is just slow. Repeating is harmless here, so it is a question of load and not of correctness.</p>
+<p><strong>With <code>acks=1</code> a frozen leader is expensive.</strong> 12,178 confirmed messages disappeared in the demo. The leader slept for six seconds, and the others chose a new one. Then it woke up, still believed that it led, and confirmed at once what had been waiting for it. With its next heartbeat it learned the truth and cut
+its log. With <code>acks=all</code> it could confirm nothing alone, and nothing was lost.</p>
+<h2 id="what-limits-what">What limits what <a class="headerlink" href="#what-limits-what" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>The limit</th>
+<th>How one sees it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One partition with <code>acks=all</code></td>
+<td>one batch per round trip: 64 KB ÷ round trip</td>
+<td>batches grow to their full size, the producer's buffer fills</td>
+</tr>
+<tr>
+<td>One producer process</td>
+<td>making messages, one small object per message</td>
+<td>the producer's processor is busy, the brokers are not</td>
+</tr>
+<tr>
+<td>One broker here</td>
+<td>processor time: three brokers, the controller, the tools and the rest of this computer share eight cores</td>
+<td></td>
+</tr>
+<tr>
+<td>One broker in production</td>
+<td>disk space, then network</td>
+<td></td>
+</tr>
+<tr>
+<td>One group</td>
+<td>its slowest partition</td>
+<td>lag of one partition</td>
+</tr>
+<tr>
+<td>The cluster</td>
+<td>the controller: every election is one forced write</td>
+<td>elections take seconds after the loss of a broker</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ten-times-a-hundred-times">Ten times, a hundred times <a class="headerlink" href="#ten-times-a-hundred-times" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>10 times: 1.85 million per second</th>
+<th>100 times: 18.5 million per second</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Written</td>
+<td>1.1 GB/s</td>
+<td>11 GB/s</td>
+</tr>
+<tr>
+<td>Kept, compressed</td>
+<td>168 TB</td>
+<td>1.7 PB</td>
+</tr>
+<tr>
+<td>Brokers of this size</td>
+<td>60</td>
+<td>600</td>
+</tr>
+<tr>
+<td>Partitions</td>
+<td>480</td>
+<td>4,800</td>
+</tr>
+<tr>
+<td>Breaks first</td>
+<td>the time to copy a lost broker; restarts one by one take hours</td>
+<td>the single controller, and the thought of one cluster</td>
+</tr>
+<tr>
+<td>Change</td>
+<td>old segments to object storage: brokers hold hours instead of days, and 15 are enough for the traffic</td>
+<td>several clusters by business area; a replicated controller; consumers that read copies in their own zone</td>
+</tr>
+</tbody>
+</table>
+<p>Ten times more needs no new idea, because partitions do not know each other. A hundred times more is a different organisation, not a faster program.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

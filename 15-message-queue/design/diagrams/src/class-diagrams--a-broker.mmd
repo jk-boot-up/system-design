@@ -1,0 +1,30 @@
+classDiagram
+  class Broker {
+    -view ClusterView
+    -handle(api, body)
+  }
+  class Server {
+    one reader and one writer thread per connection
+  }
+  class Replica {
+    +produce(batch, acks)
+    +readCommitted(offset)
+    +readAsReplica(...)
+    +apply(state) Role
+    highWatermark
+  }
+  class ReplicaFetcher {
+    one per other broker
+  }
+  class GroupCoordinator {
+    +heartbeat(...)
+    +commit(...)
+  }
+  Broker --> Server
+  Broker o-- "many" Replica
+  Broker o-- "n-1" ReplicaFetcher
+  Broker --> GroupCoordinator
+  Replica --> PartitionLog
+  ReplicaFetcher ..> Replica : appends
+  GroupCoordinator o-- "many" ConsumerGroup
+  GroupCoordinator ..> Replica : positions

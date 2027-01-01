@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 Deployment</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Message queue</a>
+  <span class="src">03-deployment.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="03-deployment">03 Deployment</h1>
+<h2 id="on-this-computer">On this computer <a class="headerlink" href="#on-this-computer" title="Permanent link">#</a></h2>
+<p><code>deploy/compose/compose.yaml</code>: one controller, three brokers in three pretended zones, one container with the tools. All memory limits together are 1,632 MB. Every port is bound to
+127.0.0.1.</p>
+<figure class="diagram"><img alt="On this computer diagram" src="diagrams/deployment--on-this-computer.light.svg" data-light="diagrams/deployment--on-this-computer.light.svg" data-dark="diagrams/deployment--on-this-computer.dark.svg" loading="lazy"></figure>
+<p>A client must reach <em>each</em> broker, because it talks to the leader. An address that works inside the Docker network does not work outside. Every broker therefore announces two addresses, one for its
+neighbours and one for the outside, and a client chooses with <code>QUEUE_INSIDE</code>. A load balancer in front would not help: it would send the client to a random broker, which refuses.</p>
+<h2 id="in-kubernetes">In Kubernetes <a class="headerlink" href="#in-kubernetes" title="Permanent link">#</a></h2>
+<p><code>deploy/k8s</code>: a stateful set for the brokers, one for the controller, headless services, a disruption budget and network policies. The overlays render; they were not applied to a cluster here.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stateful set, own volume for each pod</td>
+<td></td>
+<td>broker 2 must come back as broker 2, with its data; copying terabytes again would take hours</td>
+</tr>
+<tr>
+<td>Headless service</td>
+<td></td>
+<td>every pod has its own name; clients need to reach a certain one</td>
+</tr>
+<tr>
+<td>Pods start in parallel</td>
+<td><code>podManagementPolicy: Parallel</code></td>
+<td>after a power cut broker 0 may have to wait for data that only broker 2 has</td>
+</tr>
+<tr>
+<td>No two brokers on one machine</td>
+<td>anti-affinity</td>
+<td>three copies on one machine are one copy</td>
+</tr>
+<tr>
+<td>At most one broker away</td>
+<td><code>maxUnavailable: 1</code></td>
+<td>three copies, two required</td>
+</tr>
+<tr>
+<td>Java heap 40 % of the memory</td>
+<td><code>MaxRAMPercentage=40</code></td>
+<td>the page cache is where the messages are; the heap only holds requests</td>
+</tr>
+<tr>
+<td>Broker session 9 s, lag limit 10 s</td>
+<td></td>
+<td>a false alarm moves leaders for thousands of partitions; locally 3 s and 2 s make the demo quick</td>
+</tr>
+<tr>
+<td>No autoscaling</td>
+<td></td>
+<td>a new broker is empty and gets no partitions by itself; scaling is a planned move, not a reaction</td>
+</tr>
+</tbody>
+</table>
+<p>The secret <code>message-queue-secrets</code> with <code>client-secret</code>, <code>cluster-secret</code> and <code>admin-token</code> must exist before.</p>
+<h2 id="a-new-version">A new version <a class="headerlink" href="#a-new-version" title="Permanent link">#</a></h2>
+<ol>
+<li>The pod gets SIGTERM. The broker tells the controller that it leaves; its partitions have new leaders before the process ends.</li>
+<li>It flushes its logs, saves the high watermarks and stops.</li>
+<li>The new pod opens the logs. It scans one segment per partition, follows, and joins the in-sync sets again.</li>
+<li>Kubernetes looks only at readiness. Before the next broker is restarted, <code>queue_under_replicated_partitions</code> must be 0 on all brokers. For a large cluster this needs an operator or a
+script around the rollout; see the <a href="15-runbooks.html">runbook</a>.</li>
+</ol>
+<p>Leadership goes back to the first replica of each partition after the broker has been up for a while (10 s locally, 5 minutes in the cluster files).</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

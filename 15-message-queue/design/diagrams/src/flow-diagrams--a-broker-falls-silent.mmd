@@ -1,0 +1,9 @@
+flowchart TD
+  A[no heartbeat for one session] --> B[write: broker is gone]
+  B --> C{for each partition:<br>is it in the in-sync set?} -->|no| Z[nothing]
+  C -->|yes| D{is it the last member?}
+  D -->|no| E[remove it from the set]
+  D -->|yes| F[keep it: only it has everything]
+  E --> G{was it the leader?} -->|no| Z
+  G -->|yes| H[first living in-sync replica leads, epoch + 1]
+  F --> I[no leader until it returns]

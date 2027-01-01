@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Message queue</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="01-high-level-design">01 High-level design</h1>
+<h2 id="the-picture">The picture <a class="headerlink" href="#the-picture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The picture diagram" src="diagrams/high-level-design--the-picture.light.svg" data-light="diagrams/high-level-design--the-picture.light.svg" data-dark="diagrams/high-level-design--the-picture.dark.svg" loading="lazy"></figure>
+<p>Four ideas carry everything else.</p>
+<p><strong>1. The queue is a log.</strong> A partition is a file that grows at its end. Reading does not change it. What a consumer has done is one number, its position. So the broker keeps no state per message, any number of groups can
+read the same messages, and a mistake in a consumer can be repaired by reading again.</p>
+<p><strong>2. The bytes do not change.</strong> The producer builds a batch and its checksum. The leader sets two fields and appends. Followers and consumers get the same bytes from the file. The broker's work per message is therefore
+nearly zero; its work is per batch.</p>
+<p><strong>3. Committed means: on every in-sync replica.</strong> The leader knows how far each follower is from the offset that follower asks for next. The lowest one is the high watermark. Consumers see nothing above it, and only
+members of the in-sync set may become leader. From these two rules follows that nothing a consumer has seen, and nothing a producer with <code>acks=all</code> was told is safe, disappears when a broker dies.</p>
+<p><strong>4. One place decides, and everybody can check.</strong> The controller chooses leaders and writes each choice down first. Every choice has a higher epoch. A broker that missed the news is not stopped by anybody; it is simply ignored, because its epoch is
+old.</p>
+<h2 id="what-happens-to-one-message">What happens to one message <a class="headerlink" href="#what-happens-to-one-message" title="Permanent link">#</a></h2>
+<ol>
+<li>The producer hashes the key, and puts the message into the open batch of that partition. The batch leaves when it is full (64 KB), or after 2 ms, or when the batch before it is finished.</li>
+<li>The leader checks size, checksum and sequence number, sets offset and epoch, and appends to the active segment. The bytes are in the page cache of the kernel now.</li>
+<li>The followers' fetches were waiting. They get the new region, check it, append it, and ask for the next offset.</li>
+<li>The leader raises the high watermark and answers the producer. Waiting consumers get the batch by <code>sendfile</code>.</li>
+<li>The consumer works, then saves its position. The position goes the same way as any message.</li>
+</ol>
+<h2 id="the-parts-and-why-they-are-separate">The parts and why they are separate <a class="headerlink" href="#the-parts-and-why-they-are-separate" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Job</th>
+<th>Why not somewhere else</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Producer library</td>
+<td>batches, partition by key, retries with sequence numbers</td>
+<td>only the producer knows that two requests are the same attempt</td>
+</tr>
+<tr>
+<td>Broker</td>
+<td>logs, replication, waiting fetches</td>
+<td></td>
+</tr>
+<tr>
+<td>Controller</td>
+<td>leaders and in-sync sets</td>
+<td>brokers that elect among themselves need a majority vote per partition; with three copies that would survive one failure, the in-sync set survives two</td>
+</tr>
+<tr>
+<td>Coordinator (inside a broker)</td>
+<td>members and positions of a group</td>
+<td>next to the data it needs: it leads the partition that holds these positions</td>
+</tr>
+<tr>
+<td>Consumer library</td>
+<td>fetching ahead, heartbeats, handing over</td>
+<td>only the consumer knows when it has finished with a message</td>
+</tr>
+</tbody>
+</table>
+<h2 id="where-the-guarantees-come-from">Where the guarantees come from <a class="headerlink" href="#where-the-guarantees-come-from" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>What protects</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a broker process dies</td>
+<td>copies on others; the page cache of the kernel even survives the process</td>
+<td>a leader is missing for one session</td>
+</tr>
+<tr>
+<td>a broker's disk dies</td>
+<td>copies on others</td>
+<td>copying everything again</td>
+</tr>
+<tr>
+<td>a broker is frozen and comes back</td>
+<td>epochs: it cannot commit, and it cuts what only it has</td>
+<td>nothing</td>
+</tr>
+<tr>
+<td>the answer to a producer is lost</td>
+<td>sequence numbers</td>
+<td>12 bytes per batch</td>
+</tr>
+<tr>
+<td>all copies lose power in the same second</td>
+<td><strong>only</strong> <code>QUEUE_FLUSH=always</code></td>
+<td>see <a href="adr/0003-copies-instead-of-fsync.html">ADR 0003</a></td>
+</tr>
+<tr>
+<td>a consumer dies</td>
+<td>the saved position</td>
+<td>the messages since then are handled twice</td>
+</tr>
+<tr>
+<td>a consumer hangs</td>
+<td>it leaves the group when it does not poll for too long</td>
+<td>the same</td>
+</tr>
+<tr>
+<td>the controller dies</td>
+<td>views stay valid; messages flow</td>
+<td>no elections until it is back</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-three-hard-questions">The three hard questions <a class="headerlink" href="#the-three-hard-questions" title="Permanent link">#</a></h2>
+<p><strong>How can a retry be harmless when the leader has changed in between?</strong> The new leader never spoke to the producer. But producer id and sequence number are inside the batch, so whoever has the log also has the memory. See
+<a href="05-sequence-diagrams.html">sequences</a>.</p>
+<p><strong>How do two logs that have parted become the same again?</strong> By comparing epochs, not offsets. Both may have a message 57, but written by different leaders. The follower names the epoch of its last message, the leader answers where that epoch ended, and
+the follower cuts there.</p>
+<p><strong>How does a partition get a new reader without a moment with two?</strong> The coordinator keeps two facts apart: who should read (changes at once) and who may still be reading (changes only when the old reader says so, or has been silent for a session). A member
+that cannot reach the coordinator for a session stops by itself. Its session starts when it <em>sends</em> the heartbeat, the coordinator's when it <em>receives</em> it, so the member always gives up first.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

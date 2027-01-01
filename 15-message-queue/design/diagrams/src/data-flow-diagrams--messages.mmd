@@ -1,0 +1,7 @@
+flowchart LR
+  P[Producer] -->|"batch, up to 64 KB"| S[Leader: socket]
+  S -->|"check the CRC, set the offset"| L[(Leader log<br>page cache)]
+  L -->|"sendfile"| F1[Follower 2] --> L2[(Log 2)]
+  L -->|"sendfile"| F2[Follower 3] --> L3[(Log 3)]
+  L -->|"sendfile, only below the high watermark"| C[Consumer]
+  L -.->|"written by the kernel later"| D[(Disk)]

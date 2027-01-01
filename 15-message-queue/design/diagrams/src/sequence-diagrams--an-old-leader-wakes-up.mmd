@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant A as Broker 1 (frozen in epoch 5)
+  participant B as Broker 2 (leader, epoch 6)
+  participant C as Controller
+  Note over A: log ends at 63, but only 60 are committed
+  A->>C: heartbeat, I know view 41
+  C-->>A: view 42: 2 leads with epoch 6
+  A->>B: fetch 63, my last message has epoch 5, epoch 6
+  B-->>A: my epoch 5 ends at 60
+  A->>A: cut to 60
+  A->>B: fetch 60, my last message has epoch 5
+  B-->>A: 60 to 71, written in epoch 6
