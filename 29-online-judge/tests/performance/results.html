@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Online judge</a>
+  <span class="src">results.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="measured-results">Measured results</h1>
+<p>Apple M2, 8 cores, 8 GB, macOS; Docker with 4 processors and 4 GB; Java 25, Python 3, PostgreSQL 18.7; 2 January 2027. The Mac was in low power mode and short of memory, so a quiet computer will be faster, above all at the slow end. The load program runs in Docker beside the system and takes processor time from it.</p>
+<p>What these numbers mean is in <a href="../../design/14-capacity-and-performance.html">document 14</a>. All of it: <code>./run.sh up</code>, then <code>./run.sh load</code>.</p>
+<h2 id="the-judge-service-and-postgresql-alone">The judge-service and PostgreSQL alone <a class="headerlink" href="#the-judge-service-and-postgresql-alone" title="Permanent link">#</a></h2>
+<p>The real runners are stopped. 16 pretended ones claim tasks and answer at once. 40 people send the same small program without a pause for 20 seconds. This shows how many runners the service could feed.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Number</th>
+<th style="text-align:right">A second</th>
+<th style="text-align:right">p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+<th style="text-align:right">Longest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Submissions accepted</td>
+<td style="text-align:right">4,000</td>
+<td style="text-align:right">200.0 in 20 s</td>
+<td style="text-align:right">43.4 ms</td>
+<td style="text-align:right">181.2 ms</td>
+<td style="text-align:right">301.6 ms</td>
+<td style="text-align:right">595.8 ms</td>
+</tr>
+<tr>
+<td>Tasks claimed, with waiting</td>
+<td style="text-align:right">12,000</td>
+<td style="text-align:right">351.0</td>
+<td style="text-align:right">13.7 ms</td>
+<td style="text-align:right">51.9 ms</td>
+<td style="text-align:right">116.3 ms</td>
+<td style="text-align:right">374.4 ms</td>
+</tr>
+<tr>
+<td>Results taken</td>
+<td style="text-align:right">12,000</td>
+<td style="text-align:right">351.0</td>
+<td style="text-align:right">17.4 ms</td>
+<td style="text-align:right">56.4 ms</td>
+<td style="text-align:right">122.2 ms</td>
+<td style="text-align:right">413.6 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Three tasks make a submission, so 117 submissions a second were finished. 7,429 requests were refused with 429, because a person may have 60 programs waiting. No errors. The queue was empty 34.2 seconds after the start.</p>
+<h2 id="the-whole-system-with-two-real-runners">The whole system with two real runners <a class="headerlink" href="#the-whole-system-with-two-real-runners" title="Permanent link">#</a></h2>
+<p>6 people send real programs for 60 seconds, and each waits for the verdict before sending the next.</p>
+<table>
+<thead>
+<tr>
+<th>Program</th>
+<th style="text-align:right">Verdicts</th>
+<th style="text-align:right">p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+<th style="text-align:right">Longest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All</td>
+<td style="text-align:right">229, 3.7 a second</td>
+<td style="text-align:right">1,546 ms</td>
+<td style="text-align:right">2,539 ms</td>
+<td style="text-align:right">2,986 ms</td>
+<td style="text-align:right">3,313 ms</td>
+</tr>
+<tr>
+<td>Tide marks in Java</td>
+<td style="text-align:right">47</td>
+<td style="text-align:right">2,353 ms</td>
+<td style="text-align:right">2,986 ms</td>
+<td style="text-align:right">3,313 ms</td>
+<td style="text-align:right">3,313 ms</td>
+</tr>
+<tr>
+<td>Tide marks in Python</td>
+<td style="text-align:right">46</td>
+<td style="text-align:right">1,231 ms</td>
+<td style="text-align:right">2,031 ms</td>
+<td style="text-align:right">2,526 ms</td>
+<td style="text-align:right">2,526 ms</td>
+</tr>
+<tr>
+<td>Calm voyage in Python</td>
+<td style="text-align:right">46</td>
+<td style="text-align:right">1,753 ms</td>
+<td style="text-align:right">2,065 ms</td>
+<td style="text-align:right">2,785 ms</td>
+<td style="text-align:right">2,785 ms</td>
+</tr>
+<tr>
+<td>Seed mixture in Python</td>
+<td style="text-align:right">45</td>
+<td style="text-align:right">1,387 ms</td>
+<td style="text-align:right">2,126 ms</td>
+<td style="text-align:right">2,586 ms</td>
+<td style="text-align:right">2,586 ms</td>
+</tr>
+<tr>
+<td>Tide marks in Python, with a mistake</td>
+<td style="text-align:right">45</td>
+<td style="text-align:right">1,029 ms</td>
+<td style="text-align:right">1,908 ms</td>
+<td style="text-align:right">2,225 ms</td>
+<td style="text-align:right">2,225 ms</td>
+</tr>
+</tbody>
+</table>
+<p>1,840 tests were run, 29.9 a second. Every verdict was the expected one. Accepting a submission took 7.0 ms (p50) and 35.2 ms (p99).</p>
+<table>
+<thead>
+<tr>
+<th>Container, in the middle of the run</th>
+<th style="text-align:right">Processor</th>
+<th style="text-align:right">Memory at most</th>
+<th style="text-align:right">Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>each sandbox</td>
+<td style="text-align:right">85 and 98 % of its one core</td>
+<td style="text-align:right">143 MiB</td>
+<td style="text-align:right">448 MiB</td>
+</tr>
+<tr>
+<td>each agent</td>
+<td style="text-align:right">5 to 7 %</td>
+<td style="text-align:right">127 MiB</td>
+<td style="text-align:right">160 MiB</td>
+</tr>
+<tr>
+<td>judge-service</td>
+<td style="text-align:right">9 %</td>
+<td style="text-align:right">369 MiB</td>
+<td style="text-align:right">448 MiB</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td style="text-align:right">6 %</td>
+<td style="text-align:right">206 MiB</td>
+<td style="text-align:right">256 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>&quot;At most&quot; counts the whole run with both parts. No container ran out of memory or was restarted.</p>
+<h2 id="noise">Noise <a class="headerlink" href="#noise" title="Permanent link">#</a></h2>
+<p>The same Python program eight times, test 10; then again beside eight containers that each run an endless loop. Two complete rounds:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Quiet, p50</th>
+<th style="text-align:right">Quiet, longest</th>
+<th style="text-align:right">Busy, p50</th>
+<th style="text-align:right">Busy, longest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Processor time, round one</td>
+<td style="text-align:right">110 ms</td>
+<td style="text-align:right">120 ms</td>
+<td style="text-align:right">166 ms</td>
+<td style="text-align:right">192 ms</td>
+</tr>
+<tr>
+<td>Processor time, round two</td>
+<td style="text-align:right">115 ms</td>
+<td style="text-align:right">132 ms</td>
+<td style="text-align:right">162 ms</td>
+<td style="text-align:right">192 ms</td>
+</tr>
+<tr>
+<td>Wall time, round one</td>
+<td style="text-align:right">115 ms</td>
+<td style="text-align:right">124 ms</td>
+<td style="text-align:right">437 ms</td>
+<td style="text-align:right">527 ms</td>
+</tr>
+<tr>
+<td>Wall time, round two</td>
+<td style="text-align:right">117 ms</td>
+<td style="text-align:right">133 ms</td>
+<td style="text-align:right">413 ms</td>
+<td style="text-align:right">553 ms</td>
+</tr>
+</tbody>
+</table>
+<p>With all eight loops in <strong>one</strong> container the wall time only went from 114 to 180 ms: the kernel shares the processor between containers, so eight loops in one of them are a single neighbour.</p>
+<h2 id="fair-order">Fair order <a class="headerlink" href="#fair-order" title="Permanent link">#</a></h2>
+<p>From <code>./run.sh demo</code>: one person has sent thirty programs, then somebody else sends one. That one had its verdict after 0.5 seconds, the last of the thirty after 3.4 seconds.</p>
+<h2 id="attacks">Attacks <a class="headerlink" href="#attacks" title="Permanent link">#</a></h2>
+<p><code>./run.sh attack</code> sends 16 hostile programs through the front door. Each got an ordinary verdict, and an honest program was accepted right after each of them. The slow compilation was stopped after 10.0 seconds of processor time.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

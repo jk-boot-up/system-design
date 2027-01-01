@@ -1,0 +1,8 @@
+flowchart TB
+  P[Program] --> U[Own user without rights<br/>no capability, no new privileges]
+  U --> S[System call filter<br/>an allow list]
+  S --> L[Limits for the process<br/>time, tasks, files, addresses]
+  L --> C[Limits for the container<br/>memory, processes, processor]
+  C --> N[Namespaces<br/>no network, no shared memory, own process tree]
+  N --> R[Read-only file system]
+  R --> K[Kernel of the virtual machine]

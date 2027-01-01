@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online judge</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="high-level-design">High-level design</h1>
+<p>An online judge takes a program from a stranger, runs it, and says whether it solves a problem. Everything interesting follows from one sentence: <strong>the input of
+this system is code, and the author may be hostile.</strong></p>
+<h2 id="the-parts">The parts <a class="headerlink" href="#the-parts" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The parts diagram" src="diagrams/high-level-design--the-parts.light.svg" data-light="diagrams/high-level-design--the-parts.light.svg" data-dark="diagrams/high-level-design--the-parts.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Does</th>
+<th>Never does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>judge-service</strong></td>
+<td>Accepts submissions, orders the work fairly, collects results into one verdict, keeps contest boards, compares programs for copies</td>
+<td>Run or compile anything</td>
+</tr>
+<tr>
+<td><strong>PostgreSQL</strong></td>
+<td>Holds everything that must survive: submissions, the queue, results, test data, boards</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Agent</strong></td>
+<td>Claims a task, fetches test data, sends program and input to its sandbox, compares output with the expected answer, reports</td>
+<td>Start a program</td>
+</tr>
+<tr>
+<td><strong>Sandbox</strong></td>
+<td>Compiles and runs one program at a time inside a locked container</td>
+<td>See the network, a password, or an expected answer</td>
+</tr>
+</tbody>
+</table>
+<p>A <strong>runner</strong> is one agent with one sandbox. They share nothing but a socket file on a small volume. The split is the most important line in the drawing: the side with the
+network has no hostile code, and the side with the hostile code has no network. A program that broke through every wall of the sandbox would find a container without
+addresses, without secrets and without the answers to the tests (see <a href="adr/0002-agent-and-sandbox.html">decision record 0002</a>).</p>
+<h2 id="the-way-of-a-submission">The way of a submission <a class="headerlink" href="#the-way-of-a-submission" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Accept.</strong> <code>POST /api/v1/submissions</code> stores the program and one <code>COMPILE</code> task in one transaction and answers 202. The idempotency key makes a repeated request harmless.</li>
+<li><strong>Compile.</strong> Any free runner claims the task. The compiler runs inside the sandbox too: a source file can attack a compiler. The class files go back to PostgreSQL.</li>
+<li><strong>Fan out.</strong> The tests are cut into tasks of five. Several runners can work on one submission at the same time.</li>
+<li><strong>Run.</strong> For each test the sandbox starts a fresh process, feeds it the input, and returns the facts: exit code, processor time, memory, output, and why it stopped. The agent turns
+facts into a verdict for that test.</li>
+<li><strong>Decide.</strong> The verdict is that of the <strong>lowest failing test</strong>, whichever runner was faster. A failure cancels all work above it.</li>
+<li><strong>Tell.</strong> The person waits in a long poll and is woken by a PostgreSQL notification; in a contest the same transaction rewrites their cell on the board.</li>
+</ol>
+<h2 id="the-hard-parts-and-where-they-are-solved">The hard parts, and where they are solved <a class="headerlink" href="#the-hard-parts-and-where-they-are-solved" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer here</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How is a hostile program held?</td>
+<td>Nine independent walls, checked by the supervisor at every start</td>
+<td><a href="12-security-design.html">Security</a>, <a href="adr/0001-container-as-the-cage.html">0001</a></td>
+</tr>
+<tr>
+<td>Who runs next?</td>
+<td>Start-time fair queueing, one flow for each person, contests weigh four times as much</td>
+<td><a href="adr/0004-fair-queueing.html">0004</a></td>
+</tr>
+<tr>
+<td>What if a runner dies?</td>
+<td>A lease of 15 seconds, and an attempt number that fences off late results</td>
+<td><a href="05-sequence-diagrams.html">Sequences</a></td>
+</tr>
+<tr>
+<td>What if a program kills every runner it meets?</td>
+<td>Three attempts, then &quot;internal error&quot;, which costs the contestant nothing</td>
+<td><a href="07-state-diagrams.html">States</a></td>
+</tr>
+<tr>
+<td>Is the time measured fair on a busy machine?</td>
+<td>Processor time decides, not the clock; a near miss is run again and the best run counts</td>
+<td><a href="adr/0005-processor-time.html">0005</a></td>
+</tr>
+<tr>
+<td>How many runners are needed?</td>
+<td>Waiting work divided by the promised waiting time</td>
+<td><a href="adr/0003-queue-in-postgresql.html">0003</a>, <a href="14-capacity-and-performance.html">Capacity</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="requirements">Requirements <a class="headerlink" href="#requirements" title="Permanent link">#</a></h2>
+<p><strong>Functional.</strong> Publish problems with tests; accept Java and Python programs; give one of eight verdicts with time and memory; run contests with a board, a freeze and a reveal; correct a
+wrong test and judge again; report programs that look copied.</p>
+<p><strong>Not functional.</strong> No submission may affect another one or the host. No accepted submission is lost. The same program gets the same verdict, however many runners share it. A person who
+sends one program is not held up by a person who sends sixty. The error rate of the judge itself is visible and never costs a contestant a penalty.</p>
+<p><strong>Left out on purpose.</strong> Interactive problems (the program talks to the judge), special checkers written by problem authors (they would be a second kind of untrusted code), more than two languages,
+teams, and a login service: a signed token stands in for it.</p>
+<h2 id="consistency">Consistency <a class="headerlink" href="#consistency" title="Permanent link">#</a></h2>
+<p>PostgreSQL is the only store, so accepting a program and queueing its work are one transaction; no outbox and no second system that could disagree. Boards may be one second old. The signal that wakes
+waiters is a hint: if it is lost, the waiter looks by itself within two seconds.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+flowchart LR
+  E[Edge] --> J[judge-service<br/>3 to 12 pods]
+  J --> D[(PostgreSQL<br/>primary and standby)]
+  subgraph pool[Own node pool, tainted]
+    R[runner pods, 2 to 200<br/>agent + sandbox, gVisor]
+  end
+  R --> J
+  M[Metrics adapter] --> H[Autoscaler]
+  J -. judge_runners_desired .-> M
+  H -.-> R

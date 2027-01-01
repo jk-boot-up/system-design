@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> Checking
+  Checking --> [*]: a wall is open, exit 78
+  Checking --> Empty: all walls closed
+  Empty --> Loaded: agent sends a program
+  Loaded --> Running: input arrives
+  Running --> Loaded: ended, everything killed
+  Loaded --> Empty: agent hangs up, folder wiped
+  Running --> [*]: something survived the kill, exit 70

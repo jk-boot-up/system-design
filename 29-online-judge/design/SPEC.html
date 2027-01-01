@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online judge</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification">Specification</h1>
+<h2 id="purpose">Purpose <a class="headerlink" href="#purpose" title="Permanent link">#</a></h2>
+<p>A service that publishes programming problems, accepts programs from strangers, runs them safely, and answers with a verdict. Contests add a board. This document says <strong>what</strong> must hold; the other documents say how.</p>
+<h2 id="words">Words <a class="headerlink" href="#words" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Submission</td>
+<td>One program for one problem, sent by one person</td>
+</tr>
+<tr>
+<td>Verdict</td>
+<td>The answer to a submission, one of eight</td>
+</tr>
+<tr>
+<td>Test</td>
+<td>An input with its expected answer. Samples are visible, the others are hidden</td>
+</tr>
+<tr>
+<td>Task</td>
+<td>Work for one runner: compile a submission, or run up to five of its tests</td>
+</tr>
+<tr>
+<td>Runner</td>
+<td>An agent and a sandbox</td>
+</tr>
+<tr>
+<td>Lease</td>
+<td>The time for which a task belongs to a runner that gives no sign of life</td>
+</tr>
+<tr>
+<td>Attempt</td>
+<td>How often a task has been handed out; the number fences off late results</td>
+</tr>
+<tr>
+<td>Generation</td>
+<td>How often a submission has been judged from the start</td>
+</tr>
+<tr>
+<td>Flow</td>
+<td>All the work of one person in the fair queue</td>
+</tr>
+<tr>
+<td>Wall</td>
+<td>One measure that holds a hostile program</td>
+</tr>
+</tbody>
+</table>
+<h2 id="verdicts">Verdicts <a class="headerlink" href="#verdicts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Verdict</th>
+<th>Given when</th>
+<th>Costs a penalty in a contest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ACCEPTED</code></td>
+<td>Every test passed</td>
+<td></td>
+</tr>
+<tr>
+<td><code>WRONG_ANSWER</code></td>
+<td>The program ended well, and the checker refused its output</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>TIME_LIMIT</code></td>
+<td>More processor time than allowed, or stopped by the clock</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>MEMORY_LIMIT</code></td>
+<td>More memory than allowed</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>OUTPUT_LIMIT</code></td>
+<td>More than one megabyte of output</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>RUNTIME_ERROR</code></td>
+<td>An exit code other than 0, or a signal</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>COMPILE_ERROR</code></td>
+<td>The compiler refused it, or reached its own limit</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>INTERNAL_ERROR</code></td>
+<td>The judge failed three times</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<h2 id="limits">Limits <a class="headerlink" href="#limits" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Source</td>
+<td>65 536 bytes</td>
+<td>More is data hidden in a program</td>
+</tr>
+<tr>
+<td>Processor time in Java</td>
+<td>2 × the problem's limit + 500 ms</td>
+<td>The virtual machine starts slowly and then runs fast</td>
+</tr>
+<tr>
+<td>Processor time in Python</td>
+<td>4 × the problem's limit + 100 ms</td>
+<td>Interpreted</td>
+</tr>
+<tr>
+<td>Wall time</td>
+<td>3 × processor time + 2 s</td>
+<td>Only there to stop programs that wait</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>The problem's limit, and 96 MB more for the Java virtual machine</td>
+<td>The virtual machine is not the contestant's choice</td>
+</tr>
+<tr>
+<td>Output</td>
+<td>1 000 000 bytes</td>
+<td></td>
+</tr>
+<tr>
+<td>Processes and threads</td>
+<td>64</td>
+<td>A Java program needs about twenty for itself</td>
+</tr>
+<tr>
+<td>Compiling</td>
+<td>8 s of processor time, 20 s of wall time, 260 MB</td>
+<td>A compiler can be attacked</td>
+</tr>
+<tr>
+<td>Waiting submissions for each person</td>
+<td>20 (60 in the local stack)</td>
+<td>Protects the store; the order is fair without it</td>
+</tr>
+<tr>
+<td>Tests in one task</td>
+<td>5</td>
+<td>See <a href="adr/0006-fan-out-tests.html">decision record 0006</a></td>
+</tr>
+<tr>
+<td>Lease, heartbeat, attempts</td>
+<td>15 s, 4 s, 3</td>
+<td>Three missed heartbeats are a dead runner</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-must-always-hold">What must always hold <a class="headerlink" href="#what-must-always-hold" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Containment.</strong> A submission cannot reach the network, read a file that is not its own, write any file, signal a foreign process, gain a right, or exceed a limit without being stopped.</li>
+<li><strong>No trace.</strong> After a submission ends, no process and no file of it is left in the sandbox.</li>
+<li><strong>No answers inside.</strong> Expected answers never enter a sandbox.</li>
+<li><strong>One verdict.</strong> A generation of a submission gets exactly one verdict: that of its lowest failing test, in whatever order runners answer.</li>
+<li><strong>Nothing lost.</strong> Every accepted submission gets a verdict, also if runners or judge-service stop at any point.</li>
+<li><strong>Late is void.</strong> A result with an old attempt or generation changes nothing.</li>
+<li><strong>One key, one submission.</strong> The same idempotency key never makes two.</li>
+<li><strong>Fair.</strong> Among people with waiting work, service is shared by weight. Every waiting task is run at some time.</li>
+<li><strong>The board is a function of the submissions.</strong> Judging again, repeating and reordering lead to the same board.</li>
+<li><strong>The judge's fault is free.</strong> An internal error never costs a penalty.</li>
+</ol>
+<p>Each of these has at least one test. Numbers 1 to 3 are checked in <code>ContainmentIT</code> and <code>TaskRunnerTest</code>, 4 to 9 in <code>CoreTest</code> and <code>JudgeIT</code>.</p>
+<h2 id="the-problems">The problems <a class="headerlink" href="#the-problems" title="Permanent link">#</a></h2>
+<p>Invented for this judge. Their inputs come from fixed seeds and their expected answers from model solutions, which are compared with slow and obvious solutions in <code>ProblemSeederTest</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Asks for</th>
+<th>Teaches the judge</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tide marks</td>
+<td>How often a level is higher than all before</td>
+<td>The simple path, a strict comparison as a trap</td>
+</tr>
+<tr>
+<td>Calm voyage</td>
+<td>Longest run of days in which the wind differs by at most k</td>
+<td>Telling a linear from a quadratic solution</td>
+</tr>
+<tr>
+<td>Seed mixture</td>
+<td>Best share in k neighbouring bags</td>
+<td>Comparing numbers with a tolerance</td>
+</tr>
+<tr>
+<td>Lantern street</td>
+<td>Cheapest set of lanterns that lights every house</td>
+<td>An answer that is a word instead of a number</td>
+</tr>
+</tbody>
+</table>
+<h2 id="boards">Boards <a class="headerlink" href="#boards" title="Permanent link">#</a></h2>
+<p>More solved problems win, then less penalty. The penalty of a solved problem is the minute of its accepted submission, counted from the start, plus 20 for each wrong one that was sent before it. The time of sending counts, never the time of the verdict. Equal results share a rank. From the freeze on, the public sees new
+submissions as pending; contestants see their own verdicts. After the end an administrator reveals the result.</p>
+<h2 id="outside">Outside <a class="headerlink" href="#outside" title="Permanent link">#</a></h2>
+<p>Interactive problems, checkers written by authors, teams, editing problems in a browser, payment, and a login service.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

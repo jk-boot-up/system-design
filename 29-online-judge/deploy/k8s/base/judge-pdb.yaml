@@ -1,0 +1,7 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: judge-service
+spec:
+  minAvailable: 2
+  selector: { matchLabels: { app.kubernetes.io/name: judge-service } }

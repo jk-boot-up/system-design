@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observability and service level objectives</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online judge</a>
+  <span class="src">13-observability-and-slos.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="observability-and-service-level-objectives">Observability and service level objectives</h1>
+<h2 id="what-people-are-promised">What people are promised <a class="headerlink" href="#what-people-are-promised" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Objective</th>
+<th>Target, over 28 days</th>
+<th>Measured by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A submission is accepted</td>
+<td>99.9 % of requests without a server error</td>
+<td><code>http_server_requests_seconds_count{uri=&quot;/api/v1/submissions&quot;}</code> by status</td>
+</tr>
+<tr>
+<td>Accepting is fast</td>
+<td>99 % below 300 ms</td>
+<td>the histogram of the same request</td>
+</tr>
+<tr>
+<td>A contest verdict comes soon</td>
+<td>95 % below 30 s</td>
+<td><code>judge_time_to_verdict_seconds{lane=&quot;contest&quot;}</code></td>
+</tr>
+<tr>
+<td>The judge does not fail</td>
+<td>internal errors below 0.1 % of verdicts</td>
+<td><code>judge_verdicts_total{verdict=&quot;INTERNAL_ERROR&quot;}</code></td>
+</tr>
+<tr>
+<td>No accepted submission is lost</td>
+<td>all of them</td>
+<td>submissions older than one hour without a verdict: must be 0</td>
+</tr>
+</tbody>
+</table>
+<p>The last line is a query and not a ratio, because a single lost submission in a contest is an incident.</p>
+<h2 id="metrics">Metrics <a class="headerlink" href="#metrics" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>From</th>
+<th>Tells</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>judge_queue_tasks</code></td>
+<td>judge-service</td>
+<td>Tasks that wait</td>
+</tr>
+<tr>
+<td><code>judge_queue_oldest_seconds</code></td>
+<td>judge-service</td>
+<td>Age of the oldest waiting task: the best single number for &quot;do people wait?&quot;</td>
+</tr>
+<tr>
+<td><code>judge_queue_running</code></td>
+<td>judge-service</td>
+<td>Tasks with a lease</td>
+</tr>
+<tr>
+<td><code>judge_task_seconds</code></td>
+<td>judge-service</td>
+<td>Average time of a task over two minutes</td>
+</tr>
+<tr>
+<td><code>judge_runners_desired</code></td>
+<td>judge-service</td>
+<td>What the autoscaler should provide</td>
+</tr>
+<tr>
+<td><code>judge_task_retries_total</code></td>
+<td>judge-service</td>
+<td>Leases that ran out and tasks that were given back</td>
+</tr>
+<tr>
+<td><code>judge_verdicts_total{verdict}</code></td>
+<td>judge-service</td>
+<td>Mix of verdicts; a sudden wave of one kind points to a wrong test or a slow machine</td>
+</tr>
+<tr>
+<td><code>judge_runner_tasks_total{result}</code></td>
+<td>agent</td>
+<td>Finished, refused, released, cancelled</td>
+</tr>
+<tr>
+<td><code>judge_runner_busy_seconds_total</code></td>
+<td>agent</td>
+<td>Its rate is the share of time that the runner works</td>
+</tr>
+<tr>
+<td><code>judge_runner_sandbox_up</code></td>
+<td>agent</td>
+<td>0 while the sandbox does not answer</td>
+</tr>
+<tr>
+<td><code>judge_runner_blob_cache_bytes</code></td>
+<td>agent</td>
+<td>Test data kept</td>
+</tr>
+</tbody>
+</table>
+<p>The gauges of the queue come from every node of judge-service with the same value, so take the maximum over the nodes, never the sum.</p>
+<h2 id="alerts">Alerts <a class="headerlink" href="#alerts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Alert</th>
+<th>Condition</th>
+<th>Why it wakes somebody</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>People wait</td>
+<td>oldest task above 60 s for 5 minutes</td>
+<td>Runners are missing or stuck</td>
+</tr>
+<tr>
+<td>The judge fails</td>
+<td>an internal error during a contest</td>
+<td>A contestant is affected right now</td>
+</tr>
+<tr>
+<td>Runners lose tasks</td>
+<td>retries above 1 % of tasks for 10 minutes</td>
+<td>Machines die, or one program kills sandboxes</td>
+</tr>
+<tr>
+<td>Sandbox stays down</td>
+<td><code>judge_runner_sandbox_up == 0</code> for 5 minutes</td>
+<td>Often exit code 78: a wall of the cage is missing after a change</td>
+</tr>
+<tr>
+<td>Verdicts look odd</td>
+<td>time limits above twice their usual share for 15 minutes</td>
+<td>Slow machines punish correct programs</td>
+</tr>
+</tbody>
+</table>
+<p>Processor load of the runners is no alert. A runner at 100 % is a runner that works.</p>
+<h2 id="logs">Logs <a class="headerlink" href="#logs" title="Permanent link">#</a></h2>
+<p>judge-service writes structured logs when <code>LOG_FORMAT=ecs</code> is set. Lost leases and returned tasks are logged with task, attempt and runner. <strong>Programs, inputs and outputs are never logged</strong>: they belong to the contestants, and a program could write forged log lines. The sandbox logs its
+start, the reason when it refuses to start, and the reason when it leaves.</p>
+<h2 id="following-one-submission">Following one submission <a class="headerlink" href="#following-one-submission" title="Permanent link">#</a></h2>
+<p>Its id leads to the rows in <code>run_task</code> (which runner, which attempt, when), and from there to the results of each test with processor time, wall time and number of runs. A wall time far above the processor time on one runner and not on others means a noisy machine.</p>
+<h2 id="known-programs-as-probes">Known programs as probes <a class="headerlink" href="#known-programs-as-probes" title="Permanent link">#</a></h2>
+<p>Every few minutes, a scheduled job should send one program with a known verdict of each kind and compare. It finds what metrics cannot: a broken checker, a compiler with a new behaviour, or a machine on which correct programs run out of time. The programs are in <code>examples/</code>; the job itself is not part of this
+folder.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

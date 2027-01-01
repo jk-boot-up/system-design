@@ -1,0 +1,101 @@
+# Local stack: PostgreSQL, one judge-service and two runners. A runner is a pair of containers: the agent (has the network, never starts a program) and the sandbox
+# (starts programs, has no network). They meet at a socket file on a small shared volume. The Docker socket is mounted nowhere.
+name: online-judge
+
+x-agent: &agent
+  build: { context: ../../services/runner, target: agent }
+  image: online-judge/agent:0.1.0
+  mem_limit: 160m
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  stop_grace_period: 30s
+  depends_on:
+    judge-service: { condition: service_healthy }
+
+x-sandbox: &sandbox
+  build: { context: ../../services/runner, target: sandbox }
+  image: online-judge/sandbox:0.1.0
+  restart: unless-stopped
+  # --- the cage; the supervisor checks each of these when it starts and refuses to work if one is missing ---
+  network_mode: none                              # only a loopback interface
+  read_only: true                                 # nothing on the root file system can change
+  cap_drop: [ALL]
+  cap_add: [SETUID, SETGID]                       # to step down to a user without any rights
+  security_opt:
+    - no-new-privileges:true                      # and never to step up again
+    - seccomp:../../services/runner/sandbox/seccomp.json
+  ipc: none                                       # no /dev/shm, which would outlive a submission
+  init: true                                      # collects orphaned processes
+  pids_limit: 160
+  mem_limit: 448m
+  memswap_limit: 448m                             # equal to mem_limit: no swap, so memory pressure cannot turn into slow disks
+  cpus: 1.0                                       # two runners cannot take the whole machine
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=40"]
+    environment: { POSTGRES_DB: judge, POSTGRES_USER: judge, POSTGRES_PASSWORD: judge }
+    ports: ["127.0.0.1:21932:5432"]
+    mem_limit: 256m
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U judge"], interval: 3s, timeout: 3s, retries: 20 }
+
+  judge-service:
+    build: ../../services/judge-service
+    image: online-judge/judge-service:0.1.0
+    mem_limit: 448m
+    restart: unless-stopped
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/judge
+      DB_USER: judge
+      DB_PASSWORD: judge
+      JUDGE_TOKEN_SECRET: local-development-secret-local-development-secret
+      JUDGE_RUNNER_TOKEN: local-runner-token-local-runner-token-local
+      JUDGE_DEV_TOKENS: "true"                    # local only: anybody can become anybody
+      JUDGE_MAX_PENDING: "60"
+    ports: ["127.0.0.1:21980:8080"]
+    healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080; printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3; head -1 <&3 | grep -q 200"], interval: 5s, timeout: 3s, retries: 40 }
+
+  agent-1:
+    <<: *agent
+    environment: { JUDGE_URL: "http://judge-service:8080", JUDGE_RUNNER_TOKEN: local-runner-token-local-runner-token-local, JUDGE_RUNNER_NAME: runner-1 }
+    volumes: ["link-1:/link"]
+    ports: ["127.0.0.1:21981:8081"]
+
+  agent-2:
+    <<: *agent
+    environment: { JUDGE_URL: "http://judge-service:8080", JUDGE_RUNNER_TOKEN: local-runner-token-local-runner-token-local, JUDGE_RUNNER_NAME: runner-2 }
+    volumes: ["link-2:/link"]
+    ports: ["127.0.0.1:21982:8081"]
+
+  # The user ids differ on purpose: the kernel counts processes for each user on the whole machine, not for each container.
+  sandbox-1:
+    <<: *sandbox
+    environment: { JUDGE_SUBMISSION_UID: "20101" }
+    group_add: ["20101", "10001"]
+    volumes: ["link-1:/link"]
+    tmpfs: ["/box:size=32m,mode=0711,nosuid,nodev", "/dev/mqueue:size=4k,mode=0700,ro"]
+
+  sandbox-2:
+    <<: *sandbox
+    environment: { JUDGE_SUBMISSION_UID: "20102" }
+    group_add: ["20102", "10001"]
+    volumes: ["link-2:/link"]
+    tmpfs: ["/box:size=32m,mode=0711,nosuid,nodev", "/dev/mqueue:size=4k,mode=0700,ro"]
+
+  # Started only by name. Inside Docker, because the way from the Mac into Docker would be measured as well.
+  loader:
+    image: eclipse-temurin:25-jdk
+    profiles: [load]
+    mem_limit: 384m
+    working_dir: /judge
+    volumes: ["../../tests/performance:/judge/tests/performance:ro", "../../examples:/judge/examples:ro"]
+    environment: { JUDGE: "http://judge-service:8080", JAVA_TOOL_OPTIONS: "-Xmx192m -Djdk.nio.maxCachedBufferSize=65536", MALLOC_ARENA_MAX: "2" }
+    entrypoint: [java, tests/performance/Load.java]
+
+volumes:
+  link-1:
+  link-2:

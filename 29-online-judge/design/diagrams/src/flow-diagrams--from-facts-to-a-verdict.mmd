@@ -1,0 +1,12 @@
+flowchart TD
+  S[Facts of a run] --> O{Too much output?}
+  O -- yes --> OL[OUTPUT_LIMIT]
+  O -- no --> M{Stopped for memory,<br/>or Java heap full?}
+  M -- yes --> ML[MEMORY_LIMIT]
+  M -- no --> T{Stopped by time, or<br/>processor time above the limit?}
+  T -- yes --> TL[TIME_LIMIT]
+  T -- no --> E{Exit code 0?}
+  E -- no --> RE[RUNTIME_ERROR]
+  E -- yes --> C{Checker: same answer?}
+  C -- no --> WA[WRONG_ANSWER]
+  C -- yes --> AC[ACCEPTED]

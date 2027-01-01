@@ -1,0 +1,71 @@
+# One runner is one pod with two containers. Differences from the compose stack, and why:
+# - Containers of a pod share one network, so the sandbox cannot have "no network" for itself. What is left are three other walls: the seccomp profile knows no internet
+#   sockets, the network policy lets the pod reach only judge-service and the name service, and gVisor (prod) puts its own kernel between a submission and the node.
+# - hostUsers: false maps user 0 of the sandbox to a user without rights on the node.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: runner
+spec:
+  replicas: 2
+  selector: { matchLabels: { app.kubernetes.io/name: runner } }
+  strategy:
+    rollingUpdate: { maxSurge: 25%, maxUnavailable: 25% }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: runner }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /metrics
+        prometheus.io/port: "8081"
+    spec:
+      automountServiceAccountToken: false         # a submission that reached the token would hold a key to the cluster
+      enableServiceLinks: false                   # no addresses of other services in the environment
+      hostUsers: false
+      terminationGracePeriodSeconds: 60           # the agent finishes the task in hand
+      nodeSelector: { online-judge/pool: runners }
+      tolerations: [ { key: online-judge/runners, operator: Exists, effect: NoSchedule } ]   # own nodes: nothing else worth attacking lives there
+      securityContext: { fsGroup: 10001 }
+      containers:
+        - name: agent
+          image: online-judge/agent:0.1.0
+          ports: [ { name: health, containerPort: 8081 } ]
+          env:
+            - { name: JUDGE_URL, value: http://judge-service }
+            - { name: JUDGE_RUNNER_NAME, valueFrom: { fieldRef: { fieldPath: metadata.name } } }
+            - { name: JUDGE_RUNNER_TOKEN, valueFrom: { secretKeyRef: { name: runner-token, key: runner-token } } }
+          resources:
+            requests: { cpu: 100m, memory: 160Mi }
+            limits: { memory: 160Mi }
+          readinessProbe: { httpGet: { path: /health, port: health }, periodSeconds: 5 }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts: [ { name: link, mountPath: /link } ]
+        - name: sandbox
+          image: online-judge/sandbox:0.1.0
+          env:
+            - { name: JUDGE_SUBMISSION_UID, value: "20101" }
+            - { name: JUDGE_PREFLIGHT_WAIVE, value: network }
+          resources:                              # whole processors, request equal to limit: with the static CPU manager a run gets a core for itself
+            requests: { cpu: "1", memory: 448Mi }
+            limits: { cpu: "1", memory: 448Mi }
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL], add: [SETUID, SETGID] }
+            seccompProfile: { type: Localhost, localhostProfile: online-judge/sandbox.json }   # put on the nodes when they are built
+          volumeMounts:
+            - { name: link, mountPath: /link }
+            - { name: box, mountPath: /box }
+            - { name: shm, mountPath: /dev/shm, readOnly: true }
+      volumes:
+        - { name: link, emptyDir: { medium: Memory, sizeLimit: 1Mi } }
+        - { name: box, emptyDir: { medium: Memory, sizeLimit: 32Mi } }
+        - { name: shm, emptyDir: { medium: Memory, sizeLimit: 1Mi } }

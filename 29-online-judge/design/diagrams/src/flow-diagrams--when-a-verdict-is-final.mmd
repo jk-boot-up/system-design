@@ -1,0 +1,7 @@
+flowchart TD
+  N[Result of a chunk arrives] --> F{A test failed?}
+  F -- yes --> K[Cancel all chunks above]
+  F -- no --> W
+  K --> W{Is a chunk still open that<br/>starts below the lowest failure?}
+  W -- yes --> P[Wait]
+  W -- no --> V[Verdict of the lowest failing test,<br/>or ACCEPTED]

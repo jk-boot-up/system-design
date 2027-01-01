@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> QUEUED: accepted
+  QUEUED --> COMPILING: claimed
+  COMPILING --> RUNNING: compiled
+  COMPILING --> FINISHED: COMPILE_ERROR
+  RUNNING --> FINISHED: verdict
+  QUEUED --> FINISHED: INTERNAL_ERROR after 3 attempts
+  FINISHED --> QUEUED: rejudge, generation + 1

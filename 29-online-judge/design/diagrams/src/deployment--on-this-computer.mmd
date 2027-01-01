@@ -1,0 +1,14 @@
+flowchart TB
+  subgraph net[Compose network]
+    J[judge-service 448 MB<br/>127.0.0.1:21980] --> P[(PostgreSQL 256 MB<br/>127.0.0.1:21932)]
+    A1[agent-1 160 MB<br/>127.0.0.1:21981] --> J
+    A2[agent-2 160 MB<br/>127.0.0.1:21982] --> J
+  end
+  subgraph none1[No network]
+    S1[sandbox-1 448 MB<br/>1 processor]
+  end
+  subgraph none2[No network]
+    S2[sandbox-2 448 MB<br/>1 processor]
+  end
+  A1 <-->|volume link-1| S1
+  A2 <-->|volume link-2| S2

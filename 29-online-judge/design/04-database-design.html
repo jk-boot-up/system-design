@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online judge</a>
+  <span class="src">04-database-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="database-design">Database design</h1>
+<p>One PostgreSQL database holds the state and the queue. The schema is <code>services/judge-service/src/main/resources/db/migration/V1__judge.sql</code>.</p>
+<figure class="diagram"><img alt="Database design diagram" src="diagrams/database-design--database-design.light.svg" data-light="diagrams/database-design--database-design.light.svg" data-dark="diagrams/database-design--database-design.dark.svg" loading="lazy"></figure>
+<h2 id="the-tables-that-carry-the-design">The tables that carry the design <a class="headerlink" href="#the-tables-that-carry-the-design" title="Permanent link">#</a></h2>
+<p><strong><code>run_task</code> is the queue.</strong> One row is work for one runner. <code>start_tag</code> is its place in the fair order, <code>attempt</code> the fencing number, <code>lease_until</code> the time until which the runner is believed to be alive.</p>
+<pre><code class="language-sql">update run_task set state = 'LEASED', attempt = attempt + 1, runner = :runner, lease_until = :until
+where id = (select id from run_task where state = 'QUEUED' order by start_tag, id limit 1 for update skip locked)
+returning ...
+</code></pre>
+<p><code>skip locked</code> lets many runners claim at once: each one steps over rows that another is taking. The index <code>run_task_next (start_tag, id) where state = 'QUEUED'</code> holds only what waits, so a claim costs the same after a
+year of history as on the first day.</p>
+<p><strong><code>fair_flow</code> and <code>fair_clock</code></strong> hold the virtual time of each person and of the queue. Adding a submission is one statement, which books the cost of all its tasks at once: the upsert on the person's row is the lock, and the returned value minus the cost is the start tag. The test tasks inherit the tag of their compilation. The clock row
+is moved on with <code>skip locked</code> as well; a claim that finds it busy leaves that step to the next claim instead of waiting.</p>
+<p><strong><code>submission.generation</code></strong> goes up with every rejudge. Tasks and results carry the generation, so a late answer about the old test data cannot reach the new judgement.</p>
+<p><strong><code>scoreboard_cell</code></strong> is one person, one problem, one contest, with the real values and the values that the public sees after the freeze. It is always <strong>recomputed from the submissions</strong>, never counted up. That is why a repeated result, a rejudge, or
+verdicts that arrive out of order cannot spoil it.</p>
+<p><strong><code>blob</code></strong> stores test data under its SHA-256. Equal files are stored once, and agents may keep them for ever.</p>
+<p><strong><code>artifact</code></strong> exists between compiling and the verdict, and is deleted in the transaction that writes the verdict.</p>
+<h2 id="indexes">Indexes <a class="headerlink" href="#indexes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Index</th>
+<th>Serves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>run_task_next</code> partial on QUEUED</td>
+<td>the claim</td>
+</tr>
+<tr>
+<td><code>run_task_leases</code> partial on LEASED</td>
+<td>the search for silent runners, every second</td>
+</tr>
+<tr>
+<td><code>run_task_finished</code> partial on DONE</td>
+<td>the average task time for the autoscaler</td>
+</tr>
+<tr>
+<td><code>submission_pending</code> partial</td>
+<td>the limit on waiting submissions for each person</td>
+</tr>
+<tr>
+<td><code>submission_of_cell</code></td>
+<td>rebuilding one cell of a board</td>
+</tr>
+<tr>
+<td>unique <code>(user_id, idempotency_key)</code></td>
+<td>one submission for each key, also when two requests race</td>
+</tr>
+</tbody>
+</table>
+<h2 id="transactions-and-locks">Transactions and locks <a class="headerlink" href="#transactions-and-locks" title="Permanent link">#</a></h2>
+<p>Isolation is READ COMMITTED; safety comes from explicit row locks, always in the order <strong>submission, task, cell</strong>. Two chunks that finish in the same moment queue up on the submission row, and the one that comes last sees the other's results and
+decides. A test runs this race again and again. No transaction is open while a program runs.</p>
+<h2 id="growth-and-cleaning">Growth and cleaning <a class="headerlink" href="#growth-and-cleaning" title="Permanent link">#</a></h2>
+<p>A submission is about 2 KB of source, three tasks and ten results: roughly 4 KB with indexes. Finished <code>run_task</code> rows are worth nothing after a few days; delete them in batches, or partition the table by month. The queue updates rows
+often, so <code>autovacuum_vacuum_scale_factor</code> for <code>run_task</code> should be low (0.02) once there are millions of them. A backup restores a consistent queue: leases have run out by then and every open task simply runs again.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

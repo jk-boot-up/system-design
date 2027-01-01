@@ -1,0 +1,13 @@
+flowchart TB
+  subgraph js[judge-service]
+    api[api: HTTP, tokens, problem documents] --> service[service: life of a submission, contests, signals]
+    service --> store[store: SQL]
+    service --> core[core: fair order, test plan, board, copies, runner plan]
+  end
+  subgraph runner[runner]
+    agent[agent: claims, lease, cache] --> wire[wire: frames]
+    sandbox[sandbox: supervisor, cage] --> wire
+    agent --> rcore[core: verdicts, checkers, limits, preflight]
+    sandbox --> rcore
+  end
+  api -. HTTP and JSON .- agent
