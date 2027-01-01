@@ -1,0 +1,11 @@
+flowchart LR
+  subgraph browser[Shopper's browser]
+    F[Card field: page of the provider in a frame]
+    G[Shop page]
+  end
+  F -->|card number over TLS| T[Provider: tokens]
+  T -->|token| F
+  F -->|token by postMessage, to the shop's origin only| G
+  G -->|token and order| H[Shop's server]
+  H -->|token| P[payment-service]
+  P -->|token| O[Provider: operations]

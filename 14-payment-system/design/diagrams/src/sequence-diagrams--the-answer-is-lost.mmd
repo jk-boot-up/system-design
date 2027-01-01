@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant M as Merchant
+  participant P1 as node 1
+  participant D as PostgreSQL
+  participant X as Provider
+  participant P2 as node 2, recovery
+  M->>P1: POST /v1/payments, key K
+  P1->>D: operation A PENDING, next attempt in 5 s
+  P1->>X: authorize, key A
+  X->>X: does it
+  X--xP1: answer comes after 2 s, nobody listens
+  P1-->>M: 202 AUTHORIZING, Retry-After 2
+  P2->>D: take due operations, SKIP LOCKED
+  D-->>P2: A
+  P2->>X: authorize, key A again
+  X-->>P2: succeeded, the old answer
+  P2->>D: A SUCCEEDED, resolved by RECOVERY
+  M->>P1: GET /v1/payments/id
+  P1-->>M: CAPTURED

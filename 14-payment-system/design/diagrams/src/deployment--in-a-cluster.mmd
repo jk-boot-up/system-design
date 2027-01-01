@@ -1,0 +1,12 @@
+flowchart LR
+  E[Edge: TLS, rate limits, /v1/operator blocked] --> SV[Service]
+  subgraph ns[Namespace payment-system]
+    SV --> A[Pod zone A] & B[Pod zone B] & C[Pod zone C]
+  end
+  subgraph data[Namespace payment-system-data]
+    P[(PostgreSQL primary)] -->|synchronous| S[(standby, another zone)]
+    K[[Kafka, 3 brokers]]
+  end
+  A & B & C --> P
+  A & B & C --> K
+  A & B & C -->|443, public addresses only| X[Provider]

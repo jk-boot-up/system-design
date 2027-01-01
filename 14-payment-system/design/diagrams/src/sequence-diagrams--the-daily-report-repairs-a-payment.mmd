@@ -1,0 +1,10 @@
+sequenceDiagram
+  participant R as Reconciliation
+  participant X as Provider
+  participant D as PostgreSQL
+  R->>X: settlement report of yesterday
+  X-->>R: CSV, last line says how many rows
+  R->>D: which operations of the report are still PENDING?
+  R->>D: apply succeeded to each, books the capture
+  R->>D: one transaction: rows not booked before, compare, settlement journal, breaks
+  Note over R,D: running it again finds no new rows

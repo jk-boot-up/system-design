@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prerequisites</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Payment system</a>
+  <span class="src">PREREQUISITES.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="prerequisites">Prerequisites</h1>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Version</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Docker with Compose</td>
+<td>4 GB and 4 processors for its machine; the stack is limited to 2.0 GB</td>
+<td><code>up</code>, <code>demo</code>, container tests</td>
+</tr>
+<tr>
+<td>JDK</td>
+<td>25</td>
+<td>Tests and the load test. Gradle 9.9.4 comes with the wrapper</td>
+</tr>
+<tr>
+<td>Bash and curl</td>
+<td>macOS bash 3.2 is enough</td>
+<td><code>run.sh</code>, smoke test</td>
+</tr>
+<tr>
+<td>Node.js and Playwright</td>
+<td>Optional</td>
+<td>The browser check of the shop, and rebuilding the documents with <code>tools/docs.sh</code></td>
+</tr>
+</tbody>
+</table>
+<p>The first build downloads about 1 GB of images and libraries. Ports 20432, 20480, 20481, 20482, 20490 and 20492 must be free.</p>
+<h2 id="settings-of-the-payment-service">Settings of the payment service <a class="headerlink" href="#settings-of-the-payment-service" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DB_URL</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code>, <code>DB_POOL</code></td>
+<td>PostgreSQL</td>
+<td>local stack, 10 connections</td>
+</tr>
+<tr>
+<td><code>PAYMENT_OPERATOR_KEY</code></td>
+<td>Operator key, 24 characters at least</td>
+<td>none: the start fails</td>
+</tr>
+<tr>
+<td><code>PROVIDER_URL</code>, <code>PROVIDER_API_KEY</code></td>
+<td>The provider</td>
+<td>key: none, the start fails</td>
+</tr>
+<tr>
+<td><code>WEBHOOK_SECRETS</code></td>
+<td>One or more, separated by commas, 16 characters at least</td>
+<td>none: the start fails</td>
+</tr>
+<tr>
+<td><code>PROVIDER_TIMEOUT</code>, <code>PROVIDER_MAX_CONCURRENT</code></td>
+<td>Limit of one call, open calls for each node</td>
+<td>2 s, 64</td>
+</tr>
+<tr>
+<td><code>RECOVERY_FIRST_ATTEMPT</code>, <code>RECOVERY_BASE</code>, <code>RECOVERY_CAP</code>, <code>RECOVERY_MAX_ATTEMPTS</code></td>
+<td>When and how often we ask again</td>
+<td>5 s, 2 s, 10 min, 12</td>
+</tr>
+<tr>
+<td><code>KAFKA_SERVERS</code></td>
+<td>Kafka</td>
+<td>local stack</td>
+</tr>
+<tr>
+<td><code>RECONCILIATION_GRACE</code></td>
+<td>End of the day that is not expected in the report yet</td>
+<td>1 h</td>
+</tr>
+<tr>
+<td><code>RECOVERY_ENABLED</code>, <code>OUTBOX_ENABLED</code></td>
+<td>Switch the background work off on a node</td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>LOG_FORMAT</code></td>
+<td><code>ecs</code> for JSON logs, empty for text</td>
+<td>ecs</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

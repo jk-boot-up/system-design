@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Payment system</a>
+  <span class="src">results.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="measured-performance">Measured performance</h1>
+<h2 id="where-and-how">Where and how <a class="headerlink" href="#where-and-how" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Machine</td>
+<td>Apple M-series laptop, 8 cores, 8 GB. Docker has 4 virtual processors and 4 GB</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td><code>./run.sh up</code>: two payment nodes (352 MB each), PostgreSQL (384 MB, durable commits), Kafka (512 MB), provider simulator. The load generator runs on the same laptop</td>
+</tr>
+<tr>
+<td>Other work</td>
+<td>No other builds; the desktop was in normal use. An earlier run beside many builds reached a third of this with 32 shoppers, so the numbers depend on a quiet machine</td>
+</tr>
+<tr>
+<td>Command</td>
+<td><code>./run.sh load 32 60</code> (shoppers, seconds), after 30 s of warm-up; also with 8 and 128 shoppers for 40 s</td>
+</tr>
+<tr>
+<td>Load</td>
+<td>Closed loop: a shopper pays (authorization and capture), then with 5 percent the same request again, with 10 percent a partial refund, with 50 percent a read. Half of the requests go to each node</td>
+</tr>
+<tr>
+<td>Provider</td>
+<td>The simulator waits 15 to 45 ms in each call. A payment has two calls, so about 60 ms of every payment are the provider's</td>
+</tr>
+</tbody>
+</table>
+<h2 id="32-shoppers-60-seconds">32 shoppers, 60 seconds <a class="headerlink" href="#32-shoppers-60-seconds" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Count</th>
+<th>Per second</th>
+<th>p50 ms</th>
+<th>p95 ms</th>
+<th>p99 ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pay</td>
+<td>8900</td>
+<td>148.0</td>
+<td>156.5</td>
+<td>414.1</td>
+<td>625.5</td>
+</tr>
+<tr>
+<td>pay, pressed again</td>
+<td>468</td>
+<td>7.8</td>
+<td>13.0</td>
+<td>121.1</td>
+<td>212.4</td>
+</tr>
+<tr>
+<td>read</td>
+<td>4361</td>
+<td>72.5</td>
+<td>10.0</td>
+<td>87.1</td>
+<td>178.5</td>
+</tr>
+<tr>
+<td>refund</td>
+<td>906</td>
+<td>15.1</td>
+<td>91.0</td>
+<td>286.1</td>
+<td>457.5</td>
+</tr>
+<tr>
+<td>all</td>
+<td>14635</td>
+<td>243.4</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Answers: <code>{pay 201=8896, pay 202=4, pay, pressed again 200=468, read 200=4361, refund 201=906}</code>. A <code>202</code> is a payment whose answer from the provider was late; it was settled afterwards.</p>
+<h2 id="8-shoppers-40-seconds">8 shoppers, 40 seconds <a class="headerlink" href="#8-shoppers-40-seconds" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Count</th>
+<th>Per second</th>
+<th>p50 ms</th>
+<th>p95 ms</th>
+<th>p99 ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pay</td>
+<td>3383</td>
+<td>84.3</td>
+<td>80.2</td>
+<td>154.7</td>
+<td>277.4</td>
+</tr>
+<tr>
+<td>pay, pressed again</td>
+<td>185</td>
+<td>4.6</td>
+<td>2.7</td>
+<td>15.2</td>
+<td>45.3</td>
+</tr>
+<tr>
+<td>read</td>
+<td>1705</td>
+<td>42.5</td>
+<td>2.0</td>
+<td>10.5</td>
+<td>30.9</td>
+</tr>
+<tr>
+<td>refund</td>
+<td>283</td>
+<td>7.1</td>
+<td>44.3</td>
+<td>91.3</td>
+<td>161.0</td>
+</tr>
+<tr>
+<td>all</td>
+<td>5556</td>
+<td>138.5</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>All requests were answered with success.</p>
+<h2 id="128-shoppers-40-seconds">128 shoppers, 40 seconds <a class="headerlink" href="#128-shoppers-40-seconds" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Count</th>
+<th>Per second</th>
+<th>p50 ms</th>
+<th>p95 ms</th>
+<th>p99 ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pay</td>
+<td>6552</td>
+<td>161.1</td>
+<td>570.3</td>
+<td>1398.4</td>
+<td>1841.5</td>
+</tr>
+<tr>
+<td>pay, pressed again</td>
+<td>324</td>
+<td>8.0</td>
+<td>133.5</td>
+<td>702.3</td>
+<td>1046.5</td>
+</tr>
+<tr>
+<td>read</td>
+<td>3326</td>
+<td>81.8</td>
+<td>100.4</td>
+<td>513.9</td>
+<td>839.4</td>
+</tr>
+<tr>
+<td>refund</td>
+<td>637</td>
+<td>15.7</td>
+<td>361.0</td>
+<td>999.5</td>
+<td>1377.9</td>
+</tr>
+<tr>
+<td>all</td>
+<td>10839</td>
+<td>266.6</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>All requests were answered with success.</p>
+<h2 id="after-each-run">After each run <a class="headerlink" href="#after-each-run" title="Permanent link">#</a></h2>
+<p>The generator waits until no operation and no event is open, then asks the five audit questions. All three times: audit ok. The provider's own count after the last run: <code>{&quot;refunds&quot;:3262,&quot;operations&quot;:70264,&quot;capturedMinor&quot;:344300761,&quot;captures&quot;:33501,&quot;refundedMinor&quot;:326200,&quot;webhooksDelivered&quot;:63305}</code>. Webhooks were still on their way at that moment.</p>
+<h2 id="what-limits-it">What limits it <a class="headerlink" href="#what-limits-it" title="Permanent link">#</a></h2>
+<p>Processor and memory of the containers at the start of the measurement with 32 shoppers (100 percent is one processor):</p>
+<table>
+<thead>
+<tr>
+<th>Container</th>
+<th>Memory</th>
+<th>Limit</th>
+<th>Processor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kafka</td>
+<td>363.8MiB</td>
+<td>512MiB</td>
+<td>8.22%</td>
+</tr>
+<tr>
+<td>payment-1</td>
+<td>312.3MiB</td>
+<td>352MiB</td>
+<td>70.77%</td>
+</tr>
+<tr>
+<td>payment-2</td>
+<td>310.1MiB</td>
+<td>352MiB</td>
+<td>74.17%</td>
+</tr>
+<tr>
+<td>postgres</td>
+<td>172.8MiB</td>
+<td>384MiB</td>
+<td>120.00%</td>
+</tr>
+<tr>
+<td>provider</td>
+<td>187.5MiB</td>
+<td>320MiB</td>
+<td>42.43%</td>
+</tr>
+<tr>
+<td>shop</td>
+<td>70.33MiB</td>
+<td>128MiB</td>
+<td>0.15%</td>
+</tr>
+</tbody>
+</table>
+<p>Together 316 percent of the 400 that Docker has. At 148 payments a second and everything around them this is 3.16 s / 148 = <strong>21 ms of processor time for each payment</strong>, all containers counted, with the reads and refunds included. It is one sample, so take it as a rough figure. The processors are the limit, not a lock.</p>
+<p>Four times as many shoppers add only 9 percent to the rate, and the response time grows by a factor of 3.6: the sign of a saturated system in a closed loop.</p>
+<h2 id="the-comparisons-behind-the-decisions">The comparisons behind the decisions <a class="headerlink" href="#the-comparisons-behind-the-decisions" title="Permanent link">#</a></h2>
+<p><code>./run.sh measure</code>, PostgreSQL alone, 16 connections, durable commits:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Per second</th>
+<th>p50 ms</th>
+<th>p99 ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Three ledger lines</td>
+<td>2,539</td>
+<td>4.9</td>
+<td>21.0</td>
+</tr>
+<tr>
+<td>The same, and the balance of one shared account</td>
+<td>540</td>
+<td>19.5</td>
+<td>184.5</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Deciding on a balance, 8 at once</th>
+<th>Overdrawn</th>
+<th>Retries</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No lock</td>
+<td>200 of 200</td>
+<td>0</td>
+<td>971 ms</td>
+</tr>
+<tr>
+<td>Account locked</td>
+<td>0</td>
+<td>0</td>
+<td>2,125 ms</td>
+</tr>
+<tr>
+<td>Serializable</td>
+<td>0</td>
+<td>2,597</td>
+<td>1,553 ms</td>
+</tr>
+</tbody>
+</table>
+<p>One run each. They are discussed in decision records 0001 and 0004.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

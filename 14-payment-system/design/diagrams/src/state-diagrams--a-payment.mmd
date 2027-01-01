@@ -1,0 +1,16 @@
+stateDiagram-v2
+  [*] --> AUTHORIZING: requested
+  AUTHORIZING --> AUTHORIZED: succeeded
+  AUTHORIZING --> DECLINED: failed or expired
+  AUTHORIZED --> CAPTURING: capture requested
+  AUTHORIZED --> VOIDING: void requested
+  CAPTURING --> CAPTURED: succeeded
+  CAPTURING --> AUTHORIZED: failed
+  VOIDING --> VOIDED: succeeded
+  VOIDING --> AUTHORIZED: failed
+  CAPTURED --> PARTIALLY_REFUNDED: part refunded
+  CAPTURED --> REFUNDED: all refunded
+  PARTIALLY_REFUNDED --> REFUNDED: rest refunded
+  DECLINED --> [*]
+  VOIDED --> [*]
+  REFUNDED --> [*]

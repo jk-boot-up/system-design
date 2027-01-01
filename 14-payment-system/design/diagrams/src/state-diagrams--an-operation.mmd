@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> PENDING: committed before the call
+  PENDING --> SUCCEEDED: certain answer
+  PENDING --> FAILED: certain refusal
+  PENDING --> PENDING: no answer, next attempt later
+  PENDING --> Parked: 12 attempts without an answer
+  Parked --> SUCCEEDED: webhook or report
+  Parked --> FAILED: webhook

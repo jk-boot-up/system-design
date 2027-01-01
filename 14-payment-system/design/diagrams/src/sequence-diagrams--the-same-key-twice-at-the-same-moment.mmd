@@ -1,0 +1,11 @@
+sequenceDiagram
+  participant A as Press one, node 1
+  participant D as PostgreSQL
+  participant B as Press two, node 2
+  A->>D: insert operation with key K
+  B->>D: insert operation with key K
+  Note over D,B: B waits on the unique index
+  A->>D: commit
+  D-->>B: 0 rows: the key exists
+  B->>D: roll back own payment, read operation of K
+  B-->>B: 202 with A's payment, provider not called

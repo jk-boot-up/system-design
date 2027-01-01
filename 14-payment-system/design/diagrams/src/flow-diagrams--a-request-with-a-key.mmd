@@ -1,0 +1,11 @@
+flowchart TD
+  A[Request with key K] --> B{K known for this merchant?}
+  B -->|yes, same hash| C[Return that operation's state: 200, or 202 while pending]
+  B -->|yes, other hash| D[422 idempotency_key_reused]
+  B -->|no| E[Lock the payment, look for K again]
+  E -->|found now| C
+  E -->|not found| F{State machine allows it?}
+  F -->|no| G[409 or 422, nothing is stored, K stays free]
+  F -->|yes| H[Insert the operation with K, commit]
+  H -->|K inserted by somebody else meanwhile| C
+  H -->|ours| I[Ask the provider]

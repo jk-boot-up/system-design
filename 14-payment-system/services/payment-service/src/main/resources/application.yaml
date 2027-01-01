@@ -1,0 +1,53 @@
+spring:
+  application.name: payment-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:20432/payments}
+    username: ${DB_USER:payments}
+    password: ${DB_PASSWORD:payments}
+    hikari:
+      maximum-pool-size: ${DB_POOL:10}
+      connection-timeout: 3000
+  jackson.deserialization.fail-on-unknown-properties: true
+  mvc.problemdetails.enabled: true
+  threads.virtual.enabled: true
+  lifecycle.timeout-per-shutdown-phase: 20s
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  metrics.distribution.percentiles-histogram:
+    http.server.requests: true
+    payment.provider.call: true
+logging.structured.format.console: ${LOG_FORMAT:ecs}
+payment:
+  operator-key: ${PAYMENT_OPERATOR_KEY:}
+  provider:
+    url: ${PROVIDER_URL:http://localhost:20490}
+    api-key: ${PROVIDER_API_KEY:}
+    timeout: ${PROVIDER_TIMEOUT:2s}
+    max-concurrent: ${PROVIDER_MAX_CONCURRENT:64}
+  webhook:
+    secrets: ${WEBHOOK_SECRETS:}
+    tolerance: 5m
+  recovery:
+    enabled: ${RECOVERY_ENABLED:true}
+    interval: 500ms
+    first-attempt-after: ${RECOVERY_FIRST_ATTEMPT:5s}
+    base: ${RECOVERY_BASE:2s}
+    cap: ${RECOVERY_CAP:10m}
+    max-attempts: ${RECOVERY_MAX_ATTEMPTS:12}
+    authorization-expires: 5m
+    batch: 50
+  outbox:
+    enabled: ${OUTBOX_ENABLED:true}
+    interval: 100ms
+    batch: 500
+    topic: payment.events
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:20492}
+  ledger:
+    checkpoint-interval: 60s
+  reconciliation:
+    cron: "0 30 2 * * *"
+    cutoff-grace: ${RECONCILIATION_GRACE:1h}

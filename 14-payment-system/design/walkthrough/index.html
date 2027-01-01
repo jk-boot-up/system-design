@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#141b2e;--panel2:#1b243d;--line:#2a3554;--fg:#e8edf7;--mut:#93a0bd;--accent:#6d8cff;--req:#6d8cff;--res:#2fc46b;--evt:#f5a524;--err:#f0525b;--node:#18213a;--glow:rgba(109,140,255,.55)}
+[data-theme="medium"]{--bg:#283041;--panel:#333b50;--panel2:#3d465c;--line:#56607a;--fg:#eef1f7;--mut:#b7bfd2;--accent:#8aa5ff;--req:#8aa5ff;--res:#4fd88a;--evt:#ffb84d;--err:#ff7078;--node:#2f3850;--glow:rgba(138,165,255,.55)}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d3d9e8;--fg:#18202f;--mut:#5b6780;--accent:#3d63f2;--req:#3d63f2;--res:#138a45;--evt:#c77700;--err:#cc2b35;--node:#ffffff;--glow:rgba(61,99,242,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sub{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{background:var(--panel);color:var(--mut);border:0;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.btn{border:1px solid var(--line);border-radius:10px}
+.btn:hover,.seg button:hover{color:var(--fg)}
+.btn.on{border-color:var(--accent);color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside.left{display:none}}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+aside.right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.scn{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.scn small{display:block;color:var(--mut);font-size:12px}
+.scn.on{background:var(--panel2);border-color:var(--accent)}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px}
+.stage svg{width:100%;height:100%;max-height:calc(100vh - 150px)}
+.edge{stroke:var(--line);stroke-width:2;fill:none}
+.edge.dashed{stroke-dasharray:6 6}
+.edge.hot{stroke:var(--accent);stroke-width:3}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node text{fill:var(--fg);font-size:21px;font-weight:650}
+.node text.tech{fill:var(--mut);font-size:16px;font-weight:500}
+.node text.icon{font-size:28px}
+.node.active rect{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 10px var(--glow))}
+.node.ok rect{stroke:var(--res);stroke-width:3}
+.node.bad rect{stroke:var(--err);stroke-width:3}
+.node.dim{opacity:.35}
+.badge rect{rx:9}
+.badge text{font-size:14px;font-weight:700;fill:#fff}
+.pkt circle{stroke:#fff;stroke-width:2}
+.pkt text{font-size:17px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--fg)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.say{font-size:16px;min-height:5.5em}
+.kv{width:100%;border-collapse:collapse;font-size:13px}
+.kv td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:first-child{color:var(--mut);white-space:nowrap}
+.kv tr.changed td{color:var(--evt);font-weight:600}
+.log{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:220px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log .req{color:var(--req)}.log .res{color:var(--res)}.log .event{color:var(--evt)}.log .error{color:var(--err)}
+footer{display:flex;gap:10px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.progress{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:120px;cursor:pointer}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.count{color:var(--mut);font-size:13px;min-width:90px;text-align:right}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div class="grow"></div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--req)"></i>request</span><span><i style="background:var(--res)"></i>response</span>
+    <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
+  </div>
+  <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
+  </div>
+  <a class="btn" href="../README.html" title="Back to the design document">⟵ Design</a>
+</header>
+<main>
+  <aside class="left"><div id="scenarios" role="list" aria-label="Scenarios"></div></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="right">
+    <div class="card"><h3>Narration</h3><div class="say" id="say" aria-live="polite"></div></div>
+    <div class="card"><h3 id="stateTitle">State</h3><table class="kv"><tbody id="state"></tbody></table></div>
+    <div class="card"><h3>Message log</h3><ul class="log" id="log"></ul></div>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="restart" title="Restart scenario">⟲</button>
+  <button class="btn" id="prev" title="Previous step (←)">◀</button>
+  <button class="btn" id="play" title="Play / pause (space)">▶ Play</button>
+  <button class="btn" id="next" title="Next step (→)">▶|</button>
+  <div class="progress" id="progress" title="Jump to a step"><div id="bar"></div></div>
+  <span class="count" id="count"></span>
+  <label class="sub">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
+  <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
+</footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
+<script>
+window.WALKTHROUGH = {"title": "Payment system", "subtitle": "One key, one charge, books that add up, and what happens when the answer never comes", "nodes": [{"id": "sh", "label": "Shop", "kind": "client", "tech": "merchant key", "x": 134, "y": 80}, {"id": "n1", "label": "Payment node 1", "kind": "service", "tech": "Java 25", "x": 430, "y": 80}, {"id": "n2", "label": "Payment node 2", "kind": "service", "tech": "the same program", "x": 735, "y": 215}, {"id": "pv", "label": "Card provider", "kind": "external", "tech": "one key, one charge", "x": 1010, "y": 80}, {"id": "db", "label": "Payments", "kind": "db", "tech": "payment · operation", "x": 430, "y": 370}, {"id": "lg", "label": "Ledger", "kind": "db", "tech": "journals add up to 0", "x": 740, "y": 400}, {"id": "rc", "label": "Reconciliation", "kind": "job", "tech": "every night", "x": 1010, "y": 370}, {"id": "kf", "label": "Kafka", "kind": "queue", "tech": "payment.events", "x": 430, "y": 530}, {"id": "rx", "label": "Receipts", "kind": "service", "tech": "reads the events", "x": 134, "y": 530}, {"id": "op", "label": "Finance", "kind": "client", "tech": "explains differences", "x": 1010, "y": 530}], "edges": [{"from": "sh", "to": "n1"}, {"from": "sh", "to": "n2"}, {"from": "n1", "to": "pv"}, {"from": "n2", "to": "pv"}, {"from": "n1", "to": "db"}, {"from": "n2", "to": "db"}, {"from": "n1", "to": "lg"}, {"from": "n2", "to": "lg"}, {"from": "db", "to": "lg"}, {"from": "rc", "to": "pv"}, {"from": "rc", "to": "lg"}, {"from": "rc", "to": "op"}, {"from": "db", "to": "kf"}, {"from": "kf", "to": "rx"}], "scenarios": [{"id": "pay", "title": "A hundred euros", "summary": "The main path, and what is written down", "steps": [{"say": "A shopper pays one hundred euros. The shop's server sends the order, a card token and a key of its own. The card number is not in there. It went straight from the browser to the provider, so nobody here can lose it.", "active": ["sh", "n1"], "packets": [{"from": "sh", "to": "n1", "label": "pay 100.00, key order-7", "kind": "req"}], "state": {"title": "Tables", "rows": {"payment": "none", "authorize": "none", "capture": "none", "ledger lines": "none"}}}, {"say": "Before anybody calls the provider, the node writes down what it is about to do, and commits. If the computer dies one moment later, the wish is still there, and somebody else can carry it out.", "active": ["n1", "db"], "packets": [{"from": "n1", "to": "db", "label": "intention, commit", "kind": "req"}], "state": {"title": "Tables", "rows": {"payment": "AUTHORIZING", "authorize": "PENDING · key order-7", "capture": "none", "ledger lines": "none"}}}, {"say": "Only now it asks the provider to reserve the money. The number of the operation travels along as the provider's key. While we wait, no database connection is held, because a slow provider must not use up our connections.", "active": ["n1", "pv"], "packets": [{"from": "n1", "to": "pv", "label": "authorize", "kind": "req"}, {"from": "pv", "to": "n1", "label": "approved", "kind": "res"}], "state": {"title": "Tables", "rows": {"payment": "AUTHORIZING", "authorize": "PENDING · asked", "capture": "none", "ledger lines": "none"}}}, {"say": "Approved. One transaction records the answer and also writes the next intention, the capture. Together, so there is no gap in which the payment is authorized and nobody remembers to take the money.", "active": ["n1", "db"], "packets": [{"from": "n1", "to": "db", "label": "answer + next intention", "kind": "req"}], "state": {"title": "Tables", "rows": {"payment": "CAPTURING", "authorize": "SUCCEEDED", "capture": "PENDING", "ledger lines": "none"}}}, {"say": "The provider captures. Now money really moves, and so now the ledger speaks. The provider owes us one hundred. We owe the merchant ninety six euros eighty. Three euros twenty are our fee.", "active": ["n1", "pv", "lg"], "packets": [{"from": "n1", "to": "pv", "label": "capture", "kind": "req"}, {"from": "pv", "to": "n1", "label": "done", "kind": "res"}, {"from": "n1", "to": "lg", "label": "journal", "kind": "req"}], "state": {"title": "Tables", "rows": {"payment": "CAPTURED", "authorize": "SUCCEEDED", "capture": "SUCCEEDED", "ledger lines": "receivable +100.00 · merchant −96.80 · fee −3.20 · sum 0"}}, "ok": ["lg"]}, {"say": "The three lines add up to zero. That is not a habit, it is a rule. The program cannot build a journal that is off by a cent, and the database counts again when the transaction commits.", "active": ["lg", "db"], "packets": [{"from": "lg", "to": "db", "label": "sum = 0", "kind": "res"}], "state": {"title": "One journal", "rows": {"provider receivable": "+100.00", "merchant payable": "−96.80", "fee revenue": "−3.20", "sum": "0.00"}}, "ok": ["lg"], "badges": [{"node": "lg", "text": "sum 0", "tone": "ok"}]}, {"say": "The event for the receipt was written in that same transaction. A moment later it goes to Kafka. So there is never a receipt for a payment that was rolled back, and never a payment without its event.", "active": ["db", "kf", "rx"], "packets": [{"from": "db", "to": "kf", "label": "payment.captured", "kind": "event"}, {"from": "kf", "to": "rx", "label": "send receipt", "kind": "event"}], "state": {"title": "Outbox", "rows": {"payment.authorized": "sent", "payment.captured": "sent", "rows waiting": "0"}}, "ok": ["rx"]}]}, {"id": "twice", "title": "Two presses, one payment", "summary": "Two nodes, the same key, the same millisecond", "steps": [{"say": "The page seems to hang, so the shopper presses again. Both requests leave with the same key, and the load balancer sends them to different nodes. Neither node knows about the other one.", "active": ["sh", "n1", "n2"], "packets": [{"from": "sh", "to": "n1", "label": "key order-8", "kind": "req"}, {"from": "sh", "to": "n2", "label": "key order-8", "kind": "req"}], "state": {"title": "Rows with key order-8", "rows": {"node 1": "about to insert", "node 2": "about to insert", "committed rows": "0"}}}, {"say": "Both look for the key and find nothing. A check in the program would now let both through. That gap between looking and writing is where double charges are born.", "active": ["n1", "n2", "db"], "packets": [{"from": "n1", "to": "db", "label": "key known?", "kind": "req"}, {"from": "n2", "to": "db", "label": "key known?", "kind": "req"}, {"from": "db", "to": "n1", "label": "no", "kind": "res"}, {"from": "db", "to": "n2", "label": "no", "kind": "res"}], "state": {"title": "Rows with key order-8", "rows": {"node 1": "saw nothing", "node 2": "saw nothing", "committed rows": "0"}}, "badges": [{"node": "db", "text": "the gap", "tone": "warn"}]}, {"say": "So both insert. The database has one unique index on merchant and key. Node one is a little faster. Node two is not refused, it has to wait, because the first row might still be rolled back.", "active": ["n1", "n2", "db"], "packets": [{"from": "n1", "to": "db", "label": "insert order-8", "kind": "req"}, {"from": "n2", "to": "db", "label": "insert order-8", "kind": "req"}], "state": {"title": "Rows with key order-8", "rows": {"node 1": "inserted, open", "node 2": "waits on the index", "committed rows": "0"}}, "badges": [{"node": "n2", "text": "waits", "tone": "warn"}]}, {"say": "Node one commits. Now node two learns that the key exists. It drops its own half finished payment and reads the one that is there.", "active": ["n1", "n2", "db"], "packets": [{"from": "n1", "to": "db", "label": "commit", "kind": "req"}, {"from": "db", "to": "n2", "label": "key exists", "kind": "error"}], "state": {"title": "Rows with key order-8", "rows": {"node 1": "committed", "node 2": "rolled back, reads the row", "committed rows": "1"}}, "ok": ["n1"]}, {"say": "Only node one calls the provider. Node two answers with the state of the same payment. If it is still under way, the answer is two hundred and two, which means, wait. It never means, pay again.", "active": ["n1", "n2", "pv", "sh"], "packets": [{"from": "n1", "to": "pv", "label": "charge", "kind": "req"}, {"from": "n2", "to": "sh", "label": "202 same payment", "kind": "res"}], "state": {"title": "Rows with key order-8", "rows": {"node 1": "asks the provider", "node 2": "answered 202", "committed rows": "1"}}}, {"say": "Two presses, one payment, one charge. We tried it with twenty presses on two nodes, and with forty in one test. The key is not in a cache and has no expiry. It is a column of the operation itself, so it lives as long as the payment.", "active": ["sh", "db", "pv"], "packets": [{"from": "n1", "to": "sh", "label": "201 CAPTURED", "kind": "res"}], "state": {"title": "Result", "rows": {"requests": "20", "payments": "1", "captures at the provider": "1"}}, "ok": ["pv", "db"]}]}, {"id": "late", "title": "The answer that came too late", "summary": "A timeout is not a failure", "steps": [{"say": "Twenty euros. The intention is stored, and the node asks the provider. The provider approves within milliseconds. But its answer is stuck somewhere on the way.", "active": ["n1", "pv", "db"], "packets": [{"from": "n1", "to": "db", "label": "PENDING, next try in 5 s", "kind": "req"}, {"from": "n1", "to": "pv", "label": "authorize", "kind": "req"}], "state": {"title": "Operation A", "rows": {"status": "PENDING", "attempts by recovery": "0", "next attempt": "in 5 s", "at the provider": "approved"}}}, {"say": "After two seconds the node stops waiting. What does it know? Nothing. The money may be reserved, or the request may never have arrived. Calling this failed would be a guess, and half of the time a wrong one.", "active": ["n1", "pv"], "packets": [{"from": "pv", "to": "n1", "label": "too late", "kind": "error"}], "state": {"title": "Operation A", "rows": {"status": "PENDING", "attempts by recovery": "0", "next attempt": "in 3 s", "at the provider": "approved"}}, "bad": ["n1"], "badges": [{"node": "n1", "text": "no answer", "tone": "bad"}]}, {"say": "So it tells the truth. Two hundred and two, not known yet. The shop shows, your payment is being confirmed. It must not offer to pay again, because that could charge the card twice.", "active": ["n1", "sh"], "packets": [{"from": "n1", "to": "sh", "label": "202 AUTHORIZING", "kind": "res"}], "state": {"title": "Operation A", "rows": {"status": "PENDING", "attempts by recovery": "0", "next attempt": "in 3 s", "at the provider": "approved"}}}, {"say": "Recovery runs on every node. Node two asks for operations that are due, and skips rows that somebody else has locked. It moves the next attempt forward, like a lease. If node two dies now, the row becomes due again.", "active": ["n2", "db"], "packets": [{"from": "n2", "to": "db", "label": "due? skip locked", "kind": "req"}, {"from": "db", "to": "n2", "label": "operation A", "kind": "res"}], "state": {"title": "Operation A", "rows": {"status": "PENDING", "attempts by recovery": "1", "next attempt": "lease of 6 s", "at the provider": "approved"}}, "badges": [{"node": "n2", "text": "recovery", "tone": "ok"}]}, {"say": "It sends exactly the same command with exactly the same key. The provider has seen this key, so it does not reserve money again. It repeats the answer that was lost.", "active": ["n2", "pv"], "packets": [{"from": "n2", "to": "pv", "label": "same key", "kind": "req"}, {"from": "pv", "to": "n2", "label": "approved, as before", "kind": "res"}], "state": {"title": "Operation A", "rows": {"status": "SUCCEEDED by recovery", "attempts by recovery": "1", "next attempt": "none", "at the provider": "approved once"}}, "ok": ["pv"]}, {"say": "The rest is the normal path. Capture, ledger, event. The shopper sees a confirmation a few seconds late. That is annoying. A second charge would have been worse.", "active": ["n2", "lg", "sh"], "packets": [{"from": "n2", "to": "lg", "label": "journal", "kind": "req"}, {"from": "n2", "to": "sh", "label": "CAPTURED", "kind": "res"}], "state": {"title": "Payment", "rows": {"status": "CAPTURED", "captures at the provider": "1", "journals": "1"}}, "ok": ["lg", "sh"]}]}, {"id": "crash", "title": "A node dies in the middle", "summary": "The intention outlives the process", "steps": [{"say": "Node one has stored the authorization's answer, and with it the intention to capture thirty euros. It is just about to call the provider.", "active": ["n1", "db"], "packets": [{"from": "n1", "to": "db", "label": "commit", "kind": "req"}], "state": {"title": "Tables", "rows": {"payment": "CAPTURING", "authorize": "SUCCEEDED", "capture": "PENDING, due in 5 s", "owner": "node 1, in memory"}}}, {"say": "And then it is gone. No goodbye, no clean shutdown. In our test this is a kill signal. Everything that node one had in its memory is lost.", "active": ["n1"], "packets": [], "state": {"title": "Tables", "rows": {"payment": "CAPTURING", "authorize": "SUCCEEDED", "capture": "PENDING, due in 5 s", "owner": "nobody"}}, "bad": ["n1"], "badges": [{"node": "n1", "text": "killed", "tone": "bad"}]}, {"say": "But the plan was never only in memory. The database still says, capture, pending. This is the reason for writing before asking. The other order, ask and then write, would leave a charge that nobody knows about.", "active": ["db"], "packets": [], "state": {"title": "Tables", "rows": {"payment": "CAPTURING", "authorize": "SUCCEEDED", "capture": "PENDING, due now", "owner": "nobody"}}, "ok": ["db"], "bad": ["n1"]}, {"say": "The shopper tries again, with the same key, and lands on node two. It finds the payment and answers, still under way. It does not call the provider itself, because calling is the job of recovery.", "active": ["sh", "n2", "db"], "packets": [{"from": "sh", "to": "n2", "label": "same key", "kind": "req"}, {"from": "n2", "to": "sh", "label": "202 same payment", "kind": "res"}], "state": {"title": "Tables", "rows": {"payment": "CAPTURING", "authorize": "SUCCEEDED", "capture": "PENDING, due now", "owner": "nobody"}}, "bad": ["n1"]}, {"say": "Half a second later recovery on node two takes the row and captures. Had node one's call gone out before it died, the same key would now return the old answer. Both cases end the same way.", "active": ["n2", "pv", "db"], "packets": [{"from": "n2", "to": "pv", "label": "capture", "kind": "req"}, {"from": "pv", "to": "n2", "label": "done", "kind": "res"}, {"from": "n2", "to": "db", "label": "SUCCEEDED", "kind": "req"}], "state": {"title": "Tables", "rows": {"payment": "CAPTURED", "authorize": "SUCCEEDED", "capture": "SUCCEEDED by recovery", "owner": "node 2"}}, "ok": ["n2"], "bad": ["n1"]}, {"say": "Node one starts again and has nothing to repair. No node is special, there is no leader to elect, and no list to hand over. The table of open operations is the hand-over.", "active": ["n1", "n2", "db"], "packets": [{"from": "n1", "to": "db", "label": "anything due?", "kind": "req"}, {"from": "db", "to": "n1", "label": "no", "kind": "res"}], "state": {"title": "Tables", "rows": {"payment": "CAPTURED", "authorize": "SUCCEEDED", "capture": "SUCCEEDED by recovery", "owner": "none needed"}}, "ok": ["n1", "n2", "db"]}]}, {"id": "hooks", "title": "Webhooks, newest first", "summary": "Late, three times each, and in the wrong order", "steps": [{"say": "The provider also reports by webhook. Here it behaves badly. The capture's event comes first, the older authorization event comes last, and each of them comes three times.", "active": ["pv"], "packets": [], "state": {"title": "Payment and inbox", "rows": {"payment": "CAPTURED", "events stored": "0", "journals": "1"}}, "badges": [{"node": "pv", "text": "6 deliveries", "tone": "warn"}]}, {"say": "The node first checks the signature. It covers the body and the time, so nobody can invent an event, change one, or send a recorded one again tomorrow.", "active": ["pv", "n2"], "packets": [{"from": "pv", "to": "n2", "label": "capture.succeeded", "kind": "event"}], "state": {"title": "Payment and inbox", "rows": {"payment": "CAPTURED", "events stored": "0", "journals": "1", "signature": "valid, 1 s old"}}}, {"say": "The event does not say, set the payment to captured. We read it as a fact about one operation. Capture C has succeeded. We knew that already, so nothing changes, and the event is stored.", "active": ["n2", "db"], "packets": [{"from": "n2", "to": "db", "label": "C succeeded?", "kind": "req"}, {"from": "db", "to": "n2", "label": "already known", "kind": "res"}], "state": {"title": "Payment and inbox", "rows": {"payment": "CAPTURED", "events stored": "1 · ALREADY KNOWN", "journals": "1"}}, "ok": ["db"]}, {"say": "The same event twice more. Its number is the primary key of the inbox, so the copies are recognised at once. We still answer two hundred, or the provider would go on sending.", "active": ["pv", "n1", "n2"], "packets": [{"from": "pv", "to": "n1", "label": "same event", "kind": "event"}, {"from": "pv", "to": "n2", "label": "same event", "kind": "event"}, {"from": "n2", "to": "pv", "label": "200", "kind": "res"}], "state": {"title": "Payment and inbox", "rows": {"payment": "CAPTURED", "events stored": "1 · 2 duplicates", "journals": "1"}}}, {"say": "Now the late one. Authorization succeeded. A system that copies the newest event into a status field would jump back from captured to authorized here, and perhaps capture again.", "active": ["pv", "n1"], "packets": [{"from": "pv", "to": "n1", "label": "authorization.succeeded", "kind": "event"}], "state": {"title": "Payment and inbox", "rows": {"payment": "CAPTURED", "events stored": "1 · 2 duplicates", "journals": "1"}}, "badges": [{"node": "n1", "text": "older event", "tone": "warn"}]}, {"say": "Here it is a fact about operation A, and A is resolved. Nothing to do. So the order of events simply does not matter, and we need no sequence numbers and no waiting for missing ones.", "active": ["n1", "db"], "packets": [{"from": "n1", "to": "db", "label": "A succeeded?", "kind": "req"}, {"from": "db", "to": "n1", "label": "already known", "kind": "res"}], "state": {"title": "Payment and inbox", "rows": {"payment": "CAPTURED", "events stored": "2 · 4 duplicates", "journals": "1"}}, "ok": ["db"]}, {"say": "If an event says the opposite of what we know, it is kept as a conflict and somebody is called. A computer should not choose between two stories about money.", "active": ["n1", "op"], "packets": [], "state": {"title": "What an event can be", "rows": {"APPLIED": "it was news", "ALREADY KNOWN": "nothing to do", "DUPLICATE": "same event again", "CONFLICT": "a person looks", "UNMATCHED": "not about us"}}}]}, {"id": "refund", "title": "Two refunds, one hundred euros", "summary": "A race for the same money, then a payout race", "steps": [{"say": "A hundred euros were captured. Two people in customer service press refund at the same moment, both for the full amount. These are two different wishes with two different keys, so idempotency does not help.", "active": ["sh", "n1", "n2"], "packets": [{"from": "sh", "to": "n1", "label": "refund 100.00, key a", "kind": "req"}, {"from": "sh", "to": "n2", "label": "refund 100.00, key b", "kind": "req"}], "state": {"title": "Payment row", "rows": {"captured": "100.00", "refund pending": "0.00", "refunded": "0.00", "can still be refunded": "100.00"}}}, {"say": "Every change of a payment starts by locking its row. Node one gets the lock. Node two waits, for a few milliseconds.", "active": ["n1", "n2", "db"], "packets": [{"from": "n1", "to": "db", "label": "lock row", "kind": "req"}, {"from": "n2", "to": "db", "label": "lock row", "kind": "req"}], "state": {"title": "Payment row", "rows": {"captured": "100.00", "refund pending": "0.00", "refunded": "0.00", "can still be refunded": "100.00", "locked by": "node 1"}}, "badges": [{"node": "n2", "text": "waits", "tone": "warn"}]}, {"say": "Node one reserves the hundred euros right now, although the provider has not been asked. If it waited for the answer, node two would still see a hundred euros to give away.", "active": ["n1", "db"], "packets": [{"from": "n1", "to": "db", "label": "reserve 100.00", "kind": "req"}], "state": {"title": "Payment row", "rows": {"captured": "100.00", "refund pending": "100.00", "refunded": "0.00", "can still be refunded": "0.00", "locked by": "nobody"}}}, {"say": "Now node two has the lock and looks again. Zero can still be refunded. It refuses, without asking the provider. In the test, twenty refunds at once lead to one refund and nineteen refusals.", "active": ["n2", "db", "sh"], "packets": [{"from": "db", "to": "n2", "label": "0.00 left", "kind": "res"}, {"from": "n2", "to": "sh", "label": "422 at most 0", "kind": "error"}], "state": {"title": "Payment row", "rows": {"captured": "100.00", "refund pending": "100.00", "refunded": "0.00", "can still be refunded": "0.00"}}, "bad": ["n2"]}, {"say": "The provider confirms the first one. The reservation becomes a refund, and a new journal turns the money around. The old journal stays as it was. Books are never corrected with an eraser.", "active": ["n1", "pv", "lg"], "packets": [{"from": "n1", "to": "pv", "label": "refund", "kind": "req"}, {"from": "pv", "to": "n1", "label": "done", "kind": "res"}, {"from": "n1", "to": "lg", "label": "journal", "kind": "req"}], "state": {"title": "Payment row", "rows": {"captured": "100.00", "refund pending": "0.00", "refunded": "100.00", "can still be refunded": "0.00", "journals": "2"}}, "ok": ["lg"]}, {"say": "Payouts have the same problem. Thirty requests for ninety euros, and one thousand in the account. Here the row to lock is the merchant's account, because the decision depends on its balance.", "active": ["n1", "n2", "lg"], "packets": [{"from": "n1", "to": "lg", "label": "lock account", "kind": "req"}, {"from": "n2", "to": "lg", "label": "lock account", "kind": "req"}], "state": {"title": "Merchant account", "rows": {"balance": "1,000.00", "payouts asked": "30 × 90.00", "paid": "0", "refused": "0"}}}, {"say": "Eleven are paid, nineteen refused, and ten euros are left. New payments are not held up meanwhile. The lock we take is the weaker kind, which still allows new ledger lines that point to the account.", "active": ["lg", "n1", "n2"], "packets": [{"from": "lg", "to": "n1", "label": "11 paid", "kind": "res"}, {"from": "lg", "to": "n2", "label": "19 refused", "kind": "error"}], "state": {"title": "Merchant account", "rows": {"balance": "10.00", "payouts asked": "30 × 90.00", "paid": "11", "refused": "19"}}, "ok": ["lg"]}]}, {"id": "balance", "title": "A balance without a hot row", "summary": "Why there is no balance column, and the trap in the cure", "steps": [{"say": "Every payment adds to our fee account. If its balance were one number in one row, every payment in the company would queue for that row. So booking only adds lines, and nobody waits.", "active": ["n1", "n2", "lg"], "packets": [{"from": "n1", "to": "lg", "label": "line", "kind": "req"}, {"from": "n2", "to": "lg", "label": "line", "kind": "req"}], "state": {"title": "Fee account", "rows": {"lines": "… 98, 99, 100", "checkpoint": "none", "balance": "sum of all lines"}}}, {"say": "But adding up a year of lines for each question is slow. So once a minute the finished lines are folded into a checkpoint. A balance is then the checkpoint plus the lines after it.", "active": ["lg"], "packets": [], "state": {"title": "Fee account", "rows": {"lines": "… 98, 99, 100", "checkpoint": "320.00", "balance": "checkpoint + newer lines"}}}, {"say": "After it. That sounds easy, and it is a trap. Transaction A takes line number one hundred and one, and is slow to commit. Transaction B takes one hundred and two, and commits at once.", "active": ["n1", "n2", "lg"], "packets": [{"from": "n1", "to": "lg", "label": "line 101, open", "kind": "req"}, {"from": "n2", "to": "lg", "label": "line 102, commit", "kind": "req"}], "state": {"title": "Fee account", "rows": {"line 101": "3.20 · not committed", "line 102": "0.90 · committed", "checkpoint": "320.00"}}, "badges": [{"node": "n1", "text": "slow", "tone": "warn"}]}, {"say": "Now a checkpoint that remembers the largest line number would note, everything up to one hundred and two is counted. When line one hundred and one is committed, it is already behind the mark. Its three euros twenty are never counted again.", "active": ["lg", "n1"], "packets": [{"from": "n1", "to": "lg", "label": "commit 101", "kind": "req"}], "state": {"title": "Cut by line number", "rows": {"line 101": "3.20 · lost", "line 102": "0.90 · counted", "checkpoint": "320.90 up to 102", "balance": "320.90 · wrong"}}, "bad": ["lg"], "badges": [{"node": "lg", "text": "3.20 missing", "tone": "bad"}]}, {"say": "So we cut by transaction and not by line. Each line knows which transaction wrote it. The checkpoint asks the database for the oldest transaction that is still running, and counts only what is older.", "active": ["lg"], "packets": [], "state": {"title": "Cut by transaction", "rows": {"oldest still running": "A", "line 101": "3.20 · written by A", "line 102": "0.90 · written by B, after A", "checkpoint": "320.00, before A"}}, "ok": ["lg"]}, {"say": "Both lines are now behind the cut and are added each time, until A is finished. The balance is right at every moment, and the next checkpoint folds both of them in.", "active": ["lg"], "packets": [], "state": {"title": "Cut by transaction", "rows": {"oldest still running": "none", "line 101": "3.20 · counted", "line 102": "0.90 · counted", "checkpoint": "324.10", "balance": "324.10 · right"}}, "ok": ["lg"], "badges": [{"node": "lg", "text": "324.10", "tone": "ok"}]}]}, {"id": "report", "title": "The daily report", "summary": "Three differences, one repair", "steps": [{"say": "Forty two euros are missing an answer. The provider took the money, but every question about it ends in an error, and no webhook came. After twelve attempts we stop asking, and still do not call it failed.", "active": ["n2", "pv", "db"], "packets": [{"from": "n2", "to": "pv", "label": "same key", "kind": "req"}, {"from": "pv", "to": "n2", "label": "503", "kind": "error"}], "state": {"title": "Open question", "rows": {"capture 42.00": "PENDING, parked", "attempts": "12", "suspense": "0.00"}}, "bad": ["pv"]}, {"say": "At night the provider's report arrives. It lists what really moved. A last line says how many rows there are. Without that line the file was cut off, and we refuse it, because half a report looks like missing money.", "active": ["rc", "pv"], "packets": [{"from": "rc", "to": "pv", "label": "report?", "kind": "req"}, {"from": "pv", "to": "rc", "label": "rows + end line", "kind": "res"}], "state": {"title": "Report", "rows": {"42.00": "capture", "49.99": "capture", "7.00": "capture", "last line": "complete"}}}, {"say": "The forty two euros are in it. That is the certain answer nobody could give us. It goes through the same door as every other answer. The payment is captured, and the merchant gets the money.", "active": ["rc", "db", "lg"], "packets": [{"from": "rc", "to": "lg", "label": "capture 42.00", "kind": "req"}], "state": {"title": "Findings", "rows": {"42.00": "repaired", "49.99": "not looked at yet", "7.00": "not looked at yet", "suspense": "0.00"}}, "ok": ["lg"]}, {"say": "The next one we booked as fifty euros, and the report says forty nine ninety nine. The bank account follows the report, because that is what arrives. The missing cent goes to an account called suspense.", "active": ["rc", "lg"], "packets": [{"from": "rc", "to": "lg", "label": "one cent to suspense", "kind": "req"}], "state": {"title": "Findings", "rows": {"42.00": "repaired", "49.99": "AMOUNT DIFFERS by 0.01", "7.00": "not looked at yet", "suspense": "0.01"}}, "badges": [{"node": "lg", "text": "0.01", "tone": "warn"}]}, {"say": "And seven euros that we never asked for. We do not give them to anybody. They go to suspense too, on the other side. Suspense is not a dustbin. It is a list of questions, and its balance is always the sum of the open ones.", "active": ["rc", "lg"], "packets": [{"from": "rc", "to": "lg", "label": "7.00 to suspense", "kind": "req"}], "state": {"title": "Findings", "rows": {"42.00": "repaired", "49.99": "AMOUNT DIFFERS by 0.01", "7.00": "UNKNOWN HERE", "suspense": "0.01 − 7.00 = −6.99"}}, "badges": [{"node": "lg", "text": "−6.99", "tone": "warn"}]}, {"say": "In the morning a person looks. The cent is rounding, and is written off with a journal and a reason. The seven euros need a phone call. The computer finds differences. It does not explain them away.", "active": ["op", "rc", "lg"], "packets": [{"from": "op", "to": "rc", "label": "write off", "kind": "req"}, {"from": "rc", "to": "lg", "label": "adjustment", "kind": "req"}], "state": {"title": "Findings", "rows": {"42.00": "repaired", "49.99": "resolved: rounding", "7.00": "open", "suspense": "−7.00"}}, "ok": ["op"]}, {"say": "And if the job runs twice, or starts again after a crash? Every row of the report has a reference, and a reference is booked once. The second run finds nothing new.", "active": ["rc", "lg"], "packets": [{"from": "rc", "to": "lg", "label": "again", "kind": "req"}], "state": {"title": "Second run", "rows": {"rows read": "3", "rows new": "0", "journals written": "0", "suspense": "−7.00"}}, "ok": ["rc", "lg"]}]}, {"id": "growth", "title": "From a laptop to a hundred times more", "summary": "What breaks first, and what never has to change", "steps": [{"say": "How big is this really? Two million payments a day are twenty three in a second. Ten times that in the evening is two hundred and thirty. This is not a problem of scale. One good database can do it. It is a problem of being right.", "active": ["sh", "n1", "n2"], "packets": [{"from": "sh", "to": "n1", "label": "orders", "kind": "req"}, {"from": "sh", "to": "n2", "label": "orders", "kind": "req"}], "state": {"title": "Load", "rows": {"payments a day": "2,000,000", "average": "23 / s", "peak": "230 / s", "databases": "1"}}}, {"say": "On one laptop we measured 161 payments a second, at best. The processors were the limit, and not a lock, because booking a payment touches no row that another payment needs.", "active": ["n1", "n2", "db"], "packets": [{"from": "n1", "to": "db", "label": "commit", "kind": "req"}, {"from": "n2", "to": "db", "label": "commit", "kind": "req"}], "state": {"title": "Measured here", "rows": {"payments a second": "161", "ledger alone": "2,539 bookings / s", "with a shared balance row": "540 bookings / s"}}}, {"say": "Watch the provider, not the requests. At three tenths of a second for each call, a hundred and thirty eight calls are open at the peak. If it slows down to one second, there would be four hundred and sixty.", "active": ["n1", "n2", "pv"], "packets": [{"from": "n1", "to": "pv", "label": "calls", "kind": "req"}, {"from": "n2", "to": "pv", "label": "calls", "kind": "req"}], "state": {"title": "Open calls at the peak", "rows": {"provider at 0.3 s": "138", "provider at 1 s": "460", "our limit": "3 × 64 = 192", "above the limit": "PENDING, done later"}}, "badges": [{"node": "pv", "text": "slow", "tone": "warn"}]}, {"say": "Sixty four calls for each node, then we stop opening more. The payment is stored and stays pending, and recovery does it later. Without this limit a slow provider fills our memory, and its trouble becomes ours.", "active": ["n1", "n2", "db"], "packets": [{"from": "n1", "to": "db", "label": "store, later", "kind": "req"}, {"from": "n2", "to": "db", "label": "store, later", "kind": "req"}], "state": {"title": "Open calls at the peak", "rows": {"provider at 1 s": "192 open", "waiting in the database": "the rest", "lost": "0"}}, "ok": ["db"]}, {"say": "Ten times more. Most webhooks tell us what we already know, so we write them in batches. The ledger is cut by month, and the daily report is read in slices, because twenty million rows should not sit in memory.", "active": ["db", "lg", "rc"], "packets": [{"from": "rc", "to": "lg", "label": "slices", "kind": "req"}], "state": {"title": "Ten times", "rows": {"peak": "2,300 / s", "webhooks": "in batches", "ledger": "a partition a month", "report": "in slices", "databases": "1, large"}}}, {"say": "A hundred times more. Now we cut by merchant. A payment, its journal and its event all belong to one merchant, so no transaction ever has to cross two databases. Our own accounts exist in every shard, and are added up for the report.", "active": ["n1", "n2", "db", "lg"], "packets": [{"from": "n1", "to": "db", "label": "shard 3", "kind": "req"}, {"from": "n2", "to": "db", "label": "shard 11", "kind": "req"}], "state": {"title": "A hundred times", "rows": {"peak": "23,000 / s", "shards": "16, by merchant", "payments for each shard": "about 1,440 / s", "transactions across shards": "0"}}}, {"say": "And what stays the same at every size? Write the wish down before you ask. Ask with the same key each time. Let every answer go through one door. And keep books that add up to zero. That is the whole design.", "active": ["sh", "n1", "pv", "db", "lg"], "packets": [{"from": "n1", "to": "pv", "label": "same key", "kind": "req"}, {"from": "n1", "to": "lg", "label": "sum 0", "kind": "req"}], "state": {"title": "What never changes", "rows": {"before the call": "store the intention", "every attempt": "the same key", "every answer": "one door", "every journal": "sum 0"}}, "ok": ["db", "lg"]}]}]};
+</script>
+<script>
+/*
+ * Walkthrough engine: animates a system diagram step by step.
+ * Data (window.WALKTHROUGH) = { title, subtitle, nodes[], edges[], scenarios[] }
+ *   node:     { id, label, kind, tech, x, y }          kind: client | edge | service | db | cache | queue | search | external | job
+ *   edge:     { from, to, dashed }
+ *   scenario: { id, title, summary, steps[] }
+ *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
+ *             packet kind: req | res | event | error
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
+ */
+(function () {
+  'use strict';
+  const W = window.WALKTHROUGH;
+  const $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICONS = { client: '👤', edge: '🛡', service: '⚙', db: '🛢', cache: '⚡', queue: '📨', search: '🔎', external: '🌐', job: '⏱', analytics: '📊', storage: '🗂' };
+  const NODE_W = 228, NODE_H = 78;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
+  const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
+
+  // ---------- diagram ----------
+  const svg = document.createElementNS(NS, 'svg');
+  const maxX = Math.max(...W.nodes.map(n => n.x)) + NODE_W / 2 + 20, maxY = Math.max(...W.nodes.map(n => n.y)) + NODE_H / 2 + 30;
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', W.title + ' architecture diagram');
+  const gEdges = el('g'), gNodes = el('g'), gPkts = el('g');
+  svg.append(gEdges, gNodes, gPkts);
+  $('#stage').append(svg);
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  const edgeEls = {};
+  for (const e of W.edges || []) {
+    const a = nodesById[e.from], b = nodesById[e.to];
+    if (!a || !b) { console.error('edge with unknown node', e); continue; }
+    const line = el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'edge' + (e.dashed ? ' dashed' : '') });
+    gEdges.append(line);
+    edgeEls[e.from + '>' + e.to] = edgeEls[e.to + '>' + e.from] = line;
+  }
+  const nodeEls = {};
+  for (const n of W.nodes) {
+    const g = el('g', { class: 'node', transform: `translate(${n.x - NODE_W / 2},${n.y - NODE_H / 2})` });
+    g.append(el('rect', { width: NODE_W, height: NODE_H, rx: n.kind === 'db' || n.kind === 'cache' ? 18 : 12 }));
+    g.append(el("text", { x: 16, y: 48, class: "icon" }, ICONS[n.kind] || "■"));
+    g.append(el("text", { x: 56, y: 34 }, n.label));
+    if (n.tech) g.append(el("text", { x: 56, y: 57, class: "tech" }, n.tech));
+    const title = el('title', {}, `${n.label}${n.tech ? ' — ' + n.tech : ''}`);
+    g.append(title);
+    gNodes.append(g);
+    nodeEls[n.id] = g;
+  }
+
+  // ---------- scenario list ----------
+  W.scenarios.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'scn';
+    b.innerHTML = `${esc(s.title)}<small>${esc(s.summary || '')}</small>`;
+    b.onclick = () => { pause(); select(i); };
+    $('#scenarios').append(b);
+  });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- rendering a step ----------
+  function scenario() { return W.scenarios[state.scenario]; }
+
+  function select(i) {
+    state.scenario = i;
+    state.step = -1;
+    state.prevRows = {};
+    document.querySelectorAll('.scn').forEach((b, j) => b.classList.toggle('on', j === i));
+    $('#log').innerHTML = '';
+    show(0);
+  }
+
+  function show(i) {
+    const steps = scenario().steps;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i <= state.step) {          // going back, or the same step again: rebuild the log up to this step
+      $('#log').innerHTML = '';
+      state.prevRows = {};
+      for (let k = 0; k < i; k++) appendLog(steps[k]);
+    }
+    state.step = i;
+    const st = steps[i];
+    clearAnimations();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle('active', (st.active || []).includes(id));
+      g.classList.toggle('ok', (st.ok || []).includes(id));
+      g.classList.toggle('bad', (st.bad || []).includes(id));
+      g.classList.toggle('dim', (st.dim || []).includes(id));
+      g.querySelectorAll('.badge').forEach(b => b.remove());
+    }
+    Object.values(edgeEls).forEach(l => l.classList.remove('hot'));
+    for (const b of st.badges || []) badge(b);
+    $('#say').textContent = st.say;
+    renderState(currentState(steps, i));
+    appendLog(st);
+    $('#count').textContent = `Step ${i + 1} / ${steps.length}`;
+    $('#bar').style.width = `${((i + 1) / steps.length) * 100}%`;
+    animatePackets(st.packets || []);
+    speak(st.say);
+    if (state.playing) schedule();
+  }
+
+  function badge({ node, text, tone }) {
+    const g = nodeEls[node];
+    if (!g) return;
+    const color = { ok: 'var(--res)', bad: 'var(--err)', warn: 'var(--evt)' }[tone] || 'var(--accent)';
+    const w = Math.max(34, text.length * 8.5 + 18);
+    const b = el('g', { class: 'badge', transform: `translate(${NODE_W - w + 8},-10)` });
+    b.append(el('rect', { width: w, height: 24, rx: 12, style: `fill:${color}` }), el('text', { x: w / 2, y: 17, 'text-anchor': 'middle' }, text));
+    g.append(b);
+  }
+
+  // the most recent state at or before step i, so the panel keeps showing the latest known values
+  function currentState(steps, i) {
+    for (let k = i; k >= 0; k--) if (steps[k].state) return steps[k].state;
+    return null;
+  }
+
+  function renderState(s) {
+    const box = $('#state'), card = box.closest('.card');
+    if (!s) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    $('#stateTitle').textContent = s.title || 'State';
+    box.innerHTML = Object.entries(s.rows || {}).map(([k, v]) => {
+      const changed = state.prevRows[k] !== undefined && state.prevRows[k] !== String(v);
+      return `<tr class="${changed ? 'changed' : ''}"><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    }).join('');
+    state.prevRows = Object.fromEntries(Object.entries(s.rows || {}).map(([k, v]) => [k, String(v)]));
+  }
+
+  function appendLog(st) {
+    const lines = [];
+    for (const p of st.packets || []) lines.push([p.kind || 'req', `${nodesById[p.from]?.label} → ${nodesById[p.to]?.label}: ${p.label}`]);
+    if (st.log) lines.push(['', st.log]);
+    for (const [cls, text] of lines) {
+      const li = document.createElement('li');
+      li.className = cls;
+      li.textContent = text;
+      $('#log').append(li);
+    }
+    $('#log').scrollTop = $('#log').scrollHeight;
+  }
+
+  // ---------- packets ----------
+  function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
+
+  // Where the line from one box to another leaves the first one, with room for the dot: a message never covers the name of a box.
+  function border(from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const t = Math.min(0.5, (NODE_W / 2 + 14) / Math.abs(dx || 1e-9), (NODE_H / 2 + 14) / Math.abs(dy || 1e-9));
+    return { x: from.x + dx * t, y: from.y + dy * t };
+  }
+
+  function animatePackets(packets) {
+    const dur = 900 / state.speed;
+    packets.forEach((p, k) => {
+      const from = nodesById[p.from], to = nodesById[p.to];
+      if (!from || !to) { console.error('packet with unknown node', p); return; }
+      const a = border(from, to), b = border(to, from);
+      const line = edgeEls[p.from + '>' + p.to];
+      if (line) line.classList.add('hot');
+      const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
+      const g = el('g', { class: 'pkt', opacity: 0 });
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', to.x > from.x ? { x: -8, y: -16, 'text-anchor': 'end' } : { x: 8, y: -16 }, p.label));
+      gPkts.append(g);
+      const start = performance.now() + k * dur * 0.6;
+      const frame = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e},${a.y + (b.y - a.y) * e})`);
+        g.setAttribute('opacity', now < start ? 0 : 1);
+        if (t < 1) state.anim.push(requestAnimationFrame(frame));
+      };
+      state.anim.push(requestAnimationFrame(frame));
+    });
+  }
+
+  // ---------- narration ----------
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
+  }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
+
+  let speaking = false;
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    speaking = false;
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
+    speaking = true;
+    synth.speak(u);
+  }
+
+  function setNarration(on) {
+    state.narrate = on;
+    store('wt-narrate', on ? 'on' : 'off');
+    const b = $('#narrate');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
+    b.setAttribute('aria-pressed', on);
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
+  }
+
+  // ---------- playback ----------
+  function schedule(afterSpeech) {
+    clearTimeout(state.timer);
+    if (state.narrate && speaking && !afterSpeech) return;     // wait for the sentence to finish
+    const delay = state.narrate ? 600 : Math.max(1800, 2600 / state.speed);
+    state.timer = setTimeout(next, delay);
+  }
+
+  function next() {
+    const steps = scenario().steps;
+    if (state.step < steps.length - 1) show(state.step + 1);
+    else if (state.scenario < W.scenarios.length - 1 && $('#autoNext').checked) select(state.scenario + 1);
+    else pause();
+  }
+
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
+
+  $('#play').onclick = () => (state.playing ? pause() : play());
+  $('#prev').onclick = () => { pause(); show(state.step - 1); };
+  $('#next').onclick = () => { pause(); show(state.step + 1); };
+  $('#restart').onclick = () => { pause(); select(state.scenario); };
+  $('#narrate').onclick = () => setNarration(!state.narrate);
+  $('#speed').value = String(state.speed);
+  $('#speed').onchange = e => { state.speed = +e.target.value; store('wt-speed', state.speed); };
+  $('#progress').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pause();
+    show(Math.floor(((e.clientX - r.left) / r.width) * scenario().steps.length));
+  };
+
+  // ---------- themes ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store('sd-theme', t);
+    document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('on', b.dataset.setTheme === t));
+  }
+  document.querySelectorAll('[data-set-theme]').forEach(b => (b.onclick = () => setTheme(b.dataset.setTheme)));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); show(state.step + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); show(state.step - 1); }
+    else if (e.key.toLowerCase() === 'n') setNarration(!state.narrate);
+    else if (e.key.toLowerCase() === 't') {
+      const order = ['light', 'medium', 'dark'];
+      setTheme(order[(order.indexOf(document.documentElement.dataset.theme) + 1) % 3]);
+    }
+  });
+
+  // ---------- start ----------
+  $('#title').textContent = W.title;
+  $('#subtitle').textContent = W.subtitle || '';
+  document.title = W.title + ' — walkthrough';
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  setNarration(state.narrate);
+  const hash = location.hash.replace('#', '');
+  const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
+  select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
+
+  // test hook: lets automated checks walk every step
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
+})();
+
+</script>
+</body>
+</html>

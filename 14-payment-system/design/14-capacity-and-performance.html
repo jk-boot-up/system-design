@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Payment system</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="14-capacity-and-performance">14 Capacity and performance</h1>
+<h2 id="from-users-to-load">From users to load <a class="headerlink" href="#from-users-to-load" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Arithmetic</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Payments</td>
+<td>assumed: 20 million shoppers, each pays every ten days</td>
+<td>2,000,000 a day</td>
+</tr>
+<tr>
+<td>Average</td>
+<td>2,000,000 / 86,400 s</td>
+<td>23 a second</td>
+</tr>
+<tr>
+<td>Peak</td>
+<td>ten times the average: evenings and sales</td>
+<td>230 a second</td>
+</tr>
+<tr>
+<td>Provider calls at the peak</td>
+<td>230 × 2</td>
+<td>460 a second</td>
+</tr>
+<tr>
+<td>Commits at the peak</td>
+<td>230 × 3, and 460 webhooks of one commit each</td>
+<td>1,150 a second</td>
+</tr>
+<tr>
+<td>Calls open at the same time</td>
+<td>460 a second × 0.3 s at a real provider</td>
+<td>138</td>
+</tr>
+<tr>
+<td>Limit of open calls</td>
+<td>3 nodes × 64</td>
+<td>192: enough, with little to spare when a node is missing. 4 nodes at the peak</td>
+</tr>
+</tbody>
+</table>
+<p>The last two lines use Little's law: what is open equals rate times duration. They matter more than requests a second. When the provider needs 1 s instead of 0.3 s, 460 calls are open and our limit of 192 is reached: the rest stays <code>PENDING</code> and recovery does it. That is how the design bends and does not break.</p>
+<h2 id="storage">Storage <a class="headerlink" href="#storage" title="Permanent link">#</a></h2>
+<p>Measured after the load test, tables and indexes together, for each payment with two operations, one journal of three lines and some refunds:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Bytes for each payment</th>
+<th>At 2 million a day</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Payment, operations, journals, lines</td>
+<td>2,150</td>
+<td>2,000,000 × 2,150 = 4.3 GB a day, 1.6 TB a year</td>
+</tr>
+<tr>
+<td>Webhook events, kept for 30 days</td>
+<td>957</td>
+<td>2,000,000 × 957 × 30 = 57 GB, constant</td>
+</tr>
+<tr>
+<td>Events in Kafka, 7 days, three copies</td>
+<td>2 events of about 500 bytes (estimated)</td>
+<td>2,000,000 × 1,000 × 7 × 3 = 42 GB</td>
+</tr>
+</tbody>
+</table>
+<p>Ten years of books are 16 TB. Only the last months are needed for work; older partitions of the journal move to cheaper disks or into files.</p>
+<p>Bandwidth is no subject: 230 requests a second of about 2 kB in and out are half a megabyte a second.</p>
+<h2 id="what-was-measured-on-one-laptop">What was measured on one laptop <a class="headerlink" href="#what-was-measured-on-one-laptop" title="Permanent link">#</a></h2>
+<p>Two nodes, PostgreSQL, Kafka, the provider and the load generator share one laptop; the whole story is in <a href="../tests/performance/results.html">results</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Shoppers at once</th>
+<th>Payments a second</th>
+<th>p50</th>
+<th>p95</th>
+<th>p99</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8</td>
+<td>84.3</td>
+<td>80.2 ms</td>
+<td>154.7 ms</td>
+<td>277.4 ms</td>
+</tr>
+<tr>
+<td>32</td>
+<td>148.0</td>
+<td>156.5 ms</td>
+<td>414.1 ms</td>
+<td>625.5 ms</td>
+</tr>
+<tr>
+<td>128</td>
+<td>161.1</td>
+<td>570.3 ms</td>
+<td>1398.4 ms</td>
+<td>1841.5 ms</td>
+</tr>
+</tbody>
+</table>
+<p>About 60 ms of each payment are the simulated provider. The best rate was 161 payments a second with 128 shoppers. <strong>The objective of 99 percent below 100 ms without the provider was not reached on this laptop under load</strong>, and the peak of 230 a second was not reached either.</p>
+<p>One payment cost about 21 ms of processor time over all containers. The peak would need 230 × 0.021 s = 4.8 processors at full use, or 9 at the 55 percent that the autoscaler aims for, database and Kafka included. This is an extrapolation from a small machine, not a measurement.</p>
+<h2 id="the-bottleneck-and-what-comes-after-it">The bottleneck, and what comes after it <a class="headerlink" href="#the-bottleneck-and-what-comes-after-it" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Here: processor time.</strong> About thirty round trips to the database for each payment, each with parsing on both sides. First remedies: join the reads at the start of a request, cache the merchant for a minute, log less.</li>
+<li><strong>Next: commits.</strong> Each waits for the disk, and with a synchronous standby for a network round trip of a millisecond or so. Commits of many connections share one disk write, so the rate can grow while each one waits.</li>
+<li><strong>Not the ledger.</strong> Booking without a shared balance reached 2,539 a second on this laptop's PostgreSQL. With a shared balance row it was 540, and that row would have been the limit for the whole company.</li>
+<li><strong>Not the relay.</strong> It sends up to 500 events in a batch; the outbox was empty within a second or two after each run.</li>
+</ol>
+<h2 id="ten-times-more-2300-payments-a-second-at-the-peak">Ten times more: 2,300 payments a second at the peak <a class="headerlink" href="#ten-times-more-2300-payments-a-second-at-the-peak" title="Permanent link">#</a></h2>
+<ul>
+<li>About 11,500 commits a second. One large primary with fast local disks is at its limit here; measure before you promise it.</li>
+<li>Process webhooks for operations that are already resolved in batches: that removes 4,600 commits a second, as most webhooks tell us what we know.</li>
+<li>Partition <code>journal_line</code>, <code>operation</code> and <code>webhook_event</code> by month. Move reads of merchants to a replica, with the lag shown.</li>
+<li>Connections through a pooler (PgBouncer in transaction mode). Our advisory locks are bound to transactions, so this works.</li>
+<li>The report has more than 20 million rows a day, one for each capture and refund. <code>ReconciliationService</code> reads it into memory; that has to become a stream in slices of some thousand rows, each with its own transaction. The unique reference already makes this safe.</li>
+</ul>
+<h2 id="a-hundred-times-more-23000-a-second">A hundred times more: 23,000 a second <a class="headerlink" href="#a-hundred-times-more-23000-a-second" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Shard by merchant.</strong> Everything in one transaction (payment, operation, its lines, the event) belongs to one merchant, so no transaction crosses a shard. 16 shards with 1,440 payments a second each.</li>
+<li>Platform accounts (<code>fee_revenue</code>, <code>provider_receivable</code>, <code>bank</code>) exist once in every shard. The company's number is a sum over 16, a little old, which is fine for a report.</li>
+<li>One very large merchant gets a shard of its own. It still has no hot row when booking.</li>
+<li>Operation ids carry the shard, so that a webhook finds its way without asking all of them.</li>
+<li>The relay, recovery and reconciliation run for each shard. Their locks are already inside the database they work on.</li>
+<li>What does <strong>not</strong> change: the three steps, the one door, the rule that lines add up to zero. They are not about scale.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

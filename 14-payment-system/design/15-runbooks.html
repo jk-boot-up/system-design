@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Payment system</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="15-runbooks">15 Runbooks</h1>
+<p>Before anything else: <strong>a pending payment is not a failed payment.</strong> Never set one to failed by hand to make a list shorter. Never send a shopper's payment again under a new key.</p>
+<h2 id="the-provider-does-not-answer">The provider does not answer <a class="headerlink" href="#the-provider-does-not-answer" title="Permanent link">#</a></h2>
+<p><em>Signs:</em> unknown share up, <code>payment_operations_pending</code> grows, shops see <code>202</code>.</p>
+<ol>
+<li>Look at <code>payment_provider_answers_total</code>: <code>timeout</code> and <code>http_5xx</code> mean the provider; <code>not_reachable</code> can be our own egress or DNS; <code>no_free_place</code> means it is slow and all 64 places are taken.</li>
+<li>Check the provider's status page. If it is them, do nothing to the payments: orders are stored and recovery will work them off. The pauses are randomised, so the return is no stampede.</li>
+<li>Tell the shops that <code>202</code> will take longer. Shoppers who wait more than five minutes get <code>authorization_expired</code> instead of a late charge.</li>
+<li>Afterwards pending should fall to normal within ten minutes, the longest pause. Operations older than about 37 minutes are parked; see the next entry.</li>
+</ol>
+<h2 id="operations-are-parked">Operations are parked <a class="headerlink" href="#operations-are-parked" title="Permanent link">#</a></h2>
+<p><em>Signs:</em> <code>payment_operations_parked</code> above zero.</p>
+<ol>
+<li>Nothing is lost. The next settlement report resolves them if money moved.</li>
+<li>If it did not move, the report will not mention them. Ask the provider's console with the operation id. To let recovery try again after an outage:
+<code>UPDATE operation SET attempts = 0, next_attempt_at = now() WHERE status = 'PENDING' AND next_attempt_at IS NULL;</code>
+This is safe at any time: the same key is sent again.</li>
+</ol>
+<h2 id="a-webhook-contradicts-us">A webhook contradicts us <a class="headerlink" href="#a-webhook-contradicts-us" title="Permanent link">#</a></h2>
+<p><em>Signs:</em> <code>payment_webhooks_total{outcome=&quot;conflict&quot;}</code>, or <code>CONTRADICTED</code> after a report.</p>
+<ol>
+<li>Read the event: <code>SELECT * FROM webhook_event WHERE outcome = 'CONFLICT' ORDER BY received_at DESC;</code></li>
+<li>Compare with the provider's console. The state there is what the shopper's bank sees.</li>
+<li>If they took money that we called failed, refund it there, or resolve the break to <code>PROVIDER_RECEIVABLE</code> when they return it. Tell the shop.</li>
+<li>Find out how a refusal could be wrong. This is a defect on one of the two sides, not bad luck.</li>
+</ol>
+<h2 id="the-audit-says-no">The audit says no <a class="headerlink" href="#the-audit-says-no" title="Permanent link">#</a></h2>
+<ol>
+<li>Stop payouts at the edge. Taking payments can go on.</li>
+<li>Which question failed? &quot;Checkpoints agree with the lines&quot;: delete the checkpoints (<code>DELETE FROM balance_checkpoint;</code>); balances are then summed from all lines, slow and right, and the next checkpoint starts from the beginning. &quot;Payments agree with the ledger&quot;: somebody changed a payment by hand; find it with the query in <code>LedgerStore.audit</code>.</li>
+<li>Correct the ledger only with a further journal. The triggers refuse anything else, and that is intended.</li>
+</ol>
+<h2 id="the-report-has-breaks">The report has breaks <a class="headerlink" href="#the-report-has-breaks" title="Permanent link">#</a></h2>
+<ol>
+<li><code>GET /v1/operator/breaks</code>. <code>MISSING_AT_PROVIDER</code> from late in the day usually closes itself with the next report; wait one day.</li>
+<li><code>AMOUNT_DIFFERS</code>: ask the provider. A cent of rounding is written off; a repeated difference is a contract question.</li>
+<li><code>UNKNOWN_HERE</code>: another system using the same provider account, a double charge, or a payment lost in a database failover. Look for the amount and time in the shop's orders before you decide.</li>
+<li>Resolve with a note that somebody will understand in a year.</li>
+</ol>
+<h2 id="the-outbox-grows">The outbox grows <a class="headerlink" href="#the-outbox-grows" title="Permanent link">#</a></h2>
+<p><em>Signs:</em> <code>payment_outbox_age_ms</code>. Kafka is away or refuses writes. Payments are not affected: the relay gives up at the first event that cannot be sent, after three seconds, and tries again. When Kafka is back the relay sends 500 rows at a time. Consumers will see some repeats; that is allowed.</p>
+<h2 id="database-failover">Database failover <a class="headerlink" href="#database-failover" title="Permanent link">#</a></h2>
+<p>The API answers <code>503</code> for about half a minute. Afterwards run nothing by hand: recovery picks up every pending operation. If the new primary was an asynchronous copy, run reconciliation for today and look for <code>UNKNOWN_HERE</code>.</p>
+<h2 id="restore-from-a-dump">Restore from a dump <a class="headerlink" href="#restore-from-a-dump" title="Permanent link">#</a></h2>
+<p>A dump copies <code>journal_line.xid</code>, but a new cluster counts transactions from the start, so horizons would be wrong. With the service stopped, before the first write: <code>DELETE FROM balance_checkpoint;</code> and raise the cluster's transaction counter above <code>SELECT max(xid) FROM journal_line</code> (<code>pg_resetwal --epoch</code> and <code>--next-transaction-id</code>, on the stopped cluster). Standbys and point-in-time recovery do not need this. It has not been rehearsed here.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

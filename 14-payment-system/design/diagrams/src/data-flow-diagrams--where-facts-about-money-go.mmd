@@ -1,0 +1,14 @@
+flowchart TB
+  A[Request with key] --> OP[(operation: PENDING)]
+  OP --> PV[Provider]
+  PV -->|answer| D{OutcomeApplier: first to arrive?}
+  W[Webhook] --> D
+  R[Recovery] --> D
+  S[Settlement report] --> D
+  D -->|yes, one transaction| PAY[(payment)]
+  D -->|same transaction| L[(journal and lines)]
+  D -->|same transaction| X[(outbox)]
+  D -->|no| N[nothing changes]
+  X --> K[[Kafka]]
+  L --> B[Balance = checkpoint + newer lines]
+  S -->|bank, fees, differences| L

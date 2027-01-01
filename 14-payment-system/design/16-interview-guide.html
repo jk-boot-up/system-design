@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Payment system</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="16-interview-guide">16 Interview guide</h1>
+<p>&quot;Design a payment system&quot; sounds like a question about scale. It is a question about <strong>uncertainty</strong>: what do you do when you do not know whether the money moved? A design for ten thousand payments a second that charges somebody twice has failed; one for ten a second that never does has not.</p>
+<h2 id="ask-before-you-draw">Ask before you draw <a class="headerlink" href="#ask-before-you-draw" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it changes the design</th>
+<th>Assume here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Do we talk to banks, or to a provider that does?</td>
+<td>Card networks directly means certification and a vault</td>
+<td>A provider</td>
+</tr>
+<tr>
+<td>One merchant or many?</td>
+<td>Many: balances and payouts, so a real ledger</td>
+<td>Many</td>
+</tr>
+<tr>
+<td>Who holds card numbers?</td>
+<td>Decides half of the security part</td>
+<td>The provider</td>
+</tr>
+<tr>
+<td>How many payments a day? Peaks?</td>
+<td>One database or several</td>
+<td>2 million a day, peak ten times the average</td>
+</tr>
+<tr>
+<td>May a payment be &quot;not known yet&quot; for the shopper?</td>
+<td>If not allowed, you would have to lie sometimes</td>
+<td>Yes, and we say so</td>
+</tr>
+<tr>
+<td>Refunds, partial captures, currencies?</td>
+<td>State machine and money type</td>
+<td>Yes, several currencies without exchange</td>
+</tr>
+<tr>
+<td>What do finance and auditors need?</td>
+<td>Append-only books, daily comparison</td>
+<td>Both</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-estimate">The estimate <a class="headerlink" href="#the-estimate" title="Permanent link">#</a></h2>
+<p>2,000,000 payments a day / 86,400 s = 23 a second on average; ten times that at the peak: <strong>230 a second</strong>. Each payment makes 2 calls to the provider and 3 commits, so 460 calls and 690 commits a second at the peak. One PostgreSQL primary does that. Say it aloud: <em>this is not a sharding problem, it is a correctness problem.</em> The storage arithmetic is in <a href="14-capacity-and-performance.html">14</a>.</p>
+<h2 id="a-plan-for-45-minutes">A plan for 45 minutes <a class="headerlink" href="#a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>Do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>Questions, scope, and the sentence &quot;the hard part is an answer that never comes&quot;</td>
+</tr>
+<tr>
+<td>5–10</td>
+<td>Estimate; conclude one database</td>
+</tr>
+<tr>
+<td>10–15</td>
+<td>API with <code>Idempotency-Key</code>; 201, 202 and what a shop does with each</td>
+</tr>
+<tr>
+<td>15–25</td>
+<td>The picture, and the three steps: intention, call, outcome. Draw the two crash points</td>
+</tr>
+<tr>
+<td>25–32</td>
+<td>Ledger: one capture as three lines; why append-only; balance without a hot row</td>
+</tr>
+<tr>
+<td>32–38</td>
+<td>Webhooks, recovery, daily report: four sources, one door</td>
+</tr>
+<tr>
+<td>38–43</td>
+<td>Races: double press, two refunds, payouts. Failure of provider, Kafka, database</td>
+</tr>
+<tr>
+<td>43–45</td>
+<td>What you left out, and what you would measure first</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-core-trade-off">The core trade-off <a class="headerlink" href="#the-core-trade-off" title="Permanent link">#</a></h2>
+<p>You can write before you ask, or ask before you write. Ask first, and a crash leaves a charge that nobody knows of. Write first, and a crash leaves a question that somebody can answer later. The second costs a commit and the honest state &quot;not known&quot;. Everything else, recovery, the webhook inbox, the report, is there to answer such questions.</p>
+<h2 id="deep-dives">Deep dives <a class="headerlink" href="#deep-dives" title="Permanent link">#</a></h2>
+<p><strong>How do you get exactly once?</strong>
+You do not get it from the network. You get at-least-once delivery from the stored intention and recovery, and an effect that happens once from the provider's idempotency key. On our side the first outcome that takes the row lock is applied and the others find the operation resolved. Each half alone is useless.</p>
+<p><strong>What if two requests with one key arrive in the same millisecond on two nodes?</strong>
+Look-then-insert has a gap. A unique index does not: the second insert waits for the first transaction to end. Then it reads the winner's row and answers with that. No distributed lock is needed, and a lock in Redis would be weaker: it can expire while its holder is still working.</p>
+<p><strong>A timeout. Do you retry?</strong>
+Yes, with the same key. With a new key it would be a second payment. If the provider does not support keys, look up first, accept a remaining window, and close it with the report.</p>
+<p><strong>Why a ledger and not a balance column?</strong>
+A column tells you what the balance is. A ledger tells you why. With lines that add up to zero a mistake cannot hide on one side, and history can be rebuilt. There is also a performance reason: one column for our fee income would be a row that every payment locks. <a href="adr/0001-ledger-of-journals.html">ADR 0001</a> has the measurement.</p>
+<p><strong>Then how do you read a balance quickly?</strong>
+Checkpoint plus newer lines. The catch is &quot;newer&quot;: line ids are given out before the commit, so a line with a small id can appear late and be missed for ever. Cut at the oldest running transaction. This is a good moment to show that you have thought about concurrency and not only about boxes.</p>
+<p><strong>Which isolation level?</strong>
+Read committed with explicit row locks. Each decision depends on one row: a payment for refunds, an account for payouts. Lock it, read, decide. Serializable would also be right and has to be retried under contention; the measured comparison is in <a href="adr/0004-read-committed-with-row-locks.html">ADR 0004</a>.</p>
+<p><strong>Webhooks arrive out of order. How do you sort them?</strong>
+You do not. Store them as facts about one operation, and order stops mattering. If you copy the event's status into the payment, a late &quot;authorized&quot; takes a captured payment back.</p>
+<p><strong>The report says something else than your books. Who is right?</strong>
+About the bank account, the report: that is the money that arrives. About what we owe the merchant, our books. The difference goes to a suspense account and to a person. Changing our books silently to fit the file is the wrong answer.</p>
+<h2 id="follow-up-questions">Follow-up questions <a class="headerlink" href="#follow-up-questions" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer in short</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The provider is down for an hour</td>
+<td>Keep taking orders as <code>202</code> up to a limit, or use a second provider for <strong>new</strong> payments. Never send a pending one to the other provider: the first may have done it</td>
+</tr>
+<tr>
+<td>A second provider</td>
+<td>A router chooses by currency, price and health at the start and writes the choice into the operation. Tokens are per provider, so you need your own vault or network tokens</td>
+</tr>
+<tr>
+<td>Disputes</td>
+<td>A new operation type that the provider starts: debit merchant payable, credit receivable, plus a fee; a deadline for evidence. It arrives as a webhook; today it is stored as <code>UNMATCHED</code></td>
+</tr>
+<tr>
+<td>Merchant's money that the provider has not paid us yet</td>
+<td>Split payable into pending and available, and move it when the settlement is booked. Without this a payout is a loan</td>
+</tr>
+<tr>
+<td>Ten times the load</td>
+<td>Bigger primary, group commit, partition the journal by month. See <a href="14-capacity-and-performance.html">14</a></td>
+</tr>
+<tr>
+<td>A hundred times</td>
+<td>Shard by merchant: payment, operation, lines and outbox of one merchant stay together. Platform accounts exist once for each shard and are summed</td>
+</tr>
+<tr>
+<td>One merchant with half of the traffic</td>
+<td>Its lines need no hot row, so booking is fine. Payouts lock its account for milliseconds. Give it a shard of its own when it needs one</td>
+</tr>
+<tr>
+<td>Several regions</td>
+<td>One home region for each merchant. Two regions that may both pay out one balance need consensus for each payout, or a split allowance</td>
+</tr>
+<tr>
+<td>Exactly-once in Kafka?</td>
+<td>Kafka's transactions cover Kafka. The gap between PostgreSQL and Kafka stays, so the outbox stays</td>
+</tr>
+<tr>
+<td>How do you test it?</td>
+<td>A provider that misbehaves on demand, killed processes, random sequences with fixed seeds, and after every test five questions to the books</td>
+</tr>
+</tbody>
+</table>
+<h2 id="common-mistakes">Common mistakes <a class="headerlink" href="#common-mistakes" title="Permanent link">#</a></h2>
+<ul>
+<li>Treating a timeout as a failure, and offering &quot;try again&quot; with a new key.</li>
+<li>Holding a database transaction open during the call to the provider.</li>
+<li>An idempotency key in a cache with an expiry, checked with &quot;get, then set&quot;.</li>
+<li><code>double</code> for money, or an amount without its currency.</li>
+<li>Updating the status from the newest webhook.</li>
+<li>Sending to Kafka after the commit and hoping.</li>
+<li>Forgetting reconciliation. It is the only part that notices when all the others are wrong.</li>
+<li>Starting with shards and services for 230 payments a second.</li>
+<li>Storing card numbers &quot;encrypted&quot; to be flexible.</li>
+</ul>
+<h2 id="try-it-here">Try it here <a class="headerlink" href="#try-it-here" title="Permanent link">#</a></h2>
+<p><code>./run.sh up</code>, open <code>http://localhost:20480</code>, choose the card that answers too late, and watch the payment stay <code>AUTHORIZING</code> until recovery finds out. Then <code>./run.sh demo</code> for the killed node and the repaired day.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>
