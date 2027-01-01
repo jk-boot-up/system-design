@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Object storage</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification">Specification</h1>
+<p>An object store keeps named blobs of bytes: photos, videos, backups, build results. A client puts an object under a key in a bucket, and gets it back by that key over HTTP. Objects are written as a
+whole and never changed in place. The store must not lose them.</p>
+<h2 id="what-it-must-do">What it must do <a class="headerlink" href="#what-it-must-do" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>How it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buckets</td>
+<td>create, list, delete when empty; each has one owner</td>
+</tr>
+<tr>
+<td>Objects from 0 bytes to 5 GiB in one request, larger ones in parts</td>
+<td>PUT, GET, HEAD, DELETE; keys up to 1,024 bytes of UTF-8</td>
+</tr>
+<tr>
+<td>Ranges</td>
+<td>one byte range per request, answered with 206</td>
+</tr>
+<tr>
+<td>Listing</td>
+<td>by prefix, in byte order, with folders through a delimiter, in pages</td>
+</tr>
+<tr>
+<td>Multipart upload</td>
+<td>parts in any order and in parallel, a part may be sent again, complete is idempotent, abort cleans up</td>
+</tr>
+<tr>
+<td>Conditional requests</td>
+<td>create only if absent, replace only a known version, 304 for an unchanged object</td>
+</tr>
+<tr>
+<td>Versions</td>
+<td>optional per bucket; a delete then hides and does not destroy</td>
+</tr>
+<tr>
+<td>Links</td>
+<td>a signed address that opens one object for a limited time</td>
+</tr>
+<tr>
+<td>Change feed</td>
+<td>who created or deleted what, readable from any position</td>
+</tr>
+<tr>
+<td>Operations</td>
+<td>drain a node, scrub, compact, audit; see where the shards of an object lie</td>
+</tr>
+</tbody>
+</table>
+<p>Not in scope: access lists with many principals, copy on the server, life-cycle rules, encryption with customer keys, several regions. The <a href="16-interview-guide.html">interview guide</a> says how each of them
+would fit in.</p>
+<h2 id="what-it-must-promise">What it must promise <a class="headerlink" href="#what-it-must-promise" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Durability.</strong> A confirmed object survives the loss of any one storage node at once, and of any two as soon as all shards are written, normally in the same moment. Lost shards are rebuilt without a person.</li>
+<li><strong>Consistency.</strong> After a confirmed write or delete, every later GET, HEAD and listing through any gateway shows it. Two writers of one key: the one that commits last wins; with conditions, exactly one wins.</li>
+<li><strong>Correct bytes or an error.</strong> Damaged data is never delivered. If an error occurs after the answer began, the connection breaks, so the client counts fewer bytes than announced.</li>
+<li><strong>Availability.</strong> Reads and writes go on with any two of seven storage nodes down, and with any gateway down.</li>
+<li><strong>Repeating is safe.</strong> Each write can be sent again after a lost answer. On a bucket with versions, the header <code>Idempotency-Key</code> prevents a second version.</li>
+</ul>
+<h2 id="architecture">Architecture <a class="headerlink" href="#architecture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Architecture diagram" src="diagrams/spec--architecture.light.svg" data-light="diagrams/spec--architecture.light.svg" data-dark="diagrams/spec--architecture.dark.svg" loading="lazy"></figure>
+<p>Gateways hold no state between requests. PostgreSQL knows names and places, never bytes. A storage node knows shards, never names. Maintenance runs in the gateway image; locally both gateways do it,
+in production a deployment of its own.</p>
+<h2 id="numbers-that-shape-the-design">Numbers that shape the design <a class="headerlink" href="#numbers-that-shape-the-design" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Setting</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stripe</td>
+<td>4 MiB</td>
+<td>4 shards of 1 MiB: large enough that moving the bytes takes longer than starting the request, small enough that 6 MiB of buffer per stripe fit many times</td>
+</tr>
+<tr>
+<td>Code</td>
+<td>4 data + 2 parity</td>
+<td>survives two losses at 1.5 times the disk (<a href="adr/0001-erasure-coding-and-copies.html">decision</a>)</td>
+</tr>
+<tr>
+<td>Small limit</td>
+<td>128 KiB</td>
+<td>below it, three full copies</td>
+</tr>
+<tr>
+<td>Write quorum</td>
+<td>k + 1</td>
+<td>no confirmed write hangs on a single disk (<a href="adr/0005-write-quorum.html">decision</a>)</td>
+</tr>
+<tr>
+<td>Shards per zone</td>
+<td>at most 2 for 4+2, 1 for copies</td>
+<td>a zone may fail as a whole</td>
+</tr>
+<tr>
+<td>Down, lost</td>
+<td>5 s, 15 min (locally 4 s, 20 s)</td>
+<td>most silent nodes come back; copying their data at once would be waste</td>
+</tr>
+<tr>
+<td>Hedge</td>
+<td>300 ms</td>
+<td>a slow shard is replaced by calculation and not waited for</td>
+</tr>
+<tr>
+<td>Delete grace</td>
+<td>5 min (locally 10 s)</td>
+<td>readers of the old version may finish</td>
+</tr>
+<tr>
+<td>Buffers per gateway</td>
+<td>48 MiB of 129 MiB heap</td>
+<td>then new requests wait up to 5 s, and are then told to slow down</td>
+</tr>
+</tbody>
+</table>
+<h2 id="rules-that-must-always-hold">Rules that must always hold <a class="headerlink" href="#rules-that-must-always-hold" title="Permanent link">#</a></h2>
+<p>These are the invariants. Tests check each one.</p>
+<ol>
+<li>A version that a reader can see points only to blobs that are <code>LIVE</code>, and each stripe of them had at least k + 1 shards on disk when it was committed.</li>
+<li>The shards of a stripe lie on different nodes.</li>
+<li>For each key at most one version is the latest. A unique index enforces it.</li>
+<li>A shard name never gets other content. A put with other bytes is refused; a repair must produce the original checksum.</li>
+<li>A deleted shard does not come back, not after a restart and not after a compaction.</li>
+<li>For each shard that should exist and does not, there is a repair task, at the latest after the next audit.</li>
+<li>For each shard that exists and should not, there is a cleaning task, a running upload or repair, or the next audit removes it.</li>
+</ol>
+<h2 id="failure-cases">Failure cases <a class="headerlink" href="#failure-cases" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What fails</th>
+<th>What the caller sees</th>
+<th>What happens then</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Storage node during a write</td>
+<td>nothing; a spare takes the shard</td>
+<td>the node is doubted for 3 s</td>
+</tr>
+<tr>
+<td>Storage node during a read</td>
+<td>some milliseconds more</td>
+<td>the shard is computed from four others</td>
+</tr>
+<tr>
+<td>Node for longer than the limit</td>
+<td>nothing</td>
+<td>its shards are rebuilt on other nodes, the weakest stripes first</td>
+</tr>
+<tr>
+<td>More than two nodes at once</td>
+<td>writes fail with 503, some reads too</td>
+<td>no rebuild starts: this looks like a network failure</td>
+</tr>
+<tr>
+<td>One bit on a disk</td>
+<td>nothing</td>
+<td>found by read or scrub, and healed in place</td>
+</tr>
+<tr>
+<td>Gateway in the middle of an upload</td>
+<td>the connection breaks; the client sends again</td>
+<td>the <code>PENDING</code> blob is cleaned up</td>
+</tr>
+<tr>
+<td>Client in the middle of an upload</td>
+<td>–</td>
+<td>&quot;incomplete body&quot;; the blob is abandoned at once</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>503 for everything</td>
+<td>nothing is lost; the stateless parts wait</td>
+</tr>
+<tr>
+<td>A restarted node gets the address of another one</td>
+<td>nothing</td>
+<td>each call names the node it means; the wrong one answers 421 and counts as no answer</td>
+</tr>
+<tr>
+<td>Disk full</td>
+<td>the node answers 507; other nodes take the shard</td>
+<td>above 95% it gets no new shards</td>
+</tr>
+</tbody>
+</table>
+<h2 id="how-it-is-accepted">How it is accepted <a class="headerlink" href="#how-it-is-accepted" title="Permanent link">#</a></h2>
+<ul>
+<li>Unit tests of the code, the volume store, placement, listing, signatures and the durability model; the last one is compared with a simulation.</li>
+<li>Integration tests on a real PostgreSQL with nodes that fail on command.</li>
+<li><code>tests/e2e/smoke.sh</code>: damages a real file, stops and kills real containers, and compares every byte.</li>
+<li><code>tests/performance/LoadTest.java</code>: throughput and latency, also with a node stopped. Results are in <a href="14-capacity-and-performance.html">Capacity and performance</a>.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API catalogue</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Object storage</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="api-catalogue">API catalogue</h1>
+<p>Paths, verbs and headers follow S3; answers are JSON (<a href="adr/0009-api-shape.html">decision</a>). Every request is signed with signature version 4, for the service <code>s3</code> and any region:</p>
+<pre><code>curl --aws-sigv4 &quot;aws:amz:us-east-1:s3&quot; --user demo:demo-secret-only-for-local-use -T photo.jpg http://localhost:21401/holiday/photo.jpg
+</code></pre>
+<h2 id="buckets">Buckets <a class="headerlink" href="#buckets" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /</code></td>
+<td>the caller's buckets</td>
+</tr>
+<tr>
+<td><code>PUT /{bucket}</code></td>
+<td>200; repeating is harmless. <code>?versioning=enabled</code> keeps old versions</td>
+</tr>
+<tr>
+<td><code>DELETE /{bucket}</code></td>
+<td>204; 409 <code>BucketNotEmpty</code></td>
+</tr>
+<tr>
+<td><code>GET /{bucket}?prefix=&amp;delimiter=&amp;after=&amp;limit=</code></td>
+<td>objects and common prefixes in byte order; <code>nextAfter</code> is the <code>after</code> of the next page, null at the end</td>
+</tr>
+<tr>
+<td><code>GET /{bucket}?events&amp;after=&amp;limit=</code></td>
+<td><a href="10-event-catalogue.html">change feed</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="objects">Objects <a class="headerlink" href="#objects" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PUT /{bucket}/{key}</code></td>
+<td>200, <code>ETag</code>, <code>x-amz-version-id</code></td>
+</tr>
+<tr>
+<td><code>GET /{bucket}/{key}</code></td>
+<td>200; with <code>Range</code> 206 or 416; <code>?versionId=</code> for an old version</td>
+</tr>
+<tr>
+<td><code>HEAD /{bucket}/{key}</code></td>
+<td>the headers only</td>
+</tr>
+<tr>
+<td><code>GET /{bucket}/{key}?versions</code></td>
+<td>all versions, the newest first</td>
+</tr>
+<tr>
+<td><code>DELETE /{bucket}/{key}</code></td>
+<td>204, also when it was not there. In a bucket with versions it adds a marker; <code>?versionId=</code> removes one version for good</td>
+</tr>
+<tr>
+<td><code>POST /{bucket}/{key}?presign&amp;expires=300&amp;method=GET</code></td>
+<td>a link that works without an account</td>
+</tr>
+</tbody>
+</table>
+<p>Headers of a PUT: <code>Content-Type</code>; <code>Content-MD5</code> and <code>x-amz-content-sha256</code> are checked against the body; <code>x-amz-meta-*</code> come back on GET; <code>If-None-Match: *</code> creates only; <code>If-Match: &quot;etag&quot;</code> replaces only that
+version; <code>Idempotency-Key</code> makes a repeated PUT return the version of the first.</p>
+<h2 id="upload-in-parts">Upload in parts <a class="headerlink" href="#upload-in-parts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /{bucket}/{key}?uploads</code></td>
+<td><code>uploadId</code></td>
+</tr>
+<tr>
+<td><code>PUT /{bucket}/{key}?partNumber=1&amp;uploadId=…</code></td>
+<td><code>ETag</code> of the part. 1 to 10,000; all but the last at least 5 MiB</td>
+</tr>
+<tr>
+<td><code>GET /{bucket}/{key}?uploadId=…</code></td>
+<td>the parts so far; so a client can go on after a crash</td>
+</tr>
+<tr>
+<td><code>POST /{bucket}/{key}?uploadId=…</code> with <code>{&quot;parts&quot;:[{&quot;partNumber&quot;:1,&quot;etag&quot;:&quot;…&quot;}]}</code></td>
+<td>the object; repeating returns the same one</td>
+</tr>
+<tr>
+<td><code>DELETE /{bucket}/{key}?uploadId=…</code></td>
+<td>204, everything is cleaned up</td>
+</tr>
+</tbody>
+</table>
+<h2 id="administration">Administration <a class="headerlink" href="#administration" title="Permanent link">#</a></h2>
+<p>Only for keys marked <code>admin</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /_admin/nodes</code></td>
+<td>state, zone and fill level of each node</td>
+</tr>
+<tr>
+<td><code>GET /_admin/layout?bucket=&amp;key=</code></td>
+<td>where each shard of an object lies</td>
+</tr>
+<tr>
+<td><code>GET /_admin/repairs</code></td>
+<td>waiting tasks, and what the weakest stripe can still lose</td>
+</tr>
+<tr>
+<td><code>POST /_admin/run/scrub</code>, <code>/_admin/run/compact</code></td>
+<td>run now on all nodes, with their reports</td>
+</tr>
+<tr>
+<td><code>POST /_admin/audit</code></td>
+<td>checked, missing, orphans, and the nodes that could not be asked</td>
+</tr>
+<tr>
+<td><code>POST /_admin/nodes/{id}/drain?on=true</code></td>
+<td>how many shards will move</td>
+</tr>
+<tr>
+<td><code>GET /_admin/durability?annualFailureRate=0.02&amp;repairHours=6</code></td>
+<td>the model for several schemes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="errors">Errors <a class="headerlink" href="#errors" title="Permanent link">#</a></h2>
+<p>Problem details (RFC 9457), type <code>application/problem+json</code>, with <code>code</code> as in S3:</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Codes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td><code>BadDigest</code>, <code>IncompleteBody</code>, <code>InvalidArgument</code>, <code>InvalidBucketName</code>, <code>InvalidPart</code>, <code>InvalidPartOrder</code>, <code>EntityTooSmall</code>, <code>KeyTooLongError</code></td>
+</tr>
+<tr>
+<td>403</td>
+<td><code>AccessDenied</code>, <code>SignatureDoesNotMatch</code>, <code>RequestTimeTooSkewed</code></td>
+</tr>
+<tr>
+<td>404</td>
+<td><code>NoSuchBucket</code>, <code>NoSuchKey</code>, <code>NoSuchVersion</code>, <code>NoSuchUpload</code></td>
+</tr>
+<tr>
+<td>409, 412, 416</td>
+<td><code>BucketAlreadyExists</code>, <code>BucketNotEmpty</code>; <code>PreconditionFailed</code>; <code>InvalidRange</code></td>
+</tr>
+<tr>
+<td>413</td>
+<td><code>EntityTooLarge</code></td>
+</tr>
+<tr>
+<td>503</td>
+<td><code>SlowDown</code> (buffers full), <code>ServiceUnavailable</code> (too few nodes, or no database), with <code>Retry-After</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="between-gateway-and-node">Between gateway and node <a class="headerlink" href="#between-gateway-and-node" title="Permanent link">#</a></h2>
+<p>A small inner interface with a shared token, described at the top of <code>StorageNode.java</code>. A storage node answers 404 for a missing shard, 422 for a damaged one, 409 for other content under a used name, and 507 when it is full.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

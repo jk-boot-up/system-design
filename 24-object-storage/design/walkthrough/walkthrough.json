@@ -1,0 +1,2515 @@
+{
+ "title": "Object storage",
+ "subtitle": "How a film survives two dead disks, a flipped bit and a killed server",
+ "nodes": [
+  {
+   "id": "c",
+   "label": "Client",
+   "kind": "client",
+   "tech": "curl, browser, service",
+   "x": 134,
+   "y": 70
+  },
+  {
+   "id": "g",
+   "label": "Gateway",
+   "kind": "service",
+   "tech": "cuts, codes, commits",
+   "x": 434,
+   "y": 70
+  },
+  {
+   "id": "p",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "names and places",
+   "x": 734,
+   "y": 70
+  },
+  {
+   "id": "m",
+   "label": "Maintenance",
+   "kind": "job",
+   "tech": "repair · clean · audit",
+   "x": 1034,
+   "y": 70
+  },
+  {
+   "id": "n1",
+   "label": "Node 1",
+   "kind": "storage",
+   "tech": "zone a",
+   "x": 134,
+   "y": 300
+  },
+  {
+   "id": "n2",
+   "label": "Node 2",
+   "kind": "storage",
+   "tech": "zone a",
+   "x": 400,
+   "y": 300
+  },
+  {
+   "id": "n3",
+   "label": "Node 3",
+   "kind": "storage",
+   "tech": "zone a",
+   "x": 666,
+   "y": 300
+  },
+  {
+   "id": "n4",
+   "label": "Node 4",
+   "kind": "storage",
+   "tech": "zone b",
+   "x": 134,
+   "y": 530
+  },
+  {
+   "id": "n5",
+   "label": "Node 5",
+   "kind": "storage",
+   "tech": "zone b",
+   "x": 400,
+   "y": 530
+  },
+  {
+   "id": "n6",
+   "label": "Node 6",
+   "kind": "storage",
+   "tech": "zone c",
+   "x": 666,
+   "y": 530
+  },
+  {
+   "id": "n7",
+   "label": "Node 7",
+   "kind": "storage",
+   "tech": "zone c",
+   "x": 932,
+   "y": 530
+  },
+  {
+   "id": "v",
+   "label": "Volume file",
+   "kind": "storage",
+   "tech": "grows at its end",
+   "x": 1034,
+   "y": 300
+  }
+ ],
+ "edges": [
+  {
+   "from": "c",
+   "to": "g"
+  },
+  {
+   "from": "g",
+   "to": "p"
+  },
+  {
+   "from": "p",
+   "to": "m"
+  },
+  {
+   "from": "g",
+   "to": "n1"
+  },
+  {
+   "from": "g",
+   "to": "n2"
+  },
+  {
+   "from": "g",
+   "to": "n3"
+  },
+  {
+   "from": "g",
+   "to": "n4"
+  },
+  {
+   "from": "g",
+   "to": "n5"
+  },
+  {
+   "from": "g",
+   "to": "n6"
+  },
+  {
+   "from": "g",
+   "to": "n7"
+  },
+  {
+   "from": "m",
+   "to": "v",
+   "dashed": true
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "write",
+   "title": "A film goes in",
+   "summary": "Bytes first, name last",
+   "steps": [
+    {
+     "say": "A client sends a film of eight mebibytes. The gateway must keep it safe although any disk can die at any moment. Before it touches a single byte, it checks the signature and the owner of the bucket.",
+     "active": [
+      "c",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "c",
+       "to": "g",
+       "label": "PUT film.bin, signed",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The object",
+      "rows": {
+       "key": "holiday/film.bin",
+       "size": "8,388,608 bytes",
+       "visible to readers": "no",
+       "blob": "not yet"
+      }
+     }
+    },
+    {
+     "say": "First a note goes into the database: a blob with this number is being uploaded. If the gateway dies in the next second, this note is how the leftovers will be found.",
+     "active": [
+      "g",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "p",
+       "label": "blob PENDING",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The object",
+      "rows": {
+       "key": "holiday/film.bin",
+       "size": "8,388,608 bytes",
+       "visible to readers": "no",
+       "blob": "PENDING"
+      }
+     }
+    },
+    {
+     "say": "The film is cut into two stripes of four mebibytes. The first stripe becomes four data shards of one mebibyte. From them the gateway computes two parity shards. Six pieces, and any four of them are enough.",
+     "active": [
+      "g"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Stripe 0",
+      "rows": {
+       "data 0": "computed",
+       "data 1": "computed",
+       "data 2": "computed",
+       "data 3": "computed",
+       "parity 0": "computed",
+       "parity 1": "computed"
+      }
+     }
+    },
+    {
+     "say": "Which nodes get them? Every node draws a score from the number of the blob and its own number. The best six win, but never more than two in one zone. Here node 2 stays out and is the spare.",
+     "active": [
+      "g",
+      "n1",
+      "n3",
+      "n4",
+      "n5",
+      "n6",
+      "n7"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Stripe 0",
+      "rows": {
+       "data 0": "node 1",
+       "data 1": "node 4",
+       "data 2": "node 3",
+       "data 3": "node 6",
+       "parity 0": "node 5",
+       "parity 1": "node 7",
+       "spare": "node 2"
+      }
+     },
+     "dim": [
+      "n2"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "d1",
+       "tone": "ok"
+      },
+      {
+       "node": "n3",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      },
+      {
+       "node": "n2",
+       "text": "spare",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "All six shards travel at the same time, each with its checksum. A node appends the shard to a file, waits until the disk has it, and only then says yes.",
+     "active": [
+      "g",
+      "n1",
+      "n3",
+      "n4",
+      "n5",
+      "n6",
+      "n7"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "d0",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n4",
+       "label": "d1",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n3",
+       "label": "d2",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n6",
+       "label": "d3",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n5",
+       "label": "p0",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n7",
+       "label": "p1",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Stripe 0",
+      "rows": {
+       "data 0": "on disk",
+       "data 1": "on disk",
+       "data 2": "on disk",
+       "data 3": "on disk",
+       "parity 0": "on disk",
+       "parity 1": "on disk"
+      }
+     },
+     "ok": [
+      "n1",
+      "n3",
+      "n4",
+      "n5",
+      "n6",
+      "n7"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "d1",
+       "tone": "ok"
+      },
+      {
+       "node": "n3",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The second stripe goes to other places: nodes 6, 1, 5, 4, 3 and 7. Different stripes, different neighbours. That is what makes a rebuild fast later, because every node can help.",
+     "active": [
+      "g",
+      "n6",
+      "n1",
+      "n5",
+      "n4",
+      "n3",
+      "n7"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n6",
+       "label": "d0",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "d1",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n5",
+       "label": "d2",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n4",
+       "label": "d3",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Where the shards are",
+      "rows": {
+       "stripe 0": "1 4 3 6 5 7",
+       "stripe 1": "6 1 5 4 3 7",
+       "spare for both": "2"
+      }
+     },
+     "badges": [
+      {
+       "node": "n6",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n1",
+       "text": "d1",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n3",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      },
+      {
+       "node": "n2",
+       "text": "spare",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Now one transaction does everything at once: the blob becomes live, the places are written down, and the name appears. A reader sees all of it or nothing. If the name came first, a crash would leave a name without bytes.",
+     "active": [
+      "g",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "p",
+       "label": "commit",
+       "kind": "req"
+      },
+      {
+       "from": "p",
+       "to": "g",
+       "label": "done",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The object",
+      "rows": {
+       "key": "holiday/film.bin",
+       "size": "8,388,608 bytes",
+       "visible to readers": "yes, through every gateway",
+       "blob": "LIVE"
+      }
+     },
+     "ok": [
+      "p"
+     ]
+    },
+    {
+     "say": "The client gets its yes. Eight mebibytes went in, twelve are on the disks. Three full copies would have needed twenty four, and would survive the same two losses.",
+     "active": [
+      "c",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "c",
+       "label": "200, ETag",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The price",
+      "rows": {
+       "data": "8 MiB",
+       "4+2 on disk": "12 MiB",
+       "three copies on disk": "24 MiB",
+       "losses survived": "2 in both cases"
+      }
+     },
+     "ok": [
+      "c"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "code",
+   "title": "Any four of six",
+   "summary": "The arithmetic, with real numbers from the code",
+   "steps": [
+    {
+     "say": "Let us make the shards tiny: one byte each. The four data shards spell the word data. As numbers they are 68, 65, 84 and 65.",
+     "active": [
+      "g"
+     ],
+     "packets": [],
+     "state": {
+      "title": "One byte per shard",
+      "rows": {
+       "data 0": "68  (D)",
+       "data 1": "65  (A)",
+       "data 2": "84  (T)",
+       "data 3": "65  (A)",
+       "parity 0": "?",
+       "parity 1": "?"
+      }
+     }
+    },
+    {
+     "say": "Each parity byte is a sum of the four data bytes, each multiplied by its own factor. For the first parity byte the factors are 27, 28, 18 and 20. They come from a matrix that both encoder and decoder know.",
+     "active": [
+      "g"
+     ],
+     "packets": [],
+     "state": {
+      "title": "First parity byte",
+      "rows": {
+       "27 × 68": "226",
+       "28 × 65": "79",
+       "18 × 84": "129",
+       "20 × 65": "125",
+       "sum": "?"
+      }
+     }
+    },
+    {
+     "say": "This is not school arithmetic. Every result must fit into a byte, and every division must work out without a remainder. So adding is exclusive or, and multiplying happens in a field with 256 elements. The sum is 81.",
+     "active": [
+      "g"
+     ],
+     "packets": [],
+     "state": {
+      "title": "First parity byte",
+      "rows": {
+       "27 × 68": "226",
+       "28 × 65": "79",
+       "18 × 84": "129",
+       "20 × 65": "125",
+       "sum": "226 ⊕ 79 ⊕ 129 ⊕ 125 = 81"
+      }
+     }
+    },
+    {
+     "say": "The second parity byte uses other factors: 28, 27, 20 and 18. The result is 52. Two parity bytes are two independent equations about the same four numbers.",
+     "active": [
+      "g"
+     ],
+     "packets": [],
+     "state": {
+      "title": "One byte per shard",
+      "rows": {
+       "data 0": "68",
+       "data 1": "65",
+       "data 2": "84",
+       "data 3": "65",
+       "parity 0": "81",
+       "parity 1": "52"
+      }
+     },
+     "ok": [
+      "g"
+     ]
+    },
+    {
+     "say": "Now nodes 4 and 3 are lost, and with them data 1 and data 2. Two numbers are unknown, and there are two equations. That can be solved, as long as the equations are independent.",
+     "active": [
+      "n4",
+      "n3"
+     ],
+     "packets": [],
+     "state": {
+      "title": "One byte per shard",
+      "rows": {
+       "data 0": "68",
+       "data 1": "lost",
+       "data 2": "lost",
+       "data 3": "65",
+       "parity 0": "81",
+       "parity 1": "52"
+      }
+     },
+     "bad": [
+      "n4",
+      "n3"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "d1 lost",
+       "tone": "bad"
+      },
+      {
+       "node": "n3",
+       "text": "d2 lost",
+       "tone": "bad"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The decoder inverts the matrix of the four that are left and gets new factors: 245, 105, 105 and 244. Multiply, add, and out comes 65. The letter A is back, without anyone having kept a copy of it.",
+     "active": [
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "68",
+       "kind": "res"
+      },
+      {
+       "from": "n6",
+       "to": "g",
+       "label": "65",
+       "kind": "res"
+      },
+      {
+       "from": "n5",
+       "to": "g",
+       "label": "81",
+       "kind": "res"
+      },
+      {
+       "from": "n7",
+       "to": "g",
+       "label": "52",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Data 1 from the four that are left",
+      "rows": {
+       "245 × 68": "from data 0",
+       "105 × 65": "from data 3",
+       "105 × 81": "from parity 0",
+       "244 × 52": "from parity 1",
+       "sum": "65  (A)"
+      }
+     },
+     "ok": [
+      "g"
+     ],
+     "bad": [
+      "n4",
+      "n3"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "d1 lost",
+       "tone": "bad"
+      },
+      {
+       "node": "n3",
+       "text": "d2 lost",
+       "tone": "bad"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The tests try every possible loss of up to two shards, not just some. And there is a bonus: with one data shard, all factors are one, and the parity is a plain copy. Replication is the smallest case of the same code.",
+     "active": [
+      "g"
+     ],
+     "packets": [],
+     "state": {
+      "title": "The same code",
+      "rows": {
+       "4+2": "1.5 × the disk, 2 losses",
+       "1+2": "3 × the disk, 2 losses: three copies",
+       "used for": "1+2 up to 128 KiB, 4+2 above"
+      }
+     },
+     "ok": [
+      "g"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "degraded",
+   "title": "Two nodes die, the reader notices nothing",
+   "summary": "Calculate instead of wait",
+   "steps": [
+    {
+     "say": "A normal read first. The gateway asks the database where the shards are, then the four nodes with data. The data shards are the data itself, so there is nothing to calculate.",
+     "active": [
+      "c",
+      "g",
+      "p",
+      "n1",
+      "n4",
+      "n3",
+      "n6"
+     ],
+     "packets": [
+      {
+       "from": "c",
+       "to": "g",
+       "label": "GET film.bin",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "p",
+       "label": "where?",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "d0",
+       "kind": "res"
+      },
+      {
+       "from": "n4",
+       "to": "g",
+       "label": "d1",
+       "kind": "res"
+      },
+      {
+       "from": "n3",
+       "to": "g",
+       "label": "d2",
+       "kind": "res"
+      },
+      {
+       "from": "n6",
+       "to": "g",
+       "label": "d3",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Stripe 0",
+      "rows": {
+       "data 0": "node 1 ✓",
+       "data 1": "node 4 ✓",
+       "data 2": "node 3 ✓",
+       "data 3": "node 6 ✓",
+       "parity 0": "not asked",
+       "parity 1": "not asked"
+      }
+     },
+     "ok": [
+      "n1",
+      "n4",
+      "n3",
+      "n6"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "d1",
+       "tone": "ok"
+      },
+      {
+       "node": "n3",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "Now nodes 4 and 6 lose their power. The next reader does not know that yet. The gateway asks as before, and two connections are refused.",
+     "active": [
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n4",
+       "label": "d1?",
+       "kind": "error"
+      },
+      {
+       "from": "g",
+       "to": "n6",
+       "label": "d3?",
+       "kind": "error"
+      },
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "d0",
+       "kind": "res"
+      },
+      {
+       "from": "n3",
+       "to": "g",
+       "label": "d2",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Stripe 0",
+      "rows": {
+       "data 0": "node 1 ✓",
+       "data 1": "node 4 refused",
+       "data 2": "node 3 ✓",
+       "data 3": "node 6 refused",
+       "parity 0": "not asked",
+       "parity 1": "not asked"
+      }
+     },
+     "bad": [
+      "n4",
+      "n6"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "no power",
+       "tone": "bad"
+      },
+      {
+       "node": "n3",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n6",
+       "text": "no power",
+       "tone": "bad"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "It asks for the two parity shards at once. Now four of six are there, and four are enough. The missing two are calculated from the four in front of us, and the stripe is complete.",
+     "active": [
+      "g",
+      "n5",
+      "n7"
+     ],
+     "packets": [
+      {
+       "from": "n5",
+       "to": "g",
+       "label": "p0",
+       "kind": "res"
+      },
+      {
+       "from": "n7",
+       "to": "g",
+       "label": "p1",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Stripe 0",
+      "rows": {
+       "data 0": "node 1 ✓",
+       "data 1": "computed",
+       "data 2": "node 3 ✓",
+       "data 3": "computed",
+       "parity 0": "node 5 ✓",
+       "parity 1": "node 7 ✓"
+      }
+     },
+     "ok": [
+      "g"
+     ],
+     "bad": [
+      "n4",
+      "n6"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "no power",
+       "tone": "bad"
+      },
+      {
+       "node": "n3",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n6",
+       "text": "no power",
+       "tone": "bad"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The reader gets the same bytes, some milliseconds later. The gateway remembers its doubt about nodes 4 and 6 for three seconds, so the next readers ask the parity nodes straight away.",
+     "active": [
+      "c",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "c",
+       "label": "the film",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The gateway's view",
+      "rows": {
+       "node 4": "doubted for 3 s",
+       "node 6": "doubted for 3 s",
+       "all others": "trusted"
+      }
+     },
+     "ok": [
+      "c"
+     ],
+     "bad": [
+      "n4",
+      "n6"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "doubted",
+       "tone": "bad"
+      },
+      {
+       "node": "n3",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n6",
+       "text": "doubted",
+       "tone": "bad"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "Can we still write? Five nodes are alive, and a stripe has six shards. The rule is: one more than needed must be on disk. That is five. So the write is accepted, although the sixth shard has no home.",
+     "active": [
+      "c",
+      "g",
+      "n1",
+      "n2",
+      "n3",
+      "n5",
+      "n7"
+     ],
+     "packets": [
+      {
+       "from": "c",
+       "to": "g",
+       "label": "PUT later.bin",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n2",
+       "label": "",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n3",
+       "label": "",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n5",
+       "label": "",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n7",
+       "label": "",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Shards on disk",
+      "rows": {
+       "needed to read": "4",
+       "needed to confirm": "5",
+       "on disk": "5",
+       "still missing": "1"
+      }
+     },
+     "bad": [
+      "n4",
+      "n6"
+     ]
+    },
+    {
+     "say": "The missing shard becomes a task in the database, in the same transaction as the object. Nobody can forget it. With only four shards, one more failure would destroy a confirmed object. That is why four is not enough for a yes.",
+     "active": [
+      "g",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "p",
+       "label": "commit + 1 repair task",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Shards on disk",
+      "rows": {
+       "needed to read": "4",
+       "needed to confirm": "5",
+       "on disk": "5",
+       "still missing": "1, waiting as a repair task"
+      }
+     },
+     "ok": [
+      "p"
+     ],
+     "bad": [
+      "n4",
+      "n6"
+     ]
+    },
+    {
+     "say": "What about a node that is only slow? After three hundred milliseconds the gateway asks for a parity shard and calculates. Whichever four arrive first win. So the code does not only save data, it also hides the slowest disk.",
+     "active": [
+      "g",
+      "n5"
+     ],
+     "packets": [
+      {
+       "from": "n3",
+       "to": "g",
+       "label": "late …",
+       "kind": "error"
+      },
+      {
+       "from": "n5",
+       "to": "g",
+       "label": "p0",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Waiting for data 2",
+      "rows": {
+       "0 ms": "asked node 3",
+       "300 ms": "no answer: asked node 5",
+       "a moment later": "computed"
+      }
+     },
+     "ok": [
+      "g"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rebuild",
+   "title": "A node is given up and rebuilt",
+   "summary": "When to wait, and when to act",
+   "steps": [
+    {
+     "say": "Node 4 is silent. After five seconds it counts as down and gets no new data. But nothing is copied yet. Most silent nodes are only restarting, and copying terabytes for a restart would be waste.",
+     "active": [
+      "m",
+      "p",
+      "n4"
+     ],
+     "packets": [
+      {
+       "from": "m",
+       "to": "p",
+       "label": "node 4: DOWN",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Node 4",
+      "rows": {
+       "silent for": "5 s",
+       "state": "DOWN",
+       "new shards": "none",
+       "rebuild": "not yet"
+      }
+     },
+     "bad": [
+      "n4"
+     ],
+     "badges": [
+      {
+       "node": "n4",
+       "text": "DOWN",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Meanwhile node 6 comes back. It has all its shards. Tasks that were waiting for it see that the shard is there, and vanish. Patience has saved all that copying.",
+     "active": [
+      "m",
+      "n6"
+     ],
+     "packets": [
+      {
+       "from": "n6",
+       "to": "m",
+       "label": "alive",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Node 6",
+      "rows": {
+       "state": "UP",
+       "its shards": "intact",
+       "copied for it": "nothing"
+      }
+     },
+     "ok": [
+      "n6"
+     ],
+     "bad": [
+      "n4"
+     ]
+    },
+    {
+     "say": "Node 4 stays silent. In production after fifteen minutes, here after twenty seconds, it is given up. Every shard it held becomes one task. Our film has two there: data 1 of the first stripe and data 3 of the second.",
+     "active": [
+      "m",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "m",
+       "to": "p",
+       "label": "LOST: one task per shard",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Repair tasks",
+      "rows": {
+       "film, stripe 0, data 1": "waiting",
+       "film, stripe 1, data 3": "waiting",
+       "order": "the weakest stripe first"
+      }
+     },
+     "bad": [
+      "n4"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "LOST",
+       "tone": "bad"
+      },
+      {
+       "node": "n3",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "But stop. What if three nodes had gone silent together? Then it is almost surely the network. A rebuild would flood the rest with copies of data that is not lost. So with more than two silent nodes, nobody is given up.",
+     "active": [
+      "m"
+     ],
+     "packets": [],
+     "state": {
+      "title": "The brake",
+      "rows": {
+       "silent nodes": "1",
+       "allowed for a rebuild": "up to 2",
+       "decision": "go on"
+      }
+     },
+     "bad": [
+      "n4"
+     ]
+    },
+    {
+     "say": "A maintenance worker claims the first task. It reads four other shards, calculates data 1, and compares the checksum with the one from the day the film arrived. If they differed, it would write nothing.",
+     "active": [
+      "m",
+      "n1",
+      "n3",
+      "n6",
+      "n5"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "g",
+       "label": "d0",
+       "kind": "res"
+      },
+      {
+       "from": "n3",
+       "to": "g",
+       "label": "d2",
+       "kind": "res"
+      },
+      {
+       "from": "n6",
+       "to": "g",
+       "label": "d3",
+       "kind": "res"
+      },
+      {
+       "from": "n5",
+       "to": "g",
+       "label": "p0",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Repair tasks",
+      "rows": {
+       "film, stripe 0, data 1": "computed, checksum equal",
+       "film, stripe 1, data 3": "waiting",
+       "order": "the weakest stripe first"
+      }
+     },
+     "bad": [
+      "n4"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "LOST",
+       "tone": "bad"
+      },
+      {
+       "node": "n3",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The new home must be a node that has no shard of this stripe. Only node 2 is free. That puts three shards into zone a, one more than we like. With nine nodes there would be a better place.",
+     "active": [
+      "g",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n2",
+       "label": "d1",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Where the shards are",
+      "rows": {
+       "stripe 0": "1 2 3 6 5 7",
+       "stripe 1": "6 1 5 4 3 7",
+       "free node for both": "2"
+      }
+     },
+     "ok": [
+      "n2"
+     ],
+     "bad": [
+      "n4"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "LOST",
+       "tone": "bad"
+      },
+      {
+       "node": "n3",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      },
+      {
+       "node": "n2",
+       "text": "d1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The second stripe follows, and the film can lose two nodes again. For one mebibyte rebuilt, four were read. That is the price of paying only half extra for safety.",
+     "active": [
+      "g",
+      "n2",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n2",
+       "label": "d3 of stripe 1",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "p",
+       "label": "new places",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Where the shards are",
+      "rows": {
+       "stripe 0": "1 2 3 6 5 7",
+       "stripe 1": "6 1 5 2 3 7",
+       "tasks waiting": "0"
+      }
+     },
+     "ok": [
+      "n2",
+      "p"
+     ],
+     "bad": [
+      "n4"
+     ],
+     "badges": [
+      {
+       "node": "n6",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n1",
+       "text": "d1",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n2",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n3",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "LOST",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Hours later node 4 returns with its old disk. Its shards live elsewhere now. The audit compares each shard on the node with the database, finds no reason to keep it, and deletes it.",
+     "active": [
+      "m",
+      "n4",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "m",
+       "to": "p",
+       "label": "who needs these?",
+       "kind": "req"
+      },
+      {
+       "from": "p",
+       "to": "m",
+       "label": "nobody",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Audit of node 4",
+      "rows": {
+       "stripe 0, data 1": "lives on node 2: delete",
+       "stripe 1, data 3": "lives on node 2: delete",
+       "state of node 4": "UP, empty, ready"
+      }
+     },
+     "ok": [
+      "n4"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bitrot",
+   "title": "One flipped bit",
+   "summary": "Damage is found before it matters",
+   "steps": [
+    {
+     "say": "Disks do not only die. Sometimes they return a wrong bit and say nothing. On node 3, one bit of our film has just changed.",
+     "active": [
+      "n3",
+      "v"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Shard data 2 on node 3",
+      "rows": {
+       "stored checksum": "as written",
+       "bytes on disk": "one bit changed",
+       "anybody knows": "no"
+      }
+     },
+     "bad": [
+      "n3"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "d1",
+       "tone": "ok"
+      },
+      {
+       "node": "n3",
+       "text": "d2 damaged",
+       "tone": "bad"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "A reader asks for the film. Node 3 reads the shard and compares the checksum. It does not match. The node refuses to hand out the bytes. An error is honest; wrong bytes are not.",
+     "active": [
+      "g",
+      "n3"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n3",
+       "label": "d2?",
+       "kind": "req"
+      },
+      {
+       "from": "n3",
+       "to": "g",
+       "label": "422 damaged",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Shard data 2 on node 3",
+      "rows": {
+       "stored checksum": "as written",
+       "bytes on disk": "one bit changed",
+       "anybody knows": "node 3 and the gateway"
+      }
+     },
+     "bad": [
+      "n3"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "d1",
+       "tone": "ok"
+      },
+      {
+       "node": "n3",
+       "text": "d2 damaged",
+       "tone": "bad"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "For the gateway a damaged shard is a missing shard. It takes a parity shard and calculates. The reader gets the right film. If a wrong shard had gone into the calculation, it would have spoiled everything, so the checksum must come first.",
+     "active": [
+      "g",
+      "n5",
+      "c"
+     ],
+     "packets": [
+      {
+       "from": "n5",
+       "to": "g",
+       "label": "p0",
+       "kind": "res"
+      },
+      {
+       "from": "g",
+       "to": "c",
+       "label": "the film",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Stripe 0",
+      "rows": {
+       "data 0": "node 1 ✓",
+       "data 1": "node 4 ✓",
+       "data 2": "damaged → computed",
+       "data 3": "node 6 ✓",
+       "parity 0": "node 5 ✓",
+       "parity 1": "not asked"
+      }
+     },
+     "ok": [
+      "c"
+     ],
+     "bad": [
+      "n3"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "d1",
+       "tone": "ok"
+      },
+      {
+       "node": "n3",
+       "text": "d2 damaged",
+       "tone": "bad"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The read also leaves a repair task. A second later the shard is calculated again and written back to node 3: a new record at the end of the file. The damaged one is now garbage.",
+     "active": [
+      "m",
+      "p",
+      "n3"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "m",
+       "label": "repair data 2",
+       "kind": "event"
+      },
+      {
+       "from": "g",
+       "to": "n3",
+       "label": "d2 again",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Shard data 2 on node 3",
+      "rows": {
+       "stored checksum": "as written",
+       "bytes on disk": "correct",
+       "old record": "garbage, waits for compaction"
+      }
+     },
+     "ok": [
+      "n3"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "d0",
+       "tone": "ok"
+      },
+      {
+       "node": "n4",
+       "text": "d1",
+       "tone": "ok"
+      },
+      {
+       "node": "n3",
+       "text": "d2",
+       "tone": "ok"
+      },
+      {
+       "node": "n6",
+       "text": "d3",
+       "tone": "ok"
+      },
+      {
+       "node": "n5",
+       "text": "p0",
+       "tone": "ok"
+      },
+      {
+       "node": "n7",
+       "text": "p1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "But what about shards that nobody reads? Parity shards are never touched in good times. So each node reads all of its shards in the background, slowly, and compares every checksum. This is called scrubbing.",
+     "active": [
+      "n5",
+      "n7",
+      "v"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Scrub",
+      "rows": {
+       "speed": "8 MB per second",
+       "1 TB takes": "35 hours",
+       "reads": "all shards, also parity"
+      }
+     }
+    },
+    {
+     "say": "Think about why this matters. If damage stayed hidden, it would show up on the day when a node dies and exactly this shard is needed. Two small problems would become one lost object.",
+     "active": [
+      "m"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Why scrub",
+      "rows": {
+       "hidden damage": "1 shard",
+       "plus one dead node": "2 shards",
+       "plus one more": "object lost"
+      }
+     },
+     "ok": [
+      "m"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "compaction",
+   "title": "Deleted data must not come back",
+   "summary": "Tombstones, and when they may go",
+   "steps": [
+    {
+     "say": "Let us look inside a node. A volume file only grows at its end. Each shard is a record: a header of 48 bytes, then the data. The map in memory says where each one begins.",
+     "active": [
+      "v"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Volume 1",
+      "rows": {
+       "at 32": "shard A",
+       "at 1,048,656": "shard B",
+       "at 2,097,280": "shard C",
+       "in memory": "A, B, C"
+      }
+     }
+    },
+    {
+     "say": "Somebody deletes A. We do not cut a hole into the file. We append a small record, a tombstone, that says: A is gone. It lands in volume 2, because volume 1 is full. In memory A disappears at once.",
+     "active": [
+      "g",
+      "v"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "n3",
+       "label": "delete A",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The files",
+      "rows": {
+       "volume 1": "A (dead), B, C",
+       "volume 2": "D, E, tombstone A",
+       "in memory": "B, C, D, E"
+      }
+     }
+    },
+    {
+     "say": "Why a tombstone at all? Because the map lives in memory only. After a restart the node reads all files in order: it finds A, then the tombstone, and forgets A again.",
+     "active": [
+      "v"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Restart, reading in order",
+      "rows": {
+       "volume 1": "A, B, C → A, B, C",
+       "volume 2": "D, E, tombstone A",
+       "in memory": "B, C, D, E"
+      }
+     },
+     "ok": [
+      "v"
+     ]
+    },
+    {
+     "say": "Now compaction. D is deleted as well, volume 2 is half garbage, and its living records are copied to a new file. Here is the trap. The tombstone of A looks like garbage too. Shall we throw it away?",
+     "active": [
+      "v"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Compacting volume 2",
+      "rows": {
+       "volume 1": "A (dead), B, C",
+       "volume 2": "D (dead), E, tombstone A",
+       "copy E": "yes",
+       "copy tombstone A": "?"
+      }
+     }
+    },
+    {
+     "say": "Suppose we do. At the next restart the node reads volume 1, finds A, and no tombstone. A deleted photo is back. For the person who deleted it, this is worse than a lost one.",
+     "active": [
+      "v"
+     ],
+     "packets": [],
+     "state": {
+      "title": "If the tombstone were dropped",
+      "rows": {
+       "volume 1": "A, B, C",
+       "volume 2": "E",
+       "in memory after restart": "A is back!"
+      }
+     },
+     "bad": [
+      "v"
+     ]
+    },
+    {
+     "say": "So the rule is: a tombstone may go only when no older file can still hold what it kills. Volume 1 has a dead record and was never cleaned. The tombstone is copied.",
+     "active": [
+      "v"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Compacting volume 2",
+      "rows": {
+       "volume 1": "A (dead), B, C",
+       "volume 2 new": "E, tombstone A",
+       "older files clean": "no: keep the tombstone"
+      }
+     },
+     "ok": [
+      "v"
+     ]
+    },
+    {
+     "say": "Later volume 1 is compacted and A is really gone. The file notes up to which moment it is clean. At its next turn volume 2 sees that, and drops the tombstone. Space comes back, and nothing deleted does.",
+     "active": [
+      "v"
+     ],
+     "packets": [],
+     "state": {
+      "title": "After both turns",
+      "rows": {
+       "volume 1": "B, C — clean as of now",
+       "volume 2": "E",
+       "older files clean": "yes: tombstone dropped",
+       "in memory": "B, C, E"
+      }
+     },
+     "ok": [
+      "v"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crash",
+   "title": "A gateway dies in the middle",
+   "summary": "Garbage, but never a broken object",
+   "steps": [
+    {
+     "say": "A client replaces the film with a new cut. The gateway has noted the new blob and stored the first stripe. The old film is still the one that everybody sees.",
+     "active": [
+      "c",
+      "g",
+      "n1",
+      "n4"
+     ],
+     "packets": [
+      {
+       "from": "c",
+       "to": "g",
+       "label": "PUT film.bin",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n1",
+       "label": "d0",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "n4",
+       "label": "d1",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "In the database",
+      "rows": {
+       "holiday/film.bin": "→ old blob, LIVE",
+       "new blob": "PENDING",
+       "shards of the new blob": "6 on disk, no name"
+      }
+     }
+    },
+    {
+     "say": "Then the gateway is killed. The connection breaks, and the client knows that it has no answer. What is left is six shards that no name points to, and a note.",
+     "active": [
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "c",
+       "label": "connection lost",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "In the database",
+      "rows": {
+       "holiday/film.bin": "→ old blob, LIVE",
+       "new blob": "PENDING",
+       "shards of the new blob": "6 on disk, no name"
+      }
+     },
+     "bad": [
+      "g"
+     ],
+     "badges": [
+      {
+       "node": "g",
+       "text": "killed",
+       "tone": "warn"
+      },
+      {
+       "node": "n1",
+       "text": "no name",
+       "tone": "warn"
+      },
+      {
+       "node": "n4",
+       "text": "no name",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "A reader comes through the other gateway and gets the old film, complete. There is no moment in which the name points to half a film. That is the reason for the order: bytes first, name last.",
+     "active": [
+      "c",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "c",
+       "label": "old film, complete",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "In the database",
+      "rows": {
+       "holiday/film.bin": "→ old blob, LIVE",
+       "new blob": "PENDING",
+       "a reader sees": "the old film"
+      }
+     },
+     "ok": [
+      "c"
+     ],
+     "bad": [
+      "g"
+     ]
+    },
+    {
+     "say": "The client simply sends the film again, through the living gateway. It becomes a third blob with its own number. Now the name points to it, and the old film becomes garbage.",
+     "active": [
+      "c",
+      "g",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "c",
+       "to": "g",
+       "label": "PUT film.bin again",
+       "kind": "req"
+      },
+      {
+       "from": "g",
+       "to": "p",
+       "label": "commit",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "In the database",
+      "rows": {
+       "holiday/film.bin": "→ third blob, LIVE",
+       "old blob": "DELETED, kept for 5 minutes",
+       "new blob": "PENDING, abandoned"
+      }
+     },
+     "ok": [
+      "p"
+     ]
+    },
+    {
+     "say": "Why keep the old bytes for five minutes? Because somebody may be in the middle of reading them. The name is gone at once, the bytes a little later, and that reader finishes in peace.",
+     "active": [
+      "m",
+      "p"
+     ],
+     "packets": [],
+     "state": {
+      "title": "The cleaner",
+      "rows": {
+       "old blob": "after 5 minutes: delete its shards",
+       "abandoned blob": "after 24 hours: ask all nodes to delete it"
+      }
+     }
+    },
+    {
+     "say": "The cleaner writes one delete task per node. If a node is off, its task waits. And should anything still slip through, the audit finds shards without a reason. Every crash between two steps ends as garbage that somebody collects.",
+     "active": [
+      "m",
+      "p",
+      "n1",
+      "n4"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "m",
+       "label": "delete tasks",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Left over",
+      "rows": {
+       "old blob": "gone",
+       "abandoned blob": "gone",
+       "names": "1",
+       "blobs": "1"
+      }
+     },
+     "ok": [
+      "m",
+      "p"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "race",
+   "title": "Twenty clients, one name",
+   "summary": "Exactly one wins",
+   "steps": [
+    {
+     "say": "Twenty clients want to create the same object: a lock file for a nightly job. Each says: only if it does not exist yet. All upload at the same moment, through both gateways.",
+     "active": [
+      "c",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "c",
+       "to": "g",
+       "label": "20 × PUT, If-None-Match: *",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The key jobs/nightly",
+      "rows": {
+       "exists": "no",
+       "uploads running": "20",
+       "winners": "0"
+      }
+     }
+    },
+    {
+     "say": "Looking first and writing later would not do. All twenty would look, all would see nothing, and all would write. The check and the write must be one step.",
+     "active": [
+      "g",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "p",
+       "label": "exists? × 20",
+       "kind": "req"
+      },
+      {
+       "from": "p",
+       "to": "g",
+       "label": "no × 20",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The key jobs/nightly",
+      "rows": {
+       "exists": "no, for all twenty",
+       "uploads running": "20",
+       "winners": "0"
+      }
+     },
+     "bad": [
+      "g"
+     ]
+    },
+    {
+     "say": "So the bytes are stored first, by all twenty, under twenty different numbers. That needs no order. Only the commit does: it takes a lock on this one key. Other keys are not held up.",
+     "active": [
+      "g",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "g",
+       "to": "p",
+       "label": "commit × 20",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The key jobs/nightly",
+      "rows": {
+       "lock held by": "client 7",
+       "waiting": "19",
+       "winners": "0"
+      }
+     }
+    },
+    {
+     "say": "The first one in finds no object, writes the name and lets go of the lock. The next one gets the lock, looks again, and now there is an object. It is refused with status 412.",
+     "active": [
+      "p",
+      "g"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "g",
+       "label": "done",
+       "kind": "res"
+      },
+      {
+       "from": "p",
+       "to": "g",
+       "label": "412 × 19",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "The key jobs/nightly",
+      "rows": {
+       "exists": "yes, by client 7",
+       "winners": "1",
+       "refused": "19"
+      }
+     },
+     "ok": [
+      "p"
+     ]
+    },
+    {
+     "say": "Nineteen clients uploaded for nothing. Their blobs are marked for deletion at once, because nobody ever saw them. A test runs exactly this race and counts: one winner, and three shards left on the nodes.",
+     "active": [
+      "m",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "m",
+       "label": "19 blobs to delete",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "After cleaning",
+      "rows": {
+       "objects": "1",
+       "shards on the nodes": "3 (small object: three copies)",
+       "waste": "0"
+      }
+     },
+     "ok": [
+      "m"
+     ]
+    },
+    {
+     "say": "The same lock makes safe updates possible. Read a counter with its tag, add one, and write only if the tag is still the same. Five clients adding five times each give twenty five, not less.",
+     "active": [
+      "c",
+      "g",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "c",
+       "to": "g",
+       "label": "PUT, If-Match: tag",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The counter",
+      "rows": {
+       "clients": "5",
+       "increments each": "5",
+       "result": "25",
+       "lost updates": "0"
+      }
+     },
+     "ok": [
+      "p"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "growth",
+   "title": "More data, more nodes",
+   "summary": "What changes at ten and a hundred times",
+   "steps": [
+    {
+     "say": "The disks fill up, so an eleventh node joins ten others. With the simple rule, number modulo ten, nearly every stripe would now have to move. We cannot copy a petabyte because we bought one disk.",
+     "active": [
+      "g"
+     ],
+     "packets": [],
+     "state": {
+      "title": "A new node, by simple modulo",
+      "rows": {
+       "nodes": "10 → 11",
+       "shards that move": "about 91%"
+      }
+     },
+     "bad": [
+      "g"
+     ]
+    },
+    {
+     "say": "With our scores, the new node draws a number for each stripe like all others. It wins its fair share, six out of eleven stripes get one shard there, and between the old nodes nothing changes.",
+     "active": [
+      "g"
+     ],
+     "packets": [],
+     "state": {
+      "title": "A new node, by scores",
+      "rows": {
+       "nodes": "10 → 11",
+       "new stripes with a shard there": "6 of 11, or 55%",
+       "changes between old nodes": "none"
+      }
+     },
+     "ok": [
+      "g"
+     ]
+    },
+    {
+     "say": "Existing stripes do not move at all, because their places are written down in the database. The new node just fills up with new data. The price is an uneven load for a while.",
+     "active": [
+      "p"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Written down",
+      "rows": {
+       "per stripe of 4 MiB": "about 150 bytes",
+       "1 PB of data": "about 240 million rows",
+       "moves when a node joins": "none"
+      }
+     },
+     "ok": [
+      "p"
+     ]
+    },
+    {
+     "say": "More nodes also make repair faster. The stripes of a dead node are spread over all others, and all others help. One hundred nodes rebuild a disk much faster than ten. Fast repair is what makes data safe.",
+     "active": [
+      "m"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Rebuild 16 TB, at 20 MB/s per disk",
+      "rows": {
+       "to read": "64 TB",
+       "with 10 disks helping": "89 hours",
+       "with 117 disks helping": "7.6 hours"
+      }
+     },
+     "ok": [
+      "m"
+     ]
+    },
+    {
+     "say": "At a hundred times the size, the database is the limit, not the disks. Then it is split by bucket and key. Each commit touches only one key, so no transaction ever crosses the border.",
+     "active": [
+      "p"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Split by bucket and key",
+      "rows": {
+       "one write touches": "one key",
+       "crosses shards": "never",
+       "a listing": "walks through neighbouring ranges"
+      }
+     }
+    },
+    {
+     "say": "And the code can become wider: ten data shards and four parity shards cost less disk and survive four losses. The scheme is written in every stripe, so old and new live side by side. A good design leaves that door open.",
+     "active": [
+      "g"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Schemes",
+      "rows": {
+       "1+2": "3.0 × disk, 2 losses",
+       "4+2": "1.5 × disk, 2 losses",
+       "6+3": "1.5 × disk, 3 losses",
+       "10+4": "1.4 × disk, 4 losses"
+      }
+     },
+     "ok": [
+      "g"
+     ]
+    }
+   ]
+  }
+ ]
+}

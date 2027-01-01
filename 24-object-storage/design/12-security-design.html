@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Object storage</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="security">Security</h1>
+<h2 id="who-is-who">Who is who <a class="headerlink" href="#who-is-who" title="Permanent link">#</a></h2>
+<p>A caller has an access key and a secret. The secret never travels: both sides compute a signature over method, path, query, host, time and hash of the body. The gateway compares in constant time and does the same work for unknown
+keys, so the answer time does not reveal which keys exist. A signature older than 15 minutes is refused.</p>
+<p>Each bucket has one owner. Only keys of this owner, and administrators, may use it. A stranger gets 403. There are no public buckets: to share an object, the owner makes a link.</p>
+<p><strong>Links</strong> contain a signature for one method, one object and one end time. Changing any part, the end time included, breaks the signature. A link cannot be called back before it ends, except by changing the key. So keep the life short.</p>
+<h2 id="threats-and-answers">Threats and answers <a class="headerlink" href="#threats-and-answers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Someone listens on the network</td>
+<td>TLS at the load balancer in production; the local stack is plain HTTP on 127.0.0.1</td>
+</tr>
+<tr>
+<td>A stolen request is repeated</td>
+<td>works for at most 15 minutes, for the same operation only</td>
+</tr>
+<tr>
+<td>A key with <code>..</code> or an encoded trick reaches another object</td>
+<td>keys with <code>.</code> or <code>..</code> as a part are refused; object names never become file names: shards are named by random ids</td>
+</tr>
+<tr>
+<td>An uploaded web page runs in the name of the site</td>
+<td><code>X-Content-Type-Options: nosniff</code>; serve user content from a domain of its own</td>
+</tr>
+<tr>
+<td>The body is changed on the way</td>
+<td><code>x-amz-content-sha256</code> is part of the signature and compared with the body</td>
+</tr>
+<tr>
+<td>Somebody calls a storage node directly</td>
+<td>shared token and a network policy: only gateways may connect. Next step: mutual TLS, so that a leaked token is not enough</td>
+</tr>
+<tr>
+<td>A flood of large uploads</td>
+<td>the memory budget answers 503 before memory is exhausted, and it also counts what slow clients have not received yet; limits per customer belong to the edge</td>
+</tr>
+<tr>
+<td>Slow clients hold buffers</td>
+<td>the connection timeout of 20 s ends silent ones; a slow but steady client can still hold a stripe. A proxy that buffers helps</td>
+</tr>
+<tr>
+<td>A disk is stolen or sold</td>
+<td>shards are not encrypted here. In production encrypt the disks, or each object with its own key</td>
+</tr>
+<tr>
+<td>Someone deletes everything with a valid key</td>
+<td>versions keep the data; the right to remove versions should be a separate key. The code does not separate them yet</td>
+</tr>
+</tbody>
+</table>
+<h2 id="secrets">Secrets <a class="headerlink" href="#secrets" title="Permanent link">#</a></h2>
+<p><code>OBJECTS_KEYS</code>, <code>OBJECTS_NODE_TOKEN</code> and the database password come from the environment, in Kubernetes from a secret. The gateway does not start without a node token or with a secret of fewer than 16 characters. The values in the compose
+file are for this computer only and say so in their names.</p>
+<h2 id="containers">Containers <a class="headerlink" href="#containers" title="Permanent link">#</a></h2>
+<p>They run as user 10001. In Kubernetes the root file system is read-only, all capabilities are dropped, and storage nodes may not open any connection. Management endpoints have their own port, which the edge does not forward.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

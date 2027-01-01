@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> UP
+  UP --> DOWN: silent for 5 s
+  DOWN --> UP: a sign of life
+  DOWN --> LOST: silent for 15 min,<br/>and at most 2 nodes not up
+  LOST --> UP: it came back

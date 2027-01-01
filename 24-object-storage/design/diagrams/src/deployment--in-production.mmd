@@ -1,0 +1,23 @@
+flowchart TB
+  LB[load balancer, TLS] --> GW
+  subgraph k8s[Kubernetes, namespace object-storage-prod]
+    GW[object-gateway<br/>3 to 30 pods, by CPU]
+    MT[object-maintenance<br/>2 pods]
+    subgraph za[zone a]
+      A[storage-a<br/>3 pods, 4 TB disk each]
+    end
+    subgraph zb[zone b]
+      B[storage-b<br/>3 pods]
+    end
+    subgraph zc[zone c]
+      C[storage-c<br/>3 pods]
+    end
+  end
+  GW --> A
+  GW --> B
+  GW --> C
+  MT --> A
+  MT --> B
+  MT --> C
+  GW --> PG[(PostgreSQL<br/>primary and synchronous standby)]
+  MT --> PG

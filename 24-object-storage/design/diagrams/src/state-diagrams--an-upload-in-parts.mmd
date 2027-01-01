@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> OPEN: POST ?uploads
+  OPEN --> OPEN: a part, also again
+  OPEN --> COMPLETED: complete
+  OPEN --> ABORTED: abort, or 7 days old
+  COMPLETED --> COMPLETED: complete again gives the same object

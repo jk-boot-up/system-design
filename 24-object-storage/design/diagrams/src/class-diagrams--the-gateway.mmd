@@ -1,0 +1,38 @@
+classDiagram
+  class S3Controller
+  class ObjectService
+  class BlobWriter
+  class StripeReader
+  class MetadataStore
+  class ReedSolomon {
+    +encode(data, shardLength)
+    +reconstruct(shards, shardLength)
+  }
+  class Placement {
+    +choose(blob, stripe, alive, shards, maxPerZone)
+  }
+  class ShardStore {
+    <<interface>>
+    +put()
+    +get()
+    +check()
+  }
+  class NodeDirectory
+  class Repairer
+  class Auditor
+  S3Controller --> ObjectService
+  ObjectService --> BlobWriter
+  ObjectService --> StripeReader
+  ObjectService --> MetadataStore
+  BlobWriter --> ReedSolomon
+  BlobWriter --> Placement
+  BlobWriter --> ShardStore
+  StripeReader --> ReedSolomon
+  StripeReader --> ShardStore
+  BlobWriter --> NodeDirectory
+  Repairer --> StripeReader
+  Repairer --> Placement
+  Repairer --> MetadataStore
+  Auditor --> MetadataStore
+  Auditor --> ShardStore
+  HttpShardStore ..|> ShardStore

@@ -1,0 +1,31 @@
+erDiagram
+  bucket ||--o{ object_version : contains
+  object_version ||--o{ object_part : "is made of"
+  object_part }o--|| blob : "points to"
+  blob ||--o{ stripe : "is cut into"
+  stripe ||--o{ repair_task : "may wait for"
+  bucket ||--o{ multipart_upload : has
+  multipart_upload ||--o{ multipart_part : collects
+  multipart_part }o--|| blob : "points to"
+  bucket ||--o{ bucket_event : "is told by"
+  storage_node ||--o{ gc_task : "has to delete"
+  blob {
+    uuid id PK
+    text state "PENDING, LIVE, DELETED"
+    timestamptz delete_after
+  }
+  stripe {
+    uuid blob_id PK
+    int seq PK
+    smallint k
+    smallint m
+    int_array nodes "nodes[i] holds shard i"
+    int_array crcs
+  }
+  object_version {
+    bigint id PK
+    text key "byte order"
+    boolean latest
+    boolean delete_marker
+    text etag
+  }

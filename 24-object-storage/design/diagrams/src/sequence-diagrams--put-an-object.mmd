@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant C as Client
+  participant G as Gateway
+  participant P as PostgreSQL
+  participant N as Six nodes
+  C->>G: PUT /films/a.mp4 (signed)
+  G->>P: insert blob, PENDING
+  loop each stripe of 4 MiB
+    G->>G: 2 parity shards, 6 checksums
+    par six at once
+      G->>N: PUT shard with X-Crc32c
+      N->>N: append, sync
+      N-->>G: 201
+    end
+  end
+  G->>P: blob LIVE, stripes, version, event in one transaction
+  P-->>G: committed
+  G-->>C: 200, ETag

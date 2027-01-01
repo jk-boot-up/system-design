@@ -1,0 +1,19 @@
+classDiagram
+  class StorageNode
+  class VolumeStore {
+    +put(key, data, crc, replace)
+    +read(key)
+    +delete(keys)
+    +scrub(rate)
+    +compact(ratio)
+  }
+  class Volume {
+    +append(header, data)
+    +syncUpTo(end)
+  }
+  class RecordHeader
+  class ShardKey
+  StorageNode --> VolumeStore
+  VolumeStore "1" --> "*" Volume
+  VolumeStore --> ShardKey
+  Volume --> RecordHeader

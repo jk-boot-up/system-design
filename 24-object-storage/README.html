@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Object storage</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Object storage</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="object-storage">Object storage</h1>
+<p>Buckets and objects over an interface in the shape of S3. Objects are cut into stripes, protected by a Reed–Solomon code written by hand, and spread over seven storage nodes in three zones. Two of the nodes may die:
+reads and writes go on, and the lost shards are rebuilt. Names live in PostgreSQL, bytes in append-only volume files. Java 25, Spring Boot 4.2 for the gateway, only the JDK for the storage node.</p>
+<table>
+<thead>
+<tr>
+<th>Read</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="design/walkthrough/index.html">Walkthrough with voice</a></td>
+<td>the system in motion: a write, a dead node, a flipped bit, a compaction</td>
+</tr>
+<tr>
+<td><a href="design/SPEC.html">Specification</a> · <a href="design/01-high-level-design.html">High-level design</a></td>
+<td>what it promises, and how</td>
+</tr>
+<tr>
+<td><a href="design/adr/README.html">Decision records</a></td>
+<td>why this and not that, with numbers</td>
+</tr>
+<tr>
+<td><a href="design/14-capacity-and-performance.html">Capacity and performance</a></td>
+<td>measured here, and the way to 100 times</td>
+</tr>
+<tr>
+<td><a href="design/16-interview-guide.html">Interview guide</a></td>
+<td>the same in 45 minutes</td>
+</tr>
+<tr>
+<td><a href="design/README.html">All design documents</a> · <a href="STATUS.html">Status</a> · <a href="PREREQUISITES.html">Prerequisites</a></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="run-it">Run it <a class="headerlink" href="#run-it" title="Permanent link">#</a></h2>
+<pre><code>./run.sh up       build and start: PostgreSQL, 7 storage nodes, 2 gateways (2.0 GB of memory limits)
+./run.sh demo     a bit is flipped, two nodes die, one is rebuilt: the story in the terminal
+./run.sh smoke    the same as a test, with every byte compared
+./run.sh load     about 80 seconds of load, the last part with a node stopped
+./run.sh test     unit and integration tests
+./run.sh bench    the erasure code alone, on one core
+./run.sh down     stop, and delete the data
+</code></pre>
+<p>Put your own file in, and look where it went:</p>
+<pre><code>s3() { curl -s --aws-sigv4 &quot;aws:amz:us-east-1:s3&quot; --user admin:admin-secret-only-for-local-use &quot;$@&quot;; }
+s3 -X PUT http://localhost:21401/holiday
+s3 -T photo.jpg http://localhost:21401/holiday/photo.jpg
+s3 &quot;http://localhost:21402/holiday&quot;
+s3 &quot;http://localhost:21401/_admin/layout?bucket=holiday&amp;key=photo.jpg&quot;
+</code></pre>
+<h2 id="what-is-where">What is where <a class="headerlink" href="#what-is-where" title="Permanent link">#</a></h2>
+<pre><code>24-object-storage/
+├─ services/object-gateway/   API, erasure code, placement, metadata, repair, audit
+├─ services/storage-node/     volume files, index, checksums, scrub, compaction
+├─ deploy/compose, deploy/k8s
+├─ tests/e2e, tests/performance
+└─ design/                    documents, decisions, walkthrough
+</code></pre>
+<p>Good places to start reading the code: <code>ReedSolomon</code>, <code>VolumeStore</code>, <code>BlobWriter</code>, <code>StripeReader</code>, <code>MetadataStore.commit</code>.</p>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not <a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Runs here</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Everything in the design: coding, placement in zones, quorum, degraded reads, repair, scrub, compaction, uploads in parts, versions, links</td>
+<td>in ten containers with 2,032 MB</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Does not run here</th>
+<th>Why not</th>
+<th>What stands in for it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Independent disks and zones</td>
+<td>seven nodes share one disk; if it dies, all is gone</td>
+<td>the zones are names; the logic of losing one is real, the safety is not</td>
+</tr>
+<tr>
+<td>Nodes with terabytes</td>
+<td>one node of 3.8 TB needs 4 GB of memory for its index and buffers; nine need 36 GB, and this computer has 8</td>
+<td>1 GB per node, volumes of 32 MB</td>
+</tr>
+<tr>
+<td>The Kubernetes setup</td>
+<td>nine storage pods with 4 GB each and three zones</td>
+<td>manifests that are rendered and checked, never started here</td>
+</tr>
+<tr>
+<td>Eleven nines, measured</td>
+<td>one would have to watch billions of stripes for years</td>
+<td>a model, compared with a simulation at high failure rates</td>
+</tr>
+<tr>
+<td>Load beyond one computer</td>
+<td>clients, gateways, nodes and database share the same cores</td>
+<td>measured numbers with this limit named, and arithmetic from there</td>
+</tr>
+</tbody>
+</table>
+<p>Ports 21400 to 21499 on 127.0.0.1; the list is in <a href="design/03-deployment.html">Deployment</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

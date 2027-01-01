@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant M as Maintenance
+  participant P as PostgreSQL
+  participant N as Living nodes
+  M->>P: node 4 silent for too long: LOST
+  M->>P: one repair task per shard on node 4
+  loop until no task is left
+    M->>P: claim 4 tasks, weakest stripe first
+    M->>N: read any 4 shards of the stripe
+    M->>M: compute, compare with the stored checksum
+    M->>N: write to a node that is not in the stripe
+    M->>P: nodes[i] = new node, delete the task
+  end

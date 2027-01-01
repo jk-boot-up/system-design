@@ -1,0 +1,106 @@
+# PostgreSQL for the metadata, seven storage nodes in three zones for the bytes, two gateways. Memory limits add up to 2032 MB.
+name: object-storage
+
+x-node: &node
+  build: ../../services/storage-node
+  image: object-storage/storage-node:0.1.0
+  mem_limit: 144m
+  restart: unless-stopped
+  environment: &node-env
+    NODE_TOKEN: local-node-token-local-node-token
+    NODE_CAPACITY_BYTES: "1073741824"
+    NODE_VOLUME_BYTES: "33554432"
+
+x-gateway: &gateway
+  build: ../../services/object-gateway
+  image: object-storage/object-gateway:0.1.0
+  mem_limit: 416m
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+  environment:
+    DB_URL: jdbc:postgresql://postgres:5432/objects
+    DB_USER: objects
+    DB_PASSWORD: objects
+    OBJECTS_NODE_TOKEN: local-node-token-local-node-token
+    OBJECTS_BUFFER_BYTES: "50331648"          # 48 MB of the 129 MB of heap
+    OBJECTS_KEYS: demo:demo-secret-only-for-local-use:demo,guest:guest-secret-only-for-local-use:guest,admin:admin-secret-only-for-local-use:demo:admin
+    OBJECTS_NODES: 1=a=http://node-1:9000,2=a=http://node-2:9000,3=a=http://node-3:9000,4=b=http://node-4:9000,5=b=http://node-5:9000,6=c=http://node-6:9000,7=c=http://node-7:9000
+    # Short times, so that one can watch: production waits 15 minutes before it gives up a node, because most silent nodes come back.
+    OBJECTS_DOWN_AFTER: 4s
+    OBJECTS_LOST_AFTER: 20s
+    OBJECTS_DELETE_GRACE: 10s
+    OBJECTS_PENDING_TTL: 10m
+    OBJECTS_AUDIT_EVERY: 2m
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    mem_limit: 192m
+    command: ["postgres", "-c", "shared_buffers=48MB", "-c", "max_connections=40"]
+    environment: { POSTGRES_DB: objects, POSTGRES_USER: objects, POSTGRES_PASSWORD: objects }
+    ports: ["127.0.0.1:21432:5432"]
+    volumes: ["postgres:/var/lib/postgresql"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U objects"], interval: 3s, timeout: 3s, retries: 30 }
+
+  gateway-1:
+    <<: *gateway
+    ports: ["127.0.0.1:21401:8080", "127.0.0.1:21411:8081"]
+  gateway-2:
+    <<: *gateway
+    ports: ["127.0.0.1:21402:8080", "127.0.0.1:21412:8081"]
+
+  node-1:
+    <<: *node
+    environment: { <<: *node-env, NODE_ID: node-1 }
+    ports: ["127.0.0.1:21421:9000"]
+    volumes: ["node-1:/data"]
+  node-2:
+    <<: *node
+    environment: { <<: *node-env, NODE_ID: node-2 }
+    ports: ["127.0.0.1:21422:9000"]
+    volumes: ["node-2:/data"]
+  node-3:
+    <<: *node
+    environment: { <<: *node-env, NODE_ID: node-3 }
+    ports: ["127.0.0.1:21423:9000"]
+    volumes: ["node-3:/data"]
+  node-4:
+    <<: *node
+    environment: { <<: *node-env, NODE_ID: node-4 }
+    ports: ["127.0.0.1:21424:9000"]
+    volumes: ["node-4:/data"]
+  node-5:
+    <<: *node
+    environment: { <<: *node-env, NODE_ID: node-5 }
+    ports: ["127.0.0.1:21425:9000"]
+    volumes: ["node-5:/data"]
+  node-6:
+    <<: *node
+    environment: { <<: *node-env, NODE_ID: node-6 }
+    ports: ["127.0.0.1:21426:9000"]
+    volumes: ["node-6:/data"]
+  node-7:
+    <<: *node
+    environment: { <<: *node-env, NODE_ID: node-7 }
+    ports: ["127.0.0.1:21427:9000"]
+    volumes: ["node-7:/data"]
+
+  # Started only by name. Inside Docker, because the way from the Mac into Docker is slower than the gateways.
+  loader:
+    image: eclipse-temurin:25-jdk
+    profiles: [load]
+    mem_limit: 512m
+    volumes: ["../../tests/performance:/load:ro"]
+    environment: { JAVA_TOOL_OPTIONS: "-Xmx320m" }
+    entrypoint: [java, "-Dgateways=gateway-1:8080,gateway-2:8080"]
+
+volumes:
+  postgres:
+  node-1:
+  node-2:
+  node-3:
+  node-4:
+  node-5:
+  node-6:
+  node-7:

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#141b2e;--panel2:#1b243d;--line:#2a3554;--fg:#e8edf7;--mut:#93a0bd;--accent:#6d8cff;--req:#6d8cff;--res:#2fc46b;--evt:#f5a524;--err:#f0525b;--node:#18213a;--glow:rgba(109,140,255,.55)}
+[data-theme="medium"]{--bg:#283041;--panel:#333b50;--panel2:#3d465c;--line:#56607a;--fg:#eef1f7;--mut:#b7bfd2;--accent:#8aa5ff;--req:#8aa5ff;--res:#4fd88a;--evt:#ffb84d;--err:#ff7078;--node:#2f3850;--glow:rgba(138,165,255,.55)}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d3d9e8;--fg:#18202f;--mut:#5b6780;--accent:#3d63f2;--req:#3d63f2;--res:#138a45;--evt:#c77700;--err:#cc2b35;--node:#ffffff;--glow:rgba(61,99,242,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sub{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{background:var(--panel);color:var(--mut);border:0;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.btn{border:1px solid var(--line);border-radius:10px}
+.btn:hover,.seg button:hover{color:var(--fg)}
+.btn.on{border-color:var(--accent);color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside.left{display:none}}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+aside.right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.scn{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.scn small{display:block;color:var(--mut);font-size:12px}
+.scn.on{background:var(--panel2);border-color:var(--accent)}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px}
+.stage svg{width:100%;height:100%;max-height:calc(100vh - 150px)}
+.edge{stroke:var(--line);stroke-width:2;fill:none}
+.edge.dashed{stroke-dasharray:6 6}
+.edge.hot{stroke:var(--accent);stroke-width:3}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node text{fill:var(--fg);font-size:21px;font-weight:650}
+.node text.tech{fill:var(--mut);font-size:16px;font-weight:500}
+.node text.icon{font-size:28px}
+.node.active rect{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 10px var(--glow))}
+.node.ok rect{stroke:var(--res);stroke-width:3}
+.node.bad rect{stroke:var(--err);stroke-width:3}
+.node.dim{opacity:.35}
+.badge rect{rx:9}
+.badge text{font-size:14px;font-weight:700;fill:#fff}
+.pkt circle{stroke:#fff;stroke-width:2}
+.pkt text{font-size:17px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--fg)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.say{font-size:16px;min-height:5.5em}
+.kv{width:100%;border-collapse:collapse;font-size:13px}
+.kv td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:first-child{color:var(--mut);white-space:nowrap}
+.kv tr.changed td{color:var(--evt);font-weight:600}
+.log{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:220px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log .req{color:var(--req)}.log .res{color:var(--res)}.log .event{color:var(--evt)}.log .error{color:var(--err)}
+footer{display:flex;gap:10px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.progress{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:120px;cursor:pointer}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.count{color:var(--mut);font-size:13px;min-width:90px;text-align:right}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div class="grow"></div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--req)"></i>request</span><span><i style="background:var(--res)"></i>response</span>
+    <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
+  </div>
+  <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
+  </div>
+  <a class="btn" href="../README.html" title="Back to the design document">⟵ Design</a>
+</header>
+<main>
+  <aside class="left"><div id="scenarios" role="list" aria-label="Scenarios"></div></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="right">
+    <div class="card"><h3>Narration</h3><div class="say" id="say" aria-live="polite"></div></div>
+    <div class="card"><h3 id="stateTitle">State</h3><table class="kv"><tbody id="state"></tbody></table></div>
+    <div class="card"><h3>Message log</h3><ul class="log" id="log"></ul></div>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="restart" title="Restart scenario">⟲</button>
+  <button class="btn" id="prev" title="Previous step (←)">◀</button>
+  <button class="btn" id="play" title="Play / pause (space)">▶ Play</button>
+  <button class="btn" id="next" title="Next step (→)">▶|</button>
+  <div class="progress" id="progress" title="Jump to a step"><div id="bar"></div></div>
+  <span class="count" id="count"></span>
+  <label class="sub">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
+  <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
+</footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
+<script>
+window.WALKTHROUGH = {"title": "Object storage", "subtitle": "How a film survives two dead disks, a flipped bit and a killed server", "nodes": [{"id": "c", "label": "Client", "kind": "client", "tech": "curl, browser, service", "x": 134, "y": 70}, {"id": "g", "label": "Gateway", "kind": "service", "tech": "cuts, codes, commits", "x": 434, "y": 70}, {"id": "p", "label": "PostgreSQL", "kind": "db", "tech": "names and places", "x": 734, "y": 70}, {"id": "m", "label": "Maintenance", "kind": "job", "tech": "repair · clean · audit", "x": 1034, "y": 70}, {"id": "n1", "label": "Node 1", "kind": "storage", "tech": "zone a", "x": 134, "y": 300}, {"id": "n2", "label": "Node 2", "kind": "storage", "tech": "zone a", "x": 400, "y": 300}, {"id": "n3", "label": "Node 3", "kind": "storage", "tech": "zone a", "x": 666, "y": 300}, {"id": "n4", "label": "Node 4", "kind": "storage", "tech": "zone b", "x": 134, "y": 530}, {"id": "n5", "label": "Node 5", "kind": "storage", "tech": "zone b", "x": 400, "y": 530}, {"id": "n6", "label": "Node 6", "kind": "storage", "tech": "zone c", "x": 666, "y": 530}, {"id": "n7", "label": "Node 7", "kind": "storage", "tech": "zone c", "x": 932, "y": 530}, {"id": "v", "label": "Volume file", "kind": "storage", "tech": "grows at its end", "x": 1034, "y": 300}], "edges": [{"from": "c", "to": "g"}, {"from": "g", "to": "p"}, {"from": "p", "to": "m"}, {"from": "g", "to": "n1"}, {"from": "g", "to": "n2"}, {"from": "g", "to": "n3"}, {"from": "g", "to": "n4"}, {"from": "g", "to": "n5"}, {"from": "g", "to": "n6"}, {"from": "g", "to": "n7"}, {"from": "m", "to": "v", "dashed": true}], "scenarios": [{"id": "write", "title": "A film goes in", "summary": "Bytes first, name last", "steps": [{"say": "A client sends a film of eight mebibytes. The gateway must keep it safe although any disk can die at any moment. Before it touches a single byte, it checks the signature and the owner of the bucket.", "active": ["c", "g"], "packets": [{"from": "c", "to": "g", "label": "PUT film.bin, signed", "kind": "req"}], "state": {"title": "The object", "rows": {"key": "holiday/film.bin", "size": "8,388,608 bytes", "visible to readers": "no", "blob": "not yet"}}}, {"say": "First a note goes into the database: a blob with this number is being uploaded. If the gateway dies in the next second, this note is how the leftovers will be found.", "active": ["g", "p"], "packets": [{"from": "g", "to": "p", "label": "blob PENDING", "kind": "req"}], "state": {"title": "The object", "rows": {"key": "holiday/film.bin", "size": "8,388,608 bytes", "visible to readers": "no", "blob": "PENDING"}}}, {"say": "The film is cut into two stripes of four mebibytes. The first stripe becomes four data shards of one mebibyte. From them the gateway computes two parity shards. Six pieces, and any four of them are enough.", "active": ["g"], "packets": [], "state": {"title": "Stripe 0", "rows": {"data 0": "computed", "data 1": "computed", "data 2": "computed", "data 3": "computed", "parity 0": "computed", "parity 1": "computed"}}}, {"say": "Which nodes get them? Every node draws a score from the number of the blob and its own number. The best six win, but never more than two in one zone. Here node 2 stays out and is the spare.", "active": ["g", "n1", "n3", "n4", "n5", "n6", "n7"], "packets": [], "state": {"title": "Stripe 0", "rows": {"data 0": "node 1", "data 1": "node 4", "data 2": "node 3", "data 3": "node 6", "parity 0": "node 5", "parity 1": "node 7", "spare": "node 2"}}, "dim": ["n2"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "d1", "tone": "ok"}, {"node": "n3", "text": "d2", "tone": "ok"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}, {"node": "n2", "text": "spare", "tone": "warn"}]}, {"say": "All six shards travel at the same time, each with its checksum. A node appends the shard to a file, waits until the disk has it, and only then says yes.", "active": ["g", "n1", "n3", "n4", "n5", "n6", "n7"], "packets": [{"from": "g", "to": "n1", "label": "d0", "kind": "req"}, {"from": "g", "to": "n4", "label": "d1", "kind": "req"}, {"from": "g", "to": "n3", "label": "d2", "kind": "req"}, {"from": "g", "to": "n6", "label": "d3", "kind": "req"}, {"from": "g", "to": "n5", "label": "p0", "kind": "req"}, {"from": "g", "to": "n7", "label": "p1", "kind": "req"}], "state": {"title": "Stripe 0", "rows": {"data 0": "on disk", "data 1": "on disk", "data 2": "on disk", "data 3": "on disk", "parity 0": "on disk", "parity 1": "on disk"}}, "ok": ["n1", "n3", "n4", "n5", "n6", "n7"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "d1", "tone": "ok"}, {"node": "n3", "text": "d2", "tone": "ok"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "The second stripe goes to other places: nodes 6, 1, 5, 4, 3 and 7. Different stripes, different neighbours. That is what makes a rebuild fast later, because every node can help.", "active": ["g", "n6", "n1", "n5", "n4", "n3", "n7"], "packets": [{"from": "g", "to": "n6", "label": "d0", "kind": "req"}, {"from": "g", "to": "n1", "label": "d1", "kind": "req"}, {"from": "g", "to": "n5", "label": "d2", "kind": "req"}, {"from": "g", "to": "n4", "label": "d3", "kind": "req"}], "state": {"title": "Where the shards are", "rows": {"stripe 0": "1 4 3 6 5 7", "stripe 1": "6 1 5 4 3 7", "spare for both": "2"}}, "badges": [{"node": "n6", "text": "d0", "tone": "ok"}, {"node": "n1", "text": "d1", "tone": "ok"}, {"node": "n5", "text": "d2", "tone": "ok"}, {"node": "n4", "text": "d3", "tone": "ok"}, {"node": "n3", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}, {"node": "n2", "text": "spare", "tone": "warn"}]}, {"say": "Now one transaction does everything at once: the blob becomes live, the places are written down, and the name appears. A reader sees all of it or nothing. If the name came first, a crash would leave a name without bytes.", "active": ["g", "p"], "packets": [{"from": "g", "to": "p", "label": "commit", "kind": "req"}, {"from": "p", "to": "g", "label": "done", "kind": "res"}], "state": {"title": "The object", "rows": {"key": "holiday/film.bin", "size": "8,388,608 bytes", "visible to readers": "yes, through every gateway", "blob": "LIVE"}}, "ok": ["p"]}, {"say": "The client gets its yes. Eight mebibytes went in, twelve are on the disks. Three full copies would have needed twenty four, and would survive the same two losses.", "active": ["c", "g"], "packets": [{"from": "g", "to": "c", "label": "200, ETag", "kind": "res"}], "state": {"title": "The price", "rows": {"data": "8 MiB", "4+2 on disk": "12 MiB", "three copies on disk": "24 MiB", "losses survived": "2 in both cases"}}, "ok": ["c"]}]}, {"id": "code", "title": "Any four of six", "summary": "The arithmetic, with real numbers from the code", "steps": [{"say": "Let us make the shards tiny: one byte each. The four data shards spell the word data. As numbers they are 68, 65, 84 and 65.", "active": ["g"], "packets": [], "state": {"title": "One byte per shard", "rows": {"data 0": "68  (D)", "data 1": "65  (A)", "data 2": "84  (T)", "data 3": "65  (A)", "parity 0": "?", "parity 1": "?"}}}, {"say": "Each parity byte is a sum of the four data bytes, each multiplied by its own factor. For the first parity byte the factors are 27, 28, 18 and 20. They come from a matrix that both encoder and decoder know.", "active": ["g"], "packets": [], "state": {"title": "First parity byte", "rows": {"27 × 68": "226", "28 × 65": "79", "18 × 84": "129", "20 × 65": "125", "sum": "?"}}}, {"say": "This is not school arithmetic. Every result must fit into a byte, and every division must work out without a remainder. So adding is exclusive or, and multiplying happens in a field with 256 elements. The sum is 81.", "active": ["g"], "packets": [], "state": {"title": "First parity byte", "rows": {"27 × 68": "226", "28 × 65": "79", "18 × 84": "129", "20 × 65": "125", "sum": "226 ⊕ 79 ⊕ 129 ⊕ 125 = 81"}}}, {"say": "The second parity byte uses other factors: 28, 27, 20 and 18. The result is 52. Two parity bytes are two independent equations about the same four numbers.", "active": ["g"], "packets": [], "state": {"title": "One byte per shard", "rows": {"data 0": "68", "data 1": "65", "data 2": "84", "data 3": "65", "parity 0": "81", "parity 1": "52"}}, "ok": ["g"]}, {"say": "Now nodes 4 and 3 are lost, and with them data 1 and data 2. Two numbers are unknown, and there are two equations. That can be solved, as long as the equations are independent.", "active": ["n4", "n3"], "packets": [], "state": {"title": "One byte per shard", "rows": {"data 0": "68", "data 1": "lost", "data 2": "lost", "data 3": "65", "parity 0": "81", "parity 1": "52"}}, "bad": ["n4", "n3"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "d1 lost", "tone": "bad"}, {"node": "n3", "text": "d2 lost", "tone": "bad"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "The decoder inverts the matrix of the four that are left and gets new factors: 245, 105, 105 and 244. Multiply, add, and out comes 65. The letter A is back, without anyone having kept a copy of it.", "active": ["g"], "packets": [{"from": "n1", "to": "g", "label": "68", "kind": "res"}, {"from": "n6", "to": "g", "label": "65", "kind": "res"}, {"from": "n5", "to": "g", "label": "81", "kind": "res"}, {"from": "n7", "to": "g", "label": "52", "kind": "res"}], "state": {"title": "Data 1 from the four that are left", "rows": {"245 × 68": "from data 0", "105 × 65": "from data 3", "105 × 81": "from parity 0", "244 × 52": "from parity 1", "sum": "65  (A)"}}, "ok": ["g"], "bad": ["n4", "n3"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "d1 lost", "tone": "bad"}, {"node": "n3", "text": "d2 lost", "tone": "bad"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "The tests try every possible loss of up to two shards, not just some. And there is a bonus: with one data shard, all factors are one, and the parity is a plain copy. Replication is the smallest case of the same code.", "active": ["g"], "packets": [], "state": {"title": "The same code", "rows": {"4+2": "1.5 × the disk, 2 losses", "1+2": "3 × the disk, 2 losses: three copies", "used for": "1+2 up to 128 KiB, 4+2 above"}}, "ok": ["g"]}]}, {"id": "degraded", "title": "Two nodes die, the reader notices nothing", "summary": "Calculate instead of wait", "steps": [{"say": "A normal read first. The gateway asks the database where the shards are, then the four nodes with data. The data shards are the data itself, so there is nothing to calculate.", "active": ["c", "g", "p", "n1", "n4", "n3", "n6"], "packets": [{"from": "c", "to": "g", "label": "GET film.bin", "kind": "req"}, {"from": "g", "to": "p", "label": "where?", "kind": "req"}, {"from": "n1", "to": "g", "label": "d0", "kind": "res"}, {"from": "n4", "to": "g", "label": "d1", "kind": "res"}, {"from": "n3", "to": "g", "label": "d2", "kind": "res"}, {"from": "n6", "to": "g", "label": "d3", "kind": "res"}], "state": {"title": "Stripe 0", "rows": {"data 0": "node 1 ✓", "data 1": "node 4 ✓", "data 2": "node 3 ✓", "data 3": "node 6 ✓", "parity 0": "not asked", "parity 1": "not asked"}}, "ok": ["n1", "n4", "n3", "n6"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "d1", "tone": "ok"}, {"node": "n3", "text": "d2", "tone": "ok"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "Now nodes 4 and 6 lose their power. The next reader does not know that yet. The gateway asks as before, and two connections are refused.", "active": ["g"], "packets": [{"from": "g", "to": "n4", "label": "d1?", "kind": "error"}, {"from": "g", "to": "n6", "label": "d3?", "kind": "error"}, {"from": "n1", "to": "g", "label": "d0", "kind": "res"}, {"from": "n3", "to": "g", "label": "d2", "kind": "res"}], "state": {"title": "Stripe 0", "rows": {"data 0": "node 1 ✓", "data 1": "node 4 refused", "data 2": "node 3 ✓", "data 3": "node 6 refused", "parity 0": "not asked", "parity 1": "not asked"}}, "bad": ["n4", "n6"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "no power", "tone": "bad"}, {"node": "n3", "text": "d2", "tone": "ok"}, {"node": "n6", "text": "no power", "tone": "bad"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "It asks for the two parity shards at once. Now four of six are there, and four are enough. The missing two are calculated from the four in front of us, and the stripe is complete.", "active": ["g", "n5", "n7"], "packets": [{"from": "n5", "to": "g", "label": "p0", "kind": "res"}, {"from": "n7", "to": "g", "label": "p1", "kind": "res"}], "state": {"title": "Stripe 0", "rows": {"data 0": "node 1 ✓", "data 1": "computed", "data 2": "node 3 ✓", "data 3": "computed", "parity 0": "node 5 ✓", "parity 1": "node 7 ✓"}}, "ok": ["g"], "bad": ["n4", "n6"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "no power", "tone": "bad"}, {"node": "n3", "text": "d2", "tone": "ok"}, {"node": "n6", "text": "no power", "tone": "bad"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "The reader gets the same bytes, some milliseconds later. The gateway remembers its doubt about nodes 4 and 6 for three seconds, so the next readers ask the parity nodes straight away.", "active": ["c", "g"], "packets": [{"from": "g", "to": "c", "label": "the film", "kind": "res"}], "state": {"title": "The gateway's view", "rows": {"node 4": "doubted for 3 s", "node 6": "doubted for 3 s", "all others": "trusted"}}, "ok": ["c"], "bad": ["n4", "n6"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "doubted", "tone": "bad"}, {"node": "n3", "text": "d2", "tone": "ok"}, {"node": "n6", "text": "doubted", "tone": "bad"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "Can we still write? Five nodes are alive, and a stripe has six shards. The rule is: one more than needed must be on disk. That is five. So the write is accepted, although the sixth shard has no home.", "active": ["c", "g", "n1", "n2", "n3", "n5", "n7"], "packets": [{"from": "c", "to": "g", "label": "PUT later.bin", "kind": "req"}, {"from": "g", "to": "n1", "label": "", "kind": "req"}, {"from": "g", "to": "n2", "label": "", "kind": "req"}, {"from": "g", "to": "n3", "label": "", "kind": "req"}, {"from": "g", "to": "n5", "label": "", "kind": "req"}, {"from": "g", "to": "n7", "label": "", "kind": "req"}], "state": {"title": "Shards on disk", "rows": {"needed to read": "4", "needed to confirm": "5", "on disk": "5", "still missing": "1"}}, "bad": ["n4", "n6"]}, {"say": "The missing shard becomes a task in the database, in the same transaction as the object. Nobody can forget it. With only four shards, one more failure would destroy a confirmed object. That is why four is not enough for a yes.", "active": ["g", "p"], "packets": [{"from": "g", "to": "p", "label": "commit + 1 repair task", "kind": "req"}], "state": {"title": "Shards on disk", "rows": {"needed to read": "4", "needed to confirm": "5", "on disk": "5", "still missing": "1, waiting as a repair task"}}, "ok": ["p"], "bad": ["n4", "n6"]}, {"say": "What about a node that is only slow? After three hundred milliseconds the gateway asks for a parity shard and calculates. Whichever four arrive first win. So the code does not only save data, it also hides the slowest disk.", "active": ["g", "n5"], "packets": [{"from": "n3", "to": "g", "label": "late …", "kind": "error"}, {"from": "n5", "to": "g", "label": "p0", "kind": "res"}], "state": {"title": "Waiting for data 2", "rows": {"0 ms": "asked node 3", "300 ms": "no answer: asked node 5", "a moment later": "computed"}}, "ok": ["g"]}]}, {"id": "rebuild", "title": "A node is given up and rebuilt", "summary": "When to wait, and when to act", "steps": [{"say": "Node 4 is silent. After five seconds it counts as down and gets no new data. But nothing is copied yet. Most silent nodes are only restarting, and copying terabytes for a restart would be waste.", "active": ["m", "p", "n4"], "packets": [{"from": "m", "to": "p", "label": "node 4: DOWN", "kind": "event"}], "state": {"title": "Node 4", "rows": {"silent for": "5 s", "state": "DOWN", "new shards": "none", "rebuild": "not yet"}}, "bad": ["n4"], "badges": [{"node": "n4", "text": "DOWN", "tone": "warn"}]}, {"say": "Meanwhile node 6 comes back. It has all its shards. Tasks that were waiting for it see that the shard is there, and vanish. Patience has saved all that copying.", "active": ["m", "n6"], "packets": [{"from": "n6", "to": "m", "label": "alive", "kind": "res"}], "state": {"title": "Node 6", "rows": {"state": "UP", "its shards": "intact", "copied for it": "nothing"}}, "ok": ["n6"], "bad": ["n4"]}, {"say": "Node 4 stays silent. In production after fifteen minutes, here after twenty seconds, it is given up. Every shard it held becomes one task. Our film has two there: data 1 of the first stripe and data 3 of the second.", "active": ["m", "p"], "packets": [{"from": "m", "to": "p", "label": "LOST: one task per shard", "kind": "event"}], "state": {"title": "Repair tasks", "rows": {"film, stripe 0, data 1": "waiting", "film, stripe 1, data 3": "waiting", "order": "the weakest stripe first"}}, "bad": ["n4"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "LOST", "tone": "bad"}, {"node": "n3", "text": "d2", "tone": "ok"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "But stop. What if three nodes had gone silent together? Then it is almost surely the network. A rebuild would flood the rest with copies of data that is not lost. So with more than two silent nodes, nobody is given up.", "active": ["m"], "packets": [], "state": {"title": "The brake", "rows": {"silent nodes": "1", "allowed for a rebuild": "up to 2", "decision": "go on"}}, "bad": ["n4"]}, {"say": "A maintenance worker claims the first task. It reads four other shards, calculates data 1, and compares the checksum with the one from the day the film arrived. If they differed, it would write nothing.", "active": ["m", "n1", "n3", "n6", "n5"], "packets": [{"from": "n1", "to": "g", "label": "d0", "kind": "res"}, {"from": "n3", "to": "g", "label": "d2", "kind": "res"}, {"from": "n6", "to": "g", "label": "d3", "kind": "res"}, {"from": "n5", "to": "g", "label": "p0", "kind": "res"}], "state": {"title": "Repair tasks", "rows": {"film, stripe 0, data 1": "computed, checksum equal", "film, stripe 1, data 3": "waiting", "order": "the weakest stripe first"}}, "bad": ["n4"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "LOST", "tone": "bad"}, {"node": "n3", "text": "d2", "tone": "ok"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "The new home must be a node that has no shard of this stripe. Only node 2 is free. That puts three shards into zone a, one more than we like. With nine nodes there would be a better place.", "active": ["g", "n2"], "packets": [{"from": "g", "to": "n2", "label": "d1", "kind": "req"}], "state": {"title": "Where the shards are", "rows": {"stripe 0": "1 2 3 6 5 7", "stripe 1": "6 1 5 4 3 7", "free node for both": "2"}}, "ok": ["n2"], "bad": ["n4"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "LOST", "tone": "bad"}, {"node": "n3", "text": "d2", "tone": "ok"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}, {"node": "n2", "text": "d1", "tone": "ok"}]}, {"say": "The second stripe follows, and the film can lose two nodes again. For one mebibyte rebuilt, four were read. That is the price of paying only half extra for safety.", "active": ["g", "n2", "p"], "packets": [{"from": "g", "to": "n2", "label": "d3 of stripe 1", "kind": "req"}, {"from": "g", "to": "p", "label": "new places", "kind": "req"}], "state": {"title": "Where the shards are", "rows": {"stripe 0": "1 2 3 6 5 7", "stripe 1": "6 1 5 2 3 7", "tasks waiting": "0"}}, "ok": ["n2", "p"], "bad": ["n4"], "badges": [{"node": "n6", "text": "d0", "tone": "ok"}, {"node": "n1", "text": "d1", "tone": "ok"}, {"node": "n5", "text": "d2", "tone": "ok"}, {"node": "n2", "text": "d3", "tone": "ok"}, {"node": "n3", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}, {"node": "n4", "text": "LOST", "tone": "warn"}]}, {"say": "Hours later node 4 returns with its old disk. Its shards live elsewhere now. The audit compares each shard on the node with the database, finds no reason to keep it, and deletes it.", "active": ["m", "n4", "p"], "packets": [{"from": "m", "to": "p", "label": "who needs these?", "kind": "req"}, {"from": "p", "to": "m", "label": "nobody", "kind": "res"}], "state": {"title": "Audit of node 4", "rows": {"stripe 0, data 1": "lives on node 2: delete", "stripe 1, data 3": "lives on node 2: delete", "state of node 4": "UP, empty, ready"}}, "ok": ["n4"]}]}, {"id": "bitrot", "title": "One flipped bit", "summary": "Damage is found before it matters", "steps": [{"say": "Disks do not only die. Sometimes they return a wrong bit and say nothing. On node 3, one bit of our film has just changed.", "active": ["n3", "v"], "packets": [], "state": {"title": "Shard data 2 on node 3", "rows": {"stored checksum": "as written", "bytes on disk": "one bit changed", "anybody knows": "no"}}, "bad": ["n3"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "d1", "tone": "ok"}, {"node": "n3", "text": "d2 damaged", "tone": "bad"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "A reader asks for the film. Node 3 reads the shard and compares the checksum. It does not match. The node refuses to hand out the bytes. An error is honest; wrong bytes are not.", "active": ["g", "n3"], "packets": [{"from": "g", "to": "n3", "label": "d2?", "kind": "req"}, {"from": "n3", "to": "g", "label": "422 damaged", "kind": "error"}], "state": {"title": "Shard data 2 on node 3", "rows": {"stored checksum": "as written", "bytes on disk": "one bit changed", "anybody knows": "node 3 and the gateway"}}, "bad": ["n3"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "d1", "tone": "ok"}, {"node": "n3", "text": "d2 damaged", "tone": "bad"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "For the gateway a damaged shard is a missing shard. It takes a parity shard and calculates. The reader gets the right film. If a wrong shard had gone into the calculation, it would have spoiled everything, so the checksum must come first.", "active": ["g", "n5", "c"], "packets": [{"from": "n5", "to": "g", "label": "p0", "kind": "res"}, {"from": "g", "to": "c", "label": "the film", "kind": "res"}], "state": {"title": "Stripe 0", "rows": {"data 0": "node 1 ✓", "data 1": "node 4 ✓", "data 2": "damaged → computed", "data 3": "node 6 ✓", "parity 0": "node 5 ✓", "parity 1": "not asked"}}, "ok": ["c"], "bad": ["n3"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "d1", "tone": "ok"}, {"node": "n3", "text": "d2 damaged", "tone": "bad"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "The read also leaves a repair task. A second later the shard is calculated again and written back to node 3: a new record at the end of the file. The damaged one is now garbage.", "active": ["m", "p", "n3"], "packets": [{"from": "p", "to": "m", "label": "repair data 2", "kind": "event"}, {"from": "g", "to": "n3", "label": "d2 again", "kind": "req"}], "state": {"title": "Shard data 2 on node 3", "rows": {"stored checksum": "as written", "bytes on disk": "correct", "old record": "garbage, waits for compaction"}}, "ok": ["n3"], "badges": [{"node": "n1", "text": "d0", "tone": "ok"}, {"node": "n4", "text": "d1", "tone": "ok"}, {"node": "n3", "text": "d2", "tone": "ok"}, {"node": "n6", "text": "d3", "tone": "ok"}, {"node": "n5", "text": "p0", "tone": "ok"}, {"node": "n7", "text": "p1", "tone": "ok"}]}, {"say": "But what about shards that nobody reads? Parity shards are never touched in good times. So each node reads all of its shards in the background, slowly, and compares every checksum. This is called scrubbing.", "active": ["n5", "n7", "v"], "packets": [], "state": {"title": "Scrub", "rows": {"speed": "8 MB per second", "1 TB takes": "35 hours", "reads": "all shards, also parity"}}}, {"say": "Think about why this matters. If damage stayed hidden, it would show up on the day when a node dies and exactly this shard is needed. Two small problems would become one lost object.", "active": ["m"], "packets": [], "state": {"title": "Why scrub", "rows": {"hidden damage": "1 shard", "plus one dead node": "2 shards", "plus one more": "object lost"}}, "ok": ["m"]}]}, {"id": "compaction", "title": "Deleted data must not come back", "summary": "Tombstones, and when they may go", "steps": [{"say": "Let us look inside a node. A volume file only grows at its end. Each shard is a record: a header of 48 bytes, then the data. The map in memory says where each one begins.", "active": ["v"], "packets": [], "state": {"title": "Volume 1", "rows": {"at 32": "shard A", "at 1,048,656": "shard B", "at 2,097,280": "shard C", "in memory": "A, B, C"}}}, {"say": "Somebody deletes A. We do not cut a hole into the file. We append a small record, a tombstone, that says: A is gone. It lands in volume 2, because volume 1 is full. In memory A disappears at once.", "active": ["g", "v"], "packets": [{"from": "g", "to": "n3", "label": "delete A", "kind": "req"}], "state": {"title": "The files", "rows": {"volume 1": "A (dead), B, C", "volume 2": "D, E, tombstone A", "in memory": "B, C, D, E"}}}, {"say": "Why a tombstone at all? Because the map lives in memory only. After a restart the node reads all files in order: it finds A, then the tombstone, and forgets A again.", "active": ["v"], "packets": [], "state": {"title": "Restart, reading in order", "rows": {"volume 1": "A, B, C → A, B, C", "volume 2": "D, E, tombstone A", "in memory": "B, C, D, E"}}, "ok": ["v"]}, {"say": "Now compaction. D is deleted as well, volume 2 is half garbage, and its living records are copied to a new file. Here is the trap. The tombstone of A looks like garbage too. Shall we throw it away?", "active": ["v"], "packets": [], "state": {"title": "Compacting volume 2", "rows": {"volume 1": "A (dead), B, C", "volume 2": "D (dead), E, tombstone A", "copy E": "yes", "copy tombstone A": "?"}}}, {"say": "Suppose we do. At the next restart the node reads volume 1, finds A, and no tombstone. A deleted photo is back. For the person who deleted it, this is worse than a lost one.", "active": ["v"], "packets": [], "state": {"title": "If the tombstone were dropped", "rows": {"volume 1": "A, B, C", "volume 2": "E", "in memory after restart": "A is back!"}}, "bad": ["v"]}, {"say": "So the rule is: a tombstone may go only when no older file can still hold what it kills. Volume 1 has a dead record and was never cleaned. The tombstone is copied.", "active": ["v"], "packets": [], "state": {"title": "Compacting volume 2", "rows": {"volume 1": "A (dead), B, C", "volume 2 new": "E, tombstone A", "older files clean": "no: keep the tombstone"}}, "ok": ["v"]}, {"say": "Later volume 1 is compacted and A is really gone. The file notes up to which moment it is clean. At its next turn volume 2 sees that, and drops the tombstone. Space comes back, and nothing deleted does.", "active": ["v"], "packets": [], "state": {"title": "After both turns", "rows": {"volume 1": "B, C — clean as of now", "volume 2": "E", "older files clean": "yes: tombstone dropped", "in memory": "B, C, E"}}, "ok": ["v"]}]}, {"id": "crash", "title": "A gateway dies in the middle", "summary": "Garbage, but never a broken object", "steps": [{"say": "A client replaces the film with a new cut. The gateway has noted the new blob and stored the first stripe. The old film is still the one that everybody sees.", "active": ["c", "g", "n1", "n4"], "packets": [{"from": "c", "to": "g", "label": "PUT film.bin", "kind": "req"}, {"from": "g", "to": "n1", "label": "d0", "kind": "req"}, {"from": "g", "to": "n4", "label": "d1", "kind": "req"}], "state": {"title": "In the database", "rows": {"holiday/film.bin": "→ old blob, LIVE", "new blob": "PENDING", "shards of the new blob": "6 on disk, no name"}}}, {"say": "Then the gateway is killed. The connection breaks, and the client knows that it has no answer. What is left is six shards that no name points to, and a note.", "active": ["g"], "packets": [{"from": "g", "to": "c", "label": "connection lost", "kind": "error"}], "state": {"title": "In the database", "rows": {"holiday/film.bin": "→ old blob, LIVE", "new blob": "PENDING", "shards of the new blob": "6 on disk, no name"}}, "bad": ["g"], "badges": [{"node": "g", "text": "killed", "tone": "warn"}, {"node": "n1", "text": "no name", "tone": "warn"}, {"node": "n4", "text": "no name", "tone": "warn"}]}, {"say": "A reader comes through the other gateway and gets the old film, complete. There is no moment in which the name points to half a film. That is the reason for the order: bytes first, name last.", "active": ["c", "p"], "packets": [{"from": "p", "to": "c", "label": "old film, complete", "kind": "res"}], "state": {"title": "In the database", "rows": {"holiday/film.bin": "→ old blob, LIVE", "new blob": "PENDING", "a reader sees": "the old film"}}, "ok": ["c"], "bad": ["g"]}, {"say": "The client simply sends the film again, through the living gateway. It becomes a third blob with its own number. Now the name points to it, and the old film becomes garbage.", "active": ["c", "g", "p"], "packets": [{"from": "c", "to": "g", "label": "PUT film.bin again", "kind": "req"}, {"from": "g", "to": "p", "label": "commit", "kind": "req"}], "state": {"title": "In the database", "rows": {"holiday/film.bin": "→ third blob, LIVE", "old blob": "DELETED, kept for 5 minutes", "new blob": "PENDING, abandoned"}}, "ok": ["p"]}, {"say": "Why keep the old bytes for five minutes? Because somebody may be in the middle of reading them. The name is gone at once, the bytes a little later, and that reader finishes in peace.", "active": ["m", "p"], "packets": [], "state": {"title": "The cleaner", "rows": {"old blob": "after 5 minutes: delete its shards", "abandoned blob": "after 24 hours: ask all nodes to delete it"}}}, {"say": "The cleaner writes one delete task per node. If a node is off, its task waits. And should anything still slip through, the audit finds shards without a reason. Every crash between two steps ends as garbage that somebody collects.", "active": ["m", "p", "n1", "n4"], "packets": [{"from": "p", "to": "m", "label": "delete tasks", "kind": "event"}], "state": {"title": "Left over", "rows": {"old blob": "gone", "abandoned blob": "gone", "names": "1", "blobs": "1"}}, "ok": ["m", "p"]}]}, {"id": "race", "title": "Twenty clients, one name", "summary": "Exactly one wins", "steps": [{"say": "Twenty clients want to create the same object: a lock file for a nightly job. Each says: only if it does not exist yet. All upload at the same moment, through both gateways.", "active": ["c", "g"], "packets": [{"from": "c", "to": "g", "label": "20 × PUT, If-None-Match: *", "kind": "req"}], "state": {"title": "The key jobs/nightly", "rows": {"exists": "no", "uploads running": "20", "winners": "0"}}}, {"say": "Looking first and writing later would not do. All twenty would look, all would see nothing, and all would write. The check and the write must be one step.", "active": ["g", "p"], "packets": [{"from": "g", "to": "p", "label": "exists? × 20", "kind": "req"}, {"from": "p", "to": "g", "label": "no × 20", "kind": "res"}], "state": {"title": "The key jobs/nightly", "rows": {"exists": "no, for all twenty", "uploads running": "20", "winners": "0"}}, "bad": ["g"]}, {"say": "So the bytes are stored first, by all twenty, under twenty different numbers. That needs no order. Only the commit does: it takes a lock on this one key. Other keys are not held up.", "active": ["g", "p"], "packets": [{"from": "g", "to": "p", "label": "commit × 20", "kind": "req"}], "state": {"title": "The key jobs/nightly", "rows": {"lock held by": "client 7", "waiting": "19", "winners": "0"}}}, {"say": "The first one in finds no object, writes the name and lets go of the lock. The next one gets the lock, looks again, and now there is an object. It is refused with status 412.", "active": ["p", "g"], "packets": [{"from": "p", "to": "g", "label": "done", "kind": "res"}, {"from": "p", "to": "g", "label": "412 × 19", "kind": "error"}], "state": {"title": "The key jobs/nightly", "rows": {"exists": "yes, by client 7", "winners": "1", "refused": "19"}}, "ok": ["p"]}, {"say": "Nineteen clients uploaded for nothing. Their blobs are marked for deletion at once, because nobody ever saw them. A test runs exactly this race and counts: one winner, and three shards left on the nodes.", "active": ["m", "p"], "packets": [{"from": "p", "to": "m", "label": "19 blobs to delete", "kind": "event"}], "state": {"title": "After cleaning", "rows": {"objects": "1", "shards on the nodes": "3 (small object: three copies)", "waste": "0"}}, "ok": ["m"]}, {"say": "The same lock makes safe updates possible. Read a counter with its tag, add one, and write only if the tag is still the same. Five clients adding five times each give twenty five, not less.", "active": ["c", "g", "p"], "packets": [{"from": "c", "to": "g", "label": "PUT, If-Match: tag", "kind": "req"}], "state": {"title": "The counter", "rows": {"clients": "5", "increments each": "5", "result": "25", "lost updates": "0"}}, "ok": ["p"]}]}, {"id": "growth", "title": "More data, more nodes", "summary": "What changes at ten and a hundred times", "steps": [{"say": "The disks fill up, so an eleventh node joins ten others. With the simple rule, number modulo ten, nearly every stripe would now have to move. We cannot copy a petabyte because we bought one disk.", "active": ["g"], "packets": [], "state": {"title": "A new node, by simple modulo", "rows": {"nodes": "10 → 11", "shards that move": "about 91%"}}, "bad": ["g"]}, {"say": "With our scores, the new node draws a number for each stripe like all others. It wins its fair share, six out of eleven stripes get one shard there, and between the old nodes nothing changes.", "active": ["g"], "packets": [], "state": {"title": "A new node, by scores", "rows": {"nodes": "10 → 11", "new stripes with a shard there": "6 of 11, or 55%", "changes between old nodes": "none"}}, "ok": ["g"]}, {"say": "Existing stripes do not move at all, because their places are written down in the database. The new node just fills up with new data. The price is an uneven load for a while.", "active": ["p"], "packets": [], "state": {"title": "Written down", "rows": {"per stripe of 4 MiB": "about 150 bytes", "1 PB of data": "about 240 million rows", "moves when a node joins": "none"}}, "ok": ["p"]}, {"say": "More nodes also make repair faster. The stripes of a dead node are spread over all others, and all others help. One hundred nodes rebuild a disk much faster than ten. Fast repair is what makes data safe.", "active": ["m"], "packets": [], "state": {"title": "Rebuild 16 TB, at 20 MB/s per disk", "rows": {"to read": "64 TB", "with 10 disks helping": "89 hours", "with 117 disks helping": "7.6 hours"}}, "ok": ["m"]}, {"say": "At a hundred times the size, the database is the limit, not the disks. Then it is split by bucket and key. Each commit touches only one key, so no transaction ever crosses the border.", "active": ["p"], "packets": [], "state": {"title": "Split by bucket and key", "rows": {"one write touches": "one key", "crosses shards": "never", "a listing": "walks through neighbouring ranges"}}}, {"say": "And the code can become wider: ten data shards and four parity shards cost less disk and survive four losses. The scheme is written in every stripe, so old and new live side by side. A good design leaves that door open.", "active": ["g"], "packets": [], "state": {"title": "Schemes", "rows": {"1+2": "3.0 × disk, 2 losses", "4+2": "1.5 × disk, 2 losses", "6+3": "1.5 × disk, 3 losses", "10+4": "1.4 × disk, 4 losses"}}, "ok": ["g"]}]}]};
+</script>
+<script>
+/*
+ * Walkthrough engine: animates a system diagram step by step.
+ * Data (window.WALKTHROUGH) = { title, subtitle, nodes[], edges[], scenarios[] }
+ *   node:     { id, label, kind, tech, x, y }          kind: client | edge | service | db | cache | queue | search | external | job
+ *   edge:     { from, to, dashed }
+ *   scenario: { id, title, summary, steps[] }
+ *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
+ *             packet kind: req | res | event | error
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
+ */
+(function () {
+  'use strict';
+  const W = window.WALKTHROUGH;
+  const $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICONS = { client: '👤', edge: '🛡', service: '⚙', db: '🛢', cache: '⚡', queue: '📨', search: '🔎', external: '🌐', job: '⏱', analytics: '📊', storage: '🗂' };
+  const NODE_W = 228, NODE_H = 78;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
+  const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
+
+  // ---------- diagram ----------
+  const svg = document.createElementNS(NS, 'svg');
+  const maxX = Math.max(...W.nodes.map(n => n.x)) + NODE_W / 2 + 20, maxY = Math.max(...W.nodes.map(n => n.y)) + NODE_H / 2 + 30;
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', W.title + ' architecture diagram');
+  const gEdges = el('g'), gNodes = el('g'), gPkts = el('g');
+  svg.append(gEdges, gNodes, gPkts);
+  $('#stage').append(svg);
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  const edgeEls = {};
+  for (const e of W.edges || []) {
+    const a = nodesById[e.from], b = nodesById[e.to];
+    if (!a || !b) { console.error('edge with unknown node', e); continue; }
+    const line = el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'edge' + (e.dashed ? ' dashed' : '') });
+    gEdges.append(line);
+    edgeEls[e.from + '>' + e.to] = edgeEls[e.to + '>' + e.from] = line;
+  }
+  const nodeEls = {};
+  for (const n of W.nodes) {
+    const g = el('g', { class: 'node', transform: `translate(${n.x - NODE_W / 2},${n.y - NODE_H / 2})` });
+    g.append(el('rect', { width: NODE_W, height: NODE_H, rx: n.kind === 'db' || n.kind === 'cache' ? 18 : 12 }));
+    g.append(el("text", { x: 16, y: 48, class: "icon" }, ICONS[n.kind] || "■"));
+    g.append(el("text", { x: 56, y: 34 }, n.label));
+    if (n.tech) g.append(el("text", { x: 56, y: 57, class: "tech" }, n.tech));
+    const title = el('title', {}, `${n.label}${n.tech ? ' — ' + n.tech : ''}`);
+    g.append(title);
+    gNodes.append(g);
+    nodeEls[n.id] = g;
+  }
+
+  // ---------- scenario list ----------
+  W.scenarios.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'scn';
+    b.innerHTML = `${esc(s.title)}<small>${esc(s.summary || '')}</small>`;
+    b.onclick = () => { pause(); select(i); };
+    $('#scenarios').append(b);
+  });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- rendering a step ----------
+  function scenario() { return W.scenarios[state.scenario]; }
+
+  function select(i) {
+    state.scenario = i;
+    state.step = -1;
+    state.prevRows = {};
+    document.querySelectorAll('.scn').forEach((b, j) => b.classList.toggle('on', j === i));
+    $('#log').innerHTML = '';
+    show(0);
+  }
+
+  function show(i) {
+    const steps = scenario().steps;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i <= state.step) {          // going back, or the same step again: rebuild the log up to this step
+      $('#log').innerHTML = '';
+      state.prevRows = {};
+      for (let k = 0; k < i; k++) appendLog(steps[k]);
+    }
+    state.step = i;
+    const st = steps[i];
+    clearAnimations();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle('active', (st.active || []).includes(id));
+      g.classList.toggle('ok', (st.ok || []).includes(id));
+      g.classList.toggle('bad', (st.bad || []).includes(id));
+      g.classList.toggle('dim', (st.dim || []).includes(id));
+      g.querySelectorAll('.badge').forEach(b => b.remove());
+    }
+    Object.values(edgeEls).forEach(l => l.classList.remove('hot'));
+    for (const b of st.badges || []) badge(b);
+    $('#say').textContent = st.say;
+    renderState(currentState(steps, i));
+    appendLog(st);
+    $('#count').textContent = `Step ${i + 1} / ${steps.length}`;
+    $('#bar').style.width = `${((i + 1) / steps.length) * 100}%`;
+    animatePackets(st.packets || []);
+    speak(st.say);
+    if (state.playing) schedule();
+  }
+
+  function badge({ node, text, tone }) {
+    const g = nodeEls[node];
+    if (!g) return;
+    const color = { ok: 'var(--res)', bad: 'var(--err)', warn: 'var(--evt)' }[tone] || 'var(--accent)';
+    const w = Math.max(34, text.length * 8.5 + 18);
+    const b = el('g', { class: 'badge', transform: `translate(${NODE_W - w + 8},-10)` });
+    b.append(el('rect', { width: w, height: 24, rx: 12, style: `fill:${color}` }), el('text', { x: w / 2, y: 17, 'text-anchor': 'middle' }, text));
+    g.append(b);
+  }
+
+  // the most recent state at or before step i, so the panel keeps showing the latest known values
+  function currentState(steps, i) {
+    for (let k = i; k >= 0; k--) if (steps[k].state) return steps[k].state;
+    return null;
+  }
+
+  function renderState(s) {
+    const box = $('#state'), card = box.closest('.card');
+    if (!s) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    $('#stateTitle').textContent = s.title || 'State';
+    box.innerHTML = Object.entries(s.rows || {}).map(([k, v]) => {
+      const changed = state.prevRows[k] !== undefined && state.prevRows[k] !== String(v);
+      return `<tr class="${changed ? 'changed' : ''}"><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    }).join('');
+    state.prevRows = Object.fromEntries(Object.entries(s.rows || {}).map(([k, v]) => [k, String(v)]));
+  }
+
+  function appendLog(st) {
+    const lines = [];
+    for (const p of st.packets || []) lines.push([p.kind || 'req', `${nodesById[p.from]?.label} → ${nodesById[p.to]?.label}: ${p.label}`]);
+    if (st.log) lines.push(['', st.log]);
+    for (const [cls, text] of lines) {
+      const li = document.createElement('li');
+      li.className = cls;
+      li.textContent = text;
+      $('#log').append(li);
+    }
+    $('#log').scrollTop = $('#log').scrollHeight;
+  }
+
+  // ---------- packets ----------
+  function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
+
+  // Where the line from one box to another leaves the first one, with room for the dot: a message never covers the name of a box.
+  function border(from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const t = Math.min(0.5, (NODE_W / 2 + 14) / Math.abs(dx || 1e-9), (NODE_H / 2 + 14) / Math.abs(dy || 1e-9));
+    return { x: from.x + dx * t, y: from.y + dy * t };
+  }
+
+  function animatePackets(packets) {
+    const dur = 900 / state.speed;
+    packets.forEach((p, k) => {
+      const from = nodesById[p.from], to = nodesById[p.to];
+      if (!from || !to) { console.error('packet with unknown node', p); return; }
+      const a = border(from, to), b = border(to, from);
+      const line = edgeEls[p.from + '>' + p.to];
+      if (line) line.classList.add('hot');
+      const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
+      const g = el('g', { class: 'pkt', opacity: 0 });
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', to.x > from.x ? { x: -8, y: -16, 'text-anchor': 'end' } : { x: 8, y: -16 }, p.label));
+      gPkts.append(g);
+      const start = performance.now() + k * dur * 0.6;
+      const frame = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e},${a.y + (b.y - a.y) * e})`);
+        g.setAttribute('opacity', now < start ? 0 : 1);
+        if (t < 1) state.anim.push(requestAnimationFrame(frame));
+      };
+      state.anim.push(requestAnimationFrame(frame));
+    });
+  }
+
+  // ---------- narration ----------
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
+  }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
+
+  let speaking = false;
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    speaking = false;
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
+    speaking = true;
+    synth.speak(u);
+  }
+
+  function setNarration(on) {
+    state.narrate = on;
+    store('wt-narrate', on ? 'on' : 'off');
+    const b = $('#narrate');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
+    b.setAttribute('aria-pressed', on);
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
+  }
+
+  // ---------- playback ----------
+  function schedule(afterSpeech) {
+    clearTimeout(state.timer);
+    if (state.narrate && speaking && !afterSpeech) return;     // wait for the sentence to finish
+    const delay = state.narrate ? 600 : Math.max(1800, 2600 / state.speed);
+    state.timer = setTimeout(next, delay);
+  }
+
+  function next() {
+    const steps = scenario().steps;
+    if (state.step < steps.length - 1) show(state.step + 1);
+    else if (state.scenario < W.scenarios.length - 1 && $('#autoNext').checked) select(state.scenario + 1);
+    else pause();
+  }
+
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
+
+  $('#play').onclick = () => (state.playing ? pause() : play());
+  $('#prev').onclick = () => { pause(); show(state.step - 1); };
+  $('#next').onclick = () => { pause(); show(state.step + 1); };
+  $('#restart').onclick = () => { pause(); select(state.scenario); };
+  $('#narrate').onclick = () => setNarration(!state.narrate);
+  $('#speed').value = String(state.speed);
+  $('#speed').onchange = e => { state.speed = +e.target.value; store('wt-speed', state.speed); };
+  $('#progress').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pause();
+    show(Math.floor(((e.clientX - r.left) / r.width) * scenario().steps.length));
+  };
+
+  // ---------- themes ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store('sd-theme', t);
+    document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('on', b.dataset.setTheme === t));
+  }
+  document.querySelectorAll('[data-set-theme]').forEach(b => (b.onclick = () => setTheme(b.dataset.setTheme)));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); show(state.step + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); show(state.step - 1); }
+    else if (e.key.toLowerCase() === 'n') setNarration(!state.narrate);
+    else if (e.key.toLowerCase() === 't') {
+      const order = ['light', 'medium', 'dark'];
+      setTheme(order[(order.indexOf(document.documentElement.dataset.theme) + 1) % 3]);
+    }
+  });
+
+  // ---------- start ----------
+  $('#title').textContent = W.title;
+  $('#subtitle').textContent = W.subtitle || '';
+  document.title = W.title + ' — walkthrough';
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  setNarration(state.narrate);
+  const hash = location.hash.replace('#', '');
+  const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
+  select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
+
+  // test hook: lets automated checks walk every step
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
+})();
+
+</script>
+</body>
+</html>

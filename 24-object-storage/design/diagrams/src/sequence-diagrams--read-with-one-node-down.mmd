@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant C as Client
+  participant G as Gateway
+  participant A as Nodes with shards 0, 1, 2
+  participant D as Node with shard 3
+  participant Q as Node with shard 4 (parity)
+  C->>G: GET /films/a.mp4
+  par
+    G->>A: GET shards 0, 1, 2
+    G->>D: GET shard 3
+  end
+  A-->>G: three shards
+  D--xG: connection refused
+  G->>Q: GET shard 4
+  Q-->>G: parity shard
+  G->>G: compute shard 3
+  G-->>C: the bytes
