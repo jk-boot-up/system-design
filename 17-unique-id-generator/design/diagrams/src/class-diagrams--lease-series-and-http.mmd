@@ -1,0 +1,27 @@
+classDiagram
+  class LeaseStore {
+    <<interface>>
+    +acquire(owner, leaseMs) Lease
+    +renew(worker, epoch, leaseMs) Renewal
+    +release(worker, epoch, lastUsed)
+  }
+  class LeaseKeeper {
+    -lastUsed long
+    +tick() Outcome
+    +stop()
+    +clockOffsetMs() long
+  }
+  class LeaseRunner {
+    +start()
+    +stop()
+  }
+  LeaseStore <|.. PostgresLeaseStore
+  LeaseStore <|.. MemoryLeaseStore : tests
+  LeaseKeeper --> LeaseStore
+  LeaseKeeper --> SnowflakeGenerator
+  LeaseRunner --> LeaseKeeper
+  NumberSeries --> SegmentAllocator
+  RangeSource <|.. PostgresSeriesStore
+  IdController --> SnowflakeGenerator
+  IdController --> UuidV7Generator
+  IdController --> NumberSeries

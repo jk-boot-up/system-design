@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Unique identifier generator</a>
+  <span class="src">results.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="measured-results">Measured results</h1>
+<p>Apple M2, 8 cores, 8 GB, macOS; Docker with 4 processors and 4 GB; Java 25; PostgreSQL 18.7; 2 January 2027. The Mac was in low power mode and short of memory, so a quiet computer will be faster, above all at the slow end.</p>
+<h2 id="the-service">The service <a class="headerlink" href="#the-service" title="Permanent link">#</a></h2>
+<p><code>./run.sh load</code>. Two nodes with two processors each, 32 callers in a closed loop: each asks again when it has its answer. The load program runs in Docker beside the nodes. 30 seconds of warm-up come first, then 12 seconds for each row.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Calls a second</th>
+<th style="text-align:right">Identifiers a second</th>
+<th style="text-align:right">p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+<th>Calls a second in four runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake, one in a call</td>
+<td style="text-align:right">9,207</td>
+<td style="text-align:right">9,207</td>
+<td style="text-align:right">1.87 ms</td>
+<td style="text-align:right">10.58 ms</td>
+<td style="text-align:right">19.41 ms</td>
+<td>9,207 to 16,866</td>
+</tr>
+<tr>
+<td>Snowflake, 100 in a call</td>
+<td style="text-align:right">12,999</td>
+<td style="text-align:right">1,299,929</td>
+<td style="text-align:right">1.75 ms</td>
+<td style="text-align:right">5.52 ms</td>
+<td style="text-align:right">13.09 ms</td>
+<td>12,999 to 16,312</td>
+</tr>
+<tr>
+<td>Snowflake, 1,000 in a call</td>
+<td style="text-align:right">7,448</td>
+<td style="text-align:right">7,448,140</td>
+<td style="text-align:right">3.11 ms</td>
+<td style="text-align:right">10.80 ms</td>
+<td style="text-align:right">18.75 ms</td>
+<td>6,866 to 7,670</td>
+</tr>
+<tr>
+<td>UUID version 7, 100 in a call</td>
+<td style="text-align:right">14,532</td>
+<td style="text-align:right">1,453,218</td>
+<td style="text-align:right">1.71 ms</td>
+<td style="text-align:right">4.72 ms</td>
+<td style="text-align:right">10.39 ms</td>
+<td>13,039 to 14,640</td>
+</tr>
+<tr>
+<td>Number series, 100 in a call</td>
+<td style="text-align:right">17,291</td>
+<td style="text-align:right">1,729,070</td>
+<td style="text-align:right">1.44 ms</td>
+<td style="text-align:right">4.25 ms</td>
+<td style="text-align:right">8.62 ms</td>
+<td>12,928 to 17,291</td>
+</tr>
+</tbody>
+</table>
+<p>The first numbers of each row are the last of four runs; the last column shows how much they differ.</p>
+<p><strong>Failed calls.</strong> 4 of about 740,000 calls ended with &quot;HTTP/1.1 header parser received no bytes&quot;: the connection was closed without an answer. To see who closes it, 32 callers used plain connections instead: 1,837,559 calls in two runs, and the nodes closed none. With Java's HTTP client against the same nodes it happened 3 times in 652,189
+calls. So it comes from that client and not from the service; why, we do not know. A caller that gets no answer asks again and gets other identifiers.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Processor time in the whole run</th>
+<th style="text-align:right">Highest memory</th>
+<th style="text-align:right">Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>each node</td>
+<td style="text-align:right">79 to 80 s</td>
+<td style="text-align:right">208 MiB</td>
+<td style="text-align:right">320 MiB</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td style="text-align:right">3.8 s</td>
+<td style="text-align:right">96 MiB</td>
+<td style="text-align:right">256 MiB</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-core-alone">The core alone <a class="headerlink" href="#the-core-alone" title="Permanent link">#</a></h2>
+<p><code>./run.sh bench</code>, with the Java Microbenchmark Harness, five measurements each:</p>
+<table>
+<thead>
+<tr>
+<th>One thread unless it says more</th>
+<th style="text-align:right">Time for one</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake, with a clock that never makes it wait</td>
+<td style="text-align:right">40 ns</td>
+</tr>
+<tr>
+<td>Snowflake, with the real clock</td>
+<td style="text-align:right">244 ns: the limit of 4,096 in a millisecond</td>
+</tr>
+<tr>
+<td>Snowflake, four threads on the same node object</td>
+<td style="text-align:right">844 ns for each thread, so 4.7 million a second together</td>
+</tr>
+<tr>
+<td>UUID version 7</td>
+<td style="text-align:right">187 ns</td>
+</tr>
+<tr>
+<td>UUID version 7, in a batch of 100</td>
+<td style="text-align:right">80 ns</td>
+</tr>
+<tr>
+<td>UUID version 4 of the JDK</td>
+<td style="text-align:right">214 ns</td>
+</tr>
+<tr>
+<td>Public code</td>
+<td style="text-align:right">1,872 ns</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-the-key-does-to-a-database">What the key does to a database <a class="headerlink" href="#what-the-key-does-to-a-database" title="Permanent link">#</a></h2>
+<p><code>./run.sh locality</code>. Two million rows for each kind of key, in transactions of 1,000, into a table with only a primary key and a small text. The cache is 32 MB, so that the larger indexes do not fit into it, as in a large table. <code>synchronous_commit</code> and the automatic cleaning are off, to measure the index and not the disk.</p>
+<table>
+<thead>
+<tr>
+<th>Kind of key</th>
+<th style="text-align:right">Time</th>
+<th style="text-align:right">Index</th>
+<th style="text-align:right">Leaf pages filled</th>
+<th style="text-align:right">Write-ahead log</th>
+<th style="text-align:right">Index pages read back</th>
+<th style="text-align:right">Rows a second in the last tenth</th>
+<th style="text-align:right">Index and table pages for the 1,000 newest rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Number series, one node</td>
+<td style="text-align:right">14.7 s</td>
+<td style="text-align:right">42.9 MB</td>
+<td style="text-align:right">90.0 %</td>
+<td style="text-align:right">250 MB</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">164,446</td>
+<td style="text-align:right">7 + 11</td>
+</tr>
+<tr>
+<td>Number series, eight nodes</td>
+<td style="text-align:right">15.2 s</td>
+<td style="text-align:right">72.5 MB</td>
+<td style="text-align:right">53.3 %</td>
+<td style="text-align:right">274 MB</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">112,830</td>
+<td style="text-align:right">28 + 11</td>
+</tr>
+<tr>
+<td>Snowflake, eight nodes</td>
+<td style="text-align:right">14.2 s</td>
+<td style="text-align:right">59.5 MB</td>
+<td style="text-align:right">64.9 %</td>
+<td style="text-align:right">262 MB</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">127,866</td>
+<td style="text-align:right">11 + 11</td>
+</tr>
+<tr>
+<td>Random 64-bit number</td>
+<td style="text-align:right">19.4 s</td>
+<td style="text-align:right">57.9 MB</td>
+<td style="text-align:right">66.7 %</td>
+<td style="text-align:right">340 MB</td>
+<td style="text-align:right">206,810</td>
+<td style="text-align:right">68,520</td>
+<td style="text-align:right">2,794 + 11</td>
+</tr>
+<tr>
+<td>UUID version 7, eight nodes</td>
+<td style="text-align:right">16.2 s</td>
+<td style="text-align:right">84.2 MB</td>
+<td style="text-align:right">64.4 %</td>
+<td style="text-align:right">302 MB</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">112,742</td>
+<td style="text-align:right">14 + 13</td>
+</tr>
+<tr>
+<td>UUID version 4</td>
+<td style="text-align:right">24.0 s</td>
+<td style="text-align:right">76.6 MB</td>
+<td style="text-align:right">70.7 %</td>
+<td style="text-align:right">409 MB</td>
+<td style="text-align:right">448,991</td>
+<td style="text-align:right">61,507</td>
+<td style="text-align:right">2,818 + 13</td>
+</tr>
+</tbody>
+</table>
+<p>&quot;Pages read back&quot; counts index pages that had left the cache and were needed again. The last column says how many pages PostgreSQL touched to read the 1,000 newest rows.</p>
+<p>What these numbers mean is in <a href="../../design/14-capacity-and-performance.html">document 14</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

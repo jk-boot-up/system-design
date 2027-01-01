@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant N as Node
+  participant D as PostgreSQL
+  N->>D: acquire: oldest free number
+  D-->>N: worker 1, epoch 1, from 0, until 10:01:00
+  N->>N: open the web server
+  loop every 10 s
+    N->>D: renew worker 1 if epoch = 1
+    D-->>N: until = now + 60 s
+  end
+  Note over N: SIGTERM
+  N->>N: finish the running requests
+  N->>N: seal the window, last used 10:07:12.345
+  N->>D: release: until = 10:07:12.346, epoch 2

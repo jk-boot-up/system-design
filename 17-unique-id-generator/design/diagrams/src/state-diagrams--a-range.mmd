@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> Requested: a fifth of the current range is left
+  Requested --> Spare: database answered
+  Requested --> [*]: database failed, the next caller asks again
+  Spare --> Current: the range before it is used up
+  Current --> [*]: used up, or lost in a crash (gap)

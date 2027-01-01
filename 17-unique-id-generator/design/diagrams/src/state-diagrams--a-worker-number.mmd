@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> Free: row created
+  Free --> Reserved: acquire, epoch + 1
+  Reserved --> Reserved: renew, until moves on
+  Reserved --> Free: release, until = last use + 1 ms
+  Reserved --> Expired: until has passed
+  Expired --> Reserved: renew by the same holder
+  Expired --> Reserved: acquire by a new holder, epoch + 1

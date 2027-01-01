@@ -1,0 +1,10 @@
+flowchart TD
+  A[I need a name for an object] --> B{Will people<br/>read it out?}
+  B -- yes --> C{Gaps allowed?}
+  C -- yes --> D[number series]
+  C -- no --> E[counter row in your own<br/>transaction, not this system]
+  B -- no --> F{Made offline or merged<br/>with foreign data?}
+  F -- yes --> G[UUID version 7]
+  F -- no --> H[Snowflake]
+  H --> I{Do strangers<br/>see it?}
+  I -- yes --> J[show the public code]

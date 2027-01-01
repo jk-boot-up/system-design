@@ -1,0 +1,47 @@
+classDiagram
+  class IdLayout {
+    +tick(ms, sequence) long$
+    +compose(tick, worker) long$
+    +parse(id) Parts$
+    +lowestAt(time) long$
+  }
+  class WorkerWindow {
+    -worker int
+    -epoch long
+    -until volatile long
+    -lastTick AtomicLong
+    ~take(count, clock, drift) long
+    +extendTo(until)
+    +seal() long
+  }
+  class SnowflakeGenerator {
+    -clock IdClock
+    -window volatile WorkerWindow
+    +next(count) Batch
+    +tryNext(count) Batch
+    +open(window)
+    +close() long
+  }
+  class UuidV7Generator {
+    -last AtomicLong
+    -random RandomGenerator
+    +next(count) UUID[]
+  }
+  class SegmentAllocator {
+    -current Segment
+    -spare CompletableFuture
+    -step long
+    +next(count) long[]
+  }
+  class PublicCode {
+    -keys Map
+    +encode(id) String
+    +decode(code) long
+  }
+  class RangeSource {
+    <<interface>>
+    +reserve(tag, size) IdRange
+  }
+  SnowflakeGenerator --> WorkerWindow
+  WorkerWindow ..> IdLayout
+  SegmentAllocator --> RangeSource

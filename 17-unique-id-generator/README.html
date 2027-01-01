@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unique identifier generator</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Unique identifier generator</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="unique-identifier-generator">Unique identifier generator</h1>
+<p>Many processes create objects at the same moment, and each object needs a name that nobody else has. This system gives out such names from several nodes, without asking
+anybody at the moment of creation: 64-bit Snowflake identifiers, UUIDs of version 7, short numbers from ranges, and codes that hide what an identifier would tell.</p>
+<p>The counting is easy. What this repository is about is the rest: <strong>who may use a worker number when clocks are wrong and processes freeze.</strong> The answer here is to reserve
+identifier <em>time</em> in the database before using it. A wrong clock can then stop a node, but it cannot create a duplicate.</p>
+<p>Java 25 · Spring Boot 4.2 · PostgreSQL 18 · plain Java for the core</p>
+<table>
+<thead>
+<tr>
+<th>Start here</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="design/walkthrough/index.html">Animation</a></td>
+<td>The design in motion, read aloud by Amy</td>
+</tr>
+<tr>
+<td><a href="design/16-interview-guide.html">Interview guide</a></td>
+<td>Forty-five minutes, with questions and answers</td>
+</tr>
+<tr>
+<td><a href="design/README.html">Design documents</a> · <a href="design/adr/README.html">Decision records</a></td>
+<td>How it works, and why this and not that</td>
+</tr>
+<tr>
+<td><a href="design/14-capacity-and-performance.html">Capacity and performance</a> · <a href="tests/performance/results.html">Results</a></td>
+<td>Arithmetic and measured numbers</td>
+</tr>
+<tr>
+<td><a href="STATUS.html">Status</a> · <a href="PREREQUISITES.html">Prerequisites</a></td>
+<td>What was really run; what you need</td>
+</tr>
+</tbody>
+</table>
+<h2 id="run-it">Run it <a class="headerlink" href="#run-it" title="Permanent link">#</a></h2>
+<pre><code>./run.sh up          PostgreSQL and two nodes, at most 896 MB
+./run.sh demo        the story in the terminal, about a minute
+./run.sh test        all tests, and the smoke test if the stack is up
+./run.sh load        one minute of load on both nodes
+./run.sh bench       cost of one identifier inside the process
+./run.sh locality    what each kind of key costs in a PostgreSQL index
+./run.sh down        removes everything
+</code></pre>
+<p>Try it by hand:</p>
+<pre><code>curl -X POST 'http://127.0.0.1:20781/v1/ids/snowflake?count=3'
+curl http://127.0.0.1:20781/v1/node
+curl -X POST 'http://127.0.0.1:20781/v1/lab/clock?offsetMs=-5000'      # set the node's clock back, then ask again
+</code></pre>
+<h2 id="which-kind-for-what">Which kind for what <a class="headerlink" href="#which-kind-for-what" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Bits</th>
+<th>Ordered</th>
+<th>Needs</th>
+<th>Take it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake</td>
+<td>64</td>
+<td>By time, exactly inside a node</td>
+<td>A worker number, renewed every ten seconds</td>
+<td>Primary keys of large tables</td>
+</tr>
+<tr>
+<td>UUID version 7</td>
+<td>128</td>
+<td>By time, exactly inside a node</td>
+<td>Nothing</td>
+<td>Data made offline or merged with foreign data</td>
+</tr>
+<tr>
+<td>Number series</td>
+<td>small</td>
+<td>Only inside a node</td>
+<td>A range from the database</td>
+<td>Order numbers, customer numbers</td>
+</tr>
+<tr>
+<td>Public code</td>
+<td>14 characters</td>
+<td>No</td>
+<td>A secret key</td>
+<td>Links and letters</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-to-look-at-in-the-code">What to look at in the code <a class="headerlink" href="#what-to-look-at-in-the-code" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="services/id-service/src/main/java/com/jkbootup/ids/core/WorkerWindow.java">WorkerWindow.java</a></td>
+<td>The heart: one atomic number, one comparison with the end of the window</td>
+</tr>
+<tr>
+<td><a href="services/id-service/src/main/java/com/jkbootup/ids/lease/PostgresLeaseStore.java">PostgresLeaseStore.java</a></td>
+<td>Three statements that keep the promise</td>
+</tr>
+<tr>
+<td><a href="services/id-service/src/test/java/com/jkbootup/ids/lease/ClusterSimulationTest.java">ClusterSimulationTest.java</a></td>
+<td>Clocks jump, nodes freeze, answers get lost; and the usual lease is shown to fail</td>
+</tr>
+<tr>
+<td><a href="services/id-service/src/bench/java/com/jkbootup/ids/bench/LocalityBenchmark.java">LocalityBenchmark.java</a></td>
+<td>Six kinds of key, one table each</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not <a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<p>Everything in this folder runs on 8 GB of memory and 8 cores, except:</p>
+<table>
+<thead>
+<tr>
+<th>Not here</th>
+<th>Why not</th>
+<th>What stands in for it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hundreds of nodes</td>
+<td>320 MB each: ten nodes already need 3.2 GB of the 4 GB that Docker has</td>
+<td>Two real nodes; five simulated ones that fight for three worker numbers; a hundred parallel acquisitions in <code>PostgresIT</code></td>
+</tr>
+<tr>
+<td>Several regions</td>
+<td>It needs distance: 80 ms between continents, against 0.1 ms here</td>
+<td>The plan in <a href="design/14-capacity-and-performance.html">capacity</a>: two worker bits for the region, a table for each</td>
+</tr>
+<tr>
+<td>A synchronous standby and a failover</td>
+<td>A second PostgreSQL would fit, but two on one disk prove nothing about losing a disk</td>
+<td>Required in <a href="design/adr/0004-postgresql-keeps-the-leases.html">decision 0004</a> and in the Kubernetes files. <strong>A failover was not tested</strong></td>
+</tr>
+<tr>
+<td>An index of a billion rows</td>
+<td>1,000,000,000 × about 100 bytes = 100 GB, and days of loading</td>
+<td>Two million rows with a cache of 32 MB, so that the index of random UUIDs is larger than the cache, as it is in a large table</td>
+</tr>
+<tr>
+<td>A real clock step</td>
+<td>It would change the time of your whole computer</td>
+<td>Each node can shift its own clock (<code>IDS_LAB=true</code>)</td>
+</tr>
+<tr>
+<td>Kubernetes</td>
+<td>A cluster beside the stack does not fit into the memory budget</td>
+<td>The files are rendered and checked, not applied</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

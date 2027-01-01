@@ -1,0 +1,11 @@
+flowchart TD
+  A[tick] --> B{window open?}
+  B -- no --> C[acquire the number that rested longest]
+  C --> D{one free?}
+  D -- yes --> E["open window from old until,<br/>after our own last use"]
+  D -- no --> Z[try again at the next tick]
+  B -- yes --> F[renew if the epoch is ours]
+  F --> G{answer}
+  G -- new end --> H[move the end of the window]
+  G -- not ours any more --> I[seal the window] --> C
+  G -- no answer --> Z

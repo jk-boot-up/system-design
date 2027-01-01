@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant C as Caller
+  participant S as SegmentAllocator
+  participant D as PostgreSQL
+  C->>S: next()
+  S-->>C: 800
+  Note over S: a fifth is left
+  S-)D: next_value + 1000 (background)
+  C->>S: next()
+  S-->>C: 801
+  D--)S: 2001 to 3000
+  Note over S: spare range is ready
+  C->>S: next() after 1000
+  S-->>C: 2001, without waiting

@@ -1,0 +1,10 @@
+flowchart LR
+  T[Tomcat, virtual threads] --> C[IdController]
+  C --> G[SnowflakeGenerator]
+  C --> U[UuidV7Generator]
+  C --> N[NumberSeries]
+  C --> P[PublicCode]
+  K[lease-keeper thread] --> L[LeaseKeeper]
+  L --> G
+  L --> H[(connection pool, 4)]
+  N --> H

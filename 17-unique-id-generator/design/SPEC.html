@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Unique identifier generator</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification">Specification</h1>
+<h2 id="the-problem">The problem <a class="headerlink" href="#the-problem" title="Permanent link">#</a></h2>
+<p>Many processes create rows, messages, files and orders at the same time. Each needs a name that no other object has, now or later. One database with an
+auto-increment column solves that until there are several databases, or until the round trip to it is the slowest part of the work. This system gives out
+such names from many nodes, without asking anybody at the moment of creation.</p>
+<h2 id="terms">Terms <a class="headerlink" href="#terms" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Identifier</td>
+<td>A name for one object; here a 64-bit number or a 128-bit UUID (universally unique identifier)</td>
+</tr>
+<tr>
+<td>Snowflake</td>
+<td>The common name for a 64-bit identifier made of time, worker number and a counter</td>
+</tr>
+<tr>
+<td>Tick</td>
+<td>Milliseconds and counter glued into one number: <code>milliseconds × 4096 + sequence</code></td>
+</tr>
+<tr>
+<td>Worker number</td>
+<td>0 to 1023; tells apart the processes that count in the same millisecond</td>
+</tr>
+<tr>
+<td>Window</td>
+<td>The identifier time, from and until, for which a process may use its worker number</td>
+</tr>
+<tr>
+<td>Epoch</td>
+<td>Here two things: the zero of our time (1 January 2026), and a counter in a lease row that grows with every new holder</td>
+</tr>
+<tr>
+<td>Series</td>
+<td>A named sequence of small numbers, such as <code>orders</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-it-must-do">What it must do <a class="headerlink" href="#what-it-must-do" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Snowflake identifiers</strong>: 64 bits, positive, ordered by time, 1 to 5000 in one call.</li>
+<li><strong>UUID version 7</strong>: 128 bits, ordered by time, without any coordination.</li>
+<li><strong>Number series</strong>: small numbers from a named series, with gaps allowed, that begin at a chosen value.</li>
+<li><strong>Public codes</strong>: a reversible form of an identifier that hides its time and its neighbours.</li>
+<li><strong>Explain</strong> an identifier (time, worker, sequence), and give the lowest identifier of a moment, so &quot;since ten o'clock&quot; becomes a range on the key.</li>
+<li><strong>Report</strong> the state of a node: worker number, window, clock offset, stock of numbers.</li>
+</ol>
+<h2 id="what-it-promises">What it promises <a class="headerlink" href="#what-it-promises" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Promise</th>
+<th>What it rests on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unique</td>
+<td>No identifier is given out twice, whatever clocks do and whenever processes freeze, die or restart</td>
+<td>Window written before use; the database does not forget a confirmed write</td>
+</tr>
+<tr>
+<td>Ordered in one node</td>
+<td>Later calls get larger identifiers, also after a change of the worker number</td>
+<td>One atomic number for time and sequence</td>
+</tr>
+<tr>
+<td>Ordered across nodes</td>
+<td>Only as well as the clocks of the nodes agree, plus up to 50 ms of drift budget</td>
+<td>Time service on the machines</td>
+</tr>
+<tr>
+<td>Gapless</td>
+<td><strong>Not promised</strong>, for any kind</td>
+<td></td>
+</tr>
+<tr>
+<td>Unguessable</td>
+<td>Only UUID (62 random bits) and, for strangers without the key, public codes</td>
+<td>Strong random source; secret key</td>
+</tr>
+<tr>
+<td>Available</td>
+<td>A node works without the database until its window ends; UUIDs always</td>
+<td>Window of 60 seconds</td>
+</tr>
+</tbody>
+</table>
+<p>Uniqueness comes before availability: when a node cannot prove that an identifier is new, it answers 503.</p>
+<h2 id="limits">Limits <a class="headerlink" href="#limits" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Identifiers for one node and millisecond</td>
+<td>4096; a burst may borrow 50 ms from the future</td>
+</tr>
+<tr>
+<td>Processes at the same time</td>
+<td>1024</td>
+</tr>
+<tr>
+<td>Lifetime of the layout</td>
+<td>until 7 September 2095</td>
+</tr>
+<tr>
+<td>Batch</td>
+<td>5000</td>
+</tr>
+<tr>
+<td>Length of a public code</td>
+<td>14 characters</td>
+</tr>
+<tr>
+<td>Memory of a node</td>
+<td>320 MB in the local stack</td>
+</tr>
+</tbody>
+</table>
+<h2 id="targets">Targets <a class="headerlink" href="#targets" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Availability of identifiers across the service</td>
+<td>99.99 % in a month</td>
+</tr>
+<tr>
+<td>99th percentile of a call for 100 identifiers, inside one data centre</td>
+<td>5 ms</td>
+</tr>
+<tr>
+<td>Duplicates</td>
+<td>0; one duplicate is an incident, not a statistic</td>
+</tr>
+</tbody>
+</table>
+<h2 id="not-included">Not included <a class="headerlink" href="#not-included" title="Permanent link">#</a></h2>
+<ul>
+<li>Numbers without gaps, as for invoices; <a href="adr/0005-number-series-from-two-ranges.html">decision 0005</a> says where they belong.</li>
+<li>Content hashes, where equal content shall get an equal name. That is a different question with a different answer.</li>
+<li>Several regions. The design for it is in <a href="14-capacity-and-performance.html">capacity</a>; it cannot be run on one computer.</li>
+<li>Client libraries for other languages. The package <code>core</code> has no framework in it and can be used as a library from Java.</li>
+</ul>
+<h2 id="how-a-call-is-safe-to-repeat">How a call is safe to repeat <a class="headerlink" href="#how-a-call-is-safe-to-repeat" title="Permanent link">#</a></h2>
+<p>A caller that got no answer simply asks again and gets different identifiers; the lost ones become a gap. Storing answers under an idempotency key would cost a
+database write for each call, to save numbers of which 4096 become available every millisecond. The caller must fix the identifier <strong>before</strong> it writes its own
+row and use the same one when it repeats <em>that</em> write: then the primary key makes the insert idempotent. Creating a series can be repeated as well; the second call
+changes nothing and answers 200 instead of 201.</p>
+<h2 id="how-we-know-it-works">How we know it works <a class="headerlink" href="#how-we-know-it-works" title="Permanent link">#</a></h2>
+<p>Each promise has a test that fails when it is broken:</p>
+<table>
+<thead>
+<tr>
+<th>Promise</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unique among threads</td>
+<td><code>eightThreadsNeverGetTheSameIdentifierAndEachSeesThemGrow</code></td>
+</tr>
+<tr>
+<td>Unique among nodes under faults</td>
+<td><code>ClusterSimulationTest</code>, twelve seeds, with a control run that must fail</td>
+</tr>
+<tr>
+<td>Nothing after giving a number back</td>
+<td><code>sealingReportsTheLastUseAndNothingFollowsIt</code></td>
+</tr>
+<tr>
+<td>Ordered when the clock goes back</td>
+<td><code>aSmallStepBackIsAbsorbedAndOrderIsKept</code></td>
+</tr>
+<tr>
+<td>Works without the database</td>
+<td><code>ServiceIT</code>, which freezes a real PostgreSQL</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

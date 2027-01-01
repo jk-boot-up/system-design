@@ -1,0 +1,13 @@
+flowchart TB
+  subgraph Host["your computer, 127.0.0.1 only"]
+    T["terminal, load test"]
+  end
+  subgraph Compose["compose project unique-id-generator, at most 896 MB"]
+    A["id-1 · 320 MB<br/>port 20781"]
+    B["id-2 · 320 MB<br/>port 20782"]
+    P[("postgres · 256 MB<br/>port 20732")]
+    X[("bench-postgres · 512 MB<br/>port 20733<br/>only for the index benchmark")]
+  end
+  T --> A & B
+  A & B --> P
+  T -.-> X

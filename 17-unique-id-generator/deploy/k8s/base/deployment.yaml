@@ -1,0 +1,60 @@
+# A Deployment and not a StatefulSet: worker numbers are leased from the database, so a pod needs no fixed name or place.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: id-service
+spec:
+  replicas: 3
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8080"
+    spec:
+      terminationGracePeriodSeconds: 40       # preStop 10 s + 15 s for requests + giving the worker number back
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: id-service } }
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname   # a wrong clock belongs to a machine: do not put all pods behind the same one
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: id-service } }
+      containers:
+        - name: app
+          image: unique-id-generator/id-service:0.1.0
+          ports: [ { name: http, containerPort: 8080 } ]
+          envFrom: [ { configMapRef: { name: id-service } } ]
+          env:
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: id-service-secrets, key: db-username } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: id-service-secrets, key: db-password } } }
+            - { name: IDS_OPERATOR_KEY, valueFrom: { secretKeyRef: { name: id-service-secrets, key: operator-key } } }
+            - { name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=45 -XX:MetaspaceSize=96m -Djdk.nio.maxCachedBufferSize=65536 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError" }
+            - { name: IDS_CODE_KEYS, valueFrom: { secretKeyRef: { name: id-service-secrets, key: code-keys } } }
+          resources:
+            requests: { cpu: 500m, memory: 384Mi }
+            limits: { memory: 384Mi }           # no processor limit: throttling would show up as latency
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+            failureThreshold: 6
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          lifecycle:
+            preStop: { sleep: { seconds: 10 } }
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: {} } ]

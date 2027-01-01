@@ -1,0 +1,39 @@
+spring:
+  application.name: id-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:20732/ids?connectTimeout=2&socketTimeout=3}
+    username: ${DB_USER:ids}
+    password: ${DB_PASSWORD:ids}
+    hikari:
+      maximum-pool-size: 4              # two short statements every few seconds need no more
+      minimum-idle: 1
+      connection-timeout: 1500
+  mvc.problemdetails.enabled: true
+  threads.virtual.enabled: true
+  lifecycle.timeout-per-shutdown-phase: 15s
+server:
+  # The default closes a connection after 100 calls. At thousands of calls a second that is a new handshake many times a second, for nothing.
+  # Idle connections still end after a minute.
+  tomcat.max-keep-alive-requests: -1
+  tomcat.keep-alive-timeout: 60s
+  port: 8080
+  shutdown: graceful
+logging.structured.format.console: ${LOG_FORMAT:ecs}
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  # The database is not part of readiness: a node with reserved time keeps working without it, and taking every node out would turn a small outage
+  # into a complete one.
+  endpoint.health.group.readiness.include: readinessState
+ids:
+  lease: ${IDS_LEASE:60s}               # how much identifier time is reserved ahead
+  renew-every: ${IDS_RENEW_EVERY:10s}   # five renewals may fail before the window ends
+  drift: 50ms                           # identifier time may be this far ahead of the clock
+  max-wait: 100ms                       # a caller waits at most this long for the clock
+  max-batch: 5000
+  range-min: 1000
+  range-max: 1000000
+  range-target: 15s
+  operator-key: ${IDS_OPERATOR_KEY:}    # empty: the operator endpoints are closed
+  code-keys: ${IDS_CODE_KEYS:}          # A=<32 or more characters>,B=<...>; empty: public codes are closed
+  lab: ${IDS_LAB:false}                 # lets a test move the clock of the node; never outside a laboratory

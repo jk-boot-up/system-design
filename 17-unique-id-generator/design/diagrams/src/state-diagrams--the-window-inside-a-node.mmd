@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> Open: worker number acquired
+  Open --> Open: identifiers, renewals
+  Open --> Refusing: clock behind or time used up
+  Refusing --> Open: clock right again or renewal answered
+  Open --> Sealed: number lost or node ends
+  Refusing --> Sealed: number lost or node ends
+  Sealed --> [*]

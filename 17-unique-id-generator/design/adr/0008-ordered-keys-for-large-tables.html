@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0008 Ordered keys for large tables</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Unique identifier generator</a>
+  <span class="src">0008-ordered-keys-for-large-tables.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0008-ordered-keys-for-large-tables">0008 Ordered keys for large tables</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>The identifier becomes the primary key of large tables. PostgreSQL keeps every index as a B-tree, so the value of a new key decides which page is changed. We measured it instead of repeating what is usually
+said: two million rows for each kind of key, a cache of 32 MB, the same rows in the same order of arrival.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Kind of key</th>
+<th>Index</th>
+<th>Leaf pages filled</th>
+<th>Write-ahead log</th>
+<th>Index pages read back</th>
+<th>Index and table pages for the 1000 newest rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Number series, one node</td>
+<td>42.9 MB</td>
+<td>90.0 %</td>
+<td>250 MB</td>
+<td>1</td>
+<td>7 + 11</td>
+</tr>
+<tr>
+<td>Number series, eight nodes</td>
+<td>72.5 MB</td>
+<td>53.3 %</td>
+<td>274 MB</td>
+<td>1</td>
+<td>28 + 11</td>
+</tr>
+<tr>
+<td><strong>Snowflake, eight nodes</strong></td>
+<td>59.5 MB</td>
+<td>64.9 %</td>
+<td>262 MB</td>
+<td>1</td>
+<td>11 + 11</td>
+</tr>
+<tr>
+<td>Random 64-bit number</td>
+<td>57.9 MB</td>
+<td>66.7 %</td>
+<td>340 MB</td>
+<td>206,810</td>
+<td>2794 + 11</td>
+</tr>
+<tr>
+<td><strong>UUID version 7, eight nodes</strong></td>
+<td>84.2 MB</td>
+<td>64.4 %</td>
+<td>302 MB</td>
+<td>1</td>
+<td>14 + 13</td>
+</tr>
+<tr>
+<td>UUID version 4</td>
+<td>76.6 MB</td>
+<td>70.7 %</td>
+<td>409 MB</td>
+<td>448,991</td>
+<td>2818 + 13</td>
+</tr>
+</tbody>
+</table>
+<p>The method and all columns are in <a href="../../tests/performance/results.html">results.md</a>.</p>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>Snowflake identifiers as primary keys, and UUID version 7 where 128 bits are needed. Random keys, version 4 or encrypted numbers, do not become primary keys of tables that outgrow the memory. Where strangers must see something
+random, the public code is calculated from the key and not stored.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Hardly any reading during inserts.</strong> With random keys the index outgrew the cache, and PostgreSQL had to fetch a page again for every tenth row (64 bits) or every fourth to fifth (version 4). With ordered keys
+it fetched one page in two million rows.</li>
+<li><strong>Less log.</strong> UUID version 4 wrote 409 MB where version 7 wrote 302 MB: after a checkpoint, the first change of each page logs the whole page, and random keys change them all.</li>
+<li><strong>The newest rows lie together.</strong> To find the 1000 newest keys, PostgreSQL touched 11 index pages instead of 2794.</li>
+<li><strong>The index is <em>not</em> smaller.</strong> That surprised us. Identifiers from eight nodes arrive almost in order, but not exactly, so full pages are split in the middle and the left half never fills up again: 65 % full, the same as
+with random keys. Only a single counter reaches 90 %. <code>REINDEX CONCURRENTLY</code> on an old partition gets the space back. Number series from eight ranges are the worst case, with 53 %.</li>
+<li>64 bits against 128: 59.5 MB against 84.2 MB for the same rows, and again in every foreign key and every other index.</li>
+<li>&quot;Newest first&quot; and &quot;since ten o'clock&quot; read along the primary key, and no index on a time column is needed.</li>
+<li>All inserts meet at the right edge of the index. In one PostgreSQL that is good for the cache; in a store that splits tables by key range it is a hot spot.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>The table stays small</strong>, so its index fits into memory: then the difference is hardly noticeable, and version 4 is fine.</li>
+<li><strong>The store spreads rows by a hash</strong> (Cassandra, DynamoDB): order of the partition key has no effect.</li>
+<li><strong>The store splits by range</strong> (Spanner, CockroachDB, HBase): choose a key that is <em>not</em> ordered, or put a hash in front.</li>
+<li><strong>The time of creation is a secret</strong>: version 4, and pay.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

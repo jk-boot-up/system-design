@@ -1,0 +1,9 @@
+flowchart LR
+  C[Calling services] -->|"POST /v1/ids/snowflake?count=100"| LB[Load balancer]
+  LB --> N1[id node<br/>worker 0]
+  LB --> N2[id node<br/>worker 1]
+  N1 -.->|"reserve time every 10 s"| DB[(PostgreSQL<br/>worker_lease<br/>number_series)]
+  N2 -.->|"reserve time every 10 s"| DB
+  DB ==>|synchronous| S[(Standby)]
+  P[Prometheus] -.-> N1
+  P -.-> N2

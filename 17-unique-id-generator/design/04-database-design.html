@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Unique identifier generator</a>
+  <span class="src">04-database-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="database-design">Database design</h1>
+<h2 id="the-coordinators-two-tables">The coordinator's two tables <a class="headerlink" href="#the-coordinators-two-tables" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The coordinator's two tables diagram" src="diagrams/database-design--the-coordinator-s-two-tables.light.svg" data-light="diagrams/database-design--the-coordinator-s-two-tables.light.svg" data-dark="diagrams/database-design--the-coordinator-s-two-tables.dark.svg" loading="lazy"></figure>
+<p>They hold 1024 rows and one row for each series. Identifiers themselves are never stored: a list of all identifiers would be the bottleneck that this design avoids.</p>
+<p><strong>The rule for <code>worker_lease</code>:</strong> no identifier of a worker number has a time at or after <code>reserved_until</code>. Every statement keeps this rule by itself, in one step.</p>
+<table>
+<thead>
+<tr>
+<th>Statement</th>
+<th>What it does</th>
+<th>Why it is safe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Acquire</td>
+<td>Takes the row with the oldest <code>reserved_until</code> that has passed; sets it to now + 60 s; returns the <strong>old</strong> value as the start of the new window</td>
+<td><code>FOR UPDATE SKIP LOCKED</code> gives different rows to nodes that ask together</td>
+</tr>
+<tr>
+<td>Renew</td>
+<td><code>reserved_until = greatest(reserved_until, now + 60 s)</code> if the epoch is still ours</td>
+<td>Never moves back; a late or repeated message does no harm</td>
+</tr>
+<tr>
+<td>Release</td>
+<td><code>reserved_until = least(reserved_until, last used + 1 ms)</code>, epoch + 1</td>
+<td>Runs only after the generator is sealed; the new epoch stops renewals that are still on their way</td>
+</tr>
+</tbody>
+</table>
+<p><code>RETURNING old.reserved_until, new.reserved_until</code> needs PostgreSQL 18. In older versions the old value has to come from the locked sub-query.</p>
+<p>The times are those of the <em>database's</em> clock, taken with <code>clock_timestamp()</code>. If that clock jumps ahead, it gives a number away too early; the new window still starts where
+the old one ends, so there is no duplicate. If it jumps back, free numbers look occupied for a while.</p>
+<p><strong><code>number_series</code></strong> needs one statement: add the size, return the old and the new value. The row lock puts the nodes in order.</p>
+<p>Both tables have a fill factor of 50. A row is updated again and again, and with free room on its page the new version stays on the same page and touches no index.</p>
+<h2 id="what-must-not-be-lost">What must not be lost <a class="headerlink" href="#what-must-not-be-lost" title="Permanent link">#</a></h2>
+<p>A confirmed write to these tables is a promise to the world. So:</p>
+<ul>
+<li><code>synchronous_commit</code> stays on, and a synchronous standby confirms each commit. With about one write every three seconds for three nodes, the cost is nil.</li>
+<li>After a restore from a backup, both tables are <em>behind</em> reality. The <a href="15-runbooks.html">runbook</a> says how to move them forward before any node starts.</li>
+</ul>
+<h2 id="identifiers-as-primary-keys-elsewhere">Identifiers as primary keys elsewhere <a class="headerlink" href="#identifiers-as-primary-keys-elsewhere" title="Permanent link">#</a></h2>
+<p>A B-tree keeps its keys sorted. A key that is larger than all others always goes to the last leaf page, which is in memory anyway. A random key goes to any
+page, so with a large table nearly every insert reads a page, changes one entry, and later writes the whole page back, plus a copy of it to the write-ahead log.</p>
+<p><a href="14-capacity-and-performance.html">The capacity page</a> shows what we measured, and <a href="adr/0008-ordered-keys-for-large-tables.html">decision 0008</a> what follows from it. Two hints
+for tables that use these identifiers:</p>
+<ul>
+<li><strong>No index on <code>created_at</code></strong> is needed for &quot;newest first&quot; or &quot;since ten o'clock&quot;. <code>GET /v1/boundaries?at=…</code> gives the lowest identifier of a moment, and
+<code>WHERE id &gt;= …</code> uses the primary key.</li>
+<li><strong>Partition by range of the identifier</strong>, and old partitions can be dropped by age, although no column holds the age.</li>
+<li>In a store that spreads rows by <em>range</em> of the key (HBase, Spanner, CockroachDB), an ordered key sends every insert to the same machine. There, put a hash of the
+key in front, or use the public code's permutation. In a store that spreads by <em>hash</em> (Cassandra, DynamoDB), order does no harm.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

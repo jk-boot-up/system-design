@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant A as Old node
+  participant D as PostgreSQL
+  participant B as New node
+  A->>D: renew worker 0
+  D-->>A: until 10:01:00
+  Note over A: frozen from 10:00:30
+  Note over D: 10:01:00 passes
+  B->>D: acquire
+  D-->>B: worker 0, epoch 2, from 10:01:00
+  B->>B: identifiers from 10:01:00 on
+  Note over A: awake at 10:01:20, its clock still says 10:00:30
+  A->>A: identifier with time 10:00:30: allowed, unique
+  A->>D: renew worker 0 if epoch = 1
+  D-->>A: 0 rows
+  A->>D: acquire another number

@@ -1,0 +1,14 @@
+flowchart TD
+  A[take count ticks] --> B["read last tick,<br/>then the clock"]
+  B --> C{sealed?}
+  C -- yes --> X1[refuse: no worker]
+  C -- no --> D["first = max(last + 1, now)<br/>end = first + count - 1"]
+  D --> E{"end more than 50 ms<br/>ahead of the clock?"}
+  E -- yes --> F{"wait of up to<br/>100 ms enough?"}
+  F -- yes --> G[sleep] --> A
+  F -- no --> X2[refuse: clock behind,<br/>retry after n ms]
+  E -- no --> H{"end before<br/>reserved until?"}
+  H -- no --> X3[refuse: window ended]
+  H -- yes --> I{compare-and-set<br/>last := end}
+  I -- lost --> B
+  I -- won --> J[identifiers first to end]

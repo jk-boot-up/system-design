@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant C as Caller
+  participant H as HTTP layer
+  participant G as SnowflakeGenerator
+  participant W as WorkerWindow
+  C->>H: POST /v1/ids/snowflake?count=100
+  H->>G: next(100)
+  G->>W: take(100, clock, 50 ms)
+  W->>W: read last tick, then the clock
+  W->>W: first = max(last tick + 1, now)
+  W->>W: end inside drift budget? before until?
+  W->>W: compare-and-set last tick
+  W-->>G: first tick
+  G-->>H: ticks + worker number
+  H-->>C: 200, 100 texts
+  Note over C,W: no lock, no database

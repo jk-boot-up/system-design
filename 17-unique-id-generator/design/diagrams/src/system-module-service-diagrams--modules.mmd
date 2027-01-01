@@ -1,0 +1,7 @@
+flowchart TB
+  api[api<br/>controller, problem details] --> core
+  api --> series
+  api --> lease
+  lease[lease<br/>keeper, runner, PostgreSQL store] --> core
+  series[series<br/>allocators, PostgreSQL store] --> core
+  core[core<br/>layout, window, generators, ranges, codes]

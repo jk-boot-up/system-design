@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Unique identifier generator</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="security-design">Security design</h1>
+<h2 id="what-an-identifier-gives-away">What an identifier gives away <a class="headerlink" href="#what-an-identifier-gives-away" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Time of creation</th>
+<th>Volume</th>
+<th>Neighbours can be guessed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake</td>
+<td>Yes, to the millisecond</td>
+<td>Partly: two identifiers of one busy node show how much lies between</td>
+<td>Yes: few candidates for each millisecond</td>
+</tr>
+<tr>
+<td>UUID version 7</td>
+<td>Yes, to the millisecond</td>
+<td>No</td>
+<td>No: 62 random bits</td>
+</tr>
+<tr>
+<td>Number series</td>
+<td>No, but order</td>
+<td><strong>Yes, exactly</strong>: 1000 on Monday, 1400 on Tuesday</td>
+<td>Yes: add one</td>
+</tr>
+<tr>
+<td>Public code</td>
+<td>No</td>
+<td>No</td>
+<td>No, without the key</td>
+</tr>
+</tbody>
+</table>
+<p>The first line of defence is never the identifier. Whoever asks for an object must be allowed to see it, whatever its name is. If the check is forgotten once, a guessable name
+turns one mistake into the loss of the whole table; so names that strangers see should not be guessable <em>either</em>.</p>
+<h2 id="threats-and-answers">Threats and answers <a class="headerlink" href="#threats-and-answers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A customer changes the number in a link and tries neighbours</td>
+<td>Access check in the owning service; public codes in links</td>
+</tr>
+<tr>
+<td>A competitor buys something every Monday and subtracts the numbers</td>
+<td>Public codes, or a series only inside the company</td>
+</tr>
+<tr>
+<td>Somebody decodes public codes through this service</td>
+<td><code>GET /v1/public-codes/{code}</code> needs the operator key, compared in constant time; the services that need it hold the key themselves</td>
+</tr>
+<tr>
+<td>The code key leaks</td>
+<td>Every code made with it can be read. New key letter for new codes; access checks still hold. If codes themselves were the secret, this is a breach</td>
+</tr>
+<tr>
+<td>A caller uses up identifiers without end</td>
+<td>Only services inside the network policy reach the nodes; a batch has at most 5000. A node that is kept busy delays its callers but cannot repeat identifiers</td>
+</tr>
+<tr>
+<td>A caller invents series names to fill the memory</td>
+<td>An unknown name leaves no allocator and no metric behind; only an operator creates series</td>
+</tr>
+<tr>
+<td>Somebody sets the clock of a machine</td>
+<td>At worst the node refuses. This is the main gain of the reserved window: whoever controls the time cannot create duplicates</td>
+</tr>
+<tr>
+<td>Somebody writes to <code>worker_lease</code></td>
+<td>He can create duplicates. The database account is used by this service only, and nobody works in it by hand except by the runbook</td>
+</tr>
+<tr>
+<td>The laboratory switch is on in production</td>
+<td>The clock endpoint is off by default, and the Kubernetes files do not set it. With it, an attacker could stop nodes but not create duplicates</td>
+</tr>
+</tbody>
+</table>
+<h2 id="randomness">Randomness <a class="headerlink" href="#randomness" title="Permanent link">#</a></h2>
+<p>The UUID generator uses <code>SecureRandom</code>, so the 62 bits cannot be predicted from earlier ones. The counter and the time in the same UUID can. A UUID of version 7 is
+therefore a fine <em>name</em>, but for a secret (a session, a reset link) use at least 128 random bits.</p>
+<h2 id="secrets">Secrets <a class="headerlink" href="#secrets" title="Permanent link">#</a></h2>
+<p>Three: the database password, the operator key and the code keys. In Kubernetes they come from the secret <code>id-service-secrets</code>. The service refuses code keys under 32 bytes, and
+an error message about a badly formed key never contains it. The values in <code>deploy/compose/compose.yaml</code> are for this computer only; the ports are bound to 127.0.0.1.</p>
+<h2 id="the-container">The container <a class="headerlink" href="#the-container" title="Permanent link">#</a></h2>
+<p>It runs as user 10001 with a read-only file system, without extra rights, and with all Linux capabilities dropped (Kubernetes files). It can reach the database and the name
+service, nothing else.</p>
+<h2 id="personal-data">Personal data <a class="headerlink" href="#personal-data" title="Permanent link">#</a></h2>
+<p>An identifier is not a person, but a user's identifier that contains the moment of registration is personal data together with the user record. If that moment is
+sensitive, choose UUID version 4 for users.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

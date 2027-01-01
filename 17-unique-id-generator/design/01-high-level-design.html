@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Unique identifier generator</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="high-level-design">High-level design</h1>
+<h2 id="the-idea-in-four-sentences">The idea in four sentences <a class="headerlink" href="#the-idea-in-four-sentences" title="Permanent link">#</a></h2>
+<p>An identifier is built from the time, a worker number and a counter, so a node can make it alone. The only thing nodes must agree on is who uses which worker
+number for which stretch of time. They agree through one small database row, seconds before they need it. So the database is busy with a few writes a minute,
+while the nodes give out millions of identifiers a second.</p>
+<figure class="diagram"><img alt="The idea in four sentences diagram" src="diagrams/high-level-design--the-idea-in-four-sentences.light.svg" data-light="diagrams/high-level-design--the-idea-in-four-sentences.light.svg" data-dark="diagrams/high-level-design--the-idea-in-four-sentences.dark.svg" loading="lazy"></figure>
+<p>Solid lines are the hot path. Dotted lines happen in the background. No call waits for a dotted line, except the very first number of a series.</p>
+<h2 id="three-ways-to-an-identifier">Three ways to an identifier <a class="headerlink" href="#three-ways-to-an-identifier" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Example</th>
+<th>Coordination</th>
+<th>Take it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake</td>
+<td><code>132271570944000013</code></td>
+<td>A worker number and a window, every 10 s</td>
+<td>Primary keys of everything that is stored in large numbers</td>
+</tr>
+<tr>
+<td>UUID version 7</td>
+<td><code>019b76da-a800-7000-8000-000000000000</code></td>
+<td>None</td>
+<td>Data that is created offline or merged with foreign data</td>
+</tr>
+<tr>
+<td>Number series</td>
+<td><code>1001</code></td>
+<td>A range, about every 15 s</td>
+<td>Numbers that people read, write and say</td>
+</tr>
+</tbody>
+</table>
+<p>Any of the 64-bit identifiers can be shown to strangers as a public code such as <code>A</code> and 13 more characters.</p>
+<h2 id="the-parts-of-a-node">The parts of a node <a class="headerlink" href="#the-parts-of-a-node" title="Permanent link">#</a></h2>
+<ul>
+<li><strong><code>SnowflakeGenerator</code> and <code>WorkerWindow</code></strong> give out identifiers. The whole state is one 64-bit number, changed with compare-and-set.</li>
+<li><strong><code>LeaseKeeper</code></strong> reserves identifier time in the database: takes a number at the start, moves the window every ten seconds, gives the rest back at the end.</li>
+<li><strong><code>UuidV7Generator</code></strong> uses the same trick, one atomic number for time and counter, and adds 62 random bits.</li>
+<li><strong><code>SegmentAllocator</code></strong>, one for each series, counts inside a range and fetches the next one early.</li>
+<li><strong><code>PublicCode</code></strong> turns a number into a code and back.</li>
+<li><strong><code>IdController</code></strong> and <strong><code>Problems</code></strong> are the HTTP layer.</li>
+</ul>
+<p>The first five are plain Java. They know neither Spring nor HTTP, and their clock and random source are passed in, so tests can move time.</p>
+<h2 id="the-one-difficult-thing">The one difficult thing <a class="headerlink" href="#the-one-difficult-thing" title="Permanent link">#</a></h2>
+<p>Everything about counting is easy, as long as nobody else uses the same worker number for the same millisecond. A lease that says &quot;worker 7 is mine until 10:00:20&quot; does
+not guarantee it. The process may look at the clock, find that it is 10:00:19, be frozen for a minute, and then use the number while its successor does too.</p>
+<p>So the database row says something else: <em>identifiers of worker 7 with a time before 10:00:20 are spoken for</em>. The holder compares this with the time it is about to
+write into the identifier. The successor begins exactly there. The two sets of identifiers cannot overlap, even if both processes run at the same moment, and even
+if both of their clocks are wrong. A wrong clock now has only one effect: the node cannot find a permitted time and refuses.</p>
+<h2 id="what-happens-when-something-breaks">What happens when something breaks <a class="headerlink" href="#what-happens-when-something-breaks" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What breaks</th>
+<th>What callers see</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One node</td>
+<td>The load balancer uses the others; its number rests for up to 60 s</td>
+</tr>
+<tr>
+<td>The database, for less than about 50 s</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>The database, for longer</td>
+<td>Snowflake: 503. Series: go on until the ranges end. UUID version 7: nothing</td>
+</tr>
+<tr>
+<td>A clock steps back by up to 50 ms</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>A clock steps back further, or far ahead</td>
+<td>This node answers 503 for Snowflake; the others work</td>
+</tr>
+<tr>
+<td>A node freezes for minutes</td>
+<td>Its late identifiers are still unique; its next renewal fails, and it takes another number</td>
+</tr>
+</tbody>
+</table>
+<h2 id="service-or-library">Service or library? <a class="headerlink" href="#service-or-library" title="Permanent link">#</a></h2>
+<p>Both are possible, because the core has no framework. A library saves the network round trip, which costs far more than the identifier itself. But then every
+instance of every service needs a worker number, and 1024 are soon not enough; and the window logic must exist in every language. A service needs few numbers and is
+one place to watch. Its round trip is shared by asking for many identifiers at once. This repository runs the service; for a caller where even a shared round trip
+is too much, UUID version 7 from a library is the simplest answer.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

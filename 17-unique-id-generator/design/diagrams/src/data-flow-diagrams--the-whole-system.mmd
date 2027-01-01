@@ -1,0 +1,11 @@
+flowchart LR
+  Caller[Calling service] -->|kind, count| API[HTTP layer]
+  API -->|count| GEN[Generator<br/>last tick]
+  CLK[Wall clock] -->|milliseconds| GEN
+  WIN[Window<br/>worker, until] -->|limit| GEN
+  GEN -->|identifiers as text| API
+  API --> Caller
+  KEEP[Lease keeper] -->|new end| WIN
+  KEEP <-->|reserve, renew, give back| L[(worker_lease)]
+  API -->|series, count| SEG[Range allocator<br/>current + spare]
+  SEG <-->|next range| N[(number_series)]

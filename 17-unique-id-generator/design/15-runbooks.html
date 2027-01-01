@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Unique identifier generator</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="runbooks">Runbooks</h1>
+<h2 id="a-node-or-all-nodes-answer-window-ended">A node or all nodes answer <code>window-ended</code> <a class="headerlink" href="#a-node-or-all-nodes-answer-window-ended" title="Permanent link">#</a></h2>
+<ol>
+<li><code>GET /v1/node</code> on the node. Is <code>reservedUntil</code> in the past, or is <code>clockOffsetMs</code> large?</li>
+<li><strong>All nodes, in the past:</strong> the database is away or does not accept writes. Repair it. The nodes recover at their next renewal, within ten seconds; do not restart them: a new
+process cannot start without the database, while an old one still gives out UUIDs and numbers from its ranges.</li>
+<li><strong>One node, large positive offset:</strong> its clock is ahead. Take the machine out, repair its time service, then put it back.</li>
+<li><strong>One node, no offset, others are well:</strong> it cannot reach the database. Look at the network policy and at the connection pool.</li>
+</ol>
+<h2 id="a-node-answers-clock-behind">A node answers <code>clock-behind</code> <a class="headerlink" href="#a-node-answers-clock-behind" title="Permanent link">#</a></h2>
+<p>The clock went back by more than 50 ms. The answer contains the time to wait. If it is a few seconds, wait. If it is hours, the clock was far <em>ahead</em> before: identifiers from that time are
+valid and unique, but carry a time that is too late. Do not try to repair them. Repair the time service. A restart does not help and is not meant to: the new process may not start
+before the end of the old identifiers either, unless it gets another worker number with an older end, and then it goes on with the wrong clock.</p>
+<h2 id="none_free-no-worker-number"><code>none_free</code>: no worker number <a class="headerlink" href="#none_free-no-worker-number" title="Permanent link">#</a></h2>
+<ol>
+<li><code>SELECT count(*) FROM worker_lease WHERE reserved_until &gt; extract(epoch FROM now()) * 1000;</code></li>
+<li>Near 1024? Then processes start and die without end. Find the one that crashes; numbers become free after 60 seconds.</li>
+<li><code>SELECT worker_id, owner, to_timestamp(reserved_until / 1000.0) FROM worker_lease ORDER BY reserved_until DESC LIMIT 5;</code> An end that lies <em>years</em> ahead was written with a wrong database
+clock. <strong>Do not lower it</strong> unless you are sure that no identifier with a later time exists: search the largest identifier in the callers' tables first.</li>
+</ol>
+<h2 id="the-database-was-restored-from-a-backup">The database was restored from a backup <a class="headerlink" href="#the-database-was-restored-from-a-backup" title="Permanent link">#</a></h2>
+<p>The rows are now older than reality. Before any node starts:</p>
+<pre><code>-- every window ends one hour after the restore, so nothing old can be repeated
+UPDATE worker_lease SET reserved_until = (extract(epoch FROM now()) * 1000)::bigint + 3600000, epoch = epoch + 1;
+</code></pre>
+<p>One hour without Snowflake identifiers is too long? The safe value is only: later than every identifier given out so far. If all old nodes are stopped and their clocks were right, that is
+<em>now</em>: set <code>reserved_until</code> to now and start.</p>
+<p>For each series, find the largest number in the table of its owner, add two of the largest ranges, and set <code>next_value</code> to that:</p>
+<pre><code>UPDATE number_series SET next_value = greatest(next_value, 1000000 + 2 * 1000000) WHERE tag = 'orders';
+</code></pre>
+<h2 id="a-caller-reports-a-duplicate">A caller reports a duplicate <a class="headerlink" href="#a-caller-reports-a-duplicate" title="Permanent link">#</a></h2>
+<ol>
+<li>Is it a repeated write of the same row? Then all is well: the primary key did its work.</li>
+<li><code>GET /v1/ids/{id}</code> for the time and the worker number.</li>
+<li>Find the owners of that number around that time in the logs. Two owners with overlapping windows mean that the database forgot a write: look for a failover or a restore.</li>
+<li>Was the identifier made by another tool with the same layout? Then two systems share one number space. Give each its own range of worker numbers.</li>
+</ol>
+<h2 id="bringing-in-a-new-code-key">Bringing in a new code key <a class="headerlink" href="#bringing-in-a-new-code-key" title="Permanent link">#</a></h2>
+<ol>
+<li>Make 32 random bytes or more: <code>openssl rand -base64 48</code>.</li>
+<li>Add it as the next letter <strong>everywhere</strong> codes are read: <code>A=old,B=new</code>. New codes begin with B as soon as a node has it, so roll out to the readers first.</li>
+<li>Never remove an old letter while old links exist.</li>
+</ol>
+<h2 id="stopping-everything-cleanly">Stopping everything cleanly <a class="headerlink" href="#stopping-everything-cleanly" title="Permanent link">#</a></h2>
+<p>Stop the callers, then the nodes with SIGTERM. Each gives its number back; <code>owner</code> is empty in every row afterwards. Then the database.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+flowchart LR
+  subgraph Callers
+    O[order service]
+    M[message service]
+    F[file service]
+  end
+  subgraph IDS[unique-id-generator]
+    API[id-service, 3 to 12 nodes]
+    DB[(PostgreSQL + standby)]
+  end
+  O -->|orders series, snowflake| API
+  M -->|snowflake, batches| API
+  F -->|uuid7| API
+  API -.-> DB
+  OP[Operator] -->|create series, read codes| API

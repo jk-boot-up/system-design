@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 Sixty-four bits, split 41 / 10 / 12</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Unique identifier generator</a>
+  <span class="src">0002-sixty-four-bits-split-41-10-12.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0002-sixty-four-bits-split-41-10-12">0002 Sixty-four bits, split 41 / 10 / 12</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>The identifier is the primary key of large tables and is repeated in every foreign key and every index. It has to be created on many machines, and &quot;newest
+first&quot; should be a walk along the primary key.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>128-bit UUID</td>
+<td>8 more bytes in every key, foreign key and index entry. At one billion rows with the key in the table, in its primary key index and in three other places: 5 × 8 bytes × 10⁹ = 40 GB</td>
+</tr>
+<tr>
+<td>64 bits: 41 time, 10 worker, 12 sequence</td>
+<td>69.7 years, 1024 processes, 4096 a millisecond each</td>
+</tr>
+<tr>
+<td>64 bits: 39 time in units of 10 ms, 16 worker, 8 sequence</td>
+<td>174 years and 65,536 processes, but only 25,600 identifiers a second for each, and an order that is ten times coarser</td>
+</tr>
+<tr>
+<td>53 bits, exact in a JavaScript number</td>
+<td>11 bits fewer: for instance 41 time, 5 worker, 7 sequence, so 32 processes with 128 a millisecond</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>41 / 10 / 12, sign bit zero, counting from 2026-01-01. The arithmetic: 2⁴¹ ms = 2,199,023,255,552 ms = 69.7 years, so the last identifier falls on
+7 September 2095. 2¹² per millisecond is 4,096,000 a second for one node and 4.19 thousand million a second for all 1024.</p>
+<p>In JSON the identifier is text, because JavaScript rounds whole numbers above 2⁵³.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>The size of the fleet is limited to 1024 processes that are alive or died within the last minute.</li>
+<li>The identifier tells its time and, from two of them, something about the traffic. Decision 0007 deals with that.</li>
+<li>Order is exact inside one node. Between nodes it is as good as their clocks agree.</li>
+<li>In a fresh millisecond the sequence starts at a value from 0 to 63 instead of 0. Otherwise, at a low rate, every identifier would end in twelve zero bits
+and &quot;identifier modulo 16&quot; would send every row to the same shard. It costs at most 63 of 4096 values.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>Take 128 bits when clients create identifiers themselves (offline, in a browser, in thousands of functions), when databases of different companies will be
+merged, or when 8 bytes a key do not matter. Take fewer worker bits and more sequence bits if there will never be more than, say, 64 processes.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

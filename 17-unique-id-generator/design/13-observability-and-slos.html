@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observability and service levels</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Unique identifier generator</a>
+  <span class="src">13-observability-and-slos.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="observability-and-service-levels">Observability and service levels</h1>
+<h2 id="service-level-objectives">Service level objectives <a class="headerlink" href="#service-level-objectives" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Indicator</th>
+<th>Objective</th>
+<th>Measured by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calls that are answered with 200, over all nodes</td>
+<td>99.99 % in 30 days: at most 4.3 minutes of complete failure</td>
+<td>Load balancer</td>
+</tr>
+<tr>
+<td>Calls for up to 100 identifiers that take less than 5 ms inside the data centre</td>
+<td>99 %</td>
+<td>Histogram of the load balancer</td>
+</tr>
+<tr>
+<td>Duplicates</td>
+<td>None, ever</td>
+<td>Primary keys of the tables that store identifiers</td>
+</tr>
+</tbody>
+</table>
+<p>The service cannot count its own duplicates: it remembers nothing. The unique index of the <em>callers</em> is the detector. A unique violation on an identifier column that is not
+explained by a repeated write is therefore an incident of this system, and callers should report it.</p>
+<h2 id="metrics">Metrics <a class="headerlink" href="#metrics" title="Permanent link">#</a></h2>
+<p>Names as Prometheus shows them:</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Meaning</th>
+<th>Look at it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ids_issued_total{kind}</code></td>
+<td>Identifiers given out</td>
+<td>Planning</td>
+</tr>
+<tr>
+<td><code>ids_refused_total{reason}</code></td>
+<td>Refused calls: <code>clock-behind</code>, <code>window-ended</code>, <code>no-worker</code>, <code>no-range</code></td>
+<td>Always; the reason names the cause</td>
+</tr>
+<tr>
+<td><code>ids_window_remaining_ms</code></td>
+<td>Reserved identifier time that lies ahead</td>
+<td>It should move between 50,000 and 60,000</td>
+</tr>
+<tr>
+<td><code>ids_clock_offset_ms</code></td>
+<td>Clock of the node minus clock of the database</td>
+<td>It should be within ±20</td>
+</tr>
+<tr>
+<td><code>ids_worker</code></td>
+<td>Worker number, -1 for none</td>
+<td>Finding the node behind an identifier</td>
+</tr>
+<tr>
+<td><code>ids_lease_steps_total{outcome}</code></td>
+<td><code>acquired</code>, <code>renewed</code>, <code>lost_and_replaced</code>, <code>none_free</code>, <code>store_unreachable</code></td>
+<td>A renewal fails</td>
+</tr>
+<tr>
+<td><code>ids_series_remaining{series}</code></td>
+<td>Numbers left without the database</td>
+<td>An outage of the database</td>
+</tr>
+<tr>
+<td><code>http_server_requests_seconds</code></td>
+<td>Calls by path and status</td>
+<td>Latency</td>
+</tr>
+</tbody>
+</table>
+<h2 id="alerts">Alerts <a class="headerlink" href="#alerts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Alert</th>
+<th>Condition</th>
+<th>Why this and not another</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Window runs out</td>
+<td><code>ids_window_remaining_ms &lt; 30000</code> for 10 s</td>
+<td>Fires 30 seconds before the first caller notices anything</td>
+</tr>
+<tr>
+<td>All nodes refuse</td>
+<td>Refused calls above 1 % of all calls for 1 minute</td>
+<td>Users are affected; wake somebody</td>
+</tr>
+<tr>
+<td>Clock is wrong</td>
+<td><code>abs(ids_clock_offset_ms) &gt; 40</code> for 5 minutes</td>
+<td>Close to the drift budget of 50 ms; the machine needs care in the daytime</td>
+</tr>
+<tr>
+<td>No number free</td>
+<td><code>ids_lease_steps_total{outcome=&quot;none_free&quot;}</code> grows</td>
+<td>More than 1024 processes in a minute: something restarts without end</td>
+</tr>
+<tr>
+<td>Worker number lost</td>
+<td><code>outcome=&quot;lost_and_replaced&quot;</code> grows</td>
+<td>Harmless once; often means that nodes freeze</td>
+</tr>
+</tbody>
+</table>
+<p>&quot;Renewal failed&quot; alone is not an alert: five may fail before anybody notices.</p>
+<h2 id="logs">Logs <a class="headerlink" href="#logs" title="Permanent link">#</a></h2>
+<p>One JSON object in a line (Elastic Common Schema). The normal case writes nothing: with a million identifiers a second, a line for each would be the main work of the node. Lines are written
+when a worker number is acquired, lost or not available, and when the database does not answer.</p>
+<h2 id="an-identifier-is-its-own-trace">An identifier is its own trace <a class="headerlink" href="#an-identifier-is-its-own-trace" title="Permanent link">#</a></h2>
+<p><code>GET /v1/ids/{id}</code> gives the time and the worker of any identifier in any table, years later. With the log line &quot;lease acquired&quot; of that time you know the process that made it.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

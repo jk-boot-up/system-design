@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 Reserve identifier time, not only a worker number</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Unique identifier generator</a>
+  <span class="src">0001-reserve-time-not-only-a-worker-number.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0001-reserve-identifier-time-not-only-a-worker-number">0001 Reserve identifier time, not only a worker number</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>A Snowflake identifier is unique as long as no two processes use the same worker number for the same millisecond. Worker numbers have to be reused: there
+are 1024 of them, and every deployment starts new processes. So one process must stop before another begins, although neither can see the other, their
+clocks differ, and either can be frozen for a minute by a garbage collection, a virtual machine migration or a closed laptop lid.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fixed number for each machine, from configuration</td>
+<td>No coordination, but a copied configuration file gives duplicates silently, and automatic scaling needs somebody who hands out numbers</td>
+</tr>
+<tr>
+<td>Lease on the number: &quot;worker 7 is mine until 10:00:20&quot;, checked against the clock before use</td>
+<td>One database row. Between the check and the use the process can freeze; a clock that is slow keeps a lease alive that has ended for everybody else</td>
+</tr>
+<tr>
+<td>Lease plus a fencing token, checked by whoever stores the identifier</td>
+<td>Correct, but every table that ever stores an identifier would have to check the token</td>
+</tr>
+<tr>
+<td><strong>Reserve a window of identifier time</strong>: &quot;worker 7 may give out identifiers whose time lies before 10:00:20&quot;</td>
+<td>One database row, the same as the lease. A node whose clock is wrong refuses to work</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>The database row holds <code>reserved_until</code>. A node raises it first and only then gives out identifiers with an earlier time. The next holder starts at the
+old value. The check is on the time that goes <em>into the identifier</em>, not on the time of day, so there is no gap between check and use: a process that wakes
+up after an hour finishes its calculation with a time inside its own window, and that identifier belongs to nobody else.</p>
+<p><code>ClusterSimulationTest</code> runs five nodes on three numbers with clock jumps, freezes, crashes and lost answers. With the reserved window there is no
+duplicate in any of twelve seeds. The same trouble against a lease that covers only the number (seeds 1 to 12) gave 17 duplicates among about 640,000 identifiers,
+in three of the twelve runs. So nine runs out of twelve would have looked perfect: this fault hides well. The test asserts that the weak design does fail,
+so we know that the simulation is hard enough.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Clocks decide only whether we can work, never whether we are right.</strong> This also holds for the clock of the database.</li>
+<li>A node lives through a database outage of at most the reserved window: 60 seconds, less up to 10 seconds since the last renewal.</li>
+<li>A killed node's number rests until its window ends. With 1024 numbers and 60 seconds that is no problem: 1024 crashes a minute would be.</li>
+<li>A database failover that forgets a committed row breaks the promise. The database needs a synchronous standby.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>With a fixed set of machines that carry their number in hardware or in a StatefulSet name, and clocks that are never set back across a restart, configuration
+is enough. If duplicates are tolerable (trace identifiers), use random bits and no coordination at all.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

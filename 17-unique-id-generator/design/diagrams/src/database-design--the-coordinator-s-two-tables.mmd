@@ -1,0 +1,13 @@
+erDiagram
+  worker_lease {
+    smallint worker_id PK "0 to 1023, rows made once"
+    bigint epoch "grows with every new holder"
+    text owner "for people only"
+    bigint reserved_until "Unix ms, exclusive"
+    timestamptz changed_at
+  }
+  number_series {
+    text tag PK "orders, customers"
+    bigint next_value "start of the next range"
+    timestamptz changed_at
+  }

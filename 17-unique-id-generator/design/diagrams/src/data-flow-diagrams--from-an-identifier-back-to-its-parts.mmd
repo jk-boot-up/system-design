@@ -1,0 +1,6 @@
+flowchart LR
+  ID["identifier<br/>64 bits"] -->|shift right by 22| T["41 bits: ms since 2026"]
+  ID -->|shift right by 12, keep 10| W["worker"]
+  ID -->|keep 12| S["sequence"]
+  ID -->|eight keyed rounds| C["public code"]
+  C -->|the same rounds backwards| ID

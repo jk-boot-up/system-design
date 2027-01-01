@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Unique identifier generator</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="capacity-and-performance">Capacity and performance</h1>
+<p>Numbers under &quot;arithmetic&quot; are calculated. Numbers under &quot;measured&quot; come from this computer, and <a href="../tests/performance/results.html">results</a> has the commands and the conditions.</p>
+<h2 id="arithmetic">Arithmetic <a class="headerlink" href="#arithmetic" title="Permanent link">#</a></h2>
+<p><strong>How many identifiers?</strong> Assume 100 million users who cause 50 new objects a day each.</p>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Calculation</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Identifiers a day</td>
+<td>100,000,000 × 50</td>
+<td>5 billion</td>
+</tr>
+<tr>
+<td>On average</td>
+<td>5,000,000,000 ÷ 86,400 s</td>
+<td>57,900 a second</td>
+</tr>
+<tr>
+<td>At the peak</td>
+<td>57,900 × 5</td>
+<td>290,000 a second</td>
+</tr>
+<tr>
+<td>Calls, in batches of 100</td>
+<td>290,000 ÷ 100</td>
+<td>2,900 a second</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What can the layout give?</strong> 4,096 in a millisecond are 4.1 million a second for one node. The peak needs 290,000, which is 7 % of a single node. So three nodes are there for safety, one in each zone, and not for speed.</p>
+<p><strong>How long does it last?</strong> 41 bits of milliseconds are 2⁴¹ ÷ (1,000 × 86,400 × 365.25) = 69.7 years, counted from 1 January 2026.</p>
+<p><strong>What does the database do?</strong> Each node renews its window every ten seconds: 3 nodes are 0.3 writes a second, and 1,024 processes are 102. The number of identifiers does not appear in this calculation, and that is the point of the design.</p>
+<p><strong>How much is an identifier?</strong> In a table with a billion rows, 8 bytes more for a key are 8 GB, and again in each index and each foreign key. That is the price of 128 bits against 64.</p>
+<p><strong>What does a dead node cost?</strong> Its worker number stays reserved until the window ends, at most 60 s. With 1,024 numbers, a fleet of 500 processes can be replaced completely within one minute, because 524 are free.</p>
+<h2 id="measured-the-service">Measured: the service <a class="headerlink" href="#measured-the-service" title="Permanent link">#</a></h2>
+<p>Two nodes, 32 callers in a closed loop, 12 seconds each, load program and nodes on the same four processors:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Calls a second</th>
+<th style="text-align:right">Identifiers a second</th>
+<th style="text-align:right">p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+<th>Calls a second in four runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake, one in a call</td>
+<td style="text-align:right">9,207</td>
+<td style="text-align:right">9,207</td>
+<td style="text-align:right">1.87 ms</td>
+<td style="text-align:right">10.58 ms</td>
+<td style="text-align:right">19.41 ms</td>
+<td>9,207 to 16,866</td>
+</tr>
+<tr>
+<td>Snowflake, 100 in a call</td>
+<td style="text-align:right">12,999</td>
+<td style="text-align:right">1,299,929</td>
+<td style="text-align:right">1.75 ms</td>
+<td style="text-align:right">5.52 ms</td>
+<td style="text-align:right">13.09 ms</td>
+<td>12,999 to 16,312</td>
+</tr>
+<tr>
+<td>Snowflake, 1,000 in a call</td>
+<td style="text-align:right">7,448</td>
+<td style="text-align:right">7,448,140</td>
+<td style="text-align:right">3.11 ms</td>
+<td style="text-align:right">10.80 ms</td>
+<td style="text-align:right">18.75 ms</td>
+<td>6,866 to 7,670</td>
+</tr>
+<tr>
+<td>UUID version 7, 100 in a call</td>
+<td style="text-align:right">14,532</td>
+<td style="text-align:right">1,453,218</td>
+<td style="text-align:right">1.71 ms</td>
+<td style="text-align:right">4.72 ms</td>
+<td style="text-align:right">10.39 ms</td>
+<td>13,039 to 14,640</td>
+</tr>
+<tr>
+<td>Number series, 100 in a call</td>
+<td style="text-align:right">17,291</td>
+<td style="text-align:right">1,729,070</td>
+<td style="text-align:right">1.44 ms</td>
+<td style="text-align:right">4.25 ms</td>
+<td style="text-align:right">8.62 ms</td>
+<td>12,928 to 17,291</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Ask for many at once.</strong> One call for 1,000 costs about twice the time of a call for one, so the same computer gives 800 times as many identifiers. Nearly all the work is HTTP and text, and hardly any is counting.</p>
+<p><strong>No trip to the database.</strong> PostgreSQL used 3.8 s of processor time in the whole run, the two nodes 79 s each. The 99th percentile of 13 ms is above the target of 5 ms. On this computer the nodes, the load program and everything else wait for four processors; whether the target holds on machines of their own was not measured.</p>
+<p><strong>The load program is half of the cost.</strong> With plain connections instead of Java's HTTP client, the same 32 callers got 32,000 to 42,000 single identifiers a second.</p>
+<h2 id="measured-the-core-alone">Measured: the core alone <a class="headerlink" href="#measured-the-core-alone" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>One thread unless it says more</th>
+<th style="text-align:right">Time for one</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake, with a clock that never makes it wait</td>
+<td style="text-align:right">40 ns</td>
+</tr>
+<tr>
+<td>Snowflake, with the real clock</td>
+<td style="text-align:right">244 ns: the limit of 4,096 in a millisecond</td>
+</tr>
+<tr>
+<td>Snowflake, four threads on the same node object</td>
+<td style="text-align:right">844 ns for each thread, so 4.7 million a second together</td>
+</tr>
+<tr>
+<td>UUID version 7</td>
+<td style="text-align:right">187 ns</td>
+</tr>
+<tr>
+<td>UUID version 7, in a batch of 100</td>
+<td style="text-align:right">80 ns</td>
+</tr>
+<tr>
+<td>UUID version 4 of the JDK</td>
+<td style="text-align:right">214 ns</td>
+</tr>
+<tr>
+<td>Public code</td>
+<td style="text-align:right">1,872 ns</td>
+</tr>
+</tbody>
+</table>
+<p>Two things are worth noticing. With the real clock the generator is exactly as fast as its layout allows: 1 ms ÷ 4,096 = 244 ns. And four threads on one number are <em>slower</em> together than one thread alone, because they all change the same memory and disturb each other. It does not matter here, since even 4.7 million a second are more than the
+layout gives. If it did, each thread would need a worker number of its own.</p>
+<h2 id="measured-what-the-key-does-to-a-database">Measured: what the key does to a database <a class="headerlink" href="#measured-what-the-key-does-to-a-database" title="Permanent link">#</a></h2>
+<p>Two million rows for each kind of key, a cache of 32 MB, PostgreSQL 18.7:</p>
+<table>
+<thead>
+<tr>
+<th>Kind of key</th>
+<th style="text-align:right">Time</th>
+<th style="text-align:right">Index</th>
+<th style="text-align:right">Leaf pages filled</th>
+<th style="text-align:right">Write-ahead log</th>
+<th style="text-align:right">Index pages read back</th>
+<th style="text-align:right">Rows a second in the last tenth</th>
+<th style="text-align:right">Index and table pages for the 1,000 newest rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Number series, one node</td>
+<td style="text-align:right">14.7 s</td>
+<td style="text-align:right">42.9 MB</td>
+<td style="text-align:right">90.0 %</td>
+<td style="text-align:right">250 MB</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">164,446</td>
+<td style="text-align:right">7 + 11</td>
+</tr>
+<tr>
+<td>Number series, eight nodes</td>
+<td style="text-align:right">15.2 s</td>
+<td style="text-align:right">72.5 MB</td>
+<td style="text-align:right">53.3 %</td>
+<td style="text-align:right">274 MB</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">112,830</td>
+<td style="text-align:right">28 + 11</td>
+</tr>
+<tr>
+<td>Snowflake, eight nodes</td>
+<td style="text-align:right">14.2 s</td>
+<td style="text-align:right">59.5 MB</td>
+<td style="text-align:right">64.9 %</td>
+<td style="text-align:right">262 MB</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">127,866</td>
+<td style="text-align:right">11 + 11</td>
+</tr>
+<tr>
+<td>Random 64-bit number</td>
+<td style="text-align:right">19.4 s</td>
+<td style="text-align:right">57.9 MB</td>
+<td style="text-align:right">66.7 %</td>
+<td style="text-align:right">340 MB</td>
+<td style="text-align:right">206,810</td>
+<td style="text-align:right">68,520</td>
+<td style="text-align:right">2,794 + 11</td>
+</tr>
+<tr>
+<td>UUID version 7, eight nodes</td>
+<td style="text-align:right">16.2 s</td>
+<td style="text-align:right">84.2 MB</td>
+<td style="text-align:right">64.4 %</td>
+<td style="text-align:right">302 MB</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">112,742</td>
+<td style="text-align:right">14 + 13</td>
+</tr>
+<tr>
+<td>UUID version 4</td>
+<td style="text-align:right">24.0 s</td>
+<td style="text-align:right">76.6 MB</td>
+<td style="text-align:right">70.7 %</td>
+<td style="text-align:right">409 MB</td>
+<td style="text-align:right">448,991</td>
+<td style="text-align:right">61,507</td>
+<td style="text-align:right">2,818 + 13</td>
+</tr>
+</tbody>
+</table>
+<p>Random keys were about half as fast at the end as ordered ones, and that is with a small table on a fast disk. The gap grows with the table: every insert reads a page that has left the cache. <a href="adr/0008-ordered-keys-for-large-tables.html">Decision 0008</a> has the consequences, and also what did <em>not</em> turn out as expected.</p>
+<h2 id="what-limits-it">What limits it <a class="headerlink" href="#what-limits-it" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Callers that ask for one at a time.</strong> The network trip is a thousand times longer than the work.</li>
+<li><strong>The processor</strong>, for reading and writing text.</li>
+<li><strong>The layout</strong>, at 4.1 million a second for each node. Nothing here came near it except the calls for 1,000, which reached 91 % of what two nodes may give.</li>
+<li>Not the database, as long as it answers once in a minute.</li>
+</ol>
+<h2 id="ten-times-and-a-hundred-times-as-much">Ten times and a hundred times as much <a class="headerlink" href="#ten-times-and-a-hundred-times-as-much" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Today</th>
+<th>Ten times</th>
+<th>A hundred times</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Identifiers a second</td>
+<td>290,000</td>
+<td>2,900,000</td>
+<td>29,000,000</td>
+</tr>
+<tr>
+<td>How callers get them</td>
+<td>batches of 100 over HTTP</td>
+<td>the same</td>
+<td>a library inside the caller, no network at all</td>
+</tr>
+<tr>
+<td>Processes that count</td>
+<td>3</td>
+<td>6 to 12</td>
+<td>up to 1,024</td>
+</tr>
+<tr>
+<td>Writes to the database</td>
+<td>0.3 a second</td>
+<td>1.2 a second</td>
+<td>up to 102 a second</td>
+</tr>
+<tr>
+<td>What becomes scarce</td>
+<td>nothing</td>
+<td>the processor for HTTP</td>
+<td>worker numbers</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Several regions.</strong> Two of the ten worker bits name the region, which leaves 256 numbers for each of four. Each region has its own table, so no renewal crosses an ocean. The price: the order between regions is only as good as the agreement of their clocks. This cannot be run on one computer, because it needs distance.</p>
+<p><strong>More than 1,024 processes.</strong> Move bits from the counter to the worker: 12 worker bits and 10 counter bits give 4,096 processes with 1,024 in a millisecond each. That has to be decided before the first identifier is written, because old and new ones must not overlap.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>
