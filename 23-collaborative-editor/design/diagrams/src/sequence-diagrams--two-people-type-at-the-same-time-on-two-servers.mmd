@@ -1,0 +1,24 @@
+sequenceDiagram
+  participant A as Ada
+  participant S1 as Server one
+  participant P as PostgreSQL
+  participant S2 as Server two
+  participant B as Ben
+  Note over A,B: both have read up to 1 and see "Buy: "
+  A->>A: show "milk " at once
+  B->>B: show "eggs " at once
+  A->>S1: update, site 2, counters 0 to 4
+  B->>S2: update, site 3, counters 0 to 4
+  S1->>P: lock the document, head is 1
+  S2->>P: lock the document, has to wait
+  S1->>P: append as 2, commit
+  P-->>S2: lock granted, head is 2
+  S2->>P: read update 2
+  S2->>B: update 2
+  S2->>P: append as 3, commit
+  S1-->>A: receipt for 2
+  S2-->>B: receipt for 3
+  S2--)S1: head is 3
+  S1->>P: read update 3
+  S1->>A: update 3
+  Note over A,B: both show "Buy: milk eggs "

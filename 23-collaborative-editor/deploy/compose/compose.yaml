@@ -1,0 +1,54 @@
+# The whole system on one computer: PostgreSQL, Redis and two editor servers that share documents. Together at most 1.1 GB of memory.
+name: collaborative-editor
+
+x-editor: &editor
+  build: ../../services/editor-service
+  image: collaborative-editor/editor-service:0.1.0
+  mem_limit: 384m
+  restart: unless-stopped
+  stop_grace_period: 20s
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  healthcheck: { test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf \"GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"], interval: 5s, timeout: 5s, retries: 40 }
+
+x-environment: &environment
+  DB_URL: jdbc:postgresql://postgres:5432/editor
+  DB_USER: editor
+  DB_PASSWORD: editor
+  DB_POOL: "10"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  EDITOR_TOKEN_SECRET: only-for-this-computer-only-for-this-computer
+  EDITOR_DEV_TOKENS: "true"          # anybody may be anybody: never outside this computer
+  EDITOR_PUBLIC_URLS: http://localhost:21310,http://localhost:21311
+  EDITOR_ALLOWED_ORIGINS: http://localhost:21310,http://localhost:21311
+  EDITOR_MAX_CONNECTIONS: ${EDITOR_MAX_CONNECTIONS:-500}          # about 60 MB of the 154 MB of heap
+  EDITOR_COMPRESS_MESSAGES: ${EDITOR_COMPRESS_MESSAGES:-false}
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    mem_limit: 256m
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=40"]
+    environment: { POSTGRES_DB: editor, POSTGRES_USER: editor, POSTGRES_PASSWORD: editor }
+    ports: ["127.0.0.1:21332:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U editor"], interval: 3s, timeout: 3s, retries: 30 }
+
+  redis:
+    image: redis:8.4.8-alpine
+    mem_limit: 96m
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "48mb"]
+    ports: ["127.0.0.1:21379:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, timeout: 3s, retries: 30 }
+
+  editor-1:
+    <<: *editor
+    environment: { <<: *environment, EDITOR_NODE: one }
+    ports: ["127.0.0.1:21310:8080"]
+
+  editor-2:
+    <<: *editor
+    environment: { <<: *environment, EDITOR_NODE: two }
+    ports: ["127.0.0.1:21311:8080"]

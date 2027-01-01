@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Collaborative editor</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="security">Security</h1>
+<h2 id="what-is-worth-protecting">What is worth protecting <a class="headerlink" href="#what-is-worth-protecting" title="Permanent link">#</a></h2>
+<p>The text of a document, the truth about who wrote what, and the ability to go on working when somebody misbehaves.</p>
+<h2 id="who-may-do-what">Who may do what <a class="headerlink" href="#who-may-do-what" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Owner</th>
+<th>Editor</th>
+<th>Viewer</th>
+<th>Others</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read, see cursors</td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Write</td>
+<td>yes</td>
+<td>yes</td>
+<td>no</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Share, delete</td>
+<td>yes</td>
+<td>no</td>
+<td>no</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>The role is read from the database when a connection opens, and again whenever <code>access_version</code> of the document has changed. Open sessions look at that number every two seconds. So an access that is taken away ends at most about two seconds later, on every server, even if Redis is down.</p>
+<h2 id="threats-and-answers">Threats and answers <a class="headerlink" href="#threats-and-answers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Answer</th>
+<th>Checked by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Somebody writes under the name of another</td>
+<td>A site belongs to one user, in the database. Updates for a site of somebody else are refused</td>
+<td><code>aSiteOfSomebodyElseCannotBeUsed</code></td>
+</tr>
+<tr>
+<td>An edit that breaks everybody's document, because it names letters that do not exist</td>
+<td>The server checks each update against its replica before it stores it</td>
+<td><code>AdmissionTest</code></td>
+</tr>
+<tr>
+<td>Half of a character pair, which becomes garbage in UTF-8</td>
+<td>Refused at the door; the stored form keeps any unit exactly</td>
+<td><code>halfACharacterPairIsRejected</code></td>
+</tr>
+<tr>
+<td>Script in the text</td>
+<td>The page sets text only as text, never as markup. The content security policy allows scripts and connections from our own servers only</td>
+<td>browser test runs under that policy</td>
+</tr>
+<tr>
+<td>Another website opens a socket with the user's rights</td>
+<td>There are no cookies, the token is sent by the page itself; <code>Origin</code> is checked as well</td>
+<td>configuration <code>EDITOR_ALLOWED_ORIGINS</code></td>
+</tr>
+<tr>
+<td>Tokens in logs</td>
+<td>The token travels in the first message and never in the address</td>
+<td><code>EditorSocket</code></td>
+</tr>
+<tr>
+<td>Flooding</td>
+<td>40 messages a second for each connection; limits on message, update and document size; five seconds to say hello</td>
+<td><code>MessageBudget</code>, <code>Admission.Limits</code></td>
+</tr>
+<tr>
+<td>More connections than the memory can hold</td>
+<td>A limit for each server; the next handshake gets 503</td>
+<td><code>aFullServerSendsTheNextEditorElsewhere</code></td>
+</tr>
+<tr>
+<td>A client that does not read</td>
+<td>A bounded queue, then the connection is closed</td>
+<td><code>whoReadsTooSlowlyIsNoticedByMessagesAndBySize</code></td>
+</tr>
+<tr>
+<td>Guessing addresses</td>
+<td>Random ids of 122 bits, and 404 for everything without access</td>
+<td><code>rolesHoldForHttpAndForOpenEditors</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-a-writer-can-still-do">What a writer can still do <a class="headerlink" href="#what-a-writer-can-still-do" title="Permanent link">#</a></h2>
+<p>A writer with access can delete the whole text or paste a million letters. The system cannot tell that from work. What helps is a history that can be restored. The deleted text itself is gone from snapshots, and from the log once that is cut. That is good for privacy and bad for recovery; named versions would be the answer.</p>
+<p>A writer can also choose counters and parents freely among existing letters. That can place text strangely, but not differently for different readers.</p>
+<h2 id="not-solved-here">Not solved here <a class="headerlink" href="#not-solved-here" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Encryption from end to end.</strong> The server reads the text in order to check edits and write snapshots. A CRDT would allow a server that sees only encrypted updates, but then clients would have to make the snapshots and the checks.</li>
+<li><strong>Tokens that end early.</strong> A token is valid for twelve hours and is looked at only when the connection opens. Taking a role away works at once; locking a person out everywhere needs the identity provider.</li>
+<li><strong>Many connections from one address.</strong> That limit belongs into the ingress.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

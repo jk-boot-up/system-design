@@ -1,0 +1,1716 @@
+{
+ "title": "Collaborative editor",
+ "subtitle": "How two people type into the same text at the same time, and why both end with the same text",
+ "nodes": [
+  {
+   "id": "ada",
+   "label": "Ada",
+   "kind": "client",
+   "tech": "browser · site 2",
+   "x": 134,
+   "y": 100
+  },
+  {
+   "id": "cara",
+   "label": "Cara",
+   "kind": "client",
+   "tech": "opens it later",
+   "x": 134,
+   "y": 320
+  },
+  {
+   "id": "ben",
+   "label": "Ben",
+   "kind": "client",
+   "tech": "browser · site 3",
+   "x": 134,
+   "y": 540
+  },
+  {
+   "id": "one",
+   "label": "Server one",
+   "kind": "service",
+   "tech": "one thread a sheet",
+   "x": 560,
+   "y": 100
+  },
+  {
+   "id": "bus",
+   "label": "Redis",
+   "kind": "queue",
+   "tech": "may lose messages",
+   "x": 560,
+   "y": 320
+  },
+  {
+   "id": "two",
+   "label": "Server two",
+   "kind": "service",
+   "tech": "one thread a sheet",
+   "x": 560,
+   "y": 540
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "log · snapshots",
+   "x": 986,
+   "y": 320
+  }
+ ],
+ "edges": [
+  {
+   "from": "ada",
+   "to": "one"
+  },
+  {
+   "from": "ben",
+   "to": "two"
+  },
+  {
+   "from": "cara",
+   "to": "two"
+  },
+  {
+   "from": "one",
+   "to": "pg"
+  },
+  {
+   "from": "two",
+   "to": "pg"
+  },
+  {
+   "from": "one",
+   "to": "bus",
+   "dashed": true
+  },
+  {
+   "from": "two",
+   "to": "bus",
+   "dashed": true
+  },
+  {
+   "from": "ada",
+   "to": "two",
+   "dashed": true
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "together",
+   "title": "Two people, one place",
+   "summary": "Both type after the same letter, on two servers",
+   "steps": [
+    {
+     "say": "Ada and Ben have the same sheet open. It says Buy, colon, space. Ada is connected to server one, Ben to server two. Every letter has a name: the site that typed it, and a counter.",
+     "active": [
+      "ada",
+      "ben"
+     ],
+     "packets": [],
+     "state": {
+      "title": "The sheet, run by run",
+      "rows": {
+       "1:0–4": "\"Buy: \"",
+       "log": "update 1"
+      }
+     }
+    },
+    {
+     "say": "Both type at the end, at the same moment. Ada writes milk, Ben writes eggs. Each sees their own word at once, because nobody asks a server before showing a letter.",
+     "active": [
+      "ada",
+      "ben"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Two different sheets, for a moment",
+      "rows": {
+       "Ada sees": "\"Buy: milk \"",
+       "Ben sees": "\"Buy: eggs \"",
+       "log": "update 1"
+      }
+     },
+     "badges": [
+      {
+       "node": "ada",
+       "text": "milk ",
+       "tone": "ok"
+      },
+      {
+       "node": "ben",
+       "text": "eggs ",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "What travels is not \"position five\". It is: a right child of letter one, four. That stays true whatever others type meanwhile. Positions move, names do not.",
+     "active": [
+      "ada",
+      "ben",
+      "one",
+      "two"
+     ],
+     "packets": [
+      {
+       "from": "ada",
+       "to": "one",
+       "label": "2:0–4 right of 1:4",
+       "kind": "req"
+      },
+      {
+       "from": "ben",
+       "to": "two",
+       "label": "3:0–4 right of 1:4",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The two updates",
+      "rows": {
+       "Ada sends": "[1, 0, 1, 4, \"milk \"]",
+       "Ben sends": "[1, 0, 1, 4, \"eggs \"]"
+      }
+     }
+    },
+    {
+     "say": "Server one gets the lock on the sheet first. It appends Ada's word as update two and commits. Server two waits for the same lock, for the few milliseconds that this takes.",
+     "active": [
+      "one",
+      "pg",
+      "two"
+     ],
+     "packets": [
+      {
+       "from": "one",
+       "to": "pg",
+       "label": "append 2, commit",
+       "kind": "req"
+      },
+      {
+       "from": "two",
+       "to": "pg",
+       "label": "lock, wait",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The log",
+      "rows": {
+       "log": "1, 2",
+       "2": "Ada: \"milk \"",
+       "lock": "server one"
+      }
+     },
+     "badges": [
+      {
+       "node": "two",
+       "text": "waits",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Now server two has the lock and sees that the log is ahead of it. It reads update two first, then appends Ben's word as three. So its copy is always the log up to one number, without a gap.",
+     "active": [
+      "two",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "two",
+       "label": "update 2",
+       "kind": "res"
+      },
+      {
+       "from": "two",
+       "to": "pg",
+       "label": "append 3, commit",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The log",
+      "rows": {
+       "log": "1, 2, 3",
+       "2": "Ada: \"milk \"",
+       "3": "Ben: \"eggs \"",
+       "lock": "server two"
+      }
+     }
+    },
+    {
+     "say": "Both authors get a receipt, only now, after the commit. Ben also gets Ada's word. Server two says to the message bus: the head is three.",
+     "active": [
+      "two",
+      "one",
+      "ada",
+      "ben",
+      "bus"
+     ],
+     "packets": [
+      {
+       "from": "one",
+       "to": "ada",
+       "label": "receipt 2",
+       "kind": "res"
+      },
+      {
+       "from": "two",
+       "to": "ben",
+       "label": "2, receipt 3",
+       "kind": "res"
+      },
+      {
+       "from": "two",
+       "to": "bus",
+       "label": "head is 3",
+       "kind": "event"
+      },
+      {
+       "from": "bus",
+       "to": "one",
+       "label": "head is 3",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "One number says what is missing",
+      "rows": {
+       "Ada has read": "2",
+       "Ben has read": "3"
+      }
+     }
+    },
+    {
+     "say": "Server one reads what it lacks and tells Ada. Both words hang on the same letter, and children stand in the order of their names. Two comes before three. So both read: Buy, milk, eggs.",
+     "active": [
+      "one",
+      "pg",
+      "ada",
+      "ben"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "one",
+       "label": "update 3",
+       "kind": "res"
+      },
+      {
+       "from": "one",
+       "to": "ada",
+       "label": "update 3",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "ada",
+      "ben"
+     ],
+     "state": {
+      "title": "The sheet, run by run",
+      "rows": {
+       "1:0–4": "\"Buy: \"",
+       "2:0–4": "\"milk \"",
+       "3:0–4": "\"eggs \"",
+       "both read": "\"Buy: milk eggs \""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "tree",
+   "title": "Where a letter hangs",
+   "summary": "The hard part in slow motion: typing into the middle",
+   "steps": [
+    {
+     "say": "Look at the tree itself. The sheet holds two letters, c and t, typed one after the other. T is the right child of c. Together they are one run, one object in memory.",
+     "active": [
+      "one"
+     ],
+     "packets": [],
+     "state": {
+      "title": "The tree of letters, in reading order",
+      "rows": {
+       "1:0–1": "\"ct\" · right child of the start"
+      }
+     }
+    },
+    {
+     "say": "Ada wants an a between them. The rule: hang it to the right of the letter before, if there is still room. But c has a right child already. So the a becomes the left child of the letter after, of t.",
+     "active": [
+      "ada",
+      "one"
+     ],
+     "packets": [
+      {
+       "from": "ada",
+       "to": "one",
+       "label": "2:0 \"a\" left of 1:1",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The tree of letters, in reading order",
+      "rows": {
+       "1:0": "\"c\" · right child of the start",
+       "2:0": "\"a\" · left child of 1:1",
+       "1:1": "\"t\" · right child of 1:0"
+      }
+     }
+    },
+    {
+     "say": "The run had to be cut in two, because something now hangs in its middle. Cutting changes only how it is stored. No letter gets a new name, so nobody has to be told.",
+     "active": [
+      "one"
+     ],
+     "packets": [],
+     "state": {
+      "title": "The tree of letters, in reading order",
+      "rows": {
+       "1:0": "\"c\"",
+       "2:0": "\"a\"",
+       "1:1": "\"t\"",
+       "reads": "\"cat\""
+      }
+     },
+     "badges": [
+      {
+       "node": "one",
+       "text": "2 → 3 runs",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "At the same time Ben typed a u at the same place, not knowing about the a. His rule gave the same answer: left child of t. Now t has two left children.",
+     "active": [
+      "ben",
+      "two"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "two",
+       "label": "3:0 \"u\" left of 1:1",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The tree of letters, in reading order",
+      "rows": {
+       "1:0": "\"c\"",
+       "3:0": "\"u\" · left child of 1:1",
+       "1:1": "\"t\"",
+       "Ben reads": "\"cut\""
+      }
+     }
+    },
+    {
+     "say": "Everybody puts brothers and sisters in the order of their names. Two, zero stands before three, zero. That order means nothing by itself. It only has to be the same everywhere.",
+     "active": [
+      "one",
+      "two"
+     ],
+     "packets": [],
+     "ok": [
+      "one",
+      "two"
+     ],
+     "state": {
+      "title": "The tree of letters, in reading order",
+      "rows": {
+       "1:0": "\"c\"",
+       "2:0": "\"a\" · left child of 1:1",
+       "3:0": "\"u\" · left child of 1:1",
+       "1:1": "\"t\"",
+       "both read": "\"caut\""
+      }
+     }
+    },
+    {
+     "say": "Server two heard of the u first and of the a later. Server one the other way round. Yet both hold the same three facts: name, parent, side. The same facts are the same tree. That is the whole proof.",
+     "active": [
+      "one",
+      "two"
+     ],
+     "packets": [],
+     "ok": [
+      "ada",
+      "ben",
+      "one",
+      "two"
+     ],
+     "state": {
+      "title": "The order of arrival does not matter",
+      "rows": {
+       "server one got": "a, then u",
+       "server two got": "u, then a",
+       "both read": "\"caut\""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "positions",
+   "title": "Why not simply positions?",
+   "summary": "The naive way, and an older algorithm, both shown failing",
+   "steps": [
+    {
+     "say": "Suppose edits did travel as positions. The sheet says cat. Ada adds an s at position three. At the same time Ben deletes the letter at position zero.",
+     "active": [
+      "ada",
+      "ben"
+     ],
+     "packets": [],
+     "state": {
+      "title": "With positions",
+      "rows": {
+       "Ada": "\"cats\"",
+       "Ben": "\"at\""
+      }
+     }
+    },
+    {
+     "say": "Now each applies what the other sent. Ada deletes position zero and has a, t, s. But Ben should insert at position three, and his text has only two letters. The instruction makes no sense there.",
+     "active": [
+      "ada",
+      "ben"
+     ],
+     "packets": [
+      {
+       "from": "ada",
+       "to": "ben",
+       "label": "insert s at 3",
+       "kind": "error"
+      },
+      {
+       "from": "ben",
+       "to": "ada",
+       "label": "delete 0",
+       "kind": "req"
+      }
+     ],
+     "bad": [
+      "ben"
+     ],
+     "state": {
+      "title": "With positions",
+      "rows": {
+       "Ada": "\"ats\"",
+       "Ben": "\"at\", and position 3 does not exist"
+      }
+     }
+    },
+    {
+     "say": "With names, Ada says: right child of letter one, two, which is the t. The t has not gone anywhere. Both read a, t, s. The deleted c keeps its place, but not its text.",
+     "active": [
+      "ada",
+      "ben"
+     ],
+     "packets": [],
+     "ok": [
+      "ada",
+      "ben"
+     ],
+     "state": {
+      "title": "With names",
+      "rows": {
+       "1:0": "deleted",
+       "1:1–2": "\"at\"",
+       "2:0": "\"s\" · right child of 1:2",
+       "both read": "\"ats\""
+      }
+     }
+    },
+    {
+     "say": "Names alone are not enough. In an older list algorithm a letter remembers only its left neighbour. Two people type backwards at the start of an empty sheet: Ada milk, Ben eggs, last letter first.",
+     "active": [
+      "ada",
+      "ben"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Typing backwards",
+      "rows": {
+       "Ada types": "k, l, i, m",
+       "Ben types": "s, g, g, e"
+      }
+     }
+    },
+    {
+     "say": "All eight letters then have the same left neighbour, and are sorted by time. The result is the same for everybody, and it is garbage. A merge that converges is not yet a merge that people want.",
+     "active": [
+      "one",
+      "two"
+     ],
+     "packets": [],
+     "bad": [
+      "one",
+      "two"
+     ],
+     "state": {
+      "title": "The older algorithm",
+      "rows": {
+       "both read": "\"emgiglsk\""
+      }
+     }
+    },
+    {
+     "say": "In the two-sided tree, each new letter hangs to the left of the one typed before it. So a word is one chain, backwards or forwards, and chains stand one after the other: milk, eggs.",
+     "active": [
+      "one",
+      "two"
+     ],
+     "packets": [],
+     "ok": [
+      "one",
+      "two"
+     ],
+     "state": {
+      "title": "The two-sided tree",
+      "rows": {
+       "chain 2": "\"milk\"",
+       "chain 3": "\"eggs\"",
+       "both read": "\"milkeggs\""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "tunnel",
+   "title": "The train goes into a tunnel",
+   "summary": "Typing without a connection, and the merge afterwards",
+   "steps": [
+    {
+     "say": "The sheet says: Buy, milk, eggs. Ada's train goes into a tunnel and the connection breaks. Her page says offline, still writing, and that is meant literally.",
+     "active": [
+      "ada",
+      "one"
+     ],
+     "packets": [],
+     "bad": [
+      "one"
+     ],
+     "state": {
+      "title": "Ada",
+      "rows": {
+       "sheet": "\"Buy: milk eggs \"",
+       "Ada has read": "3",
+       "not stored": "0 letters"
+      }
+     },
+     "badges": [
+      {
+       "node": "ada",
+       "text": "offline",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "She adds after milk: two bottles, in brackets. Twelve letters with the names two, five to two, sixteen. They wait in the page and in the browser's storage, so even closing the page loses nothing.",
+     "active": [
+      "ada"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Ada",
+      "rows": {
+       "Ada sees": "\"Buy: milk (2 bottles) eggs \"",
+       "not stored": "2:5–16 left of 2:4"
+      }
+     },
+     "badges": [
+      {
+       "node": "ada",
+       "text": "12 waiting",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Meanwhile Ben decides against milk and deletes it. The letters lose their text and keep their place in the tree. They must: somebody may still be hanging something on them. Ada is, right now.",
+     "active": [
+      "ben",
+      "two",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "two",
+       "label": "delete 2:0–4",
+       "kind": "req"
+      },
+      {
+       "from": "two",
+       "to": "pg",
+       "label": "append 4, commit",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Ben",
+      "rows": {
+       "1:0–4": "\"Buy: \"",
+       "2:0–4": "deleted",
+       "3:0–4": "\"eggs \""
+      }
+     }
+    },
+    {
+     "say": "Light at the end of the tunnel. Server one does not answer, so Ada's page goes to server two. It says: I have read up to three, and my site is two. Any server will do, because none of them owns the sheet.",
+     "active": [
+      "ada",
+      "two"
+     ],
+     "packets": [
+      {
+       "from": "ada",
+       "to": "two",
+       "label": "hello, read 3, site 2",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "one"
+     ],
+     "state": {
+      "title": "Catching up",
+      "rows": {
+       "Ada has read": "3",
+       "head of the log": "4"
+      }
+     }
+    },
+    {
+     "say": "She gets exactly one update, number four, and not the whole sheet. Then her page sends what was waiting. The server knows the letter that it hangs on, although that letter is deleted.",
+     "active": [
+      "ada",
+      "two",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "two",
+       "to": "ada",
+       "label": "update 4",
+       "kind": "res"
+      },
+      {
+       "from": "ada",
+       "to": "two",
+       "label": "2:5–16 left of 2:4",
+       "kind": "req"
+      },
+      {
+       "from": "two",
+       "to": "pg",
+       "label": "append 5, commit",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Catching up",
+      "rows": {
+       "Ada has read": "4",
+       "not stored": "2:5–16"
+      }
+     }
+    },
+    {
+     "say": "Both now read: Buy, two bottles, eggs. No letter is lost and nobody was asked to choose. Whether two bottles without milk make sense is a question for people. A machine merges letters, not meaning.",
+     "active": [
+      "ada",
+      "ben"
+     ],
+     "packets": [
+      {
+       "from": "two",
+       "to": "ada",
+       "label": "receipt 5",
+       "kind": "res"
+      },
+      {
+       "from": "two",
+       "to": "ben",
+       "label": "update 5",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "ada",
+      "ben"
+     ],
+     "state": {
+      "title": "The sheet, run by run",
+      "rows": {
+       "1:0–4": "\"Buy: \"",
+       "2:0–3": "deleted",
+       "2:5–16": "\" (2 bottles)\"",
+       "2:4": "deleted",
+       "3:0–4": "\"eggs \""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "undo",
+   "title": "Undo only what is mine",
+   "summary": "Undo is a new edit, not a journey back in time",
+   "steps": [
+    {
+     "say": "Ben writes rice at the end. After that Ada presses undo. The last edit of the sheet is Ben's. But Ada means her own last edit, the two bottles.",
+     "active": [
+      "ada",
+      "ben"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "two",
+       "label": "\"rice\" right of 3:4",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Who did what",
+      "rows": {
+       "Ada typed": "2:5–16 \" (2 bottles)\"",
+       "Ben typed": "3:6–9 \"rice\""
+      }
+     }
+    },
+    {
+     "say": "Each page keeps a history of its own edits, by name. Undoing typed text simply deletes those letters. For everybody else it is a deletion like any other, so no new rule is needed for merging.",
+     "active": [
+      "ada",
+      "two",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ada",
+       "to": "two",
+       "label": "delete 2:5–16",
+       "kind": "req"
+      },
+      {
+       "from": "two",
+       "to": "pg",
+       "label": "append 7, commit",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "ben"
+     ],
+     "state": {
+      "title": "After undo",
+      "rows": {
+       "sheet": "\"Buy: eggs rice\"",
+       "redo of Ada": "type \" (2 bottles)\" again"
+      }
+     }
+    },
+    {
+     "say": "Undoing a deletion is harder. On a new sheet Ada types a, b, c, and deletes the b. A tombstone never comes back to life, so undo types a new b next to the old one, with the name two, four.",
+     "active": [
+      "ada"
+     ],
+     "packets": [],
+     "state": {
+      "title": "The new b",
+      "rows": {
+       "2:0": "\"a\"",
+       "2:1": "deleted",
+       "2:4": "\"b\" · left child of 2:2",
+       "2:2": "\"c\"",
+       "reads": "\"abc\""
+      }
+     }
+    },
+    {
+     "say": "Now she presses undo once more, to take back a, b, c. The history says letters zero to two. The b among them is dead, its successor is not. So the page remembers: two, one is now two, four.",
+     "active": [
+      "ada"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Old names find new letters",
+      "rows": {
+       "history says": "delete 2:0–2",
+       "replaced": "2:1 → 2:4",
+       "deletes": "2:0, 2:4, 2:2"
+      }
+     }
+    },
+    {
+     "say": "The sheet is empty, as it should be. There is a price: if two people delete the same word and both undo, the word comes back twice. We accept that, because it is rare, visible, and easy to repair.",
+     "active": [
+      "ada"
+     ],
+     "packets": [],
+     "ok": [
+      "ada"
+     ],
+     "state": {
+      "title": "The price",
+      "rows": {
+       "sheet": "\"\"",
+       "two people undo the same deletion": "\"wordword\""
+      }
+     },
+     "badges": [
+      {
+       "node": "ada",
+       "text": "empty",
+       "tone": "ok"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "receipt",
+   "title": "A server dies before it can answer",
+   "summary": "Was it stored or not? Nobody has to know",
+   "steps": [
+    {
+     "say": "Ben types coffee. Server two appends it to the log and commits. In that very moment the server dies, and the receipt is never sent.",
+     "active": [
+      "ben",
+      "two",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "two",
+       "label": "3:10–15 \"coffee\"",
+       "kind": "req"
+      },
+      {
+       "from": "two",
+       "to": "pg",
+       "label": "append 8, commit",
+       "kind": "req"
+      }
+     ],
+     "bad": [
+      "two"
+     ],
+     "state": {
+      "title": "An open question",
+      "rows": {
+       "log": "… 7, 8",
+       "Ben knows": "nothing about 8",
+       "on its way": "3:10–15"
+      }
+     },
+     "badges": [
+      {
+       "node": "two",
+       "text": "killed",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "Ben's page sees a broken connection. It cannot know whether the word was stored. It does not try to find out. It keeps the word, lets him go on typing, and waits a random moment before it calls again.",
+     "active": [
+      "ben"
+     ],
+     "packets": [],
+     "dim": [
+      "two"
+     ],
+     "state": {
+      "title": "Ben",
+      "rows": {
+       "not stored": "3:10–15 \"coffee\"",
+       "then typed": "3:16–20 \" cake\""
+      }
+     },
+     "badges": [
+      {
+       "node": "ben",
+       "text": "offline",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "The random moment matters. If a server with thousands of people dies and all of them return in the same instant, the next server dies as well.",
+     "active": [
+      "ben",
+      "cara"
+     ],
+     "packets": [],
+     "dim": [
+      "two"
+     ],
+     "state": {
+      "title": "Coming back",
+      "rows": {
+       "first try after": "100 to 300 ms",
+       "then": "twice as long each time",
+       "at most": "15 s"
+      }
+     }
+    },
+    {
+     "say": "He reaches server one and says: I have read up to seven. In answer comes update eight, and it is his own. So coffee is stored. His page takes it off the list and sends only what is left.",
+     "active": [
+      "ben",
+      "one",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "one",
+       "label": "hello, read 7",
+       "kind": "req"
+      },
+      {
+       "from": "one",
+       "to": "ben",
+       "label": "update 8, yours",
+       "kind": "res"
+      },
+      {
+       "from": "ben",
+       "to": "one",
+       "label": "3:16–20 \" cake\"",
+       "kind": "req"
+      }
+     ],
+     "dim": [
+      "two"
+     ],
+     "state": {
+      "title": "Ben",
+      "rows": {
+       "stored": "3:10–15",
+       "sent now": "3:16–20"
+      }
+     }
+    },
+    {
+     "say": "Suppose he had sent coffee again all the same. The server expects counter sixteen from site three, and this begins at ten. Known. Nothing is written, the answer is: stored. Sending twice is always safe.",
+     "active": [
+      "one"
+     ],
+     "packets": [],
+     "ok": [
+      "one"
+     ],
+     "dim": [
+      "two"
+     ],
+     "state": {
+      "title": "The counter decides",
+      "rows": {
+       "expected from site 3": "16",
+       "arrives": "10–15",
+       "decision": "duplicate, answer \"stored\""
+      }
+     }
+    },
+    {
+     "say": "And if it comes with more text on the end, coffee cake as one piece, the server cuts off what it knows and stores only the rest. There is no case left in which a letter is lost or doubled.",
+     "active": [
+      "one",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "one",
+       "to": "pg",
+       "label": "append 9: 3:16–20",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "ben",
+      "one",
+      "pg"
+     ],
+     "dim": [
+      "two"
+     ],
+     "state": {
+      "title": "The counter decides",
+      "rows": {
+       "arrives": "10–20 \"coffee cake\"",
+       "kept": "16–20 \" cake\"",
+       "decision": "accept the new part"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "silence",
+   "title": "The message bus falls silent",
+   "summary": "What is allowed to get lost, and what is not",
+   "steps": [
+    {
+     "say": "Servers tell each other about news through Redis. Now Redis stops. Ada types tea on server one, and it is stored as usual. Her receipt does not depend on the bus.",
+     "active": [
+      "ada",
+      "one",
+      "pg",
+      "bus"
+     ],
+     "packets": [
+      {
+       "from": "ada",
+       "to": "one",
+       "label": "\", tea\"",
+       "kind": "req"
+      },
+      {
+       "from": "one",
+       "to": "pg",
+       "label": "append 10, commit",
+       "kind": "req"
+      },
+      {
+       "from": "one",
+       "to": "ada",
+       "label": "receipt 10",
+       "kind": "res"
+      }
+     ],
+     "bad": [
+      "bus"
+     ],
+     "state": {
+      "title": "Two servers",
+      "rows": {
+       "server one has": "10",
+       "server two has": "9"
+      }
+     }
+    },
+    {
+     "say": "The message \"head is ten\" goes nowhere. Server two does not know that there is something new. If the update itself had travelled on this bus, Ben would now have a hole in his text.",
+     "active": [
+      "one",
+      "bus",
+      "two"
+     ],
+     "packets": [
+      {
+       "from": "one",
+       "to": "bus",
+       "label": "head is 10",
+       "kind": "error"
+      }
+     ],
+     "bad": [
+      "bus"
+     ],
+     "state": {
+      "title": "Two servers",
+      "rows": {
+       "server one has": "10",
+       "server two has": "9",
+       "lost": "one hint"
+      }
+     },
+     "badges": [
+      {
+       "node": "two",
+       "text": "at 9",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "But every server asks the database every two seconds: how far are the sheets that I have open? One question for all of them together. The answer is ten.",
+     "active": [
+      "two",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "two",
+       "to": "pg",
+       "label": "heads of my sheets?",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "two",
+       "label": "10",
+       "kind": "res"
+      }
+     ],
+     "dim": [
+      "bus"
+     ],
+     "state": {
+      "title": "The safety net",
+      "rows": {
+       "question": "every 2 s, one for all open sheets",
+       "answer": "10",
+       "server two has": "9"
+      }
+     }
+    },
+    {
+     "say": "It reads update ten from the log, the same way as always, and Ben sees the tea. A little later than usual, but complete and in order.",
+     "active": [
+      "two",
+      "pg",
+      "ben"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "two",
+       "label": "update 10",
+       "kind": "res"
+      },
+      {
+       "from": "two",
+       "to": "ben",
+       "label": "update 10",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "ben"
+     ],
+     "dim": [
+      "bus"
+     ],
+     "state": {
+      "title": "Two servers",
+      "rows": {
+       "server one has": "10",
+       "server two has": "10",
+       "delay": "up to 2 s instead of a few ms"
+      }
+     }
+    },
+    {
+     "say": "Cursors go through the bus as well, and they are not in the database. So Ada's cursor disappears for Ben after thirty seconds. That is right: an old cursor is worse than none.",
+     "active": [
+      "two",
+      "ben"
+     ],
+     "packets": [],
+     "dim": [
+      "bus"
+     ],
+     "state": {
+      "title": "What may be lost",
+      "rows": {
+       "text": "complete",
+       "cursors of the other server": "fade after 30 s"
+      }
+     }
+    },
+    {
+     "say": "Redis is back. The servers subscribe again by themselves, and there is nothing to repair, because nothing was kept there. That is why we chose to send a hint and not the update.",
+     "active": [
+      "bus",
+      "one",
+      "two"
+     ],
+     "packets": [
+      {
+       "from": "one",
+       "to": "bus",
+       "label": "head is 11",
+       "kind": "event"
+      },
+      {
+       "from": "bus",
+       "to": "two",
+       "label": "head is 11",
+       "kind": "event"
+      }
+     ],
+     "ok": [
+      "bus",
+      "one",
+      "two"
+     ],
+     "state": {
+      "title": "Afterwards",
+      "rows": {
+       "to repair": "nothing"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "snapshot",
+   "title": "Snapshots and a short log",
+   "summary": "Opening a sheet that has a long past",
+   "steps": [
+    {
+     "say": "Cara opens a sheet with one thousand two hundred updates. Replaying all of them would work, but the time would grow for ever. So the servers write snapshots.",
+     "active": [
+      "cara",
+      "two"
+     ],
+     "packets": [
+      {
+       "from": "cara",
+       "to": "two",
+       "label": "hello, read 0",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "A long past",
+      "rows": {
+       "head": "1,200",
+       "replay everything": "1,200 updates"
+      }
+     }
+    },
+    {
+     "say": "Every five hundred updates, the server that stored the last one writes the whole tree, tombstones included, in one transaction. The newest two snapshots stay. The log before the older one is deleted.",
+     "active": [
+      "two",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "two",
+       "to": "pg",
+       "label": "snapshot at 1,000",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "What is stored",
+      "rows": {
+       "snapshots": "500 and 1,000",
+       "log": "501 to 1,200",
+       "deleted": "1 to 500"
+      }
+     }
+    },
+    {
+     "say": "So server two reads one snapshot and two hundred updates. It keeps the sheet in memory while anybody has it open, and thirty seconds longer. Cara gets the finished tree.",
+     "active": [
+      "two",
+      "pg",
+      "cara"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "two",
+       "label": "snapshot 1,000",
+       "kind": "res"
+      },
+      {
+       "from": "pg",
+       "to": "two",
+       "label": "1,001–1,200",
+       "kind": "res"
+      },
+      {
+       "from": "two",
+       "to": "cara",
+       "label": "the sheet at 1,200",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "cara"
+     ],
+     "state": {
+      "title": "Opening",
+      "rows": {
+       "read": "1 snapshot + 200 updates",
+       "memory": "one replica for each open sheet"
+      }
+     }
+    },
+    {
+     "say": "Now one bit on the disk flips. A snapshot ends with a checksum. When server one opens the sheet, the sum does not match, and the server does not believe the snapshot.",
+     "active": [
+      "one",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "one",
+       "label": "snapshot 1,000",
+       "kind": "error"
+      }
+     ],
+     "bad": [
+      "pg"
+     ],
+     "state": {
+      "title": "What is stored",
+      "rows": {
+       "snapshot 1,000": "damaged",
+       "snapshot 500": "good",
+       "log": "501 to 1,200"
+      }
+     },
+     "badges": [
+      {
+       "node": "pg",
+       "text": "checksum wrong",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "This is what the older one is for. The server takes the snapshot at five hundred and replays seven hundred updates. The log was cut before the older snapshot, never before the newer.",
+     "active": [
+      "one",
+      "pg",
+      "ada"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "one",
+       "label": "snapshot 500",
+       "kind": "res"
+      },
+      {
+       "from": "pg",
+       "to": "one",
+       "label": "501–1,200",
+       "kind": "res"
+      },
+      {
+       "from": "one",
+       "to": "ada",
+       "label": "the sheet at 1,200",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "ada",
+      "one"
+     ],
+     "state": {
+      "title": "The way back",
+      "rows": {
+       "read": "older snapshot + 700 updates",
+       "result": "the same text"
+      }
+     }
+    },
+    {
+     "say": "Tombstones are in every snapshot, for ever. But they carry no text, and a deleted run is one record, whether it was ten letters or ten thousand. That is cheap enough to never need a dangerous clean-up.",
+     "active": [
+      "pg"
+     ],
+     "packets": [],
+     "state": {
+      "title": "What the past costs",
+      "rows": {
+       "simulated": "300,000 key presses",
+       "text": "216,016 letters",
+       "deleted": "41,992 letters",
+       "runs": "83,907",
+       "snapshot": "871 KB",
+       "to read it": "65 ms"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "growth",
+   "title": "One server too many",
+   "summary": "What the load test taught us, and what comes at ten times the size",
+   "steps": [
+    {
+     "say": "Two hundred people type into forty sheets, four keys a second each. That is eight hundred updates a second on a small laptop. Half of them have their receipt after two milliseconds.",
+     "active": [
+      "ada",
+      "ben",
+      "one",
+      "two",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ada",
+       "to": "one",
+       "label": "400 a second",
+       "kind": "req"
+      },
+      {
+       "from": "ben",
+       "to": "two",
+       "label": "400 a second",
+       "kind": "req"
+      },
+      {
+       "from": "one",
+       "to": "pg",
+       "label": "store",
+       "kind": "req"
+      },
+      {
+       "from": "two",
+       "to": "pg",
+       "label": "store",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "updates a second": "800",
+       "receipt, typical": "2 ms",
+       "receipt, 95 %": "26 ms",
+       "goal": "100 ms"
+      }
+     },
+     "ok": [
+      "one",
+      "two"
+     ]
+    },
+    {
+     "say": "At a thousand, the typical letter still needs only five milliseconds, but five in a hundred wait for two hundred or more. The database alone keeps a whole processor core busy, and the servers want the rest. More database connections did not help. The processor was missing, not the connection.",
+     "active": [
+      "one",
+      "two",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "one",
+       "to": "pg",
+       "label": "500 a second",
+       "kind": "req"
+      },
+      {
+       "from": "two",
+       "to": "pg",
+       "label": "500 a second",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "updates a second": "1,000",
+       "receipt, typical": "5 ms",
+       "receipt, 95 %": "196 ms",
+       "goal": "missed"
+      }
+     },
+     "bad": [
+      "pg"
+     ],
+     "badges": [
+      {
+       "node": "pg",
+       "text": "one full core",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Silent people cost something too. Every open connection takes about a hundred and fifty kilobytes for its buffers. In an early test we let twelve hundred people connect to server one. Its memory was full, and it ended itself.",
+     "active": [
+      "ada",
+      "one"
+     ],
+     "packets": [
+      {
+       "from": "ada",
+       "to": "one",
+       "label": "number 1,200",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "connections": "1,200",
+       "memory for each": "150 KB",
+       "server one": "out of memory"
+      }
+     },
+     "bad": [
+      "one"
+     ],
+     "badges": [
+      {
+       "node": "one",
+       "text": "dead",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "Then came the worse part. Everybody from server one knocked at server two. That was too much for it as well. One failure had become two, and nobody could store anything.",
+     "active": [
+      "ada",
+      "ben",
+      "two"
+     ],
+     "packets": [
+      {
+       "from": "ada",
+       "to": "two",
+       "label": "all of them",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "server one": "dead",
+       "server two": "dead a moment later",
+       "people without a server": "all"
+      }
+     },
+     "bad": [
+      "one",
+      "two"
+     ],
+     "badges": [
+      {
+       "node": "one",
+       "text": "dead",
+       "tone": "bad"
+      },
+      {
+       "node": "two",
+       "text": "dead",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "So now each server takes five hundred and refuses the next one. That sounds unfriendly, but the page simply tries another address. And the five hundred who are in do not even notice.",
+     "active": [
+      "cara",
+      "two"
+     ],
+     "packets": [
+      {
+       "from": "cara",
+       "to": "two",
+       "label": "may I?",
+       "kind": "req"
+      },
+      {
+       "from": "two",
+       "to": "cara",
+       "label": "503, full",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "limit for each server": "500",
+       "number 501": "tries another server",
+       "the 500 inside": "go on typing"
+      }
+     },
+     "ok": [
+      "one",
+      "two"
+     ],
+     "badges": [
+      {
+       "node": "one",
+       "text": "500",
+       "tone": "ok"
+      },
+      {
+       "node": "two",
+       "text": "500",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "Fifty thousand people at once would need thirty-four larger servers, and they type thirty thousand letters a second. That is too much for one database. But no sheet ever needs another sheet. So we divide them: the number of the sheet decides which database keeps it.",
+     "active": [
+      "one",
+      "two",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "one",
+       "to": "pg",
+       "label": "sheets by number",
+       "kind": "req"
+      },
+      {
+       "from": "two",
+       "to": "pg",
+       "label": "sheets by number",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "people connected": "50,000",
+       "servers": "34",
+       "letters a second": "30,000",
+       "databases": "8, each with its own sheets"
+      }
+     },
+     "badges": [
+      {
+       "node": "pg",
+       "text": "1 of 8",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "One thing stays the same at every size. Ada sees her letter at once, because it never waits for a server, a database or Ben. Everything behind that is there to make sure that in the end both have the same text.",
+     "active": [
+      "ada",
+      "ben"
+     ],
+     "packets": [],
+     "state": {
+      "title": "At every size",
+      "rows": {
+       "her own letter": "at once",
+       "the letters of others": "a moment later",
+       "in the end": "the same text"
+      }
+     },
+     "ok": [
+      "ada",
+      "ben"
+     ]
+    }
+   ]
+  }
+ ]
+}

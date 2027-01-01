@@ -1,0 +1,8 @@
+flowchart LR
+  H[Hello: token, document,<br/>last number read] --> R{May this user<br/>open it?}
+  R -->|no| C[Closed with 4403]
+  R -->|yes| B{How far behind?}
+  B -->|at most 1,000 updates,<br/>still in the log| U[Those updates]
+  B -->|new, or further behind| D[Whole document]
+  U --> P[Unsent edits go on top]
+  D --> P

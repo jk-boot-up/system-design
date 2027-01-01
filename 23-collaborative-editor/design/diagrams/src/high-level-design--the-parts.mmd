@@ -1,0 +1,14 @@
+flowchart TB
+  subgraph page [Browser]
+    T[Text box] --> E[Editor<br/>tree, undo, unsent edits]
+    E <--> C[Connection<br/>one update on its way]
+    E -.-> L[(Browser storage)]
+  end
+  subgraph service [editor-service, any number of them]
+    W[EditorSocket<br/>hello, budget, outbound queue] --> G[SessionRegistry]
+    G --> D[DocumentSession<br/>one thread, one replica]
+    D --> A[Admission<br/>new, repeated or wrong]
+  end
+  C <--> W
+  D --> P[(PostgreSQL)]
+  D <-.-> R[(Redis)]

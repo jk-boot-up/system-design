@@ -1,0 +1,13 @@
+flowchart TB
+  I[Ingress<br/>TLS, WebSocket, least connections] --> S1[editor-service] & S2[editor-service] & S3[editor-service]
+  subgraph ns [namespace collaborative-editor]
+    S1
+    S2
+    S3
+  end
+  subgraph data [namespace collaborative-editor-data, run by the platform]
+    P[(PostgreSQL<br/>primary and standby)]
+    R[(Redis)]
+  end
+  S1 & S2 & S3 --> P
+  S1 & S2 & S3 -.-> R

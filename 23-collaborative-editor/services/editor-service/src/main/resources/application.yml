@@ -1,0 +1,39 @@
+spring:
+  application.name: editor-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:21332/editor}
+    username: ${DB_USER:editor}
+    password: ${DB_PASSWORD:editor}
+    hikari:
+      maximum-pool-size: ${DB_POOL:10}
+      connection-timeout: 2000
+      # a statement that hangs must not hold a document for ever
+      data-source-properties: { socketTimeout: 10, connectTimeout: 2, options: "-c statement_timeout=5000 -c lock_timeout=3000" }
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+  web.resources.cache.cachecontrol.no-cache: true
+server:
+  port: 8080
+  shutdown: graceful
+spring.lifecycle.timeout-per-shutdown-phase: 10s
+management:
+  endpoints.web.exposure.include: health,prometheus
+  endpoint.health.probes.enabled: true
+  endpoint.health.group.readiness.include: readinessState,db
+editor:
+  node: ${EDITOR_NODE:}
+  token-secret: ${EDITOR_TOKEN_SECRET:}
+  dev-tokens: ${EDITOR_DEV_TOKENS:false}
+  token-ttl: 12h
+  public-urls: ${EDITOR_PUBLIC_URLS:}
+  allowed-origins: ${EDITOR_ALLOWED_ORIGINS:}
+  snapshot-every: ${EDITOR_SNAPSHOT_EVERY:500}
+  observe-every: ${EDITOR_OBSERVE_EVERY:2s}
+  messages-per-second: 40
+  message-burst: 200
+  outbound-messages: 1000
+  outbound-chars: 4000000
+  compress-messages: ${EDITOR_COMPRESS_MESSAGES:false}
+  max-connections: ${EDITOR_MAX_CONNECTIONS:500}
+  redis-host: ${REDIS_HOST:localhost}
+  redis-port: ${REDIS_PORT:21379}

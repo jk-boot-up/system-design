@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Collaborative editor</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="capacity-and-performance">Capacity and performance</h1>
+<h2 id="the-task-in-numbers">The task in numbers <a class="headerlink" href="#the-task-in-numbers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Assumption</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>People a day</td>
+<td>1,000,000</td>
+</tr>
+<tr>
+<td>Connected at the busiest moment</td>
+<td>5 %, which is 50,000</td>
+</tr>
+<tr>
+<td>Of these, typing right now</td>
+<td>one in five, which is 10,000</td>
+</tr>
+<tr>
+<td>Keys a second while typing</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Keys a day for each person</td>
+<td>2,000</td>
+</tr>
+<tr>
+<td>Other readers of the same text</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<h2 id="from-there-to-requests-bytes-and-machines">From there to requests, bytes and machines <a class="headerlink" href="#from-there-to-requests-bytes-and-machines" title="Permanent link">#</a></h2>
+<p><strong>Updates.</strong> 10,000 × 3 = <strong>30,000 a second</strong>, nearly all with a single letter, because a receipt comes back before the next key.</p>
+<p><strong>Messages out.</strong> One receipt and two readers for each update: 90,000 a second. The 60,000 to readers have about 110 bytes each: 6.6 MB a second, or 53 Mbit/s for all servers together.</p>
+<p><strong>Storage.</strong> 1,000,000 × 2,000 = 2 billion updates a day, about 100 bytes each with the row around it: 200 GB a day. Nobody wants to keep that, so the log is cut. What stays for each document is two snapshots and at most about a thousand updates, which is 100 KB.</p>
+<p><strong>Memory for connections.</strong> A connection takes about 150 KB here, 117 of them in the heap. 50,000 × 150 KB = 7.5 GB, spread over all servers.</p>
+<p><strong>Servers.</strong> A pod with 768 MB takes 1,500 connections: 50,000 / 1,500 = <strong>34 pods</strong>. Each then stores 30,000 / 34 = 880 updates a second. In the test one server used 0.5 to 0.7 of a core for 500 a second, so plan one and a half cores for a pod, and a few pods more so that one may be missing.</p>
+<p><strong>Database.</strong> 30,000 small transactions a second. Here PostgreSQL used about one core for 1,000. So this is the part that must be divided: by document, over eight databases with about 3,800 transactions a second and four to six cores each. Nothing ever joins two documents, so the cut is clean.</p>
+<h2 id="measured-here">Measured here <a class="headerlink" href="#measured-here" title="Permanent link">#</a></h2>
+<p>Two servers of 384 MB, PostgreSQL and Redis share four processors with each other. Times in milliseconds from the key press. Commands, machine and further runs are in <a href="../tests/performance/results.html">results.md</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Load</th>
+<th style="text-align:right">Updates stored a second</th>
+<th style="text-align:right">Receipt p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+<th style="text-align:right">At the other server p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>40 texts with 5 writers, 2 keys a second each</td>
+<td style="text-align:right">400</td>
+<td style="text-align:right">1.7</td>
+<td style="text-align:right">6.2</td>
+<td style="text-align:right">13.3</td>
+<td style="text-align:right">2.3</td>
+<td style="text-align:right">8.4</td>
+<td style="text-align:right">17.1</td>
+</tr>
+<tr>
+<td>the same, 4 keys a second</td>
+<td style="text-align:right">799</td>
+<td style="text-align:right">2.1</td>
+<td style="text-align:right">25.8</td>
+<td style="text-align:right">148.0</td>
+<td style="text-align:right">2.8</td>
+<td style="text-align:right">34.8</td>
+<td style="text-align:right">190.8</td>
+</tr>
+<tr>
+<td>the same, 5 keys a second</td>
+<td style="text-align:right">992</td>
+<td style="text-align:right">4.8</td>
+<td style="text-align:right">196.4</td>
+<td style="text-align:right">427.9</td>
+<td style="text-align:right">6.6</td>
+<td style="text-align:right">265.9</td>
+<td style="text-align:right">500.3</td>
+</tr>
+<tr>
+<td>one text with 50 writers, 5 keys a second</td>
+<td style="text-align:right">250</td>
+<td style="text-align:right">2.9</td>
+<td style="text-align:right">12.3</td>
+<td style="text-align:right">23.7</td>
+<td style="text-align:right">3.8</td>
+<td style="text-align:right">14.0</td>
+<td style="text-align:right">24.9</td>
+</tr>
+<tr>
+<td>one text with 100 writers, 5 keys a second</td>
+<td style="text-align:right">423</td>
+<td style="text-align:right">64.0</td>
+<td style="text-align:right">222.0</td>
+<td style="text-align:right">316.0</td>
+<td style="text-align:right">68.3</td>
+<td style="text-align:right">214.1</td>
+<td style="text-align:right">323.7</td>
+</tr>
+<tr>
+<td>160 texts with 5 people, a key every 3 seconds</td>
+<td style="text-align:right">237</td>
+<td style="text-align:right">1.9</td>
+<td style="text-align:right">7.6</td>
+<td style="text-align:right">17.5</td>
+<td style="text-align:right">2.5</td>
+<td style="text-align:right">10.3</td>
+<td style="text-align:right">23.3</td>
+</tr>
+</tbody>
+</table>
+<p>The goals are 95 % of receipts within 100 ms and 95 % at the other readers within 200 ms.</p>
+<ul>
+<li><strong>Up to 800 updates a second both goals are met</strong> with room to spare. Half of all receipts take 2 ms.</li>
+<li><strong>At 1,000 they are missed</strong>: 196 and 266 ms. The typical edit still takes only 5 ms, but there are moments when everything waits.</li>
+<li><strong>Fifty writers in one text are no problem.</strong> They store 250 updates a second, each told to 50 people.</li>
+<li><strong>A hundred writers in one text miss the receipt goal.</strong> They wanted to type 500 letters a second and managed 423. Each letter goes to 100 people, so that is 42,000 messages a second. Part of the delay is the load generator itself, which stood still for up to 373 ms.</li>
+<li>In every run all writers and the database had the same text at the end.</li>
+</ul>
+<h2 id="the-bottleneck">The bottleneck <a class="headerlink" href="#the-bottleneck" title="Permanent link">#</a></h2>
+<p>For many texts it is the processor. At 1,000 updates a second PostgreSQL alone used a whole core, and the two servers, freshly started, one each. Together with everything else that is the whole Docker machine, and then transactions queue for a database connection. Twenty connections instead of ten did not help (p95 192 ms), because the connections were never what was scarce.</p>
+<p>For one text it is the row lock. Commits come one after another, and what arrives meanwhile shares the next one. With 50 writers that hardly happens: 1.1 updates for each transaction. With 100 writers there are 3.2. <strong>The system becomes more efficient when it is under pressure</strong>, which is why the line bends and does not break.</p>
+<h2 id="what-the-load-test-found">What the load test found <a class="headerlink" href="#what-the-load-test-found" title="Permanent link">#</a></h2>
+<p>The first version passed all its tests, and both servers died in the first load test. Three causes, each worth knowing:</p>
+<ol>
+<li><strong>Compression that could not be switched off.</strong> The setting said &quot;no&quot;, but Tomcat adds its own extensions to every list, and an empty list stays not empty. Each message of 100 bytes was compressed, for every reader. That was half of all garbage. Now the offer of the browser is removed before Tomcat sees it, and a test reads the real answer to the handshake.</li>
+<li><strong>A buffer for the longest possible message in each connection.</strong> 256 K characters, for messages of 50. The buffer is now 8 K, and the rare long message is put together from parts.</li>
+<li><strong>No limit for connections.</strong> With 1,200 on one server the heap was full and the server ended itself. Its people all went to the other one, which then died as well. Now a server takes 500 and answers 503 to the next. The client tries another address.</li>
+</ol>
+<p>After the first two, half of all receipts at 1,000 updates a second took 30 ms instead of 206, both on servers that had just started. The third is the one that matters most: <em>a server that refuses a few is better than one that takes everybody down with it.</em></p>
+<h2 id="at-10-times-the-load">At 10 times the load <a class="headerlink" href="#at-10-times-the-load" title="Permanent link">#</a></h2>
+<p>500,000 connections, 300,000 updates a second.</p>
+<ol>
+<li><strong>Fewer transactions.</strong> Wait 10 to 20 ms before a commit and put the updates of <em>several documents</em> into one. Nobody notices 20 ms, because typing never waits for the server.</li>
+<li><strong>Less memory for silent connections.</strong> Four out of five people only read. A server built on event loops holds such a connection in perhaps a tenth of the memory.</li>
+<li><strong>More databases.</strong> The document's id decides. Around 30 to 60 parts, with a table that says which part is where, so that a part can be moved.</li>
+</ol>
+<h2 id="at-100-times-the-load">At 100 times the load <a class="headerlink" href="#at-100-times-the-load" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>An owner for each document.</strong> One server keeps the order in memory and writes the log in large blocks. The database is no longer asked who is next. The price is a new question: who owns a document when a server dies? That needs leases with growing tokens, so that an owner who was asleep cannot write over the work of the next.</li>
+<li><strong>Regions.</strong> Each document lives where most of its people are. Typing stays immediate everywhere.</li>
+<li><strong>Readers apart from writers.</strong> A text with a hundred thousand readers gets servers that only pass on, in two levels, and a message every 100 ms.</li>
+</ul>
+<h2 id="failure-in-time">Failure, in time <a class="headerlink" href="#failure-in-time" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Until others see new edits again</th>
+<th>Made of</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Redis stops</td>
+<td>up to 2 s, 1.9 s measured in the demo</td>
+<td>the question to the database every two seconds</td>
+</tr>
+<tr>
+<td>A server dies</td>
+<td>a moment of waiting, a new connection, and what was missed from the log</td>
+<td>its people spread over the others, if these have room</td>
+</tr>
+<tr>
+<td>A server is full</td>
+<td>one more attempt</td>
+<td>503 and the next address</td>
+</tr>
+<tr>
+<td>The database stops</td>
+<td>as long as it is gone</td>
+<td>everybody goes on typing, nothing is stored, and it is sent again afterwards</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

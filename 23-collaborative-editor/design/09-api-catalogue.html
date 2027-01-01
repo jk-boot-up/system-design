@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interfaces</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Collaborative editor</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="interfaces">Interfaces</h1>
+<h2 id="http">HTTP <a class="headerlink" href="#http" title="Permanent link">#</a></h2>
+<p>Every call but the two marked ones needs <code>Authorization: Bearer &lt;token&gt;</code>. Errors are problem details (RFC 9457) with a stable <code>code</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Method and path</th>
+<th>Purpose</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /api/v1/dev/token</code> (no token)</td>
+<td>A token for any name; only when <code>EDITOR_DEV_TOKENS=true</code></td>
+<td>200, 404 when switched off</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/servers</code> (no token)</td>
+<td>Addresses of the servers when there is no load balancer</td>
+<td>200</td>
+</tr>
+<tr>
+<td><code>POST /api/v1/documents</code></td>
+<td>New document, optionally with text. Needs <code>Idempotency-Key</code></td>
+<td>201; 200 with the same document for a key that was used before; 400, 422</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/documents</code></td>
+<td>My documents, at most 100, newest change first</td>
+<td>200</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/documents/{id}</code></td>
+<td>Title, owner, head number</td>
+<td>200, 404</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/documents/{id}/text</code></td>
+<td>The text as it is stored now; <code>ETag</code> is the head number</td>
+<td>200, 404</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/documents/{id}/statistics</code></td>
+<td>Letters, tombstones, runs, bytes of a snapshot</td>
+<td>200, 404</td>
+</tr>
+<tr>
+<td><code>PUT /api/v1/documents/{id}/members/{user}</code></td>
+<td><code>{&quot;role&quot;:&quot;editor&quot;}</code> or <code>&quot;viewer&quot;</code>; owner only</td>
+<td>204, 403, 404, 409, 422</td>
+</tr>
+<tr>
+<td><code>DELETE /api/v1/documents/{id}/members/{user}</code></td>
+<td>Takes the access away, also from open editors</td>
+<td>204, 403, 404, 409</td>
+</tr>
+<tr>
+<td><code>DELETE /api/v1/documents/{id}</code></td>
+<td>Deletes the document; owner only</td>
+<td>204, 403, 404</td>
+</tr>
+<tr>
+<td><code>GET /actuator/health/readiness</code>, <code>/actuator/prometheus</code></td>
+<td>For the platform</td>
+<td>200, 503</td>
+</tr>
+</tbody>
+</table>
+<p>Who has no access gets 404 and not 403: the answer must not say whether a document exists.</p>
+<h2 id="websocket-ws">WebSocket <code>/ws</code> <a class="headerlink" href="#websocket-ws" title="Permanent link">#</a></h2>
+<p>Messages are JSON. The first one must be <code>hello</code>, within five seconds.</p>
+<h3 id="from-the-editor">From the editor <a class="headerlink" href="#from-the-editor" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>{&quot;type&quot;:&quot;hello&quot;,&quot;token&quot;:…,&quot;doc&quot;:…,&quot;seq&quot;:812,&quot;site&quot;:4}</code></td>
+<td>Who I am, what I want, what I have read. <code>seq</code> 0: nothing. <code>site</code> 0: I need one</td>
+</tr>
+<tr>
+<td><code>{&quot;type&quot;:&quot;update&quot;,&quot;site&quot;:4,&quot;ops&quot;:[…]}</code></td>
+<td>Consecutive edits of one site</td>
+</tr>
+<tr>
+<td><code>{&quot;type&quot;:&quot;presence&quot;,&quot;anchor&quot;:[4,17],&quot;head&quot;:[4,20]}</code></td>
+<td>Selection, by the letters to the left of its two ends; <code>[0,0]</code> is the start of the text</td>
+</tr>
+<tr>
+<td><code>{&quot;type&quot;:&quot;ping&quot;}</code></td>
+<td>Every 15 seconds; the server closes a connection that is silent for 60</td>
+</tr>
+</tbody>
+</table>
+<p>An edit is an array, because one is sent for almost every key press:</p>
+<pre><code class="language-text">insert   [side, counter, parent site, parent counter, &quot;text&quot;]      side 0 = left child, 1 = right child
+delete   [2, counter, site, start, length, site, start, length, …]
+</code></pre>
+<p>An insert uses up one counter for each letter (a unit of UTF-16, as in Java and JavaScript), a delete exactly one.</p>
+<h3 id="from-the-server">From the server <a class="headerlink" href="#from-the-server" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>{&quot;type&quot;:&quot;welcome&quot;,&quot;you&quot;:…,&quot;role&quot;:…,&quot;site&quot;:4,&quot;seq&quot;:812, &quot;snapshot&quot;:… or &quot;items&quot;:[…],&quot;present&quot;:[…]}</code></td>
+<td>The document or what was missed, and who is here</td>
+</tr>
+<tr>
+<td><code>{&quot;type&quot;:&quot;updates&quot;,&quot;items&quot;:[{&quot;seq&quot;:813,&quot;site&quot;:2,&quot;ops&quot;:[…]}]}</code></td>
+<td>New updates, without a gap</td>
+</tr>
+<tr>
+<td>the same with <code>{&quot;seq&quot;:813,&quot;site&quot;:4,&quot;next&quot;:18}</code></td>
+<td>A receipt: this was yours, everything below counter 18 is stored</td>
+</tr>
+<tr>
+<td><code>{&quot;type&quot;:&quot;stored&quot;,&quot;site&quot;:4,&quot;next&quot;:18}</code></td>
+<td>You sent something that is stored already</td>
+</tr>
+<tr>
+<td><code>{&quot;type&quot;:&quot;retry&quot;,&quot;afterMs&quot;:1000}</code></td>
+<td>It could not be stored now; send it again</td>
+</tr>
+<tr>
+<td><code>{&quot;type&quot;:&quot;presence&quot;,&quot;changed&quot;:[…],&quot;gone&quot;:[…]}</code></td>
+<td>At most every 100 ms</td>
+</tr>
+<tr>
+<td><code>{&quot;type&quot;:&quot;role&quot;,&quot;role&quot;:&quot;viewer&quot;}</code></td>
+<td>Your role changed</td>
+</tr>
+<tr>
+<td><code>{&quot;type&quot;:&quot;error&quot;,&quot;code&quot;:…,&quot;detail&quot;:…}</code></td>
+<td>An update was refused for good</td>
+</tr>
+</tbody>
+</table>
+<p>Codes of <code>error</code>: <code>read-only</code>, <code>not-your-site</code>, <code>counter-gap</code>, <code>unknown-character</code>, <code>malformed-text</code>, <code>update-too-large</code>, <code>document-too-large</code>.</p>
+<h3 id="a-full-server">A full server <a class="headerlink" href="#a-full-server" title="Permanent link">#</a></h3>
+<p>With <code>EDITOR_MAX_CONNECTIONS</code> open connections a server answers the handshake with 503. The client takes the next address.</p>
+<h3 id="closing-codes">Closing codes <a class="headerlink" href="#closing-codes" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Reason</th>
+<th>The client</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1012, 1013</td>
+<td>Server stops; document cannot be opened now</td>
+<td>comes back, to another server</td>
+</tr>
+<tr>
+<td>4008</td>
+<td>Too slow in reading</td>
+<td>comes back</td>
+</tr>
+<tr>
+<td>4429</td>
+<td>Too many messages: more than 40 a second for longer than a burst of 200</td>
+<td>comes back, slower</td>
+</tr>
+<tr>
+<td>4400, 4401, 4403, 4404</td>
+<td>Bad message, no valid token, no access, no such document</td>
+<td>stays away</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

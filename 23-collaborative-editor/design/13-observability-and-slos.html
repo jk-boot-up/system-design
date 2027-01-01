@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observing the system</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Collaborative editor</a>
+  <span class="src">13-observability-and-slos.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="observing-the-system">Observing the system</h1>
+<h2 id="what-users-feel-as-numbers">What users feel, as numbers <a class="headerlink" href="#what-users-feel-as-numbers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Measured by</th>
+<th>Target over 28 days</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Edits get stored</td>
+<td><code>editor_updates_total{result=&quot;failed&quot;}</code> against all results</td>
+<td>99.9 % at the first attempt</td>
+</tr>
+<tr>
+<td>Storing is quick</td>
+<td><code>editor_commit_seconds</code></td>
+<td>95 % below 100 ms</td>
+</tr>
+<tr>
+<td>Documents open</td>
+<td><code>editor_closed_total{code=&quot;1013&quot;}</code> against <code>editor_catchups_total</code></td>
+<td>99.9 %</td>
+</tr>
+<tr>
+<td>Others see it soon</td>
+<td>Load test, or a pair of robots that type to each other through two servers</td>
+<td>95 % below 200 ms</td>
+</tr>
+</tbody>
+</table>
+<p>The last one cannot be measured by a single server, because the way from server to server is what matters. A pair of robots in production is the honest measure.</p>
+<p>99.9 % over 28 days leaves 40 minutes. A database failover of 30 to 60 seconds is paid from that. During it people go on typing, so the goal is about storing and not about working.</p>
+<h2 id="metrics">Metrics <a class="headerlink" href="#metrics" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>editor_connections</code>, <code>editor_documents_open</code></td>
+<td>How much this server carries</td>
+</tr>
+<tr>
+<td><code>editor_commit_seconds</code>, <code>editor_commit_batch</code></td>
+<td>Time of a transaction; how many updates share one. A growing batch with a steady time is healthy pressure</td>
+</tr>
+<tr>
+<td><code>editor_updates_total{result}</code></td>
+<td><code>stored</code>, <code>not-stored</code> (repeated or refused), <code>failed</code>, <code>overload</code></td>
+</tr>
+<tr>
+<td><code>editor_catchups_total{by}</code></td>
+<td><code>log</code> or <code>snapshot</code>: do returning clients get little or everything?</td>
+</tr>
+<tr>
+<td><code>editor_open_seconds</code></td>
+<td>Reading snapshot and log</td>
+</tr>
+<tr>
+<td><code>editor_snapshot_bytes</code>, <code>editor_snapshot_encode_seconds</code></td>
+<td>Large documents</td>
+</tr>
+<tr>
+<td><code>editor_snapshots_damaged_total</code></td>
+<td>Must stay at zero</td>
+</tr>
+<tr>
+<td><code>editor_slow_clients_total</code>, <code>editor_flooding_clients_total</code></td>
+<td>Connections that were cut off</td>
+</tr>
+<tr>
+<td><code>editor_bus_connected</code>, <code>editor_bus_failures_total</code></td>
+<td>Is the short way between servers open?</td>
+</tr>
+<tr>
+<td><code>editor_refused_connections_total</code></td>
+<td>Handshakes refused because the server is full</td>
+</tr>
+<tr>
+<td><code>editor_closed_total{code}</code></td>
+<td>Why connections ended</td>
+</tr>
+<tr>
+<td><code>hikaricp_connections_pending</code></td>
+<td>Waiting for a database connection</td>
+</tr>
+</tbody>
+</table>
+<h2 id="alarms">Alarms <a class="headerlink" href="#alarms" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Alarm</th>
+<th>When</th>
+<th>First look</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Edits are not stored</td>
+<td>More than 1 % <code>failed</code> for 5 minutes</td>
+<td><a href="15-runbooks.html">Runbook: database</a></td>
+</tr>
+<tr>
+<td>Storing is slow</td>
+<td>95 % above 250 ms for 10 minutes</td>
+<td>Pending database connections, one hot document</td>
+</tr>
+<tr>
+<td>Damaged snapshot</td>
+<td>Any</td>
+<td>Keep the row, see the runbook</td>
+</tr>
+<tr>
+<td>Servers are full</td>
+<td><code>editor_refused_connections_total</code> grows for 5 minutes</td>
+<td><a href="15-runbooks.html">Runbook: servers are full</a></td>
+</tr>
+<tr>
+<td>Bus is gone</td>
+<td><code>editor_bus_connected</code> is 0 for 5 minutes</td>
+<td>Only delay; no need to wake anybody</td>
+</tr>
+<tr>
+<td>Reconnect storm</td>
+<td><code>editor_closed_total{code=&quot;1012&quot;}</code> jumps without a roll-out</td>
+<td>Are pods killed for memory?</td>
+</tr>
+</tbody>
+</table>
+<h2 id="logs">Logs <a class="headerlink" href="#logs" title="Permanent link">#</a></h2>
+<p>In Compose and Kubernetes logs are JSON in the Elastic Common Schema. They hold document ids, numbers and reasons, never text and never tokens. A normal edit writes no line: at a thousand edits a second a log would cost more than the edit.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

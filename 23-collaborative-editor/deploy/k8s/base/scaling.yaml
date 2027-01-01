@@ -1,0 +1,22 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: editor-service
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: editor-service }
+  minReplicas: 3
+  maxReplicas: 40
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 55 } }
+  behavior:
+    # connections stay where they are, so a new server helps only slowly, and removing one moves all of its editors
+    scaleUp: { stabilizationWindowSeconds: 60 }
+    scaleDown: { stabilizationWindowSeconds: 900, policies: [ { type: Pods, value: 1, periodSeconds: 300 } ] }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: editor-service
+spec:
+  maxUnavailable: 1

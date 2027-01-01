@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Collaborative editor</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification">Specification</h1>
+<h2 id="1-what-is-built">1. What is built <a class="headerlink" href="#1-what-is-built" title="Permanent link">#</a></h2>
+<p>A text editor for several people at once. Everybody sees everybody's typing within a moment. Whoever loses the connection goes on typing, and when the connection is back the two versions become one, without a question and without a lost letter.</p>
+<p>The hard part is not the sending. It is that two people change the same text at the same time, each looking at a version that the other has already changed, and that both must end with the same text.</p>
+<h2 id="2-what-it-must-do">2. What it must do <a class="headerlink" href="#2-what-it-must-do" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>In this system</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type together</td>
+<td>Every edit appears on your own screen at once and is sent in the background. It never waits for a server</td>
+</tr>
+<tr>
+<td>Agree in the end</td>
+<td>Two editors that have received the same edits show the same text, whatever the order in which the edits arrived</td>
+</tr>
+<tr>
+<td>Keep what was meant</td>
+<td>A word typed at one place stays one word, also when somebody else types at the same place</td>
+</tr>
+<tr>
+<td>Work offline</td>
+<td>Typing goes on without a connection; unsent edits also survive closing the page</td>
+</tr>
+<tr>
+<td>Never store twice</td>
+<td>An edit that is sent again after a lost answer is recognised and stored once</td>
+</tr>
+<tr>
+<td>Undo</td>
+<td>Takes back your own last edit and nobody else's</td>
+</tr>
+<tr>
+<td>Show the others</td>
+<td>Names and cursors of the people on the sheet; a cursor stays with its letter when text before it changes</td>
+</tr>
+<tr>
+<td>Share</td>
+<td>An owner gives others the right to write or to read, and can take it away while they are connected</td>
+</tr>
+<tr>
+<td>Open quickly</td>
+<td>A snapshot and the few updates since, not the whole history</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-what-it-leaves-out">3. What it leaves out <a class="headerlink" href="#3-what-it-leaves-out" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Rich text.</strong> Bold and headings need marks that span letters and rules for what happens at their edges. The interview guide says how they would be added.</li>
+<li><strong>Reading old versions.</strong> The log is cut after a snapshot. Named versions would be copies of a snapshot that are never deleted.</li>
+<li><strong>Comments, suggestions, search, export.</strong> Each is a system of its own on top of the same log.</li>
+<li><strong>Signing in.</strong> A signed token stands in for an identity provider; the endpoint that hands out tokens is for this computer only.</li>
+<li><strong>Opening the page without a connection.</strong> Unsent text survives, but the page itself is not stored in the browser. That needs a service worker.</li>
+</ul>
+<h2 id="4-qualities">4. Qualities <a class="headerlink" href="#4-qualities" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Quality</th>
+<th>Goal</th>
+<th>Why this number</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Own typing</td>
+<td>On the screen in the same frame</td>
+<td>People notice about 50 ms between key and letter</td>
+</tr>
+<tr>
+<td>Receipt</td>
+<td>95 % of edits stored within 100 ms, inside one region</td>
+<td>Below that, &quot;not stored yet&quot; never appears in normal use</td>
+</tr>
+<tr>
+<td>Seen by others</td>
+<td>95 % within 200 ms, inside one region</td>
+<td>A conversation over the text feels direct</td>
+</tr>
+<tr>
+<td>Loss</td>
+<td>An edit with a receipt survives the death of any one server</td>
+<td>PostgreSQL has committed it before the receipt is sent</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td>99.9 % for opening and storing; typing goes on in every case</td>
+<td>The client keeps what it cannot send</td>
+</tr>
+<tr>
+<td>Size of a document</td>
+<td>One million letters, 400,000 runs</td>
+<td>Memory and time to open; beyond that a document should be split</td>
+</tr>
+<tr>
+<td>People on one document</td>
+<td>About 100 writers</td>
+<td>The work grows with writers times readers; see <a href="14-capacity-and-performance.html">capacity</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-rules-that-always-hold">5. Rules that always hold <a class="headerlink" href="#5-rules-that-always-hold" title="Permanent link">#</a></h2>
+<p>These are checked by tests with thousands of random edits, not only claimed.</p>
+<ol>
+<li><strong>Same updates, same text.</strong> <code>ConvergenceTest</code> lets two to eight people type while the network delays, reorders and repeats.</li>
+<li><strong>Names are for ever.</strong> A letter is named by the site that typed it and a counter. No name is used twice, because a site belongs to one open editor and the server checks who owns it.</li>
+<li><strong>The log has no gaps.</strong> Update <code>n</code> of a document is visible only when <code>1</code> to <code>n − 1</code> are. Every server and every client therefore needs to remember only one number.</li>
+<li><strong>What is in the log can be applied.</strong> The server checks before storing that every letter an update refers to exists.</li>
+<li><strong>A receipt means stored.</strong> The answer goes out after the commit, never before.</li>
+<li><strong>Nothing that travels between servers matters.</strong> The message bus may lose everything; the database is asked every two seconds.</li>
+</ol>
+<h2 id="6-architecture">6. Architecture <a class="headerlink" href="#6-architecture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Architecture diagram" src="diagrams/spec--architecture.light.svg" data-light="diagrams/spec--architecture.light.svg" data-dark="diagrams/spec--architecture.dark.svg" loading="lazy"></figure>
+<p>The same algorithm runs in three places: in the browser (<code>fugue.js</code>), in each server that has the document open, and in tests that compare the two. The server needs the text to write snapshots, to hand the document to newcomers and to refuse edits that refer to nothing. It does not need it to decide who is right.</p>
+<h2 id="7-the-document-in-one-minute">7. The document in one minute <a class="headerlink" href="#7-the-document-in-one-minute" title="Permanent link">#</a></h2>
+<p>Letters form a tree. Each new letter hangs on a neighbour: as the right child of the letter before it, or, if that one has a right child already, as the left child of the letter after it. Reading a node means: left children, the letter, right children. Children with the same parent stand in the order of their names.</p>
+<p>Nothing is ever moved or taken out of the tree. A deleted letter loses its text and keeps its place. So the tree is a set that only grows, and two sets with the same members are the same tree, however they were filled. That is the whole proof idea; the rest is making it small and fast.</p>
+<p>Small and fast means: letters that were typed one after another are stored as one run. A run is cut only when somebody types in its middle, and tombstones that belong together are joined again.</p>
+<h2 id="8-what-can-go-wrong-and-what-happens">8. What can go wrong, and what happens <a class="headerlink" href="#8-what-can-go-wrong-and-what-happens" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>What people notice</th>
+<th>What the system does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connection lost</td>
+<td>&quot;offline, still writing&quot;</td>
+<td>Edits wait in the page and in the browser's storage</td>
+</tr>
+<tr>
+<td>Server dies</td>
+<td>About half a second to a few seconds offline</td>
+<td>The client goes to another server and says how far it has read</td>
+</tr>
+<tr>
+<td>Answer lost after the commit</td>
+<td>Nothing</td>
+<td>The edit comes again, its counter shows that it is stored</td>
+</tr>
+<tr>
+<td>Database away</td>
+<td>&quot;not stored yet&quot; counts up</td>
+<td>Servers ask clients to send again; reading what is open goes on</td>
+</tr>
+<tr>
+<td>Redis away</td>
+<td>Others see edits up to two seconds later</td>
+<td>Servers find new updates by looking at the database</td>
+</tr>
+<tr>
+<td>Snapshot damaged</td>
+<td>Nothing</td>
+<td>The checksum shows it; the older snapshot and the log since are used</td>
+</tr>
+<tr>
+<td>Client too slow</td>
+<td>A short reconnect</td>
+<td>The server cuts it off and it catches up from its number</td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-how-it-is-judged">9. How it is judged <a class="headerlink" href="#9-how-it-is-judged" title="Permanent link">#</a></h2>
+<p><code>./run.sh test</code> for the algorithm and the failures, <code>./run.sh demo</code> for the story on the running stack, <code>./run.sh load</code> for the numbers. <a href="../STATUS.html">STATUS</a> says which of these have really been run and with what result.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>
