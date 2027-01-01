@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 API catalogue</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online auction</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="09-api-catalogue">09 API catalogue</h1>
+<p>JSON over HTTP. Amounts are cents. Times are UTC. Errors are problem details (RFC 9457) with a stable <code>code</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Method and path</th>
+<th>Who</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /v1/auctions</code></td>
+<td>Seller</td>
+<td>Create. Needs <code>Idempotency-Key</code></td>
+</tr>
+<tr>
+<td><code>GET /v1/auctions?limit=20</code></td>
+<td>Everyone</td>
+<td>Open auctions, those that end soon first</td>
+</tr>
+<tr>
+<td><code>GET /v1/auctions/{id}</code></td>
+<td>Everyone</td>
+<td>One auction. With a token also <code>youLead</code>, and <code>yourMaximum</code> for the leader</td>
+</tr>
+<tr>
+<td><code>POST /v1/auctions/{id}/bids</code></td>
+<td>Bidder</td>
+<td>Bid. Needs <code>Idempotency-Key</code></td>
+</tr>
+<tr>
+<td><code>GET /v1/auctions/{id}/bids?before=&amp;limit=50</code></td>
+<td>Everyone</td>
+<td>History, newest first, with aliases</td>
+</tr>
+<tr>
+<td><code>GET /v1/auctions/{id}/live</code></td>
+<td>Everyone</td>
+<td>Server-sent events</td>
+</tr>
+<tr>
+<td><code>POST /v1/auctions/{id}/cancel</code></td>
+<td>Seller</td>
+<td>While there is no bid</td>
+</tr>
+<tr>
+<td><code>GET /v1/me/notices</code></td>
+<td>Signed in</td>
+<td>Outbid, won, sold, not sold</td>
+</tr>
+<tr>
+<td><code>POST /v1/me/notices/read</code></td>
+<td>Signed in</td>
+<td>Mark all as read</td>
+</tr>
+<tr>
+<td><code>POST /v1/dev/tokens</code></td>
+<td>Local only</td>
+<td>A token for any name; 403 unless switched on</td>
+</tr>
+</tbody>
+</table>
+<p><code>Authorization: Bearer &lt;token&gt;</code> says who is asking. <code>Idempotency-Key</code> has 8 to 64 letters, digits, <code>-</code> or <code>_</code>. The client makes a new one per bid and uses it again for each retry of that bid.</p>
+<h2 id="bid">Bid <a class="headerlink" href="#bid" title="Permanent link">#</a></h2>
+<pre><code class="language-http">POST /v1/auctions/42/bids
+Authorization: Bearer chen.1796680000.kX…
+Idempotency-Key: 5b0c6f0e-93f4-4a53-8d0f-4b1a1e6f2c11
+
+{&quot;maxAmount&quot;: 20000}
+</code></pre>
+<pre><code class="language-json">{&quot;outcome&quot;: &quot;LEADING&quot;, &quot;leading&quot;: true, &quot;seq&quot;: 3, &quot;price&quot;: 12500, &quot;minimumBid&quot;: 13000, &quot;endsAt&quot;: &quot;2026-12-07T12:00:00Z&quot;, &quot;replayed&quot;: false}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>201</td>
+<td>Counted. <code>outcome</code> is <code>LEADING</code>, <code>OUTBID_AT_ONCE</code> or <code>MAX_RAISED</code></td>
+</tr>
+<tr>
+<td>200</td>
+<td>This key was counted before; the first answer again, <code>replayed</code> is <code>true</code></td>
+</tr>
+<tr>
+<td>409</td>
+<td>Refused. <code>code</code> is <code>TOO_LOW</code>, <code>MAX_NOT_RAISED</code>, <code>NOT_STARTED</code> or <code>ENDED</code></td>
+</tr>
+<tr>
+<td>403</td>
+<td><code>OWN_AUCTION</code></td>
+</tr>
+<tr>
+<td>400 / 401 / 404</td>
+<td>Invalid request, no valid token, no such auction</td>
+</tr>
+<tr>
+<td>422 <code>KEY_REUSED</code></td>
+<td>The key belongs to a bid with another amount</td>
+</tr>
+<tr>
+<td>503 <code>BUSY</code></td>
+<td>Too many bids wait for this auction. Nothing was recorded</td>
+</tr>
+<tr>
+<td>503 <code>OUTCOME_UNKNOWN</code></td>
+<td>It may or may not count. Send it again with the <strong>same</strong> key</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-json">{&quot;type&quot;: &quot;about:blank&quot;, &quot;title&quot;: &quot;Bid refused&quot;, &quot;status&quot;: 409, &quot;detail&quot;: &quot;The bid must be at least 13000.&quot;, &quot;code&quot;: &quot;TOO_LOW&quot;, &quot;price&quot;: 12500, &quot;minimumBid&quot;: 13000, &quot;seq&quot;: 3}
+</code></pre>
+<p><code>OUTBID_AT_ONCE</code> is a success and not an error: the bid is binding and moved the price. An unknown field is refused, so a client that sends its own time learns at once that it is of no use.</p>
+<h2 id="create">Create <a class="headerlink" href="#create" title="Permanent link">#</a></h2>
+<pre><code class="language-json">{&quot;title&quot;: &quot;Brass telescope&quot;, &quot;startPrice&quot;: 5000, &quot;reservePrice&quot;: 9000, &quot;startsAt&quot;: &quot;2026-12-07T10:00:00Z&quot;, &quot;durationSeconds&quot;: 86400}
+</code></pre>
+<p><code>reservePrice</code> and <code>startsAt</code> can be left out. The answer never contains the reserve, only <code>reserveMet</code>.</p>
+<h2 id="live">Live <a class="headerlink" href="#live" title="Permanent link">#</a></h2>
+<pre><code class="language-text">retry: 2000
+event: clock
+data: {&quot;serverTime&quot;:&quot;2026-12-07T11:59:41.120Z&quot;}
+
+id: 3
+event: price
+data: {&quot;id&quot;:42,&quot;seq&quot;:3,&quot;status&quot;:&quot;OPEN&quot;,&quot;price&quot;:12500,&quot;minimumBid&quot;:13000,&quot;leader&quot;:&quot;Bidder 7A31C2&quot;,&quot;bidCount&quot;:3,&quot;endsAt&quot;:&quot;2026-12-07T12:00:00Z&quot;,&quot;extensions&quot;:0,&quot;reserveMet&quot;:true}
+</code></pre>
+<p>The last event is <code>ended</code>; after it the server closes the stream and the page should not connect again. <code>clock</code> is repeated every 15 s when nothing else happens. A node that has 5,000 viewers answers 503 <code>TOO_MANY_VIEWERS</code>.</p>
+<h2 id="settlement-service-internal">Settlement service (internal) <a class="headerlink" href="#settlement-service-internal" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Method and path</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /internal/v1/settlements</code></td>
+<td>An order. 201 new, 200 known, 401 bad signature, 409 other content for the same auction</td>
+</tr>
+<tr>
+<td><code>GET /internal/v1/settlements/{auctionId}</code></td>
+<td>State, attempts, charge</td>
+</tr>
+</tbody>
+</table>
+<p><code>X-Handover-Signature</code> is the HMAC-SHA256 of <code>X-Handover-Time</code>, a dot and the body, in hex. Orders older than five minutes are refused; the relay signs each attempt anew.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

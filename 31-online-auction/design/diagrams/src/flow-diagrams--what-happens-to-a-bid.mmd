@@ -1,0 +1,21 @@
+flowchart TD
+  A[Bid arrives] --> B{Token, key and amount valid?}
+  B -->|no| B1[400 or 401]
+  B -->|yes| C{Hopeless for the last known state?}
+  C -->|yes| C1{Key belongs to a saved bid?}
+  C1 -->|yes| R[200, the first answer]
+  C1 -->|no| X[409 with code and minimum]
+  C -->|no or unknown| D{Mailbox full?}
+  D -->|yes| D1[503 BUSY]
+  D -->|no| E[Wait in the mailbox]
+  E --> F[Lock the row, read the clock]
+  F --> G{Time over and still OPEN?}
+  G -->|yes| G1[End the auction here] --> H
+  G -->|no| H{Key known?}
+  H -->|same amount| R
+  H -->|other amount| K[422 KEY_REUSED]
+  H -->|no| I{What do the rules say?}
+  I -->|refused| X
+  I -->|accepted| S[Save bids, row, notices, COMMIT]
+  S -->|fails or unclear| U[503 OUTCOME_UNKNOWN]
+  S --> T[201, then tell the viewers]

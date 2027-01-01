@@ -1,0 +1,51 @@
+erDiagram
+  auction ||--o{ bid : has
+  auction ||--o{ notice : "is about"
+  auction {
+    bigint id PK
+    text seller
+    bigint start_price
+    bigint reserve_price "secret"
+    timestamptz ends_at
+    text status "OPEN SOLD UNSOLD CANCELLED"
+    bigint price
+    text leader
+    bigint leader_max "secret"
+    bigint seq
+    timestamptz last_event_at
+    text create_key "unique with seller"
+  }
+  bid {
+    bigint auction_id PK
+    bigint seq PK
+    text bidder
+    bigint max_amount "secret"
+    text outcome
+    bigint price_after
+    text idem_key "unique with auction and bidder"
+  }
+  outbox {
+    bigint id PK
+    text topic "settlement or notice"
+    text dedupe_key "unique with topic"
+    text payload
+    int attempts
+    timestamptz next_attempt_at
+  }
+  notice {
+    text user_name PK
+    bigint auction_id PK
+    text kind PK
+    bigint seq
+    bigint price
+    timestamptz read_at
+  }
+  settlement {
+    bigint auction_id PK
+    text buyer
+    bigint amount
+    text status "DUE PAID UNPAID"
+    int attempts
+    timestamptz next_attempt_at
+    text charge_id
+  }

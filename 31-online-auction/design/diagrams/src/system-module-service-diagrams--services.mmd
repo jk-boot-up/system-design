@@ -1,0 +1,21 @@
+flowchart LR
+  subgraph auction-service
+    API[HTTP and web page] --> BS[Bidding]
+    API --> AS[Auctions]
+    API --> LH[Live hub]
+    BS --> LH
+    CJ[Closing job] --> EN[Endings]
+    BS --> EN
+    RL[Relay]
+  end
+  subgraph settlement-service
+    IN[Order intake] --> SDB[(settlement)]
+    W[Worker] --> SDB
+  end
+  BS --> DB[(auction database)]
+  AS --> DB
+  EN --> DB
+  RL --> DB
+  RL -->|signed order| IN
+  LH <--> RD[[Redis]]
+  W --> PV[Provider]

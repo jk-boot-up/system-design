@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 Security design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online auction</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="12-security-design">12 Security design</h1>
+<p>What is worth attacking here: the leader's maximum, the order of the bids, the end, and the payment.</p>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Answer in this system</th>
+<th>What remains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reading the leader's maximum</td>
+<td>Not in <code>AuctionView</code>, so not in events, Redis or the live view. The API shows it to the leader only. Tests search every public answer for it</td>
+<td>Anyone with access to the database can read it. In production: separate roles, and access is logged</td>
+</tr>
+<tr>
+<td>Feeling for the maximum with small bids</td>
+<td>Each probe is a binding bid of at least one step</td>
+<td>A determined rival with money can do it. That is part of this form of auction</td>
+</tr>
+<tr>
+<td>Bidding in someone else's name</td>
+<td>Signed token with an expiry, compared in constant time</td>
+<td>A real login is needed in production</td>
+</tr>
+<tr>
+<td>A false time</td>
+<td>There is no time field; unknown fields are refused</td>
+<td>–</td>
+</tr>
+<tr>
+<td>Sellers who raise their own price</td>
+<td>Their own account is refused by the rules and by a constraint in the database</td>
+<td>A second account. Signs to look for: always bids on one seller, never wins, bids fall just below the maximum</td>
+</tr>
+<tr>
+<td>Following a person through auctions</td>
+<td>Aliases are an HMAC over auction and person, so they differ from auction to auction</td>
+<td>–</td>
+</tr>
+<tr>
+<td>Ordering a false payment</td>
+<td>The hand-over is signed over time and body. The network policy lets only the auction service in</td>
+<td>Whoever has the secret can sign. Rotate it; for a short time accept both values</td>
+</tr>
+<tr>
+<td>Playing an old order again</td>
+<td>Five minutes of validity, and the auction's number as the primary key</td>
+<td>–</td>
+</tr>
+<tr>
+<td>Paying twice</td>
+<td>One key per sale at the provider</td>
+<td>Depends on the provider keeping keys for longer than our retries last</td>
+</tr>
+<tr>
+<td>Flooding one auction</td>
+<td>At most 2,000 waiting bids per node and auction; early refusal without a lock; a rate limit at the ingress</td>
+<td>Many addresses at once need protection in front of the cluster</td>
+</tr>
+<tr>
+<td>Holding many live streams open</td>
+<td>5,000 per node, 503 beyond; streams of people who left end at the next heartbeat</td>
+<td>–</td>
+</tr>
+<tr>
+<td>Injection</td>
+<td>Every value is a parameter of a prepared statement. The page writes text nodes, never HTML</td>
+<td>–</td>
+</tr>
+<tr>
+<td>Development tokens in production</td>
+<td>Off by default. The Kubernetes files do not mention them</td>
+<td>Somebody could switch them on; an alert on use of this path helps</td>
+</tr>
+</tbody>
+</table>
+<h2 id="secrets">Secrets <a class="headerlink" href="#secrets" title="Permanent link">#</a></h2>
+<p>Both secrets need 32 characters, or the service does not start. The values in <code>compose.yaml</code> are for this computer only. In Kubernetes they come from secrets that the platform creates, and they are not in the repository.</p>
+<h2 id="personal-data">Personal data <a class="headerlink" href="#personal-data" title="Permanent link">#</a></h2>
+<p>The system stores a user name, bids and notices. Bids are records of a contract, so they are kept as long as the law says. When someone leaves, their name can be replaced by a random one in <code>auction</code>, <code>bid</code>, <code>notice</code> and <code>settlement</code>, without
+changing any result, because the rules compare names only for equality.</p>
+<h2 id="the-containers">The containers <a class="headerlink" href="#the-containers" title="Permanent link">#</a></h2>
+<p>They run as an ordinary user, with a read-only file system, without extra rights and without a token for the cluster. The images are scanned in the workflow. Compose publishes its ports on 127.0.0.1 only.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

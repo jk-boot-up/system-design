@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant J as Closing job
+  participant P as Auction database
+  participant R as Relay
+  participant S as Settlement
+  participant X as Provider
+  J->>P: due rows, FOR UPDATE SKIP LOCKED
+  J->>P: SOLD, order and notices into the outbox, COMMIT
+  R->>P: take the order for 30 s
+  R->>S: POST order with signature
+  Note over S: down
+  R->>P: next attempt in 1 s
+  R->>S: POST order again
+  S->>S: INSERT … ON CONFLICT DO NOTHING
+  S-->>R: 201
+  R->>P: delete the entry
+  S->>X: charge, key auction-42
+  X-->>S: charge id
+  S->>S: PAID

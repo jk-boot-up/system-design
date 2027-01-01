@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> OPEN: created
+  OPEN --> OPEN: bid accepted, seq + 1
+  OPEN --> SOLD: time over, leader, reserve reached
+  OPEN --> UNSOLD: time over, no bid or below the reserve
+  OPEN --> CANCELLED: seller, while there is no bid
+  SOLD --> [*]
+  UNSOLD --> [*]
+  CANCELLED --> [*]

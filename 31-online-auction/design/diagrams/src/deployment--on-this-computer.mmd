@@ -1,0 +1,13 @@
+flowchart TB
+  subgraph Docker[Compose project online-auction, 1504 MB at most]
+    a1[auction-1<br/>384 MB] --> pg[(postgres<br/>384 MB)]
+    a2[auction-2<br/>384 MB] --> pg
+    a1 --> rd[[redis<br/>64 MB]]
+    a2 --> rd
+    a1 --> st[settlement<br/>288 MB]
+    a2 --> st
+    st --> pg
+  end
+  U[Browser, curl, load test] -->|22181| a1
+  U -->|22182| a2
+  U -->|22183| st

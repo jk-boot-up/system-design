@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 Observability and objectives</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online auction</a>
+  <span class="src">13-observability-and-slos.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="13-observability-and-objectives">13 Observability and objectives</h1>
+<p>Both services offer <code>/actuator/prometheus</code> and write logs as JSON, one object per line.</p>
+<h2 id="metrics-that-matter">Metrics that matter <a class="headerlink" href="#metrics-that-matter" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Says</th>
+<th>Look at it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>auction_bid_time_seconds{outcome}</code></td>
+<td>Time to answer a bid, by result</td>
+<td>Always</td>
+</tr>
+<tr>
+<td><code>auction_bid_batch_size</code></td>
+<td>Bids in one transaction. Near 1: quiet. Near 64: an auction is at its limit</td>
+<td>Bids become slow</td>
+</tr>
+<tr>
+<td><code>auction_bid_batch_time_seconds{phase}</code></td>
+<td>Where a batch spends its time: <code>lock</code>, <code>decide</code>, <code>write</code>, <code>commit</code></td>
+<td>Bids become slow</td>
+</tr>
+<tr>
+<td><code>auction_bid_waiting</code></td>
+<td>Bids in mailboxes on this node</td>
+<td>Bids become slow</td>
+</tr>
+<tr>
+<td><code>auction_bid_refused_early_total</code></td>
+<td>Bids refused without the lock</td>
+<td>Judging the load of a hot auction</td>
+</tr>
+<tr>
+<td><code>auction_close_lag_seconds</code></td>
+<td>Time from <code>endsAt</code> to the ending</td>
+<td>Always</td>
+</tr>
+<tr>
+<td><code>auction_ended_total{result}</code></td>
+<td>Endings by result</td>
+<td>Comparing with settlements</td>
+</tr>
+<tr>
+<td><code>auction_outbox_oldest_age_seconds</code></td>
+<td>Age of the oldest work not done</td>
+<td>Always; this is the money</td>
+</tr>
+<tr>
+<td><code>auction_live_viewers</code></td>
+<td>Open streams on this node</td>
+<td>Planning, deployments</td>
+</tr>
+<tr>
+<td><code>settlement_attempts_total{result}</code></td>
+<td>Answers of the provider, clear or unclear</td>
+<td>Payments are late</td>
+</tr>
+<tr>
+<td><code>hikaricp_connections_pending</code></td>
+<td>Threads that wait for a database connection</td>
+<td>Everything becomes slow</td>
+</tr>
+</tbody>
+</table>
+<h2 id="objectives">Objectives <a class="headerlink" href="#objectives" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Objective</th>
+<th>Target over 30 days</th>
+<th>How it is measured</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bids are answered (every answer but 5xx)</td>
+<td>99.95 %</td>
+<td>Status codes at the ingress</td>
+</tr>
+<tr>
+<td>Bids are answered within 300 ms</td>
+<td>99 %</td>
+<td><code>auction_bid_time_seconds</code></td>
+</tr>
+<tr>
+<td>Auctions end within 1 s of <code>endsAt</code></td>
+<td>99.9 %</td>
+<td><code>auction_close_lag_seconds</code></td>
+</tr>
+<tr>
+<td>A sale reaches the settlement service within 5 minutes</td>
+<td>99.9 %</td>
+<td>Age of the outbox</td>
+</tr>
+<tr>
+<td>A new price is on the screen within 1 s</td>
+<td>99 %</td>
+<td>A test viewer that bids on an auction of its own</td>
+</tr>
+</tbody>
+</table>
+<p>99.95 % leave about 21 minutes in 30 days. A refused bid (409) is a good answer. A 503 is not, even if the retry works.</p>
+<h2 id="alerts">Alerts <a class="headerlink" href="#alerts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Alert</th>
+<th>Condition</th>
+<th>Urgent?</th>
+<th>Runbook</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Orders are stuck</td>
+<td>Outbox older than 5 minutes</td>
+<td>Yes</td>
+<td><a href="15-runbooks.html">Orders do not reach settlement</a></td>
+</tr>
+<tr>
+<td>Auctions do not end</td>
+<td>Close lag p99 above 5 s for 5 minutes, or open auctions that ended a minute ago</td>
+<td>Yes</td>
+<td>Auctions do not end</td>
+</tr>
+<tr>
+<td>Bids fail</td>
+<td>More than 1 % of bids get 5xx for 5 minutes</td>
+<td>Yes</td>
+<td>Bids fail</td>
+</tr>
+<tr>
+<td>One auction is at its limit</td>
+<td>Batch p99 of 64 and more than 1,000 waiting for 2 minutes</td>
+<td>No</td>
+<td>One auction is too hot</td>
+</tr>
+<tr>
+<td>Live messages are broken</td>
+<td>Log line &quot;live bus not reachable&quot;, or a test viewer is late</td>
+<td>No</td>
+<td>Redis is away</td>
+</tr>
+<tr>
+<td>Numbers do not match</td>
+<td>Sold auctions and settlements of yesterday differ</td>
+<td>In the morning</td>
+<td>Compare sales and settlements</td>
+</tr>
+</tbody>
+</table>
+<h2 id="a-check-that-needs-no-metric">A check that needs no metric <a class="headerlink" href="#a-check-that-needs-no-metric" title="Permanent link">#</a></h2>
+<p>Once a day, compare the history with the row for the auctions that ended: the highest <code>seq</code> in <code>bid</code>, plus one for the ending, must be the <code>seq</code> of the auction, and the leader must be the bidder with the highest and earliest maximum. A difference would mean that the core promise is
+broken. The container test does the same comparison with a complete replay.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#141b2e;--panel2:#1b243d;--line:#2a3554;--fg:#e8edf7;--mut:#93a0bd;--accent:#6d8cff;--req:#6d8cff;--res:#2fc46b;--evt:#f5a524;--err:#f0525b;--node:#18213a;--glow:rgba(109,140,255,.55)}
+[data-theme="medium"]{--bg:#283041;--panel:#333b50;--panel2:#3d465c;--line:#56607a;--fg:#eef1f7;--mut:#b7bfd2;--accent:#8aa5ff;--req:#8aa5ff;--res:#4fd88a;--evt:#ffb84d;--err:#ff7078;--node:#2f3850;--glow:rgba(138,165,255,.55)}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d3d9e8;--fg:#18202f;--mut:#5b6780;--accent:#3d63f2;--req:#3d63f2;--res:#138a45;--evt:#c77700;--err:#cc2b35;--node:#ffffff;--glow:rgba(61,99,242,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sub{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{background:var(--panel);color:var(--mut);border:0;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.btn{border:1px solid var(--line);border-radius:10px}
+.btn:hover,.seg button:hover{color:var(--fg)}
+.btn.on{border-color:var(--accent);color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside.left{display:none}}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+aside.right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.scn{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.scn small{display:block;color:var(--mut);font-size:12px}
+.scn.on{background:var(--panel2);border-color:var(--accent)}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px}
+.stage svg{width:100%;height:100%;max-height:calc(100vh - 150px)}
+.edge{stroke:var(--line);stroke-width:2;fill:none}
+.edge.dashed{stroke-dasharray:6 6}
+.edge.hot{stroke:var(--accent);stroke-width:3}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node text{fill:var(--fg);font-size:21px;font-weight:650}
+.node text.tech{fill:var(--mut);font-size:16px;font-weight:500}
+.node text.icon{font-size:28px}
+.node.active rect{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 10px var(--glow))}
+.node.ok rect{stroke:var(--res);stroke-width:3}
+.node.bad rect{stroke:var(--err);stroke-width:3}
+.node.dim{opacity:.35}
+.badge rect{rx:9}
+.badge text{font-size:14px;font-weight:700;fill:#fff}
+.pkt circle{stroke:#fff;stroke-width:2}
+.pkt text{font-size:17px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--fg)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.say{font-size:16px;min-height:5.5em}
+.kv{width:100%;border-collapse:collapse;font-size:13px}
+.kv td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:first-child{color:var(--mut);white-space:nowrap}
+.kv tr.changed td{color:var(--evt);font-weight:600}
+.log{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:220px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log .req{color:var(--req)}.log .res{color:var(--res)}.log .event{color:var(--evt)}.log .error{color:var(--err)}
+footer{display:flex;gap:10px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.progress{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:120px;cursor:pointer}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.count{color:var(--mut);font-size:13px;min-width:90px;text-align:right}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div class="grow"></div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--req)"></i>request</span><span><i style="background:var(--res)"></i>response</span>
+    <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
+  </div>
+  <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
+  </div>
+  <a class="btn" href="../README.html" title="Back to the design document">⟵ Design</a>
+</header>
+<main>
+  <aside class="left"><div id="scenarios" role="list" aria-label="Scenarios"></div></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="right">
+    <div class="card"><h3>Narration</h3><div class="say" id="say" aria-live="polite"></div></div>
+    <div class="card"><h3 id="stateTitle">State</h3><table class="kv"><tbody id="state"></tbody></table></div>
+    <div class="card"><h3>Message log</h3><ul class="log" id="log"></ul></div>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="restart" title="Restart scenario">⟲</button>
+  <button class="btn" id="prev" title="Previous step (←)">◀</button>
+  <button class="btn" id="play" title="Play / pause (space)">▶ Play</button>
+  <button class="btn" id="next" title="Next step (→)">▶|</button>
+  <div class="progress" id="progress" title="Jump to a step"><div id="bar"></div></div>
+  <span class="count" id="count"></span>
+  <label class="sub">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
+  <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
+</footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
+<script>
+window.WALKTHROUGH = {"title": "Online auction", "subtitle": "One row decides the order: proxy bids, late bids, one ending and one payment", "nodes": [{"id": "asha", "label": "Asha", "kind": "client", "tech": "bids first on node one", "x": 134, "y": 50}, {"id": "ben", "label": "Ben and Chen", "kind": "client", "tech": "bid on either node", "x": 134, "y": 290}, {"id": "view", "label": "Viewers", "kind": "client", "tech": "server-sent events", "x": 134, "y": 560}, {"id": "n1", "label": "Node one", "kind": "service", "tech": "auction service", "x": 460, "y": 170}, {"id": "redis", "label": "Redis", "kind": "cache", "tech": "live messages", "x": 460, "y": 330}, {"id": "n2", "label": "Node two", "kind": "service", "tech": "auction service", "x": 460, "y": 490}, {"id": "pg", "label": "PostgreSQL", "kind": "db", "tech": "auction row · bids", "x": 800, "y": 270}, {"id": "job", "label": "Closing job", "kind": "job", "tech": "runs on every node", "x": 1060, "y": 90}, {"id": "out", "label": "Outbox", "kind": "queue", "tech": "same database", "x": 800, "y": 440}, {"id": "set", "label": "Settlement", "kind": "service", "tech": "one row per auction", "x": 1060, "y": 330}, {"id": "inbox", "label": "Notices", "kind": "db", "tech": "one line per person", "x": 800, "y": 600}, {"id": "pay", "label": "Provider", "kind": "external", "tech": "payments, simulated", "x": 1060, "y": 540}], "edges": [{"from": "asha", "to": "n1"}, {"from": "ben", "to": "n1"}, {"from": "ben", "to": "n2"}, {"from": "view", "to": "n1"}, {"from": "view", "to": "n2"}, {"from": "n1", "to": "redis"}, {"from": "redis", "to": "n2"}, {"from": "n1", "to": "pg"}, {"from": "n2", "to": "pg"}, {"from": "job", "to": "pg"}, {"from": "pg", "to": "out"}, {"from": "out", "to": "set"}, {"from": "out", "to": "inbox"}, {"from": "set", "to": "pay"}, {"from": "asha", "to": "n2"}], "scenarios": [{"id": "proxy", "title": "Your maximum bids for you", "summary": "Three people, one telescope, and why nobody overpays", "steps": [{"say": "Sofia sells a brass telescope. The start price is fifty euros. Everything needed to decide the next bid fits into one database row: price, leader, the leader's secret maximum, and a number that counts events.", "active": ["pg"], "state": {"title": "The auction row", "rows": {"price": "50.00", "leader": "nobody", "leader's maximum (secret)": "–", "number (seq)": 0, "next bid from": "50.00"}}}, {"say": "Asha allows up to one hundred and twenty. That is not what Asha pays. With no rival, the price stays at the start, fifty euros. A maximum is a permission, not a price.", "active": ["asha", "n1", "pg"], "packets": [{"from": "asha", "to": "n1", "label": "maximum 120.00", "kind": "req"}, {"from": "n1", "to": "pg", "label": "lock, decide, save", "kind": "req"}, {"from": "n1", "to": "asha", "label": "leading at 50.00", "kind": "res"}], "state": {"title": "The auction row", "rows": {"price": "50.00", "leader": "Asha", "leader's maximum (secret)": "120.00", "number (seq)": 1, "next bid from": "51.00"}}, "ok": ["pg"]}, {"say": "Ben allows eighty. The service answers for Asha at once: one step above eighty is eighty-one. Ben is outbid in the same moment, and nobody had to sit in front of a screen.", "active": ["ben", "n2", "pg"], "packets": [{"from": "ben", "to": "n2", "label": "maximum 80.00", "kind": "req"}, {"from": "n2", "to": "pg", "label": "lock, decide, save", "kind": "req"}, {"from": "n2", "to": "ben", "label": "counted, but outbid", "kind": "error"}], "state": {"title": "The auction row", "rows": {"price": "81.00", "leader": "Asha", "leader's maximum (secret)": "120.00", "number (seq)": 2, "next bid from": "82.00"}}}, {"say": "Chen allows two hundred. That beats Asha's one hundred and twenty. The step at this price is five euros, so Chen leads at one hundred and twenty-five, not at two hundred.", "active": ["ben", "n1", "pg"], "packets": [{"from": "ben", "to": "n1", "label": "Chen: maximum 200.00", "kind": "req"}, {"from": "n1", "to": "pg", "label": "lock, decide, save", "kind": "req"}, {"from": "n1", "to": "ben", "label": "Chen leads at 125.00", "kind": "res"}], "state": {"title": "The auction row", "rows": {"price": "125.00", "leader": "Chen", "leader's maximum (secret)": "200.00", "number (seq)": 3, "next bid from": "130.00"}}, "ok": ["pg"]}, {"say": "Asha lost the lead, so a note about it goes into the outbox in the same transaction as the bid. Either both are saved or neither. A notice can be late, but it cannot be forgotten.", "active": ["pg", "out", "inbox"], "packets": [{"from": "pg", "to": "out", "label": "Asha was outbid", "kind": "event"}, {"from": "out", "to": "inbox", "label": "one line, latest price", "kind": "event"}], "state": {"title": "Outbox and notices", "rows": {"outbox": "empty again", "Asha's notice": "OUTBID at 125.00", "if it happens ten times": "still one line"}}}, {"say": "Ben tries ninety. The next bid starts at one hundred and thirty, so the bid is refused with a code and the minimum. Refusals are not stored: prices only rise, so this answer can never change.", "active": ["ben", "n2"], "packets": [{"from": "ben", "to": "n2", "label": "maximum 90.00", "kind": "req"}, {"from": "n2", "to": "ben", "label": "TOO_LOW, from 130.00", "kind": "error"}], "state": {"title": "The auction row", "rows": {"price": "125.00", "leader": "Chen", "leader's maximum (secret)": "200.00", "number (seq)": 3, "next bid from": "130.00"}}, "bad": ["ben"]}]}, {"id": "lock", "title": "Two nodes, one row", "summary": "The hard part in slow motion: who was first?", "steps": [{"say": "Three bids arrive in the same millisecond, on two nodes. Dev allows two hundred and ten and Eli one hundred and fifty, on node one. Fay allows two hundred and thirty, on node two. Which one is first?", "active": ["asha", "ben", "n1", "n2"], "packets": [{"from": "asha", "to": "n1", "label": "Dev 210, Eli 150", "kind": "req"}, {"from": "ben", "to": "n2", "label": "Fay 230", "kind": "req"}], "state": {"title": "Queues and lock", "rows": {"node one waits": "Dev 210, Eli 150", "node two waits": "Fay 230", "row lock held by": "nobody", "row": "125.00, Chen, number 3"}}}, {"say": "Computer clocks disagree by milliseconds, so arrival times cannot answer that. The row lock can. Both nodes ask PostgreSQL for it. Node one gets it; node two waits.", "active": ["n1", "n2", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "SELECT … FOR UPDATE", "kind": "req"}, {"from": "n2", "to": "pg", "label": "waits for the lock", "kind": "error"}], "state": {"title": "Queues and lock", "rows": {"node one waits": "Dev 210, Eli 150", "node two waits": "Fay 230", "row lock held by": "node one", "row": "125.00, Chen, number 3"}}, "badges": [{"node": "pg", "text": "locked", "tone": "warn"}]}, {"say": "Only now does node one ask for the time, and it asks the database. Read in the same statement as the lock, the time would be from before the wait, and a late bid could pass as punctual.", "active": ["n1", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "clock_timestamp()", "kind": "req"}, {"from": "pg", "to": "n1", "label": "11:58:02.417", "kind": "res"}], "state": {"title": "Queues and lock", "rows": {"node one waits": "Dev 210, Eli 150", "node two waits": "Fay 230", "row lock held by": "node one", "row": "125.00, Chen, number 3"}}}, {"say": "The rules run in memory on the locked row. Dev beats Chen's two hundred and leads at two hundred and five, number four. Eli's one hundred and fifty is now too low. No other query is needed to decide.", "active": ["n1"], "state": {"title": "Queues and lock", "rows": {"node one waits": "Dev: leads, number 4 · Eli: too low", "node two waits": "Fay 230", "row lock held by": "node one", "row": "205.00, Dev, number 4 (not saved yet)"}}}, {"say": "One transaction saves the bid, the row and the note for Chen. The commit releases the lock. Only after the commit do Dev and Eli get an answer, because an answer is a promise.", "active": ["n1", "pg", "asha"], "packets": [{"from": "n1", "to": "pg", "label": "COMMIT", "kind": "req"}, {"from": "n1", "to": "asha", "label": "number 4 · too low", "kind": "res"}], "state": {"title": "Queues and lock", "rows": {"node one waits": "empty", "node two waits": "Fay 230", "row lock held by": "nobody", "row": "205.00, Dev, number 4"}}, "ok": ["pg"]}, {"say": "Now node two gets the lock and reads the new row, not the old one. Fay beats two hundred and ten and leads at two hundred and fifteen, number five. The order is a fact in the table: no gap, no number twice.", "active": ["n2", "pg", "ben"], "packets": [{"from": "n2", "to": "pg", "label": "lock, decide, COMMIT", "kind": "req"}, {"from": "n2", "to": "ben", "label": "Fay leads, number 5", "kind": "res"}], "state": {"title": "Queues and lock", "rows": {"node one waits": "empty", "node two waits": "empty", "row lock held by": "nobody", "row": "215.00, Fay, number 5"}}, "ok": ["pg"]}, {"say": "Nodes share no memory and elect no leader. If a node dies, its transaction ends, the lock is free, and the other node goes on. That is why correctness lives in the row, and not in the nodes.", "active": ["n2", "pg"], "packets": [{"from": "n2", "to": "pg", "label": "goes on alone", "kind": "req"}], "state": {"title": "Queues and lock", "rows": {"node one waits": "node is gone", "node two waits": "next bids", "row lock held by": "node two", "row": "215.00, Fay, number 5"}}, "bad": ["n1"]}]}, {"id": "hot", "title": "A hot auction", "summary": "Two hundred bidders on one row", "steps": [{"say": "Two hundred people bid on one signed guitar. With a transaction for each bid, every commit waits for the one before. In our load test, that plain design answered about six hundred bids a second, and everybody waited.", "active": ["asha", "ben", "n1", "n2", "pg"], "packets": [{"from": "asha", "to": "n1", "label": "bid", "kind": "req"}, {"from": "ben", "to": "n2", "label": "bid", "kind": "req"}, {"from": "n1", "to": "pg", "label": "one bid, one commit", "kind": "req"}], "state": {"title": "Mailbox of the hot auction", "rows": {"waiting": "99 bids on each node", "in the open transaction": "1 bid", "commits so far": 1, "note": "the queue grows"}}}, {"say": "So each node keeps a mailbox for the auction, and only one worker empties it. The first bid does not wait for company. It goes alone.", "active": ["n1", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "batch of 1", "kind": "req"}], "state": {"title": "Mailbox of the hot auction", "rows": {"waiting": "empty", "in the open transaction": "1 bid", "commits so far": 1, "note": "an idle auction has the shortest delay"}}}, {"say": "While that commit is on its way to the disk, forty more bids arrive. Nobody planned a batch. It forms by itself, exactly when the database is busy.", "active": ["asha", "ben", "n1"], "packets": [{"from": "asha", "to": "n1", "label": "bids", "kind": "req"}, {"from": "ben", "to": "n1", "label": "bids", "kind": "req"}], "state": {"title": "Mailbox of the hot auction", "rows": {"waiting": "40 bids", "in the open transaction": "1 bid", "commits so far": 1, "note": "waiting time becomes batch size"}}}, {"say": "The worker takes all forty, up to sixty-four at once. One lock, forty decisions in memory, one commit. The disk does the same work for forty bids as for one.", "active": ["n1", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "batch of 40", "kind": "req"}], "state": {"title": "Mailbox of the hot auction", "rows": {"waiting": "empty", "in the open transaction": "40 bids", "commits so far": 2, "note": "41 bids, 2 commits"}}, "ok": ["pg"]}, {"say": "Measured on this computer: two thousand two hundred bids answered every second instead of six hundred, with about twenty-five bids in an average transaction. Ninety-five of a hundred had their answer within 241 milliseconds, instead of 654.", "active": ["pg"], "state": {"title": "Measured, one auction", "rows": {"answered, one bid per commit": "626 a second", "answered, in batches": "2,219 a second", "p95, one bid per commit": "654 ms", "p95, in batches": "241 ms"}}}, {"say": "Many bids are hopeless before they start. A node remembers the last price it saw, even if that is old. Prices only rise, so a bid too low for an old price is too low for ever, and needs no lock.", "active": ["ben", "n1"], "packets": [{"from": "ben", "to": "n1", "label": "too low even for the old price", "kind": "req"}, {"from": "n1", "to": "ben", "label": "refused early", "kind": "error"}], "state": {"title": "The early refusal", "rows": {"price in memory": "980.00 (old)", "price in the row": "1,040.00", "bid": "900.00", "answer": "refused, and certainly right"}}, "dim": ["pg"]}, {"say": "If two thousand bids of one auction wait on a node, the next one is told to come back in a second. A clear no is better than a queue in which everyone runs out of time.", "active": ["ben", "n1"], "packets": [{"from": "ben", "to": "n1", "label": "bid 2,001", "kind": "req"}, {"from": "n1", "to": "ben", "label": "503, try again in 1 s", "kind": "error"}], "state": {"title": "Mailbox of the hot auction", "rows": {"waiting": "2,000 bids (full)", "in the open transaction": "64 bids", "commits so far": "–", "note": "other auctions are not affected"}}, "bad": ["n1"]}]}, {"id": "late", "title": "A bid in the last seconds", "summary": "Why waiting for the last moment does not help", "steps": [{"say": "The auction ends at twelve o'clock. Fay leads at two hundred and fifteen. Some bidders wait for the last second, so that nobody can answer. That is called sniping, and it lowers the price for the seller.", "active": ["pg"], "state": {"title": "The clock of the auction", "rows": {"database time": "11:59:50", "ends at": "12:00:00", "extensions": 0, "leader": "Fay", "price": "215.00"}}}, {"say": "Five seconds before the end, Chen allows three hundred. The bid is in time. Chen leads at two hundred and thirty-five, one step above Fay's two hundred and thirty.", "active": ["ben", "n1", "pg"], "packets": [{"from": "ben", "to": "n1", "label": "Chen: maximum 300.00", "kind": "req"}, {"from": "n1", "to": "pg", "label": "in time", "kind": "req"}], "state": {"title": "The clock of the auction", "rows": {"database time": "11:59:55", "ends at": "12:00:00", "extensions": 0, "leader": "Chen", "price": "235.00"}}}, {"say": "Less than thirty seconds were left, so the same transaction moves the end to now plus thirty. Fay has the whole window to think. The new end is part of the row, so both nodes know it at once.", "active": ["n1", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "ends at 12:00:25", "kind": "req"}], "state": {"title": "The clock of the auction", "rows": {"database time": "11:59:55", "ends at": "12:00:25", "extensions": 1, "leader": "Chen", "price": "235.00"}}, "badges": [{"node": "pg", "text": "+25 s", "tone": "ok"}]}, {"say": "At twelve sharp the closing job looks for auctions that are over. It asks for rows whose end has passed. This one is not among them any more, so nothing happens.", "active": ["job", "pg"], "packets": [{"from": "job", "to": "pg", "label": "what is due?", "kind": "req"}, {"from": "pg", "to": "job", "label": "nothing", "kind": "res"}], "state": {"title": "The clock of the auction", "rows": {"database time": "12:00:00", "ends at": "12:00:25", "extensions": 1, "leader": "Chen", "price": "235.00"}}}, {"say": "Chen raises their own maximum to four hundred. The price stays, and so does the end. Rivals learned nothing new, and a leader must not be able to keep an auction open alone.", "active": ["ben", "n2", "pg"], "packets": [{"from": "ben", "to": "n2", "label": "Chen: maximum 400.00", "kind": "req"}, {"from": "n2", "to": "ben", "label": "maximum raised", "kind": "res"}], "state": {"title": "The clock of the auction", "rows": {"database time": "12:00:10", "ends at": "12:00:25", "extensions": 1, "leader": "Chen", "price": "235.00"}}}, {"say": "Fay does not answer. At twenty-five seconds past twelve, the auction ends. Extensions stop by themselves, because every one of them costs a rival at least one more step in price.", "active": ["job", "pg"], "packets": [{"from": "job", "to": "pg", "label": "end it", "kind": "req"}], "state": {"title": "The clock of the auction", "rows": {"database time": "12:00:25", "ends at": "12:00:25", "extensions": 1, "leader": "Chen (sold)", "price": "235.00"}}, "ok": ["pg"]}]}, {"id": "close", "title": "The end comes exactly once", "summary": "Two closing jobs and a late bid meet at one row", "steps": [{"say": "The time is over. Three workers want the same row in the same moment: the closing job on node one, the one on node two, and a batch with a late bid. Only one of them may end the auction.", "active": ["job", "n2", "pg"], "packets": [{"from": "job", "to": "pg", "label": "job, node one", "kind": "req"}, {"from": "job", "to": "pg", "label": "job, node two", "kind": "req"}, {"from": "n2", "to": "pg", "label": "late bid", "kind": "req"}], "state": {"title": "Closing", "rows": {"status of the row": "OPEN", "orders in the outbox": 0, "what happens": "all three ask for the lock"}}}, {"say": "The job on node one gets the lock. The job on node two uses skip locked: it passes over busy rows and takes other auctions. So the jobs share the work, and nobody has to be elected.", "active": ["job", "pg"], "packets": [{"from": "job", "to": "pg", "label": "FOR UPDATE SKIP LOCKED", "kind": "req"}], "state": {"title": "Closing", "rows": {"status of the row": "OPEN, locked", "orders in the outbox": 0, "what happens": "node two goes on to other auctions"}}, "badges": [{"node": "pg", "text": "locked", "tone": "warn"}]}, {"say": "One transaction does it all: the status becomes sold, the order for the payment goes into the outbox, and so do the notices for the winner and the seller. If the process dies before the commit, none of it happened.", "active": ["job", "pg", "out"], "packets": [{"from": "job", "to": "pg", "label": "SOLD, number 8", "kind": "req"}, {"from": "pg", "to": "out", "label": "order 235.00", "kind": "event"}], "state": {"title": "Closing", "rows": {"status of the row": "SOLD", "orders in the outbox": 1, "what happens": "saved together"}}, "ok": ["pg", "out"]}, {"say": "Now the batch with the late bid gets the lock. It reads sold, and refuses. The rules end only an open auction, so a second ending finds nothing to do.", "active": ["n2", "pg", "ben"], "packets": [{"from": "n2", "to": "pg", "label": "lock, read: SOLD", "kind": "req"}, {"from": "n2", "to": "ben", "label": "ENDED", "kind": "error"}], "state": {"title": "Closing", "rows": {"status of the row": "SOLD", "orders in the outbox": 1, "what happens": "nothing more"}}}, {"say": "What if the late bid had been first? Then the batch would see that the time is over and end the auction itself, with the same code. Otherwise a flood of late bids could keep the row busy, and the job would skip it again and again.", "active": ["n2", "pg", "out"], "packets": [{"from": "n2", "to": "pg", "label": "ends it itself", "kind": "req"}, {"from": "pg", "to": "out", "label": "order 235.00", "kind": "event"}], "state": {"title": "Closing", "rows": {"status of the row": "SOLD", "orders in the outbox": 1, "what happens": "whoever holds the lock ends it"}}, "ok": ["pg"]}, {"say": "The test lets thirty rounds of the job and sixty late bidders fight over sixty auctions. The result is sixty endings, sixty orders and one hundred and twenty notices. Not one more.", "active": ["pg", "out"], "state": {"title": "Container test", "rows": {"auctions": 60, "endings": 60, "orders": 60, "notices": 120, "late bids accepted": 0}}, "ok": ["pg", "out"]}]}, {"id": "retry", "title": "The answer gets lost", "summary": "The process dies between the commit and the reply", "steps": [{"say": "Asha allows five hundred for a wall map. The page gives the bid a key, K seven, before it is sent. The key means this bid, and not this attempt.", "active": ["asha", "n1"], "packets": [{"from": "asha", "to": "n1", "label": "500.00, key K7", "kind": "req"}], "state": {"title": "What is saved", "rows": {"bids of Asha": "none", "in memory of node two": "nothing", "Asha knows": "waiting"}}}, {"say": "Node one saves the bid as number one and commits. The key is a column of the bid, with a unique index over auction, key and bidder.", "active": ["n1", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "COMMIT, key K7", "kind": "req"}], "state": {"title": "What is saved", "rows": {"bids of Asha": "number 1, key K7", "in memory of node two": "nothing", "Asha knows": "waiting"}}, "ok": ["pg"]}, {"say": "Then node one dies before it can answer. The bid counts, but Asha cannot know that. A new bid would be dangerous, and doing nothing would be too.", "active": ["n1", "asha"], "packets": [{"from": "n1", "to": "asha", "label": "connection lost", "kind": "error"}], "state": {"title": "What is saved", "rows": {"bids of Asha": "number 1, key K7", "in memory of node two": "nothing", "Asha knows": "nothing at all"}}, "bad": ["n1"]}, {"say": "The page sends the same bid again, with the same key. This time it reaches node two, which has never heard of it. No memory of node one is needed.", "active": ["asha", "n2"], "packets": [{"from": "asha", "to": "n2", "label": "500.00, key K7", "kind": "req"}], "state": {"title": "What is saved", "rows": {"bids of Asha": "number 1, key K7", "in memory of node two": "nothing", "Asha knows": "waiting"}}, "bad": ["n1"]}, {"say": "Node two locks the row and looks for the key before it applies any rule. It finds bid number one, and gives exactly the stored answer: leading, number one. The auction does not change.", "active": ["n2", "pg", "asha"], "packets": [{"from": "n2", "to": "pg", "label": "key K7?", "kind": "req"}, {"from": "pg", "to": "n2", "label": "number 1", "kind": "res"}, {"from": "n2", "to": "asha", "label": "leading, number 1 (again)", "kind": "res"}], "state": {"title": "What is saved", "rows": {"bids of Asha": "number 1, key K7", "in memory of node two": "still nothing", "Asha knows": "leading, number 1"}}, "ok": ["pg"], "bad": ["n1"]}, {"say": "The same key with another amount is an error, not a new bid. And when the database does not answer, the service says so honestly: the outcome is unknown, send it again with the same key.", "active": ["asha", "n2"], "packets": [{"from": "asha", "to": "n2", "label": "600.00, key K7", "kind": "req"}, {"from": "n2", "to": "asha", "label": "KEY_REUSED", "kind": "error"}], "state": {"title": "What is saved", "rows": {"bids of Asha": "number 1, key K7", "in memory of node two": "–", "Asha knows": "leading, number 1"}}, "bad": ["n1"]}]}, {"id": "pay", "title": "The settlement service is down", "summary": "An auction ends, and nobody can take the money", "steps": [{"say": "Chen's auction has ended. The order is in the outbox: auction, buyer, amount. The settlement service is another service with its own database, and right now it is down.", "active": ["pg", "out", "set"], "packets": [{"from": "pg", "to": "out", "label": "order 235.00", "kind": "event"}], "state": {"title": "The way to the money", "rows": {"outbox": "1 order, attempt 0", "settlement": "down", "charges at the provider": 0}}, "bad": ["set"]}, {"say": "The relay takes the order for thirty seconds and sends it. Nobody answers. The auction stays sold, because ending an auction must not depend on somebody else's service.", "active": ["out", "set"], "packets": [{"from": "out", "to": "set", "label": "order", "kind": "error"}], "state": {"title": "The way to the money", "rows": {"outbox": "1 order, attempt 1", "settlement": "down", "charges at the provider": 0}}, "bad": ["set"]}, {"say": "It tries again after one second, then two, four, eight, and at most five minutes. It never gives up. The age of the oldest entry is a metric, and an alert goes off long before a buyer notices.", "active": ["out", "set"], "packets": [{"from": "out", "to": "set", "label": "attempt 2", "kind": "error"}, {"from": "out", "to": "set", "label": "attempt 3", "kind": "error"}], "state": {"title": "The way to the money", "rows": {"outbox": "1 order, attempt 3", "settlement": "down", "charges at the provider": 0}}, "bad": ["set"], "badges": [{"node": "out", "text": "wait 4 s", "tone": "warn"}]}, {"say": "The service is back. It saves the order under the number of the auction and answers. Only then is the outbox entry deleted. If the answer is lost, the order comes twice, and the primary key makes the second one harmless.", "active": ["out", "set"], "packets": [{"from": "out", "to": "set", "label": "signed order", "kind": "event"}, {"from": "set", "to": "out", "label": "saved", "kind": "res"}], "state": {"title": "The way to the money", "rows": {"outbox": "empty", "settlement": "DUE", "charges at the provider": 0}}, "ok": ["set"]}, {"say": "Settlement asks the provider to charge two hundred and thirty-five euros. The money moves. And before the result is saved, the process dies.", "active": ["set", "pay"], "packets": [{"from": "set", "to": "pay", "label": "charge, key auction-42", "kind": "req"}, {"from": "pay", "to": "set", "label": "charged", "kind": "error"}], "state": {"title": "The way to the money", "rows": {"outbox": "empty", "settlement": "DUE (result unknown)", "charges at the provider": 1}}, "bad": ["set"]}, {"say": "After thirty seconds another worker finds the settlement still due and asks again, with the same key. The provider recognises it and returns the earlier charge. One sale, one payment.", "active": ["set", "pay"], "packets": [{"from": "set", "to": "pay", "label": "charge, key auction-42", "kind": "req"}, {"from": "pay", "to": "set", "label": "the same charge", "kind": "res"}], "state": {"title": "The way to the money", "rows": {"outbox": "empty", "settlement": "PAID", "charges at the provider": 1}}, "ok": ["set", "pay"]}]}, {"id": "live", "title": "Everybody watches", "summary": "Live prices, slow phones, and life without Redis", "steps": [{"say": "Viewers keep one connection open and only listen. That is why these are server-sent events, and not a socket in two directions: bids are normal requests with an answer.", "active": ["view", "n1", "n2"], "packets": [{"from": "view", "to": "n1", "label": "GET live", "kind": "req"}, {"from": "view", "to": "n2", "label": "GET live", "kind": "req"}, {"from": "n1", "to": "view", "label": "number 3", "kind": "res"}, {"from": "n2", "to": "view", "label": "number 3", "kind": "res"}], "state": {"title": "What viewers see", "rows": {"number in the database": 3, "viewers on node one": "number 3", "viewers on node two": "number 3", "way": "snapshot at the start"}}}, {"say": "Asha bids on node one. After the commit, node one tells its own viewers and publishes the state in Redis. Node two listens for this auction, because it has viewers for it, and passes it on.", "active": ["asha", "n1", "redis", "n2", "view"], "packets": [{"from": "asha", "to": "n1", "label": "bid", "kind": "req"}, {"from": "n1", "to": "view", "label": "number 4", "kind": "res"}, {"from": "n1", "to": "redis", "label": "number 4", "kind": "event"}, {"from": "redis", "to": "n2", "label": "number 4", "kind": "event"}, {"from": "n2", "to": "view", "label": "number 4", "kind": "res"}], "state": {"title": "What viewers see", "rows": {"number in the database": 4, "viewers on node one": "number 4", "viewers on node two": "number 4", "way": "Redis"}}}, {"say": "A phone in a tunnel cannot keep up. Numbers five to thirty go by. The hub keeps no queue for it. When the phone is ready, it gets thirty, and has missed nothing, because every message is the complete state.", "active": ["n2", "view"], "packets": [{"from": "n2", "to": "view", "label": "number 30", "kind": "res"}], "state": {"title": "What viewers see", "rows": {"number in the database": 30, "viewers on node one": "number 30", "viewers on node two": "slow phone: 4, then 30", "way": "only the newest state"}}}, {"say": "In our test with one thousand viewers, half of all updates reached the viewer within 37 milliseconds after the bid was sent, and ninety-five percent within 394.", "active": ["n1", "n2", "view"], "packets": [{"from": "n1", "to": "view", "label": "one set of bytes", "kind": "res"}, {"from": "n2", "to": "view", "label": "one set of bytes", "kind": "res"}], "state": {"title": "Measured, 1,000 viewers", "rows": {"p50 from bid to viewer": "37 ms", "p95": "394 ms", "p99": "691 ms", "events arrived": "50,000 of 50,000"}}}, {"say": "Now Redis goes away. A bid is already saved when it is published, so bidding goes on as before. But the viewers on node two do not hear of number thirty-one.", "active": ["asha", "n1", "redis", "n2"], "packets": [{"from": "asha", "to": "n1", "label": "bid", "kind": "req"}, {"from": "n1", "to": "view", "label": "number 31", "kind": "res"}, {"from": "n1", "to": "redis", "label": "dropped", "kind": "error"}], "state": {"title": "What viewers see", "rows": {"number in the database": 31, "viewers on node one": "number 31", "viewers on node two": "number 30 (old)", "way": "broken"}}, "bad": ["redis"]}, {"say": "Every two seconds, each node reads all auctions that its viewers watch, in one query. So number thirty-one arrives, a little late. Redis makes it fast. The database makes it right.", "active": ["n2", "pg", "view"], "packets": [{"from": "n2", "to": "pg", "label": "watched auctions?", "kind": "req"}, {"from": "pg", "to": "n2", "label": "number 31", "kind": "res"}, {"from": "n2", "to": "view", "label": "number 31", "kind": "res"}], "state": {"title": "What viewers see", "rows": {"number in the database": 31, "viewers on node one": "number 31", "viewers on node two": "number 31", "way": "re-read, up to 2 s late"}}, "ok": ["pg"], "bad": ["redis"]}]}, {"id": "growth", "title": "Ten times, a hundred times", "summary": "What breaks, and in which order", "steps": [{"say": "Our estimate starts with two hundred thousand open auctions and one thousand bids a second at the evening peak. One database carries that, and about twenty service nodes, most of them only to hold viewers. Simple is right for as long as it is enough.", "active": ["n1", "n2", "pg"], "state": {"title": "Growth", "rows": {"open auctions": "200,000", "bids a second (peak)": "1,000", "viewers": "100,000", "what limits": "nothing yet"}}, "ok": ["pg"]}, {"say": "At ten times the size, auctions are independent, so they can be split over several databases by their number. A bid touches exactly one auction. No transaction ever needs two databases.", "active": ["n1", "n2", "pg"], "packets": [{"from": "n1", "to": "pg", "label": "even numbers", "kind": "req"}, {"from": "n2", "to": "pg", "label": "odd numbers", "kind": "req"}], "state": {"title": "Growth", "rows": {"open auctions": "2 million", "bids a second (peak)": "10,000", "viewers": "1 million", "what limits": "commits of one database"}}, "badges": [{"node": "pg", "text": "4 shards", "tone": "ok"}]}, {"say": "Viewers grow differently. At five thousand for each node, a million open connections need two hundred nodes. So the live part becomes a service of its own, and bidding stays small.", "active": ["view", "n1", "redis", "n2"], "packets": [{"from": "redis", "to": "n2", "label": "one message per node", "kind": "event"}, {"from": "n2", "to": "view", "label": "5,000 viewers per node", "kind": "res"}], "state": {"title": "Growth", "rows": {"open auctions": "2 million", "bids a second (peak)": "10,000", "viewers": "1 million", "what limits": "open connections"}}}, {"say": "One single auction does not split. When it needs more bids than one row can take, send all its bids to one node. Then the batches are larger, and nobody waits for the lock of another node.", "active": ["asha", "ben", "n1", "pg"], "packets": [{"from": "asha", "to": "n1", "label": "always node one", "kind": "req"}, {"from": "ben", "to": "n1", "label": "always node one", "kind": "req"}, {"from": "n1", "to": "pg", "label": "full batches", "kind": "req"}], "state": {"title": "Growth", "rows": {"open auctions": "one very hot", "bids a second (peak)": "5,000 on one row", "viewers": "100,000", "what limits": "the lock of one row"}}, "dim": ["n2"]}, {"say": "And at a hundred times, the full hour becomes the problem: too many auctions end at eight in the evening. The best answer is not in the software. Spread the end times by a few minutes, and the peak is gone.", "active": ["job", "pg", "out"], "packets": [{"from": "job", "to": "pg", "label": "50 per round, again and again", "kind": "req"}, {"from": "pg", "to": "out", "label": "orders", "kind": "event"}], "state": {"title": "Growth", "rows": {"open auctions": "20 million", "bids a second (peak)": "100,000", "viewers": "10 million", "what limits": "everything at 20:00"}}, "badges": [{"node": "job", "text": "peak", "tone": "warn"}]}]}]};
+</script>
+<script>
+/*
+ * Walkthrough engine: animates a system diagram step by step.
+ * Data (window.WALKTHROUGH) = { title, subtitle, nodes[], edges[], scenarios[] }
+ *   node:     { id, label, kind, tech, x, y }          kind: client | edge | service | db | cache | queue | search | external | job
+ *   edge:     { from, to, dashed }
+ *   scenario: { id, title, summary, steps[] }
+ *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
+ *             packet kind: req | res | event | error
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
+ */
+(function () {
+  'use strict';
+  const W = window.WALKTHROUGH;
+  const $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICONS = { client: '👤', edge: '🛡', service: '⚙', db: '🛢', cache: '⚡', queue: '📨', search: '🔎', external: '🌐', job: '⏱', analytics: '📊', storage: '🗂' };
+  const NODE_W = 228, NODE_H = 78;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
+  const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
+
+  // ---------- diagram ----------
+  const svg = document.createElementNS(NS, 'svg');
+  const maxX = Math.max(...W.nodes.map(n => n.x)) + NODE_W / 2 + 20, maxY = Math.max(...W.nodes.map(n => n.y)) + NODE_H / 2 + 30;
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', W.title + ' architecture diagram');
+  const gEdges = el('g'), gNodes = el('g'), gPkts = el('g');
+  svg.append(gEdges, gNodes, gPkts);
+  $('#stage').append(svg);
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  const edgeEls = {};
+  for (const e of W.edges || []) {
+    const a = nodesById[e.from], b = nodesById[e.to];
+    if (!a || !b) { console.error('edge with unknown node', e); continue; }
+    const line = el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'edge' + (e.dashed ? ' dashed' : '') });
+    gEdges.append(line);
+    edgeEls[e.from + '>' + e.to] = edgeEls[e.to + '>' + e.from] = line;
+  }
+  const nodeEls = {};
+  for (const n of W.nodes) {
+    const g = el('g', { class: 'node', transform: `translate(${n.x - NODE_W / 2},${n.y - NODE_H / 2})` });
+    g.append(el('rect', { width: NODE_W, height: NODE_H, rx: n.kind === 'db' || n.kind === 'cache' ? 18 : 12 }));
+    g.append(el("text", { x: 16, y: 48, class: "icon" }, ICONS[n.kind] || "■"));
+    g.append(el("text", { x: 56, y: 34 }, n.label));
+    if (n.tech) g.append(el("text", { x: 56, y: 57, class: "tech" }, n.tech));
+    const title = el('title', {}, `${n.label}${n.tech ? ' — ' + n.tech : ''}`);
+    g.append(title);
+    gNodes.append(g);
+    nodeEls[n.id] = g;
+  }
+
+  // ---------- scenario list ----------
+  W.scenarios.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'scn';
+    b.innerHTML = `${esc(s.title)}<small>${esc(s.summary || '')}</small>`;
+    b.onclick = () => { pause(); select(i); };
+    $('#scenarios').append(b);
+  });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- rendering a step ----------
+  function scenario() { return W.scenarios[state.scenario]; }
+
+  function select(i) {
+    state.scenario = i;
+    state.step = -1;
+    state.prevRows = {};
+    document.querySelectorAll('.scn').forEach((b, j) => b.classList.toggle('on', j === i));
+    $('#log').innerHTML = '';
+    show(0);
+  }
+
+  function show(i) {
+    const steps = scenario().steps;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i <= state.step) {          // going back, or the same step again: rebuild the log up to this step
+      $('#log').innerHTML = '';
+      state.prevRows = {};
+      for (let k = 0; k < i; k++) appendLog(steps[k]);
+    }
+    state.step = i;
+    const st = steps[i];
+    clearAnimations();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle('active', (st.active || []).includes(id));
+      g.classList.toggle('ok', (st.ok || []).includes(id));
+      g.classList.toggle('bad', (st.bad || []).includes(id));
+      g.classList.toggle('dim', (st.dim || []).includes(id));
+      g.querySelectorAll('.badge').forEach(b => b.remove());
+    }
+    Object.values(edgeEls).forEach(l => l.classList.remove('hot'));
+    for (const b of st.badges || []) badge(b);
+    $('#say').textContent = st.say;
+    renderState(currentState(steps, i));
+    appendLog(st);
+    $('#count').textContent = `Step ${i + 1} / ${steps.length}`;
+    $('#bar').style.width = `${((i + 1) / steps.length) * 100}%`;
+    animatePackets(st.packets || []);
+    speak(st.say);
+    if (state.playing) schedule();
+  }
+
+  function badge({ node, text, tone }) {
+    const g = nodeEls[node];
+    if (!g) return;
+    const color = { ok: 'var(--res)', bad: 'var(--err)', warn: 'var(--evt)' }[tone] || 'var(--accent)';
+    const w = Math.max(34, text.length * 8.5 + 18);
+    const b = el('g', { class: 'badge', transform: `translate(${NODE_W - w + 8},-10)` });
+    b.append(el('rect', { width: w, height: 24, rx: 12, style: `fill:${color}` }), el('text', { x: w / 2, y: 17, 'text-anchor': 'middle' }, text));
+    g.append(b);
+  }
+
+  // the most recent state at or before step i, so the panel keeps showing the latest known values
+  function currentState(steps, i) {
+    for (let k = i; k >= 0; k--) if (steps[k].state) return steps[k].state;
+    return null;
+  }
+
+  function renderState(s) {
+    const box = $('#state'), card = box.closest('.card');
+    if (!s) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    $('#stateTitle').textContent = s.title || 'State';
+    box.innerHTML = Object.entries(s.rows || {}).map(([k, v]) => {
+      const changed = state.prevRows[k] !== undefined && state.prevRows[k] !== String(v);
+      return `<tr class="${changed ? 'changed' : ''}"><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    }).join('');
+    state.prevRows = Object.fromEntries(Object.entries(s.rows || {}).map(([k, v]) => [k, String(v)]));
+  }
+
+  function appendLog(st) {
+    const lines = [];
+    for (const p of st.packets || []) lines.push([p.kind || 'req', `${nodesById[p.from]?.label} → ${nodesById[p.to]?.label}: ${p.label}`]);
+    if (st.log) lines.push(['', st.log]);
+    for (const [cls, text] of lines) {
+      const li = document.createElement('li');
+      li.className = cls;
+      li.textContent = text;
+      $('#log').append(li);
+    }
+    $('#log').scrollTop = $('#log').scrollHeight;
+  }
+
+  // ---------- packets ----------
+  function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
+
+  // Where the line from one box to another leaves the first one, with room for the dot: a message never covers the name of a box.
+  function border(from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const t = Math.min(0.5, (NODE_W / 2 + 14) / Math.abs(dx || 1e-9), (NODE_H / 2 + 14) / Math.abs(dy || 1e-9));
+    return { x: from.x + dx * t, y: from.y + dy * t };
+  }
+
+  function animatePackets(packets) {
+    const dur = 900 / state.speed;
+    packets.forEach((p, k) => {
+      const from = nodesById[p.from], to = nodesById[p.to];
+      if (!from || !to) { console.error('packet with unknown node', p); return; }
+      const a = border(from, to), b = border(to, from);
+      const line = edgeEls[p.from + '>' + p.to];
+      if (line) line.classList.add('hot');
+      const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
+      const g = el('g', { class: 'pkt', opacity: 0 });
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', to.x > from.x ? { x: -8, y: -16, 'text-anchor': 'end' } : { x: 8, y: -16 }, p.label));
+      gPkts.append(g);
+      const start = performance.now() + k * dur * 0.6;
+      const frame = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e},${a.y + (b.y - a.y) * e})`);
+        g.setAttribute('opacity', now < start ? 0 : 1);
+        if (t < 1) state.anim.push(requestAnimationFrame(frame));
+      };
+      state.anim.push(requestAnimationFrame(frame));
+    });
+  }
+
+  // ---------- narration ----------
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
+  }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
+
+  let speaking = false;
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    speaking = false;
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
+    speaking = true;
+    synth.speak(u);
+  }
+
+  function setNarration(on) {
+    state.narrate = on;
+    store('wt-narrate', on ? 'on' : 'off');
+    const b = $('#narrate');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
+    b.setAttribute('aria-pressed', on);
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
+  }
+
+  // ---------- playback ----------
+  function schedule(afterSpeech) {
+    clearTimeout(state.timer);
+    if (state.narrate && speaking && !afterSpeech) return;     // wait for the sentence to finish
+    const delay = state.narrate ? 600 : Math.max(1800, 2600 / state.speed);
+    state.timer = setTimeout(next, delay);
+  }
+
+  function next() {
+    const steps = scenario().steps;
+    if (state.step < steps.length - 1) show(state.step + 1);
+    else if (state.scenario < W.scenarios.length - 1 && $('#autoNext').checked) select(state.scenario + 1);
+    else pause();
+  }
+
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
+
+  $('#play').onclick = () => (state.playing ? pause() : play());
+  $('#prev').onclick = () => { pause(); show(state.step - 1); };
+  $('#next').onclick = () => { pause(); show(state.step + 1); };
+  $('#restart').onclick = () => { pause(); select(state.scenario); };
+  $('#narrate').onclick = () => setNarration(!state.narrate);
+  $('#speed').value = String(state.speed);
+  $('#speed').onchange = e => { state.speed = +e.target.value; store('wt-speed', state.speed); };
+  $('#progress').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pause();
+    show(Math.floor(((e.clientX - r.left) / r.width) * scenario().steps.length));
+  };
+
+  // ---------- themes ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store('sd-theme', t);
+    document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('on', b.dataset.setTheme === t));
+  }
+  document.querySelectorAll('[data-set-theme]').forEach(b => (b.onclick = () => setTheme(b.dataset.setTheme)));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); show(state.step + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); show(state.step - 1); }
+    else if (e.key.toLowerCase() === 'n') setNarration(!state.narrate);
+    else if (e.key.toLowerCase() === 't') {
+      const order = ['light', 'medium', 'dark'];
+      setTheme(order[(order.indexOf(document.documentElement.dataset.theme) + 1) % 3]);
+    }
+  });
+
+  // ---------- start ----------
+  $('#title').textContent = W.title;
+  $('#subtitle').textContent = W.subtitle || '';
+  document.title = W.title + ' — walkthrough';
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  setNarration(state.narrate);
+  const hash = location.hash.replace('#', '');
+  const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
+  select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
+
+  // test hook: lets automated checks walk every step
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Online auction</a>
+  <span class="src">results.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="measured-results">Measured results</h1>
+<p>Apple M2, 8 cores, 8 GB, macOS; Docker with 4 processors and 4 GB; Java 25; 2 January 2027. The Mac was in low power mode and short of memory, so a quiet computer will be faster. Two auction nodes, PostgreSQL, Redis, the settlement service and the load program share the four processors.</p>
+<p><code>./run.sh load</code> does all four runs. Bidders are a closed loop: each sends the next bid when the last one is answered. 20 seconds of warm-up come first and are not counted.</p>
+<h2 id="bids-200-bidders-on-both-nodes">Bids, 200 bidders on both nodes <a class="headerlink" href="#bids-200-bidders-on-both-nodes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Accepted a second</th>
+<th style="text-align:right">Refused a second</th>
+<th style="text-align:right">p50</th>
+<th style="text-align:right">p95</th>
+<th style="text-align:right">p99</th>
+<th style="text-align:right">Errors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One auction, batches of up to 64, 20 s</td>
+<td style="text-align:right">66</td>
+<td style="text-align:right">2,153</td>
+<td style="text-align:right">70 ms</td>
+<td style="text-align:right">241 ms</td>
+<td style="text-align:right">369 ms</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>One auction, one transaction for each bid, 20 s</td>
+<td style="text-align:right">24</td>
+<td style="text-align:right">602</td>
+<td style="text-align:right">271 ms</td>
+<td style="text-align:right">654 ms</td>
+<td style="text-align:right">807 ms</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>500 auctions, 15 s</td>
+<td style="text-align:right">780</td>
+<td style="text-align:right">104</td>
+<td style="text-align:right">176 ms</td>
+<td style="text-align:right">573 ms</td>
+<td style="text-align:right">877 ms</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table>
+<p>The times are those of the larger group, refused bids on one auction and accepted ones on 500. The other group differs by less than a tenth, except p95 on one auction (209 ms for accepted bids).</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Transactions a second</th>
+<th style="text-align:right">Bids in each</th>
+<th style="text-align:right">Refused early, without the lock</th>
+<th style="text-align:right">Wait for a connection and the row</th>
+<th style="text-align:right">Read and decide</th>
+<th style="text-align:right">Write</th>
+<th style="text-align:right">Commit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One auction, batches</td>
+<td style="text-align:right">58</td>
+<td style="text-align:right">24.5</td>
+<td style="text-align:right">737 a second</td>
+<td style="text-align:right">12.7 ms</td>
+<td style="text-align:right">4.5 ms</td>
+<td style="text-align:right">3.1 ms</td>
+<td style="text-align:right">3.2 ms</td>
+</tr>
+<tr>
+<td>One auction, one by one</td>
+<td style="text-align:right">620</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">1 a second</td>
+<td style="text-align:right">1.6 ms</td>
+<td style="text-align:right">0.6 ms</td>
+<td style="text-align:right">0.1 ms</td>
+<td style="text-align:right">0.7 ms</td>
+</tr>
+<tr>
+<td>500 auctions</td>
+<td style="text-align:right">846</td>
+<td style="text-align:right">1.0</td>
+<td style="text-align:right">4 a second</td>
+<td style="text-align:right">157.1 ms</td>
+<td style="text-align:right">5.8 ms</td>
+<td style="text-align:right">7.8 ms</td>
+<td style="text-align:right">7.7 ms</td>
+</tr>
+</tbody>
+</table>
+<p>After each run on one auction the number of its last bid was equal to its count of bids: 2,265 and 877. No number was missing and none was given twice.</p>
+<h2 id="viewers">Viewers <a class="headerlink" href="#viewers" title="Permanent link">#</a></h2>
+<p>1,000 viewers of one auction, 500 on each node, and five bids a second for ten seconds. All 1,000 connected and all saw the last bid. 50,000 of 50,000 events arrived: p50 37 ms, p95 394 ms, p99 691 ms from sending the bid to reading the event.</p>
+<h2 id="sizes-and-memory">Sizes and memory <a class="headerlink" href="#sizes-and-memory" title="Permanent link">#</a></h2>
+<p>30,955 bids with their indexes took 295 bytes each.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">Highest memory</th>
+<th style="text-align:right">Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>each auction node</td>
+<td style="text-align:right">243 MiB</td>
+<td style="text-align:right">384 MiB</td>
+</tr>
+<tr>
+<td>settlement</td>
+<td style="text-align:right">145 MiB</td>
+<td style="text-align:right">288 MiB</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td style="text-align:right">253 MiB</td>
+<td style="text-align:right">384 MiB</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td style="text-align:right">6 MiB</td>
+<td style="text-align:right">64 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>The auction nodes were started anew before the last run, so their number covers only that one. Nothing was killed.</p>
+<p>What these numbers mean is in <a href="../../design/14-capacity-and-performance.html">document 14</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

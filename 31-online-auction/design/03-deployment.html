@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 Deployment</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online auction</a>
+  <span class="src">03-deployment.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="03-deployment">03 Deployment</h1>
+<h2 id="on-this-computer">On this computer <a class="headerlink" href="#on-this-computer" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="On this computer diagram" src="diagrams/deployment--on-this-computer.light.svg" data-light="diagrams/deployment--on-this-computer.light.svg" data-dark="diagrams/deployment--on-this-computer.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Port on 127.0.0.1</th>
+<th>Container</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>22132</td>
+<td>PostgreSQL, databases <code>auction</code> and <code>settlement</code></td>
+</tr>
+<tr>
+<td>22179</td>
+<td>Redis</td>
+</tr>
+<tr>
+<td>22181, 22182</td>
+<td>The two auction nodes, each with the small web page</td>
+</tr>
+<tr>
+<td>22183</td>
+<td>The settlement service (internal in production)</td>
+</tr>
+</tbody>
+</table>
+<p>There are two auction nodes on purpose. With one, a mistake that only shows between nodes would stay hidden. There is no load balancer in front, so that you can choose the node yourself.</p>
+<h2 id="in-production">In production <a class="headerlink" href="#in-production" title="Permanent link">#</a></h2>
+<p><code>deploy/k8s</code> has a base and two overlays. <code>kubectl kustomize deploy/k8s/overlays/prod</code> renders them; they were not applied to a cluster.</p>
+<ul>
+<li><strong>auction-service</strong>: 3 to 20 pods, spread over zones, 1 GiB each. The autoscaler looks at the processor. More pods help with many auctions and viewers, not with one hot auction.</li>
+<li><strong>settlement-service</strong>: 2 pods. It has little to do, but should not be away.</li>
+<li><strong>Ingress</strong>: buffering is off, so that live events pass at once. The read timeout of 60 s is longer than the heartbeat of 15 s. <code>/actuator</code> leads nowhere from outside.</li>
+<li><strong>Network policies</strong>: the settlement service accepts connections from the auction service and from monitoring only.</li>
+<li><strong>PostgreSQL</strong>: a managed service or an operator, with a synchronous standby in another zone. A confirmed bid must survive the loss of a machine. That adds the way to the standby and back to each commit; batches make this
+cheap, because many bids share one commit.</li>
+<li><strong>Redis</strong>: one small instance without a disk.</li>
+</ul>
+<h2 id="a-new-version-without-a-gap">A new version without a gap <a class="headerlink" href="#a-new-version-without-a-gap" title="Permanent link">#</a></h2>
+<ol>
+<li>A new pod starts and becomes ready when it reaches the database.</li>
+<li>The old pod gets the stop signal, waits 10 s until the load balancer has forgotten it, and then ends its live streams at once. Browsers reconnect after 2 s, to another pod.</li>
+<li>Requests that are running finish. A mailbox is emptied, because each waiting request holds a bid in it.</li>
+<li>Jobs stop in the middle without harm: a transaction rolls back, and a lease runs out.</li>
+</ol>
+<p>Changes of the schema follow &quot;add first, remove later&quot;. The old and the new version run side by side for some minutes, and both must be able to work with the table.</p>
+<h2 id="settings">Settings <a class="headerlink" href="#settings" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AUCTION_TOKEN_SECRET</code></td>
+<td>Signs tokens and aliases, 32 characters or more</td>
+<td>none: the service does not start</td>
+</tr>
+<tr>
+<td><code>AUCTION_HANDOVER_SECRET</code></td>
+<td>Signs orders, the same value in both services</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>AUCTION_DEV_TOKENS</code></td>
+<td>Allows <code>/v1/dev/tokens</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><code>AUCTION_MAX_BATCH</code></td>
+<td>Bids in one transaction</td>
+<td>64</td>
+</tr>
+<tr>
+<td><code>DB_URL</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code>, <code>DB_POOL</code></td>
+<td>Database</td>
+<td>pool of 12</td>
+</tr>
+<tr>
+<td><code>REDIS_URI</code>, <code>SETTLEMENT_URL</code></td>
+<td>The neighbours</td>
+<td>localhost</td>
+</tr>
+<tr>
+<td><code>SETTLEMENT_RETRY_WAIT</code></td>
+<td>Wait after a refused card</td>
+<td>1 h (2 s in compose)</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

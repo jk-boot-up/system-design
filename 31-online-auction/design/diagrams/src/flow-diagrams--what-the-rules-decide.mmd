@@ -1,0 +1,19 @@
+flowchart TD
+  A[Bid with maximum M] --> B{Open, started, not over?}
+  B -->|no| N[Refused]
+  B -->|yes| C{By the leader?}
+  C -->|yes| D{M above own maximum?}
+  D -->|no| N
+  D -->|yes| D1[Raise the maximum<br/>price and end stay]
+  C -->|no| E{M at least the minimum?}
+  E -->|no| N
+  E -->|yes| F{M above the leader's maximum?}
+  F -->|yes| F1[New leader pays the old maximum<br/>plus one step, at most M]
+  F -->|no| F2[Leader stays and pays M<br/>plus one step, at most the own maximum]
+  F1 --> G{Reserve reached?}
+  F2 --> G
+  D1 --> G
+  G -->|yes| G1[Price is at least the reserve]
+  G -->|no| H[Price stays as computed]
+  G1 --> I[Bid by a rival with less than 30 s left?<br/>Then the end is now plus 30 s]
+  H --> I

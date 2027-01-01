@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> DUE: order received
+  DUE --> DUE: no clear answer, again after the lease with the same key
+  DUE --> DUE: refused, try again later (up to 3 times)
+  DUE --> PAID: charged
+  DUE --> UNPAID: refused three times
+  PAID --> [*]
+  UNPAID --> [*]: people decide

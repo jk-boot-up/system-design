@@ -1,0 +1,16 @@
+flowchart LR
+  B[Bidders] -->|HTTP: bid| A1
+  B -->|HTTP: bid| A2
+  V[Viewers] -->|server-sent events| A1
+  V -->|server-sent events| A2
+  subgraph AS[auction-service, every node is the same]
+    A1[Node one<br/>mailboxes, live hub, jobs]
+    A2[Node two<br/>mailboxes, live hub, jobs]
+  end
+  A1 -->|lock, decide, commit| P[(PostgreSQL<br/>auction, bid, outbox, notice)]
+  A2 -->|lock, decide, commit| P
+  A1 <-->|new prices| R[[Redis<br/>publish/subscribe]]
+  A2 <-->|new prices| R
+  A1 -->|signed order| S[settlement-service]
+  S --> SP[(PostgreSQL<br/>settlement)]
+  S -->|charge with key| PP[Payment provider<br/>simulated]

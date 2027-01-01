@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 Database design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online auction</a>
+  <span class="src">04-database-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="04-database-design">04 Database design</h1>
+<p>Two databases that know nothing of each other: <code>auction</code> and <code>settlement</code>. Here they share one PostgreSQL to save memory.</p>
+<figure class="diagram"><img alt="Database design diagram" src="diagrams/database-design--database-design.light.svg" data-light="diagrams/database-design--database-design.light.svg" data-dark="diagrams/database-design--database-design.dark.svg" loading="lazy"></figure>
+<h2 id="why-the-tables-look-like-this">Why the tables look like this <a class="headerlink" href="#why-the-tables-look-like-this" title="Permanent link">#</a></h2>
+<p><strong><code>auction</code> holds the present, <code>bid</code> holds the past.</strong> The price could be computed from the bids, but then each decision would read them all. The row is the truth for the next bid; the history is the proof. A test
+replays the history and compares it with the row.</p>
+<p><strong><code>bid</code> has only accepted bids.</strong> Under load most bids are refused, and there is nothing to remember about them. The primary key <code>(auction_id, seq)</code> keeps the bids of an auction next to each other in the index, in order, and would
+refuse a number that is given twice. If the locking ever had a mistake, the database would say so.</p>
+<p><strong>The answer is stored with the bid</strong> (<code>outcome</code>, <code>price_after</code>, <code>minimum_after</code>, <code>ends_at_after</code>). A retry gets the same answer as the first time, although the auction has moved on.</p>
+<p><strong>Constraints guard the rules that must never break</strong>: the price is not above the leader's maximum, a seller does not lead their own auction, <code>SOLD</code> needs a leader, <code>PAID</code> needs a charge.</p>
+<h2 id="indexes">Indexes <a class="headerlink" href="#indexes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Index</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>auction_due (ends_at) WHERE status = 'OPEN'</code></td>
+<td>The closing job. It contains open auctions only, so its size does not grow with the years</td>
+</tr>
+<tr>
+<td><code>bid (auction_id, idem_key, bidder)</code>, unique</td>
+<td>Finding retries, and stopping doubles</td>
+</tr>
+<tr>
+<td><code>outbox_due (next_attempt_at)</code></td>
+<td>The relay</td>
+</tr>
+<tr>
+<td><code>settlement_due (next_attempt_at) WHERE status = 'DUE'</code></td>
+<td>The settlement worker</td>
+</tr>
+</tbody>
+</table>
+<p><code>auction</code> has a fill factor of 70. A normal bid changes no indexed column, so PostgreSQL can write the new version of the row into the same page and leave the indexes alone (a heap-only update). Only an extension touches
+<code>auction_due</code>. In the load test 99.8 % of all updates were of this kind (16,394 of 16,425).</p>
+<h2 id="the-transaction-of-a-batch">The transaction of a batch <a class="headerlink" href="#the-transaction-of-a-batch" title="Permanent link">#</a></h2>
+<pre><code class="language-sql">BEGIN;
+SELECT … FROM auction WHERE id = $1 FOR UPDATE;               -- waits at most 2 s (lock_timeout)
+SELECT clock_timestamp();                                     -- after the lock, on purpose
+SELECT * FROM bid WHERE auction_id = $1 AND idem_key = ANY($2);
+-- the rules decide in memory
+INSERT INTO bid … ;                                           -- one round trip for all rows
+UPDATE auction SET price = …, seq = … WHERE id = $1;
+INSERT INTO outbox … ;                                        -- one per person who lost the lead
+COMMIT;                                                       -- one flush to the disk for the whole batch
+</code></pre>
+<p>Isolation is PostgreSQL's default, <code>READ COMMITTED</code>. It is enough because each transaction locks the one row on which it decides, and reads it with the lock. A higher level would only add retries.</p>
+<p><strong>Deadlocks</strong> cannot happen between bids: a batch locks one auction row. The closing job locks several, but skips those that are locked, so it never waits while it holds something.</p>
+<h2 id="growth">Growth <a class="headerlink" href="#growth" title="Permanent link">#</a></h2>
+<p>Around 10 million accepted bids a day at about 300 bytes with indexes (measured after the load test) are 3 GB a day. Two steps, in this order: partition <code>bid</code> by month and move months older than 90 days to cheap storage; later split everything by
+<code>auction_id</code> over several databases. All tables of <code>auction</code> except <code>outbox</code> carry the auction's number, and no transaction touches two auctions except the closing job, which works per database anyway.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

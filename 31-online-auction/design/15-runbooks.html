@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online auction</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="15-runbooks">15 Runbooks</h1>
+<p><code>psql</code> here means <code>docker compose -f deploy/compose/compose.yaml exec postgres psql -U auction auction</code>. In production use a role that can only read, until you really must write.</p>
+<h2 id="bids-fail">Bids fail <a class="headerlink" href="#bids-fail" title="Permanent link">#</a></h2>
+<ol>
+<li>Which code? <code>BUSY</code>: go to &quot;One auction is too hot&quot;. <code>OUTCOME_UNKNOWN</code> or <code>TRY_AGAIN</code>: the database is slow or away.</li>
+<li>Who holds a lock?</li>
+</ol>
+<pre><code class="language-sql">SELECT pid, state, now() - xact_start AS age, wait_event_type, left(query, 80) FROM pg_stat_activity WHERE datname = 'auction' ORDER BY xact_start;
+</code></pre>
+<ol start="3">
+<li>A transaction older than 10 s should not exist (<code>idle_in_transaction_session_timeout</code>). If a person opened it, ask them to close it, or end it with <code>pg_terminate_backend(pid)</code>.</li>
+<li>Bidders lose nothing: retries with the same key are safe. Do <strong>not</strong> delete bids to &quot;clean up&quot;.</li>
+</ol>
+<h2 id="auctions-do-not-end">Auctions do not end <a class="headerlink" href="#auctions-do-not-end" title="Permanent link">#</a></h2>
+<ol>
+<li>Are there any?</li>
+</ol>
+<pre><code class="language-sql">SELECT id, ends_at, clock_timestamp() - ends_at AS late FROM auction WHERE status = 'OPEN' AND ends_at &lt; clock_timestamp() ORDER BY ends_at LIMIT 20;
+</code></pre>
+<ol start="2">
+<li>If yes, look for the closing job's errors in the logs of all nodes. One node is enough to end everything.</li>
+<li>If one row is always locked, see &quot;Bids fail&quot;, step 2.</li>
+<li>Restarting nodes is safe. Never set <code>status</code> by hand: the order for the payment would be missing. A single bid on the auction (it will be refused) also ends it properly.</li>
+</ol>
+<h2 id="orders-do-not-reach-settlement">Orders do not reach settlement <a class="headerlink" href="#orders-do-not-reach-settlement" title="Permanent link">#</a></h2>
+<pre><code class="language-sql">SELECT id, dedupe_key AS auction, attempts, next_attempt_at, payload FROM outbox WHERE topic = 'settlement' ORDER BY created_at LIMIT 20;
+</code></pre>
+<ul>
+<li><strong>Connection refused, 5xx</strong>: get the settlement service running. The rest happens by itself; the longest wait is 5 minutes. To hurry: <code>UPDATE outbox SET next_attempt_at = clock_timestamp() WHERE topic = 'settlement'</code>.</li>
+<li><strong>401</strong>: the secrets of the two services differ, or a clock is wrong by more than 5 minutes.</li>
+<li><strong>409</strong>: there is a settlement for this auction with another buyer or amount. This must never happen. Stop, keep both records, and find out why before you change anything.</li>
+</ul>
+<h2 id="one-auction-is-too-hot">One auction is too hot <a class="headerlink" href="#one-auction-is-too-hot" title="Permanent link">#</a></h2>
+<ol>
+<li>Find it: the most bids in the last minute.</li>
+</ol>
+<pre><code class="language-sql">SELECT auction_id, count(*) FROM bid WHERE placed_at &gt; clock_timestamp() - interval '1 minute' GROUP BY 1 ORDER BY 2 DESC LIMIT 5;
+</code></pre>
+<ol start="2">
+<li>The other auctions are fine: mailboxes are separate, and one auction uses one connection per node.</li>
+<li>Send this auction's bids to one node (a rule on the path at the ingress). The batches get larger and the nodes stop competing for the lock.</li>
+<li>If that is not enough, raise <code>AUCTION_MAX_BATCH</code>. More nodes do not help.</li>
+</ol>
+<h2 id="redis-is-away">Redis is away <a class="headerlink" href="#redis-is-away" title="Permanent link">#</a></h2>
+<p>Nothing is urgent. Bids are not affected. Viewers get news at most about 2 s late through the re-read. Restart Redis; it has no data. The nodes connect and subscribe again by themselves.</p>
+<h2 id="the-database-was-away-when-auctions-should-have-ended">The database was away when auctions should have ended <a class="headerlink" href="#the-database-was-away-when-auctions-should-have-ended" title="Permanent link">#</a></h2>
+<p>All of them end in the first second after the return, without the bids that were refused in between. Decide quickly whether that is fair. If the outage was announced and lasted minutes, move the ends <strong>before</strong> you let the nodes back in:</p>
+<pre><code class="language-sql">UPDATE auction SET ends_at = ends_at + interval '30 minutes' WHERE status = 'OPEN' AND ends_at &lt; clock_timestamp() + interval '5 minutes';
+</code></pre>
+<p>Then start the nodes and tell the bidders. This statement is safe because only open auctions change.</p>
+<h2 id="a-winner-does-not-pay">A winner does not pay <a class="headerlink" href="#a-winner-does-not-pay" title="Permanent link">#</a></h2>
+<p>The settlement is <code>UNPAID</code> after three refusals. The next bidder is in the history:</p>
+<pre><code class="language-sql">SELECT bidder, max(max_amount) FROM bid WHERE auction_id = 42 AND bidder &lt;&gt; 'the-winner' GROUP BY bidder ORDER BY 2 DESC LIMIT 1;
+</code></pre>
+<p>Offering the item to them is a decision of the seller. There is no code for it.</p>
+<h2 id="compare-sales-and-settlements">Compare sales and settlements <a class="headerlink" href="#compare-sales-and-settlements" title="Permanent link">#</a></h2>
+<p>Count <code>SOLD</code> auctions of yesterday in one database and settlements by <code>sold_at</code> in the other. The difference must be exactly the orders that still wait in the outbox. Look up single ones with <code>GET /internal/v1/settlements/{auctionId}</code>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

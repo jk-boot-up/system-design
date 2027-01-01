@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant V as Viewer
+  participant H as Live hub
+  participant R as Redis
+  participant P as PostgreSQL
+  V->>H: GET live
+  H->>R: subscribe to this auction (first viewer only)
+  H->>P: read the present state
+  H-->>V: clock, then price number 7
+  R-->>H: number 7 (late), ignored
+  R-->>H: number 8
+  H-->>V: price number 8

@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant D as Dev
+  participant N1 as Node one
+  participant P as PostgreSQL
+  participant N2 as Node two
+  participant F as Fay
+  D->>N1: maximum 210, key a
+  F->>N2: maximum 230, key b
+  N1->>P: BEGIN, SELECT … FOR UPDATE
+  P-->>N1: 125.00, Chen, number 3
+  N2->>P: BEGIN, SELECT … FOR UPDATE
+  Note over N2,P: waits
+  N1->>P: clock, keys, save number 4, COMMIT
+  N1-->>D: 201 LEADING, 205.00, number 4
+  P-->>N2: 205.00, Dev, number 4
+  N2->>P: clock, keys, save number 5, COMMIT
+  N2-->>F: 201 LEADING, 215.00, number 5

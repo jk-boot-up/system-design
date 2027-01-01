@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online auction</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="16-interview-guide">16 Interview guide</h1>
+<h2 id="questions-to-ask-at-the-start">Questions to ask at the start <a class="headerlink" href="#questions-to-ask-at-the-start" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it matters</th>
+<th>What we assume here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open bids or sealed bids?</td>
+<td>Sealed bids need no live prices and no fast ordering</td>
+<td>Open price, secret maximum</td>
+</tr>
+<tr>
+<td>Does the system bid for people up to a maximum?</td>
+<td>Changes the rules, the number of requests and what is secret</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Fixed end, or can it move?</td>
+<td>Decides how closing works</td>
+<td>A late bid leaves 30 s</td>
+</tr>
+<tr>
+<td>How many auctions, bids and viewers at the peak?</td>
+<td>Three independent limits</td>
+<td>200,000 open, 1,000 bids a second, 100,000 viewers</td>
+</tr>
+<tr>
+<td>How hot is the hottest auction?</td>
+<td>The one part that cannot be split</td>
+<td>Hundreds of bids a second</td>
+</tr>
+<tr>
+<td>What must a bidder know after a click?</td>
+<td>A definite answer needs a commit first</td>
+<td>&quot;Counted&quot; is a promise</td>
+</tr>
+<tr>
+<td>Is payment part of it?</td>
+<td>A border to another system, and money must move once</td>
+<td>Hand-over and one charge</td>
+</tr>
+</tbody>
+</table>
+<h2 id="a-plan-for-45-minutes">A plan for 45 minutes <a class="headerlink" href="#a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>Do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>Questions. Write down the three hard things: order, end, hot item</td>
+</tr>
+<tr>
+<td>5–9</td>
+<td>The estimate, out loud</td>
+</tr>
+<tr>
+<td>9–12</td>
+<td>API: create, bid with a key, live stream</td>
+</tr>
+<tr>
+<td>12–20</td>
+<td>The picture: service, database, live channel, outbox, payment. Follow one bid through it</td>
+</tr>
+<tr>
+<td>20–32</td>
+<td>Deep dive: order under contention. Row lock, then batches, then owner in memory as the next step</td>
+</tr>
+<tr>
+<td>32–38</td>
+<td>The end: extension, exactly once, the payment</td>
+</tr>
+<tr>
+<td>38–43</td>
+<td>Failures and growth</td>
+</tr>
+<tr>
+<td>43–45</td>
+<td>What you would build first, and what you would measure</td>
+</tr>
+</tbody>
+</table>
+<p>Draw the simple version first: one table, one lock. Say that it is correct, say where it stops, and improve it from there. That shows more than starting with a log and a cluster.</p>
+<h2 id="the-estimate">The estimate <a class="headerlink" href="#the-estimate" title="Permanent link">#</a></h2>
+<ul>
+<li>2 million people a day × 5 bids = 10 million bids a day. Divided by 86,400 s, that is about 116 a second on average. Evenings are 8 to 9 times busier: <strong>1,000 a second</strong>.</li>
+<li>10 million × 300 bytes = <strong>3 GB a day</strong>, or about 1.1 TB a year. One database can hold it, but old bids should move away.</li>
+<li>200,000 open auctions of 7 days on average: about 29,000 endings a day. If one in twenty ends in the same popular minute, that is about 1,400 in a minute, or <strong>24 a second</strong>.</li>
+<li>100,000 viewers with one event of 300 bytes every 5 s: 6 MB/s. One hot auction with 20,000 viewers and 10 events a second: <strong>60 MB/s</strong>. The hot item costs more than all the others together.</li>
+<li>The surprise: 1,000 bids a second are easy for a database. 500 on <strong>one row</strong> are not.</li>
+</ul>
+<h2 id="the-central-trade-off">The central trade-off <a class="headerlink" href="#the-central-trade-off" title="Permanent link">#</a></h2>
+<p><em>How do you give the bids on one item an order, and still take hundreds a second?</em></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Row lock per bid</th>
+<th>Row lock per batch</th>
+<th>Owner in memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Correct because of</td>
+<td>The database</td>
+<td>The database</td>
+<td>Ownership with leases and fencing</td>
+</tr>
+<tr>
+<td>Hot auction</td>
+<td>626/s measured</td>
+<td>2,219/s measured</td>
+<td>Tens of thousands</td>
+</tr>
+<tr>
+<td>When a node dies</td>
+<td>Nothing to do</td>
+<td>Nothing to do</td>
+<td>Find a new owner, replay</td>
+</tr>
+<tr>
+<td>To build</td>
+<td>Nothing</td>
+<td>One class</td>
+<td>A small distributed system</td>
+</tr>
+</tbody>
+</table>
+<p>The answer here is the middle column. It has the correctness of the simple version and removes the reason why it is slow: the wait for the disk is shared.</p>
+<h2 id="deep-dives">Deep dives <a class="headerlink" href="#deep-dives" title="Permanent link">#</a></h2>
+<p><strong>Why not optimistic locking with a version number?</strong>
+It is good when conflicts are rare. On a hot auction, conflicts are normal: 200 people read version 7, one wins, 199 did their work for nothing and try again. A lock makes them wait in a queue instead of colliding.</p>
+<p><strong>A bid arrives 5 ms before the end but gets the lock 10 ms later. Does it count?</strong>
+No. It counts when it is put in order. If arrival counted, two nodes with different clocks would decide it, and an auction could get a bid after its end was announced. With the extension it is also rarely important: a bid in the last seconds makes the end move.</p>
+<p><strong>Where exactly do you read the clock?</strong>
+After the lock, as a statement of its own. In PostgreSQL, <code>now()</code> is the start of the transaction, and <code>clock_timestamp()</code> in the locking <code>SELECT</code> is computed before the wait. Both would let a late bid in. We have a test that shows the difference.</p>
+<p><strong>How do you close an auction exactly once with twenty nodes?</strong>
+The change from open to sold happens under the lock, and only if the row is still open. So twenty nodes may try. <code>SKIP LOCKED</code> lets them share the work. The order for the payment is saved in the same transaction. After that everything is at least once, with a key that makes repeats harmless.</p>
+<p><strong>Can the closing job miss an auction for ever?</strong>
+With <code>SKIP LOCKED</code> alone, nearly: if late bids keep the row locked at each look. That is why a batch that finds the time over ends the auction itself.</p>
+<p><strong>The bidder's phone loses the connection right after the click. What now?</strong>
+The page repeats the bid with the same key. If it was saved, the stored answer comes back, from any node. If not, it is decided now. Without a key, the bidder would have to guess.</p>
+<p><strong>How can you refuse a bid from a cache? Isn't the cache old?</strong>
+Yes, and it does not matter, because prices only rise. Too low for an old price is too low now. The other direction is forbidden: a cache may never <em>accept</em>. One detail: the leader may raise their own maximum by less than a step, so the guard lets the known leader through.</p>
+<p><strong>How do 20,000 people see the price of one item?</strong>
+Server-sent events, the complete state in each message, at most ten a second for each viewer. The bytes are made once. A slow phone skips to the newest state. Between the nodes, one message per node through Redis, not one per viewer.</p>
+<p><strong>What if Redis loses a message?</strong>
+The next one repairs it, because each is complete. If there is no next one, the re-read after two seconds does.</p>
+<h2 id="follow-up-questions">Follow-up questions <a class="headerlink" href="#follow-up-questions" title="Permanent link">#</a></h2>
+<ul>
+<li><em>Ten times the bids?</em> Split by auction over several databases. No transaction touches two auctions.</li>
+<li><em>Ten thousand bids a second on one item?</em> Now an owner in memory with a replicated log is worth its price: one thread decides in microseconds, and the log is written in groups. You need leases with fencing tokens, so that an old owner cannot write.</li>
+<li><em>Several regions?</em> An auction lives in one region, and its bids go there. Two regions cannot decide one order without waiting for each other. Viewers can be served nearby.</li>
+<li><em>Everything ends at 20:00?</em> Offer sellers slightly different minutes. The queue of due auctions is worked off in order anyway.</li>
+<li><em>How do you find sellers who bid on their own items?</em> Offline, from the history: accounts that bid for one seller again and again and never win. Not in the path of a bid.</li>
+<li><em>Could the leader's maximum leak?</em> Only through a type that contains it. The type for events does not.</li>
+<li><em>A bidder says: &quot;I was first!&quot;</em> The history has the number and the time of each bid, and can be replayed.</li>
+</ul>
+<h2 id="common-mistakes">Common mistakes <a class="headerlink" href="#common-mistakes" title="Permanent link">#</a></h2>
+<ul>
+<li>Reading the price, comparing in the application and then writing, without a lock: two winners.</li>
+<li>Trusting the browser's time, or a timer in the memory of one node.</li>
+<li>Calling the payment inside the transaction that ends the auction.</li>
+<li>Saying &quot;Kafka gives the order&quot; and not saying how the bidder gets an answer.</li>
+<li>Sending the leader's maximum to the browser and hiding it there.</li>
+<li>Adding nodes to make one hot auction faster.</li>
+<li>Sending differences to viewers without a plan for a lost one.</li>
+<li>Forgetting that the end can move while the closing job is looking at it.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

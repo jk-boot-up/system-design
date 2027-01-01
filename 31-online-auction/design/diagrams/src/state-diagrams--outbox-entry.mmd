@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> Due: saved with its cause
+  Due --> Taken: lease of 30 s
+  Taken --> [*]: delivered, deleted
+  Taken --> Waiting: failed, wait 1 s, 2 s … 5 min
+  Taken --> Due: the node died, lease over
+  Waiting --> Due: time passed

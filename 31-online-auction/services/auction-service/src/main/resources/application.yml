@@ -1,0 +1,31 @@
+spring:
+  application.name: auction-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:22132/auction}
+    username: ${DB_USER:auction}
+    password: ${DB_PASSWORD:auction}
+    hikari:
+      maximum-pool-size: ${DB_POOL:12}
+      connection-timeout: 3000
+      # A stuck row lock must become a quick error, not a queue of waiting bidders.
+      connection-init-sql: SET lock_timeout = '2s'; SET statement_timeout = '5s'; SET idle_in_transaction_session_timeout = '10s'
+      data-source-properties: { reWriteBatchedInserts: true, connectTimeout: 3, socketTimeout: 10 }
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+  lifecycle.timeout-per-shutdown-phase: 20s
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  tomcat: { max-connections: 12000, accept-count: 1000 }
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  metrics.distribution.percentiles-histogram: { auction.bid.time: true, auction.close.lag: true }
+logging.structured.format.console: ${LOG_FORMAT:ecs}
+auction:
+  token-secret: ${AUCTION_TOKEN_SECRET:}
+  dev-tokens: ${AUCTION_DEV_TOKENS:false}
+  handover-secret: ${AUCTION_HANDOVER_SECRET:}
+  settlement-url: ${SETTLEMENT_URL:http://localhost:22183}
+  redis-uri: ${REDIS_URI:redis://localhost:22179}
+  max-batch: ${AUCTION_MAX_BATCH:64}

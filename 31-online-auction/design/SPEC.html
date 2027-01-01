@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Online auction</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification">Specification</h1>
+<p>An online auction house: sellers offer items for a limited time, bidders compete, the highest bidder pays. Items, people and amounts in this folder are invented.</p>
+<h2 id="1-what-makes-it-hard">1. What makes it hard <a class="headerlink" href="#1-what-makes-it-hard" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Order.</strong> Many people bid on the same item in the same moment, on different machines. There must be one order, and everybody must be told the truth about it.</li>
+<li><strong>Time.</strong> The end is a border: one bid is in time and the next is not. Clocks disagree.</li>
+<li><strong>One hot item.</strong> The load is not spread evenly. A popular auction gets most of it, in its last minute, and it cannot be split.</li>
+<li><strong>Money.</strong> One ending, one winner, one charge, whatever crashes in between.</li>
+<li><strong>Many watchers.</strong> For each bidder there may be a hundred people who look on.</li>
+</ol>
+<h2 id="2-people-and-what-they-do">2. People and what they do <a class="headerlink" href="#2-people-and-what-they-do" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Person</th>
+<th>Can</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Seller</td>
+<td>Create an auction with a start price, an optional hidden reserve and a length; cancel it while nobody has bid; see that the item was sold</td>
+</tr>
+<tr>
+<td>Bidder</td>
+<td>Enter a maximum, raise it, see whether they lead, be told when they are outbid or have won</td>
+</tr>
+<tr>
+<td>Viewer</td>
+<td>See the price, the end and the history live, without an account</td>
+</tr>
+<tr>
+<td>Operator</td>
+<td>See health and metrics, find a settlement, act on the runbooks</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-the-bidding-rules">3. The bidding rules <a class="headerlink" href="#3-the-bidding-rules" title="Permanent link">#</a></h2>
+<p>All amounts are whole cents in one currency. <code>step(p)</code> is the smallest raise at the price <code>p</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Price below</th>
+<th>€10</th>
+<th>€100</th>
+<th>€500</th>
+<th>€1,000</th>
+<th>€5,000</th>
+<th>€10,000</th>
+<th>above</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Step</td>
+<td>€0.50</td>
+<td>€1</td>
+<td>€5</td>
+<td>€10</td>
+<td>€25</td>
+<td>€50</td>
+<td>€100</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>A bid is a <strong>maximum</strong>. The bidder pays only what is needed to lead.</li>
+<li>The first bid must reach the start price. It leads at the start price, whatever its maximum is.</li>
+<li>Any later bid of another person must reach <code>price + step(price)</code>. The API calls this <code>minimumBid</code>.</li>
+<li>If the new maximum is <strong>higher</strong> than the leader's, the newcomer leads. The new price is <code>old maximum + step(old maximum)</code>, but never more than the newcomer's own maximum.</li>
+<li>If it is <strong>not higher</strong>, the leader stays. The new price is <code>new maximum + step(new maximum)</code>, but never more than the leader's maximum. The bid counts, and its bidder is outbid at once.</li>
+<li>On a <strong>tie</strong> the earlier bid leads, at exactly that amount.</li>
+<li>The leader can raise their own maximum. The price stays. They cannot lower it, and a bid can never be taken back.</li>
+<li><strong>Reserve.</strong> If a maximum reaches the hidden reserve, the price is at least the reserve from then on. If the reserve is not reached at the end, nothing is sold. Everybody sees <em>whether</em> it is reached, not how high it is.</li>
+<li>Sellers cannot bid on their own items.</li>
+</ol>
+<h3 id="an-example">An example <a class="headerlink" href="#an-example" title="Permanent link">#</a></h3>
+<p>Start price €50, no reserve.</p>
+<table>
+<thead>
+<tr>
+<th>Bid</th>
+<th>Leader</th>
+<th>Price</th>
+<th>Next bid from</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Asha, maximum €120</td>
+<td>Asha</td>
+<td>€50</td>
+<td>€51</td>
+<td>No rival yet</td>
+</tr>
+<tr>
+<td>Ben, maximum €80</td>
+<td>Asha</td>
+<td>€81</td>
+<td>€82</td>
+<td>One step above €80</td>
+</tr>
+<tr>
+<td>Chen, maximum €200</td>
+<td>Chen</td>
+<td>€125</td>
+<td>€130</td>
+<td>One step (€5) above €120</td>
+</tr>
+<tr>
+<td>Ben, maximum €90</td>
+<td>Chen</td>
+<td>€125</td>
+<td>€130</td>
+<td>Refused: below €130</td>
+</tr>
+</tbody>
+</table>
+<p><code>BidRulesTest</code> contains this example. It also compares 2,000 random auctions with an independent way to find the winner.</p>
+<h2 id="4-the-rules-about-time">4. The rules about time <a class="headerlink" href="#4-the-rules-about-time" title="Permanent link">#</a></h2>
+<ol>
+<li>Only the database's clock counts, read after the auction's row is locked. A bid counts at the moment when it is put in order.</li>
+<li>The auction is open from <code>startsAt</code> (included) to <code>endsAt</code> (not included).</li>
+<li>If a bid by someone other than the leader is accepted with less than <strong>30 seconds</strong> left, <code>endsAt</code> becomes &quot;now + 30 seconds&quot;.</li>
+<li>There is no limit to extensions. <a href="adr/0004-extend-instead-of-hard-end.html">Decision 0004</a> shows why they stop by themselves.</li>
+<li>An auction lasts between 5 seconds (useful for demos) and 30 days.</li>
+</ol>
+<h2 id="5-what-the-system-promises">5. What the system promises <a class="headerlink" href="#5-what-the-system-promises" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Promise</th>
+<th>How it is kept</th>
+<th>Where it is tested</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All accepted bids of an auction have numbers 1, 2, 3 … without a gap, and replaying them gives exactly the stored state</td>
+<td>Row lock, pure rules</td>
+<td><code>twoNodesAndManyBiddersMakeOneOrderThatCanBeReplayed</code></td>
+</tr>
+<tr>
+<td>A bid that was confirmed is saved</td>
+<td>The answer is sent after the commit</td>
+<td>same test</td>
+</tr>
+<tr>
+<td>The same bid sent again counts once and gets the first answer, also from another node and after the price has moved</td>
+<td>Unique key in the <code>bid</code> table</td>
+<td><code>theSameBidSentManyTimesAtOnceCountsOnce</code>, <code>aRetryAfterThePriceMovedOnGetsItsFirstAnswer</code></td>
+</tr>
+<tr>
+<td>An auction ends once, never before its end</td>
+<td>Guarded change under the lock</td>
+<td><code>manyClosersAndLateBiddersEndEachAuctionExactlyOnce</code></td>
+</tr>
+<tr>
+<td>Each sale is handed over at least once and charged once</td>
+<td>Outbox, primary key, provider key</td>
+<td><code>aLostAnswerMeansTheOrderComesTwiceWithTheSameContent</code>, <code>theProcessDiesBetweenTheChargeAndTheRecordAndTheBuyerPaysOnce</code></td>
+</tr>
+<tr>
+<td>Nobody but the leader sees the leader's maximum</td>
+<td>It is not in any shared type</td>
+<td><code>aBidderSeesTheirOwnMaximumAndNobodyElseDoes</code></td>
+</tr>
+<tr>
+<td>A viewer is never behind for long, even without Redis</td>
+<td>Periodic re-read</td>
+<td><code>whileRedisIsAwayBidsGoOnAndViewersAreServedByTheReRead</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-size-and-speed-that-the-design-aims-for">6. Size and speed that the design aims for <a class="headerlink" href="#6-size-and-speed-that-the-design-aims-for" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Goal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open auctions</td>
+<td>200,000</td>
+</tr>
+<tr>
+<td>Bids at the evening peak</td>
+<td>1,000 a second in total</td>
+</tr>
+<tr>
+<td>Bids on one auction</td>
+<td>at least 1,000 decided a second, accepted or refused</td>
+</tr>
+<tr>
+<td>Viewers at the same time</td>
+<td>100,000</td>
+</tr>
+<tr>
+<td>Bid, 99 of 100</td>
+<td>answered within 300 ms at normal load</td>
+</tr>
+<tr>
+<td>New price on the screen, 99 of 100</td>
+<td>within 1 s; within 3 s while Redis is down</td>
+</tr>
+<tr>
+<td>Ending after <code>endsAt</code>, 99 of 100</td>
+<td>within 1 s</td>
+</tr>
+</tbody>
+</table>
+<p>The arithmetic behind these numbers and what was measured is in <a href="14-capacity-and-performance.html">14 Capacity and performance</a>.</p>
+<h2 id="7-when-something-fails">7. When something fails <a class="headerlink" href="#7-when-something-fails" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Bidders notice</th>
+<th>Data</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One auction node dies</td>
+<td>Open requests fail; the retry with the same key works on another node. Streams reconnect</td>
+<td>Nothing lost</td>
+</tr>
+<tr>
+<td>Redis is down</td>
+<td>Nothing</td>
+<td>Nothing stored there</td>
+</tr>
+<tr>
+<td>Settlement service is down</td>
+<td>Nothing; the payment comes later</td>
+<td>Orders wait in the outbox</td>
+</tr>
+<tr>
+<td>Payment provider is slow or silent</td>
+<td>The state stays <code>DUE</code></td>
+<td>Asked again with the same key</td>
+</tr>
+<tr>
+<td>PostgreSQL is down</td>
+<td>Bids get 503 <code>OUTCOME_UNKNOWN</code>; the last price stays on the screen</td>
+<td>Nothing confirmed is lost</td>
+</tr>
+<tr>
+<td>Too many bids on one auction</td>
+<td>503 <code>BUSY</code> with <code>Retry-After</code> for some</td>
+<td>Other auctions are not affected</td>
+</tr>
+</tbody>
+</table>
+<p>When the database was away at the moment of the end, bids during that time were refused. The auction ends as soon as the database is back. A pause for all open auctions would be fairer
+and is described in the <a href="15-runbooks.html">runbooks</a>; it is a decision for people.</p>
+<h2 id="8-not-part-of-it">8. Not part of it <a class="headerlink" href="#8-not-part-of-it" title="Permanent link">#</a></h2>
+<ul>
+<li>Search, pictures, categories, ratings, messages between people, delivery.</li>
+<li>Real payments. The provider is simulated by a table that honours keys. No card data exists here.</li>
+<li>A real login. Development tokens stand in for one; they are switched off by default.</li>
+<li>A second offer to the next bidder when the winner does not pay. The settlement becomes <code>UNPAID</code> and people decide. The bids needed for it are in the history.</li>
+<li>E-mail and push messages. Notices are saved and shown through the API; a sender would read the same table.</li>
+<li>Finding sellers who bid through a second account. <a href="12-security-design.html">12 Security</a> says what the data would allow.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

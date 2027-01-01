@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Online auction</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Online auction</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="online-auction">Online auction</h1>
+<p>An auction house that runs on your computer: bids in strict order from two nodes, maximum bids that work for you while you sleep, an end that moves when somebody bids in the last seconds, exactly one ending, exactly one payment, and live prices.</p>
+<p><strong><a href="design/walkthrough/index.html">Watch the animated walkthrough</a></strong> · <a href="design/README.html">Design documents</a> · <a href="design/16-interview-guide.html">Interview guide</a> · <a href="STATUS.html">Status</a></p>
+<h2 id="the-idea-in-one-minute">The idea in one minute <a class="headerlink" href="#the-idea-in-one-minute" title="Permanent link">#</a></h2>
+<p>The state that decides the next bid is <strong>one row</strong> in PostgreSQL. Whoever holds its lock may change the auction. That gives one order for all bids, on however many nodes, and one ending.</p>
+<p>A lock per bid is slow on a popular item, because each bid waits for the disk. So each node collects the waiting bids of an auction and decides up to 64 of them in <strong>one transaction</strong>. The lock makes the result right; the batch makes it fast.</p>
+<table>
+<thead>
+<tr>
+<th>One hot auction, 200 bidders, this computer</th>
+<th>One bid per transaction</th>
+<th>Batches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bids answered a second, on one auction</td>
+<td>626</td>
+<td><strong>2,219</strong></td>
+</tr>
+<tr>
+<td>95 of 100 answered within</td>
+<td>654 ms</td>
+<td><strong>241 ms</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="run-it">Run it <a class="headerlink" href="#run-it" title="Permanent link">#</a></h2>
+<pre><code class="language-bash">./run.sh up      # builds and starts everything; the first time takes some minutes
+./run.sh demo    # tells the story in the terminal, about two minutes
+./run.sh test    # unit and container tests of both services
+./run.sh load    # load test, about two minutes
+./run.sh down    # stops everything and deletes its data
+</code></pre>
+<p>After <code>up</code>, open <a href="http://localhost:22181">http://localhost:22181</a> and <a href="http://localhost:22182">http://localhost:22182</a> side by side. They are two nodes of the same service. Start an auction in one, bid under two names, and watch the price move in both. See <a href="PREREQUISITES.html">PREREQUISITES</a> for what you need.</p>
+<h3 id="things-to-try">Things to try <a class="headerlink" href="#things-to-try" title="Permanent link">#</a></h3>
+<ul>
+<li><strong>Bid in the last seconds.</strong> The end moves to 30 seconds from now.</li>
+<li><strong>Stop Redis</strong>: <code>docker compose -f deploy/compose/compose.yaml stop redis</code>. Bids go on; the other window is up to two seconds behind.</li>
+<li><strong>Stop a node in the middle of an auction.</strong> The other one goes on alone, and also ends it.</li>
+<li><strong>Stop the settlement service</strong> before an auction ends, and start it again later. The payment arrives.</li>
+<li><strong>Win as <code>declined-dora</code>.</strong> The card is refused three times, and the settlement becomes <code>UNPAID</code>.</li>
+<li><strong>Switch the batches off</strong>: <code>AUCTION_MAX_BATCH=1 docker compose -f deploy/compose/compose.yaml up -d</code>, then <code>java tests/performance/LoadTest.java hot 200 20</code>.</li>
+</ul>
+<h2 id="where-to-look-in-the-code">Where to look in the code <a class="headerlink" href="#where-to-look-in-the-code" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Why it is interesting</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="services/auction-service/src/main/java/com/jkbootup/auction/core/BidRules.java"><code>BidRules</code></a></td>
+<td>All rules of the auction, as a pure function</td>
+</tr>
+<tr>
+<td><a href="services/auction-service/src/main/java/com/jkbootup/auction/core/Mailboxes.java"><code>Mailboxes</code></a></td>
+<td>One worker per auction, batches that form by themselves</td>
+</tr>
+<tr>
+<td><a href="services/auction-service/src/main/java/com/jkbootup/auction/core/PriceGuard.java"><code>PriceGuard</code></a></td>
+<td>Why an old copy is good enough to say no</td>
+</tr>
+<tr>
+<td><a href="services/auction-service/src/main/java/com/jkbootup/auction/service/BiddingService.java"><code>BiddingService</code></a></td>
+<td>The transaction of a batch</td>
+</tr>
+<tr>
+<td><a href="services/auction-service/src/main/java/com/jkbootup/auction/service/Endings.java"><code>Endings</code></a></td>
+<td>Exactly one ending</td>
+</tr>
+<tr>
+<td><a href="services/auction-service/src/main/java/com/jkbootup/auction/live/LiveHub.java"><code>LiveHub</code></a></td>
+<td>Many viewers without a queue for each</td>
+</tr>
+<tr>
+<td><a href="services/settlement-service/src/main/java/com/jkbootup/auction/settlement/SettlementWorker.java"><code>SettlementWorker</code></a></td>
+<td>One charge, whatever crashes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not <a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<p>Everything that this folder describes as built runs here, in containers that may use at most 1,472 MB together.</p>
+<table>
+<thead>
+<tr>
+<th>Not here</th>
+<th>Why not</th>
+<th>What stands in for it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100,000 viewers</td>
+<td>At 5,000 per node that is 20 nodes of 1 GB, so 20 GB of memory. One computer also has only about 64,000 ports to connect from to one address</td>
+<td>1,000 viewers on two nodes, and the arithmetic in <a href="design/14-capacity-and-performance.html">14</a></td>
+</tr>
+<tr>
+<td>A database split by auction over several machines</td>
+<td>Four databases with standbys are eight machines. On one disk they would only take turns</td>
+<td>One PostgreSQL; the tables already carry the auction's number everywhere</td>
+</tr>
+<tr>
+<td>A synchronous standby in another zone</td>
+<td>There is one machine, so its loss cannot be survived</td>
+<td>A normal commit to the local disk</td>
+</tr>
+<tr>
+<td>Kubernetes with zones and an autoscaler</td>
+<td>The control plane alone needs 1 to 2 GB of the 4 GB that containers have</td>
+<td>The files in <code>deploy/k8s</code>; they render, but were not applied</td>
+</tr>
+<tr>
+<td>Real payments and cards</td>
+<td>Needs a contract with a provider, and card data has no place in a study project</td>
+<td>A table that behaves like a provider with keys</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

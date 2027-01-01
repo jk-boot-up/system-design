@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant A as Asha
+  participant N1 as Node one
+  participant P as PostgreSQL
+  participant N2 as Node two
+  A->>N1: maximum 500, key K7
+  N1->>P: save number 1 with K7, COMMIT
+  Note over N1: dies before it answers
+  A->>N2: maximum 500, key K7
+  N2->>P: lock, is K7 known?
+  P-->>N2: number 1, LEADING
+  N2-->>A: 200, the first answer, replayed true

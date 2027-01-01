@@ -1,0 +1,23 @@
+flowchart LR
+  subgraph Outside
+    BI[Bidder]
+    VI[Viewer]
+    SE[Seller]
+  end
+  BI -->|maximum, key, token| G{Price guard}
+  G -->|hopeless| BI
+  G -->|maybe| M[Mailbox<br/>in memory]
+  M --> D[Bid rules]
+  AR[(auction row)] -->|locked state| D
+  D -->|new state| AR
+  D -->|accepted bids| BH[(bid)]
+  D -->|lost the lead| OB[(outbox)]
+  SE -->|new auction| AR
+  AR -->|public state after commit| LH[Live hub]
+  LH -->|frames| VI
+  CJ[Closing job] -->|SOLD or UNSOLD| AR
+  CJ -->|order, notices| OB
+  OB -->|notice| NO[(notice)]
+  NO --> BI
+  OB -->|signed order| ST[(settlement)]
+  ST -->|amount, key| PR[Payment provider]
