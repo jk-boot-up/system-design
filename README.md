@@ -20,6 +20,7 @@ reference implementation.
 | [Ticket booking](11-ticket-booking/README.md) | Seats held, paid for and never sold twice |
 | [File storage and sync](12-file-storage-sync/README.md) | Files cut into chunks, stored once, synced across devices |
 | [Typeahead](13-typeahead-autocomplete/README.md) | The ten most popular completions on every keystroke |
+| [Payment system](14-payment-system/README.md) | Money moved exactly once, with books that always balance |
 | [Job scheduler](18-job-scheduler/README.md) | Jobs fired on time by exactly one node, without losing work when machines die |
 | [Metrics and monitoring](19-metrics-monitoring/README.md) | A time-series store, its queries and its alerts, written by hand and checked against Prometheus |
 | [Leaderboard](21-leaderboard/README.md) | Ranks among a million players |
