@@ -1,0 +1,48 @@
+classDiagram
+  class PartitionAggregator {
+    +accept(offset, Click) Verdict
+    +acceptPoison(offset, error, bytes)
+    +idle(now, quietMs)
+    +drain() Checkpoint
+    -watermark
+    -nextOffset
+  }
+  class Adjudicator {
+    +judge(Click) Verdict
+  }
+  class SeenClicks {
+    +add(fingerprint, receivedAt) boolean
+  }
+  class MinuteCap {
+    +increment(key, receivedAt) int
+  }
+  class LongCounter {
+    -long[] keys
+    -int[] counts
+  }
+  class HotAds {
+    +add(adId, receivedAt)
+    +takeCompleted() List~Load~
+  }
+  class CountMinSketch {
+    +add(hash) int
+    +estimate(hash) int
+  }
+  class SplitPlanner {
+    +plan(partition, loads, table, now) List~AdSplit~
+  }
+  class Checkpoint
+  class Recount {
+    +survey(Click)
+    +count(Click)
+  }
+  PartitionAggregator *-- Adjudicator
+  PartitionAggregator *-- HotAds
+  PartitionAggregator ..> Checkpoint
+  Adjudicator *-- SeenClicks
+  Adjudicator *-- "2" MinuteCap
+  SeenClicks *-- LongCounter
+  MinuteCap *-- LongCounter
+  HotAds *-- CountMinSketch
+  SplitPlanner ..> HotAds
+  Recount *-- Adjudicator

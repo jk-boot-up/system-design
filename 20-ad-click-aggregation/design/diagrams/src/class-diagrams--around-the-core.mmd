@@ -1,0 +1,32 @@
+classDiagram
+  class Worker {
+    +run()
+    +stop()
+  }
+  class Checkpoints {
+    <<interface>>
+    +claim(partition, owner) Progress
+    +save(Checkpoint)
+  }
+  class CheckpointStore
+  class SplitLog {
+    +refresh() SplitTable
+    +publish(AdSplit)
+  }
+  class ReplayCommand
+  class RawLog {
+    +forEach(action) long
+  }
+  class ReplayStore {
+    +begin(from, to, reason) long
+    +write(run, valid, rejected)
+    +publish(run, ...)
+    +hold(run, ...)
+  }
+  Worker --> Checkpoints
+  CheckpointStore ..|> Checkpoints
+  Worker *-- SplitLog
+  Worker o-- PartitionAggregator
+  ReplayCommand ..> RawLog
+  ReplayCommand ..> Recount
+  ReplayCommand ..> ReplayStore

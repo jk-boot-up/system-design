@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant R as replay
+  participant P as PostgreSQL
+  participant K as Kafka
+  participant T as report-api
+  R->>P: take the lock, are all minutes of the range closed?
+  R->>K: read the range: how many different ads per device
+  R->>K: read it again: judge every click
+  R->>P: insert rows with run id 12
+  T->>P: read
+  P-->>T: still the live counts
+  R->>P: compare with the numbers in force
+  alt change is at most 20 %
+    R->>P: published_minute = 12 for the whole range, one transaction
+    T->>P: read
+    P-->>T: run 12
+  else larger
+    R->>P: HELD, readers see no difference
+  end

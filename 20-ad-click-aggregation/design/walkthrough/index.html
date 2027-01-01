@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#141b2e;--panel2:#1b243d;--line:#2a3554;--fg:#e8edf7;--mut:#93a0bd;--accent:#6d8cff;--req:#6d8cff;--res:#2fc46b;--evt:#f5a524;--err:#f0525b;--node:#18213a;--glow:rgba(109,140,255,.55)}
+[data-theme="medium"]{--bg:#283041;--panel:#333b50;--panel2:#3d465c;--line:#56607a;--fg:#eef1f7;--mut:#b7bfd2;--accent:#8aa5ff;--req:#8aa5ff;--res:#4fd88a;--evt:#ffb84d;--err:#ff7078;--node:#2f3850;--glow:rgba(138,165,255,.55)}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d3d9e8;--fg:#18202f;--mut:#5b6780;--accent:#3d63f2;--req:#3d63f2;--res:#138a45;--evt:#c77700;--err:#cc2b35;--node:#ffffff;--glow:rgba(61,99,242,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sub{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{background:var(--panel);color:var(--mut);border:0;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.btn{border:1px solid var(--line);border-radius:10px}
+.btn:hover,.seg button:hover{color:var(--fg)}
+.btn.on{border-color:var(--accent);color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside.left{display:none}}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+aside.right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.scn{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.scn small{display:block;color:var(--mut);font-size:12px}
+.scn.on{background:var(--panel2);border-color:var(--accent)}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px}
+.stage svg{width:100%;height:100%;max-height:calc(100vh - 150px)}
+.edge{stroke:var(--line);stroke-width:2;fill:none}
+.edge.dashed{stroke-dasharray:6 6}
+.edge.hot{stroke:var(--accent);stroke-width:3}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node text{fill:var(--fg);font-size:21px;font-weight:650}
+.node text.tech{fill:var(--mut);font-size:16px;font-weight:500}
+.node text.icon{font-size:28px}
+.node.active rect{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 10px var(--glow))}
+.node.ok rect{stroke:var(--res);stroke-width:3}
+.node.bad rect{stroke:var(--err);stroke-width:3}
+.node.dim{opacity:.35}
+.badge rect{rx:9}
+.badge text{font-size:14px;font-weight:700;fill:#fff}
+.pkt circle{stroke:#fff;stroke-width:2}
+.pkt text{font-size:17px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--fg)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.say{font-size:16px;min-height:5.5em}
+.kv{width:100%;border-collapse:collapse;font-size:13px}
+.kv td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:first-child{color:var(--mut);white-space:nowrap}
+.kv tr.changed td{color:var(--evt);font-weight:600}
+.log{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:220px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log .req{color:var(--req)}.log .res{color:var(--res)}.log .event{color:var(--evt)}.log .error{color:var(--err)}
+footer{display:flex;gap:10px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.progress{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:120px;cursor:pointer}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.count{color:var(--mut);font-size:13px;min-width:90px;text-align:right}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div class="grow"></div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--req)"></i>request</span><span><i style="background:var(--res)"></i>response</span>
+    <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
+  </div>
+  <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
+  </div>
+  <a class="btn" href="../README.html" title="Back to the design document">⟵ Design</a>
+</header>
+<main>
+  <aside class="left"><div id="scenarios" role="list" aria-label="Scenarios"></div></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="right">
+    <div class="card"><h3>Narration</h3><div class="say" id="say" aria-live="polite"></div></div>
+    <div class="card"><h3 id="stateTitle">State</h3><table class="kv"><tbody id="state"></tbody></table></div>
+    <div class="card"><h3>Message log</h3><ul class="log" id="log"></ul></div>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="restart" title="Restart scenario">⟲</button>
+  <button class="btn" id="prev" title="Previous step (←)">◀</button>
+  <button class="btn" id="play" title="Play / pause (space)">▶ Play</button>
+  <button class="btn" id="next" title="Next step (→)">▶|</button>
+  <div class="progress" id="progress" title="Jump to a step"><div id="bar"></div></div>
+  <span class="count" id="count"></span>
+  <label class="sub">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
+  <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
+</footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
+<script>
+window.WALKTHROUGH = {"title": "Ad click aggregation", "subtitle": "Counting clicks exactly once, by the time they happened, and correcting the bill later", "nodes": [{"id": "person", "label": "Person or app", "kind": "client", "tech": "browser · gateway", "x": 134, "y": 60}, {"id": "collector", "label": "click-collector", "kind": "service", "tech": "signature · routing", "x": 134, "y": 270}, {"id": "kafka", "label": "clicks.raw", "kind": "queue", "tech": "Kafka · 8 partitions", "x": 570, "y": 270}, {"id": "splits", "label": "ad-splits", "kind": "queue", "tech": "split decisions", "x": 570, "y": 60}, {"id": "w1", "label": "aggregator-1", "kind": "service", "tech": "windows · rules", "x": 1010, "y": 170}, {"id": "w2", "label": "aggregator-2", "kind": "service", "tech": "windows · rules", "x": 1010, "y": 345}, {"id": "spill", "label": "Spill file", "kind": "storage", "tech": "disk of the collector", "x": 134, "y": 470}, {"id": "pg", "label": "PostgreSQL", "kind": "db", "tech": "counts + position", "x": 570, "y": 470}, {"id": "replay", "label": "Replay", "kind": "job", "tech": "reads the log again", "x": 1010, "y": 560}, {"id": "report", "label": "report-api", "kind": "service", "tech": "views · final or not", "x": 570, "y": 660}, {"id": "adv", "label": "Advertiser", "kind": "client", "tech": "counts · bills", "x": 134, "y": 660}], "edges": [{"from": "person", "to": "collector"}, {"from": "collector", "to": "kafka"}, {"from": "collector", "to": "splits"}, {"from": "collector", "to": "spill"}, {"from": "kafka", "to": "w1"}, {"from": "kafka", "to": "w2"}, {"from": "w1", "to": "splits"}, {"from": "w1", "to": "pg"}, {"from": "w2", "to": "pg"}, {"from": "kafka", "to": "replay"}, {"from": "replay", "to": "pg"}, {"from": "pg", "to": "report"}, {"from": "report", "to": "adv"}], "scenarios": [{"id": "click", "title": "From a click to a bill", "summary": "One impression, one record, one row", "steps": [{"say": "A person sees an ad for shoes and clicks it. The link carries a signed token: which ad, which impression, when it was shown, and the price, a quarter of a dollar. Nobody without the secret can make such a link.", "active": ["person", "collector"], "packets": [{"from": "person", "to": "collector", "label": "GET /c/{token}", "kind": "req"}], "state": {"title": "The token", "rows": {"ad": "acme.shoes", "impression": "i-71", "shown at": "10:00:03", "price": "$0.25", "signature": "checked"}}}, {"say": "The collector replaces the network address and the device id with keyed hashes. Then it picks the partition: the hash of acme dot shoes, modulo eight, is zero. All clicks of this ad go there, so one worker can find copies alone.", "active": ["collector", "kafka"], "packets": [{"from": "collector", "to": "kafka", "label": "i-71 → partition 0", "kind": "event"}], "state": {"title": "The token", "rows": {"ad": "acme.shoes", "impression": "i-71", "shown at": "10:00:03", "price": "$0.25", "signature": "checked", "partition": "hash mod 8 = 0"}}}, {"say": "Kafka answers that the click is stored, and only now the browser is sent to the shop. If that took longer than a tenth of a second, the person would be sent on anyway. People do not wait for our bookkeeping.", "active": ["kafka", "collector", "person"], "packets": [{"from": "kafka", "to": "collector", "label": "stored, offset 1400", "kind": "res"}, {"from": "collector", "to": "person", "label": "302 to the shop", "kind": "res"}], "state": {"title": "Raw log, partition 0", "rows": {"1398": "i-69 acme.hats", "1399": "i-70 acme.shoes", "1400": "i-71 acme.shoes"}}}, {"say": "The page is slow, so the person clicks again. It is the same impression with the same id. The collector does not judge it. The raw log keeps everything that happened, and the rules are applied later.", "active": ["person", "collector", "kafka"], "packets": [{"from": "person", "to": "collector", "label": "the same link", "kind": "req"}, {"from": "collector", "to": "kafka", "label": "i-71 again", "kind": "event"}], "state": {"title": "Raw log, partition 0", "rows": {"1399": "i-70 acme.shoes", "1400": "i-71 acme.shoes", "1401": "i-71 acme.shoes"}}}, {"say": "The aggregator reads both records. The first is new: one more click for the minute ten o'clock. The second id is already in memory, so it is a duplicate. It is counted too, but in another table. Every record gets exactly one verdict.", "active": ["kafka", "w1"], "packets": [{"from": "kafka", "to": "w1", "label": "1400, 1401", "kind": "event"}], "state": {"title": "Worker memory, not saved yet", "rows": {"acme.shoes 10:00 billed": "+2 (i-70, i-71)", "acme.shoes 10:00 duplicate": "+1", "next offset": "1402"}}}, {"say": "Once a second the worker writes the difference and its new position in the log. Both are in one transaction. That is the whole secret of exact counting, and we will look at it when a worker dies.", "active": ["w1", "pg"], "packets": [{"from": "w1", "to": "pg", "label": "+2 clicks, position 1402", "kind": "req"}], "state": {"title": "PostgreSQL", "rows": {"click_minute": "acme.shoes 10:00 p0: 2 clicks, $0.50", "click_rejected_minute": "DUPLICATE: 1", "partition_progress": "p0: next 1402, epoch 7"}}, "ok": ["pg"]}, {"say": "The advertiser sees two clicks after about a second, marked as not final. If they ask for the bill, the answer is no, not yet: clicks for this minute can still arrive. Guessing is fine for a chart, but not for money.", "active": ["pg", "report", "adv"], "packets": [{"from": "report", "to": "adv", "label": "2 clicks, not final", "kind": "res"}, {"from": "report", "to": "adv", "label": "bill: 409", "kind": "error"}], "state": {"title": "PostgreSQL", "rows": {"click_minute": "acme.shoes 10:00 p0: 2 clicks, $0.50", "final up to": "09:59", "bill for 10:00": "refused for now"}}}]}, {"id": "watermark", "title": "When is a minute over?", "summary": "Event time and the watermark in slow motion", "steps": [{"say": "A click belongs to the minute in which it happened, not the minute in which it arrived. So when can we close ten o'clock? The worker keeps a watermark: the latest event time it has seen, minus thirty seconds.", "active": ["kafka", "w1"], "packets": [{"from": "kafka", "to": "w1", "label": "happened 10:00:58", "kind": "event"}], "state": {"title": "Partition 0, watermark delay 30 s", "rows": {"latest event": "10:00:58", "watermark": "10:00:28", "window 10:00": "open, 1 click", "window 10:01": "–"}}, "badges": [{"node": "w1", "text": "10:00:28", "tone": ""}]}, {"say": "The next click happened at five seconds past ten oh one. It opens a new window. The old one stays open, because the watermark says ten, zero minutes, thirty-five seconds. Two windows are open at once, and that is normal.", "active": ["kafka", "w1"], "packets": [{"from": "kafka", "to": "w1", "label": "happened 10:01:05", "kind": "event"}], "state": {"title": "Partition 0, watermark delay 30 s", "rows": {"latest event": "10:01:05", "watermark": "10:00:35", "window 10:00": "open, 1 click", "window 10:01": "open, 1 click"}}, "badges": [{"node": "w1", "text": "10:00:35", "tone": ""}]}, {"say": "Now one from a phone in a tunnel. It happened at ten, zero, fifty, and arrives twenty seconds later. By the clock on the wall its minute is over. By the watermark it is not. The click goes where it belongs.", "active": ["kafka", "w1"], "packets": [{"from": "kafka", "to": "w1", "label": "happened 10:00:50", "kind": "event"}], "state": {"title": "Partition 0, watermark delay 30 s", "rows": {"latest event": "10:01:05", "watermark": "10:00:35", "window 10:00": "open, 2 clicks", "window 10:01": "open, 1 click"}}, "ok": ["w1"], "badges": [{"node": "w1", "text": "10:00:35", "tone": ""}]}, {"say": "A click from ten oh one, thirty. The watermark moves to ten oh one exactly, the end of the first window. That window is now closed for this partition. Nothing that comes later can change it.", "active": ["kafka", "w1", "pg"], "packets": [{"from": "kafka", "to": "w1", "label": "happened 10:01:30", "kind": "event"}, {"from": "w1", "to": "pg", "label": "watermark 10:01:00", "kind": "req"}], "state": {"title": "Partition 0, watermark delay 30 s", "rows": {"latest event": "10:01:30", "watermark": "10:01:00", "window 10:00": "closed, 2 clicks", "window 10:01": "open, 2 clicks"}}, "badges": [{"node": "w1", "text": "10:01:00", "tone": "ok"}]}, {"say": "One more for ten o'clock, but too late. It is a good click, so it is not thrown away. It is written down as late, and a replay will put it on the bill. A longer delay would catch more of these, and make every bill wait longer.", "active": ["kafka", "w1"], "packets": [{"from": "kafka", "to": "w1", "label": "happened 10:00:55", "kind": "event"}], "state": {"title": "Partition 0, watermark delay 30 s", "rows": {"latest event": "10:01:30", "watermark": "10:01:00", "window 10:00": "closed, 2 clicks, 1 late", "window 10:01": "open, 2 clicks"}}, "badges": [{"node": "w1", "text": "LATE", "tone": "warn"}]}, {"say": "Here is a phone whose clock is set to next year. If we believed it, the watermark would jump a year ahead and every other click would be late. So event time is never later than the time of receipt, and the damage is two seconds.", "active": ["kafka", "w1"], "packets": [{"from": "kafka", "to": "w1", "label": "claims 2027, got 10:01:32", "kind": "error"}], "state": {"title": "Partition 0, watermark delay 30 s", "rows": {"latest event": "10:01:32 (cut back)", "watermark": "10:01:02", "window 10:00": "closed, 2 clicks, 1 late", "window 10:01": "open, 3 clicks"}}, "ok": ["w1"], "badges": [{"node": "w1", "text": "10:01:02", "tone": ""}]}, {"say": "A minute is final for everybody only when all eight partitions have passed it. But partition five has no clicks at night. Its watermark stands still, and it would hold back every bill.", "active": ["w1", "w2", "pg"], "packets": [], "state": {"title": "Watermarks of the partitions", "rows": {"partition 0": "10:01:02", "partition 5": "09:58:10", "lowest = final up to": "09:58"}}, "bad": ["w2"], "badges": [{"node": "w2", "text": "09:58:10", "tone": "bad"}]}, {"say": "So after five quiet seconds the worker asks Kafka for the end of the log. If it matches the position, the partition is really empty, and its watermark follows the clock. If Kafka does not answer, nothing moves: silence is no proof.", "active": ["w2", "kafka", "pg"], "packets": [{"from": "w2", "to": "kafka", "label": "end of partition 5?", "kind": "req"}, {"from": "kafka", "to": "w2", "label": "same as your position", "kind": "res"}], "state": {"title": "Watermarks of the partitions", "rows": {"partition 0": "10:01:40", "partition 5": "10:01:38", "lowest = final up to": "10:01"}}, "ok": ["w2"], "badges": [{"node": "w2", "text": "10:01:38", "tone": "ok"}]}]}, {"id": "crash", "title": "Killed after the commit", "summary": "Why position and counts share one transaction", "steps": [{"say": "Worker one has read five hundred records of partition three, from position nine hundred to thirteen ninety-nine. All are good clicks. The database still has the state from before.", "active": ["kafka", "w1"], "packets": [{"from": "kafka", "to": "w1", "label": "900 … 1399", "kind": "event"}], "state": {"title": "Partition 3", "rows": {"memory of worker 1": "+500 clicks", "saved clicks": "880", "saved position": "900", "epoch": "7"}}}, {"say": "It writes the counts and the new position in one transaction, on the condition that the position is still nine hundred and the epoch is still seven. The commit succeeds. And in this very moment the process is killed.", "active": ["w1", "pg"], "packets": [{"from": "w1", "to": "pg", "label": "+500, 900 → 1400, epoch 7", "kind": "req"}], "state": {"title": "Partition 3", "rows": {"memory of worker 1": "gone", "saved clicks": "1380", "saved position": "1400", "epoch": "7"}}, "bad": ["w1"], "badges": [{"node": "w1", "text": "killed", "tone": "bad"}]}, {"say": "Imagine for a moment that the position was kept somewhere else, and saved in a second step. The counts are in, the position is not. The next worker would start at nine hundred again and count five hundred clicks twice.", "active": ["pg"], "packets": [], "state": {"title": "With two separate steps", "rows": {"saved clicks": "1380", "saved position": "900", "after the restart": "1880, wrong by 500"}}, "bad": ["pg"], "dim": ["w1"], "log": "A test in this project does exactly this, and counts too many"}, {"say": "Back to the real design. After ten seconds without a heartbeat, Kafka gives the partition to worker two. It claims it in the database: the epoch becomes eight, and the answer is, continue at fourteen hundred.", "active": ["w2", "pg"], "packets": [{"from": "w2", "to": "pg", "label": "claim partition 3", "kind": "req"}, {"from": "pg", "to": "w2", "label": "epoch 8, position 1400", "kind": "res"}], "state": {"title": "Partition 3", "rows": {"memory of worker 2": "empty", "saved clicks": "1380", "saved position": "1400", "epoch": "8"}}, "dim": ["w1"]}, {"say": "But which ids has worker one seen? That memory was never saved. It does not have to be, because the log is still there. Worker two reads the last sixteen minutes again, feeds the rules, and counts nothing.", "active": ["kafka", "w2"], "packets": [{"from": "kafka", "to": "w2", "label": "200 … 1399 again", "kind": "event"}], "state": {"title": "Partition 3", "rows": {"memory of worker 2": "1200 ids, counts per device", "saved clicks": "1380", "saved position": "1400", "epoch": "8"}}, "dim": ["w1"], "badges": [{"node": "w2", "text": "rebuilding", "tone": "warn"}]}, {"say": "At fourteen hundred it begins to count. A copy of an old click arrives, and it is recognised, although this worker never judged the original. The verdict depends on the log alone, and not on who read it.", "active": ["kafka", "w2", "pg"], "packets": [{"from": "kafka", "to": "w2", "label": "1400, 1401 (a copy)", "kind": "event"}, {"from": "w2", "to": "pg", "label": "+1, 1400 → 1402, epoch 8", "kind": "req"}], "state": {"title": "Partition 3", "rows": {"memory of worker 2": "1201 ids", "saved clicks": "1381", "duplicates": "1", "saved position": "1402", "epoch": "8"}}, "ok": ["w2", "pg"], "dim": ["w1"]}, {"say": "What if worker one was only frozen, and now wakes up? It still believes it owns the partition, and tries to write. Epoch seven does not match eight. No row changes, the transaction is rolled back, and the old worker starts from the beginning.", "active": ["w1", "pg"], "packets": [{"from": "w1", "to": "pg", "label": "1400 → 1900, epoch 7", "kind": "error"}, {"from": "pg", "to": "w1", "label": "0 rows", "kind": "error"}], "state": {"title": "Partition 3", "rows": {"write of worker 1": "refused", "saved clicks": "1381", "saved position": "1402", "epoch": "8"}}, "ok": ["pg"], "bad": ["w1"], "badges": [{"node": "w1", "text": "fenced", "tone": "bad"}]}]}, {"id": "hot", "title": "One ad gets everything", "summary": "Finding a hot ad with 54 kilobytes, and splitting it safely", "steps": [{"say": "A film star posts a link. The ad acme dot shoes now gets three thousand clicks each second, and all of them go to partition zero. More workers do not help, because a partition has only one owner.", "active": ["person", "collector", "kafka", "w1"], "packets": [{"from": "person", "to": "collector", "label": "3,000 clicks/s", "kind": "req"}, {"from": "collector", "to": "kafka", "label": "all to partition 0", "kind": "event"}], "state": {"title": "Clicks per second", "rows": {"partition 0": "3,200", "partitions 1 to 7": "200 each", "limit for one ad": "1,000 per partition"}}, "bad": ["w1"], "badges": [{"node": "w1", "text": "hot", "tone": "bad"}]}, {"say": "Which ad is it? A counter for each of a million ads would be large. The worker uses a count-min sketch: five rows of two thousand seven hundred and nineteen counters. Each click raises one counter in each row, and the smallest one is the estimate.", "active": ["w1"], "packets": [], "state": {"title": "Count-min sketch, one pane of 10 s", "rows": {"row 1": "30,012", "row 2": "30,000", "row 3": "30,007", "row 4": "30,000", "row 5": "30,031", "estimate = smallest": "30,000, so 3,000/s"}}}, {"say": "The sketch can count too high, when two ads share a counter, but never too low. So a hot ad cannot hide. The worker that owns the ad's home partition decides: four partitions are enough for three thousand.", "active": ["w1", "splits"], "packets": [{"from": "w1", "to": "splits", "label": "acme.shoes: 4, from 10:02:20", "kind": "event"}], "state": {"title": "Decision at 10:02:10", "rows": {"ad": "acme.shoes", "splits before": "1", "splits after": "4", "for impressions from": "10:02:20"}}}, {"say": "The start lies ten seconds ahead, so that every collector has read the decision in time. And notice: it applies to impressions shown after that moment, not to clicks made after it. Why does that matter?", "active": ["splits", "collector"], "packets": [{"from": "splits", "to": "collector", "label": "acme.shoes: 4, from 10:02:20", "kind": "event"}], "state": {"title": "Decision at 10:02:10", "rows": {"ad": "acme.shoes", "shown before 10:02:20": "partition 0", "shown after 10:02:20": "0, 1, 2 or 3, by device"}}}, {"say": "Take an ad shown at ten oh two, fifteen, and clicked twice, once before and once after the change, through two different collectors. Both look at the same time, the time of the impression. Both choose partition zero. The copy is found.", "active": ["collector", "kafka", "w1"], "packets": [{"from": "collector", "to": "kafka", "label": "i-90 → partition 0", "kind": "event"}, {"from": "collector", "to": "kafka", "label": "i-90 copy → partition 0", "kind": "event"}], "state": {"title": "The same impression, i-90", "rows": {"shown at": "10:02:15", "sent at 10:02:16": "partition 0", "sent at 10:02:31": "partition 0", "verdicts": "VALID, DUPLICATE"}}, "ok": ["w1"]}, {"say": "New impressions are spread by the hash of the device over partitions zero to three. One device always lands on the same one, so the limit of three clicks for each device still works without asking anybody.", "active": ["collector", "kafka", "w1", "w2"], "packets": [{"from": "collector", "to": "kafka", "label": "by device → 0, 1, 2, 3", "kind": "event"}, {"from": "kafka", "to": "w1", "label": "1,500/s", "kind": "event"}, {"from": "kafka", "to": "w2", "label": "1,500/s", "kind": "event"}], "state": {"title": "Clicks per second", "rows": {"partition 0": "950", "partition 1": "950", "partition 2": "950", "partition 3": "950", "partitions 4 to 7": "200 each"}}, "ok": ["w1", "w2"]}, {"say": "Two workers now count the same ad. They write different rows, because the partition is part of the key. Nobody waits for a lock. The reader adds up four small rows, and that is the whole second stage.", "active": ["w1", "w2", "pg", "report"], "packets": [{"from": "w1", "to": "pg", "label": "rows for p0, p1", "kind": "req"}, {"from": "w2", "to": "pg", "label": "rows for p2, p3", "kind": "req"}, {"from": "pg", "to": "report", "label": "sum of 4 rows", "kind": "res"}], "state": {"title": "click_minute, acme.shoes 10:03", "rows": {"p0": "45,120", "p1": "44,870", "p2": "45,010", "p3": "45,000", "sum": "180,000"}}, "ok": ["pg"]}]}, {"id": "fraud", "title": "Clicks that nobody should pay for", "summary": "The rules, and what a single partition cannot see", "steps": [{"say": "A site owner earns a share of each click on their page. So they take one real link and send it again and again. The signature is genuine. But the impression has one id, and an id is billed once.", "active": ["person", "collector", "kafka", "w1"], "packets": [{"from": "person", "to": "collector", "label": "i-200, 50 times", "kind": "error"}, {"from": "collector", "to": "kafka", "label": "50 records", "kind": "event"}], "state": {"title": "Impression i-200", "rows": {"VALID": "1", "DUPLICATE": "49"}}, "bad": ["person"]}, {"say": "What if they wait until we have forgotten the id? An impression can be billed for ten minutes. Then its window stays open for up to ninety seconds more. We remember ids for fourteen minutes. The second chance ends before the memory does.", "active": ["w1"], "packets": [], "state": {"title": "Impression i-200", "rows": {"billable until": "10:10:00", "window closed by": "10:11:35 at the latest", "id forgotten at": "10:15:00, at the earliest", "second bill": "impossible"}}, "ok": ["w1"]}, {"say": "Next they reload the page to get fresh impressions, and click each of them from the same browser. Ten clicks in one minute. Three are billed. For the other seven the advertiser pays nothing, and can see the reason.", "active": ["person", "kafka", "w1"], "packets": [{"from": "person", "to": "collector", "label": "10 impressions, 1 device", "kind": "error"}, {"from": "kafka", "to": "w1", "label": "10 records", "kind": "event"}], "state": {"title": "One device, one ad, 10:05", "rows": {"VALID": "3", "REPEAT_CLICKER": "7"}}, "bad": ["person"]}, {"say": "A crawler says so in its name. A script clicks twenty milliseconds after the ad was shown, faster than any hand. Each has its own rule. The order matters only for the reason we show, because every record gets just one verdict.", "active": ["kafka", "w1", "pg"], "packets": [{"from": "kafka", "to": "w1", "label": "5 records", "kind": "event"}, {"from": "w1", "to": "pg", "label": "4 rows", "kind": "req"}], "state": {"title": "Verdicts at 10:06", "rows": {"VALID": "1", "BOT_AGENT": "3", "TOO_FAST": "1"}}}, {"say": "Now somebody smarter. One device clicks sixty different ads, one time each. The ads live on eight partitions, and each partition sees seven or eight polite clicks. No rule fires, and all sixty are billed. A stream that is split by ad is blind to this.", "active": ["kafka", "w1", "w2"], "packets": [{"from": "kafka", "to": "w1", "label": "30 ads", "kind": "event"}, {"from": "kafka", "to": "w2", "label": "30 ads", "kind": "event"}], "state": {"title": "Device 9b1f", "rows": {"ads clicked": "60", "seen by one partition": "7 or 8", "billed": "60"}}, "bad": ["w1", "w2"]}, {"say": "The replay reads all partitions. It counts how many different ads each device has clicked, and sixty is more than fifty. All sixty clicks are taken off the bill. Fast and narrow first, slow and wide later: each covers the weakness of the other.", "active": ["kafka", "replay", "pg"], "packets": [{"from": "kafka", "to": "replay", "label": "all 8 partitions", "kind": "event"}, {"from": "replay", "to": "pg", "label": "DEVICE_FARM: 60", "kind": "req"}], "state": {"title": "Device 9b1f", "rows": {"ads clicked": "60", "seen by the replay": "60", "billed": "0", "DEVICE_FARM": "60"}}, "ok": ["replay"]}]}, {"id": "outage", "title": "Kafka does not answer", "summary": "People are sent on, and no click is lost", "steps": [{"say": "The brokers cannot be reached. A person clicks an ad. The collector tries to write the click, and gets no answer. The person must not notice this: after a tenth of a second they are sent to the shop.", "active": ["person", "collector", "kafka"], "packets": [{"from": "person", "to": "collector", "label": "GET /c/{token}", "kind": "req"}, {"from": "collector", "to": "kafka", "label": "i-300", "kind": "error"}, {"from": "collector", "to": "person", "label": "302 after 100 ms", "kind": "res"}], "state": {"title": "Collector", "rows": {"in memory": "1 click", "on the disk": "0", "answer to the person": "302"}}, "bad": ["kafka"]}, {"say": "After five seconds the producer gives up. A browser will never send this click again, so the collector is the only one who still knows it. It writes the click to its own disk and forces it down.", "active": ["collector", "spill"], "packets": [{"from": "collector", "to": "spill", "label": "i-300", "kind": "event"}], "state": {"title": "Collector", "rows": {"in memory": "0", "on the disk": "1 click", "answer to the person": "302"}}, "bad": ["kafka"], "badges": [{"node": "spill", "text": "1", "tone": "warn"}]}, {"say": "An app gateway is different. It has its own buffer and can try again. So it gets an honest answer: five hundred and three, come back in five seconds. If we took the group and said yes, we would promise something we do not have.", "active": ["person", "collector"], "packets": [{"from": "person", "to": "collector", "label": "POST, 100 clicks", "kind": "req"}, {"from": "collector", "to": "person", "label": "503, Retry-After 5", "kind": "error"}], "state": {"title": "Collector", "rows": {"in memory": "0", "on the disk": "40 clicks", "answer to the app": "503"}}, "bad": ["kafka"], "badges": [{"node": "spill", "text": "40", "tone": "warn"}]}, {"say": "The worker hears nothing either. Is the partition quiet, or is Kafka gone? It asks for the end of the log and gets no answer. So the watermark stays where it is, and no minute is called final while clicks are missing.", "active": ["w1", "w2", "kafka"], "packets": [{"from": "w1", "to": "kafka", "label": "end of the log?", "kind": "error"}], "state": {"title": "Watermarks", "rows": {"clock": "10:20:40", "partition 0": "10:19:28, not moved", "final up to": "10:19"}}, "bad": ["kafka"]}, {"say": "Kafka is back. The collector sends the file, five hundred clicks at a time, and deletes it only when all of them are stored. If it dies in between, some are sent twice. Their ids are the same, so that is harmless.", "active": ["spill", "collector", "kafka"], "packets": [{"from": "spill", "to": "collector", "label": "40 clicks", "kind": "event"}, {"from": "collector", "to": "kafka", "label": "40 clicks", "kind": "event"}, {"from": "person", "to": "collector", "label": "the group again", "kind": "req"}], "state": {"title": "Collector", "rows": {"in memory": "0", "on the disk": "0", "answer to the app": "202"}}, "ok": ["kafka", "spill"]}, {"say": "The clicks carry the time when they happened, not the time of the repair. Some minutes have closed since then, so part of them is late. None is lost, but the live bill is too low. That is a job for the replay.", "active": ["kafka", "w1", "pg"], "packets": [{"from": "kafka", "to": "w1", "label": "140 clicks", "kind": "event"}, {"from": "w1", "to": "pg", "label": "billed 108, late 32", "kind": "req"}], "state": {"title": "The 140 clicks of the outage", "rows": {"billed": "108", "LATE": "32", "lost": "0"}}, "ok": ["pg"]}]}, {"id": "replay", "title": "An offline phone and a corrected bill", "summary": "Count again, then switch all readers in one step", "steps": [{"say": "The ad acme dot hats got twenty clicks. Three more happened in an aeroplane, eight minutes ago, and arrive now. Their minute is closed. The live count says twenty billed and three late.", "active": ["person", "collector", "kafka", "w1", "pg"], "packets": [{"from": "person", "to": "collector", "label": "3 old clicks", "kind": "req"}, {"from": "kafka", "to": "w1", "label": "3 old clicks", "kind": "event"}, {"from": "w1", "to": "pg", "label": "LATE: 3", "kind": "req"}], "state": {"title": "acme.hats", "rows": {"live, billed": "20", "live, LATE": "3", "readers see": "20"}}}, {"say": "Once an hour a replay starts. It is the same program with the same rules, because two versions of the rules would never agree. It takes a lock, and it refuses a range that is not closed yet.", "active": ["replay", "pg"], "packets": [{"from": "replay", "to": "pg", "label": "lock, is 09:50 to 10:05 closed?", "kind": "req"}, {"from": "pg", "to": "replay", "label": "yes, final up to 10:05", "kind": "res"}], "state": {"title": "acme.hats", "rows": {"live, billed": "20", "live, LATE": "3", "replay": "run 12, RUNNING", "readers see": "20"}}}, {"say": "It reads the raw log of these minutes twice. On the first pass it learns what each device did on all ads. On the second it judges every click. For somebody who looks back, there is no such thing as late.", "active": ["kafka", "replay"], "packets": [{"from": "kafka", "to": "replay", "label": "pass one: devices", "kind": "event"}, {"from": "kafka", "to": "replay", "label": "pass two: verdicts", "kind": "event"}], "state": {"title": "acme.hats", "rows": {"live, billed": "20", "replay": "run 12: 23 counted", "LATE in the replay": "0", "readers see": "20"}}}, {"say": "The result is written as new rows with the number of the run. The old rows are not touched. If the replay died now, no reader would ever know that it existed.", "active": ["replay", "pg"], "packets": [{"from": "replay", "to": "pg", "label": "rows of run 12", "kind": "req"}], "state": {"title": "acme.hats", "rows": {"click_minute": "20", "replay_minute, run 12": "23", "published": "no", "readers see": "20"}}}, {"say": "Before it is published, somebody has to doubt it. If the total changes by more than twenty percent, the run is held, and a person must look. A wrong rule can destroy a day of bills much faster than late clicks can.", "active": ["replay", "pg"], "packets": [{"from": "replay", "to": "pg", "label": "before 1,861, after 1,864", "kind": "req"}], "state": {"title": "Total of the range", "rows": {"before": "1,861", "after": "1,864", "change": "0.16 %", "limit": "20 %", "decision": "publish"}}, "ok": ["replay"]}, {"say": "Publishing is one small transaction: for each minute, one row says, use run twelve. All readers go through a view that looks there first. They see the old bill or the new one, and never a mixture.", "active": ["replay", "pg", "report"], "packets": [{"from": "replay", "to": "pg", "label": "15 minutes → run 12", "kind": "req"}, {"from": "pg", "to": "report", "label": "23", "kind": "res"}], "state": {"title": "acme.hats", "rows": {"click_minute": "20", "replay_minute, run 12": "23", "published": "run 12", "readers see": "23"}}, "ok": ["pg"]}, {"say": "And if the run was wrong after all? Point the minutes back, and the old numbers return, because nothing was overwritten. An auditor can still see both, and the difference between them, for each ad.", "active": ["pg", "report", "adv"], "packets": [{"from": "report", "to": "adv", "label": "bill: 23 clicks, $5.75", "kind": "res"}], "state": {"title": "acme.hats", "rows": {"live": "20", "run 12": "23", "difference": "+3", "bill": "23 × $0.25 = $5.75"}}, "ok": ["report"]}]}, {"id": "growth", "title": "What breaks when it grows", "summary": "The same picture with a billion clicks a day, and with ten billion", "steps": [{"say": "One billion clicks a day are about twelve thousand each second, and five times as many at the peak. Compressed, that is about four megabytes a second for the log. For Kafka this is a quiet day. The number of clicks is not the problem.", "active": ["person", "collector", "kafka"], "packets": [{"from": "collector", "to": "kafka", "label": "57,870 clicks/s", "kind": "event"}], "state": {"title": "One billion clicks a day", "rows": {"average": "11,574/s", "peak": "57,870/s", "into the log": "4 MB/s, compressed", "problem": "not here"}}, "ok": ["kafka"]}, {"say": "Collectors keep nothing that others need, so we add more of them. For the log we choose sixty-four partitions on the first day. This number can never change later, because the home of every ad depends on it.", "active": ["collector", "kafka"], "packets": [], "state": {"title": "One billion clicks a day", "rows": {"collectors": "3 to 20", "partitions": "64, fixed for ever", "workers": "8, with 8 partitions each"}}, "badges": [{"node": "kafka", "text": "64 partitions", "tone": ""}]}, {"say": "Each worker remembers ids for fourteen minutes. At the peak that is fifty-two million ids, and with about twenty bytes for each, one gigabyte over all workers. Still fine. As text in a hash map it would be almost seven.", "active": ["w1", "w2"], "packets": [], "state": {"title": "One billion clicks a day", "rows": {"ids in memory": "52 million", "as fingerprints": "1.0 GB", "as strings in a map": "6.7 GB"}}, "ok": ["w1", "w2"]}, {"say": "Now the database. If nearly every click lands on another ad, aggregation hardly helps within one second, and we write up to fifty-eight thousand rows a second. This is the first thing that breaks.", "active": ["w1", "w2", "pg"], "packets": [{"from": "w1", "to": "pg", "label": "29,000 rows/s", "kind": "error"}, {"from": "w2", "to": "pg", "label": "29,000 rows/s", "kind": "error"}], "state": {"title": "One billion clicks a day", "rows": {"checkpoint every": "1 s", "rows a second, worst case": "57,870", "numbers visible after": "1 to 2 s"}}, "bad": ["pg"], "badges": [{"node": "pg", "text": "too many rows", "tone": "bad"}]}, {"say": "The cheapest cure costs no machine: save every ten seconds instead of every second. Clicks on the same ad then fall into the same row. The numbers on the dashboard become ten seconds older. Is that worth it? That is a question for the people who read them.", "active": ["w1", "w2", "pg"], "packets": [{"from": "w1", "to": "pg", "label": "fewer, fuller rows", "kind": "req"}, {"from": "w2", "to": "pg", "label": "fewer, fuller rows", "kind": "req"}], "state": {"title": "One billion clicks a day", "rows": {"checkpoint every": "10 s", "rows a second": "fewer, clicks share rows", "numbers visible after": "10 s"}}, "ok": ["pg"]}, {"say": "With ten times more, one database is not enough. Give each group of advertisers its own, and let each partition of the log belong to one of them. Then position and counts are still in the same transaction. That rule survives every size.", "active": ["kafka", "w1", "w2", "pg"], "packets": [], "state": {"title": "Ten billion clicks a day", "rows": {"peak": "578,700/s", "partitions": "512", "databases": "several, by advertiser", "still true": "position + counts in one transaction"}}, "ok": ["pg"], "badges": [{"node": "pg", "text": "one of several", "tone": ""}]}]}]};
+</script>
+<script>
+/*
+ * Walkthrough engine: animates a system diagram step by step.
+ * Data (window.WALKTHROUGH) = { title, subtitle, nodes[], edges[], scenarios[] }
+ *   node:     { id, label, kind, tech, x, y }          kind: client | edge | service | db | cache | queue | search | external | job
+ *   edge:     { from, to, dashed }
+ *   scenario: { id, title, summary, steps[] }
+ *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
+ *             packet kind: req | res | event | error
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
+ */
+(function () {
+  'use strict';
+  const W = window.WALKTHROUGH;
+  const $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICONS = { client: '👤', edge: '🛡', service: '⚙', db: '🛢', cache: '⚡', queue: '📨', search: '🔎', external: '🌐', job: '⏱', analytics: '📊', storage: '🗂' };
+  const NODE_W = 228, NODE_H = 78;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
+  const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
+
+  // ---------- diagram ----------
+  const svg = document.createElementNS(NS, 'svg');
+  const maxX = Math.max(...W.nodes.map(n => n.x)) + NODE_W / 2 + 20, maxY = Math.max(...W.nodes.map(n => n.y)) + NODE_H / 2 + 30;
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', W.title + ' architecture diagram');
+  const gEdges = el('g'), gNodes = el('g'), gPkts = el('g');
+  svg.append(gEdges, gNodes, gPkts);
+  $('#stage').append(svg);
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  const edgeEls = {};
+  for (const e of W.edges || []) {
+    const a = nodesById[e.from], b = nodesById[e.to];
+    if (!a || !b) { console.error('edge with unknown node', e); continue; }
+    const line = el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'edge' + (e.dashed ? ' dashed' : '') });
+    gEdges.append(line);
+    edgeEls[e.from + '>' + e.to] = edgeEls[e.to + '>' + e.from] = line;
+  }
+  const nodeEls = {};
+  for (const n of W.nodes) {
+    const g = el('g', { class: 'node', transform: `translate(${n.x - NODE_W / 2},${n.y - NODE_H / 2})` });
+    g.append(el('rect', { width: NODE_W, height: NODE_H, rx: n.kind === 'db' || n.kind === 'cache' ? 18 : 12 }));
+    g.append(el("text", { x: 16, y: 48, class: "icon" }, ICONS[n.kind] || "■"));
+    g.append(el("text", { x: 56, y: 34 }, n.label));
+    if (n.tech) g.append(el("text", { x: 56, y: 57, class: "tech" }, n.tech));
+    const title = el('title', {}, `${n.label}${n.tech ? ' — ' + n.tech : ''}`);
+    g.append(title);
+    gNodes.append(g);
+    nodeEls[n.id] = g;
+  }
+
+  // ---------- scenario list ----------
+  W.scenarios.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'scn';
+    b.innerHTML = `${esc(s.title)}<small>${esc(s.summary || '')}</small>`;
+    b.onclick = () => { pause(); select(i); };
+    $('#scenarios').append(b);
+  });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- rendering a step ----------
+  function scenario() { return W.scenarios[state.scenario]; }
+
+  function select(i) {
+    state.scenario = i;
+    state.step = -1;
+    state.prevRows = {};
+    document.querySelectorAll('.scn').forEach((b, j) => b.classList.toggle('on', j === i));
+    $('#log').innerHTML = '';
+    show(0);
+  }
+
+  function show(i) {
+    const steps = scenario().steps;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i <= state.step) {          // going back, or the same step again: rebuild the log up to this step
+      $('#log').innerHTML = '';
+      state.prevRows = {};
+      for (let k = 0; k < i; k++) appendLog(steps[k]);
+    }
+    state.step = i;
+    const st = steps[i];
+    clearAnimations();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle('active', (st.active || []).includes(id));
+      g.classList.toggle('ok', (st.ok || []).includes(id));
+      g.classList.toggle('bad', (st.bad || []).includes(id));
+      g.classList.toggle('dim', (st.dim || []).includes(id));
+      g.querySelectorAll('.badge').forEach(b => b.remove());
+    }
+    Object.values(edgeEls).forEach(l => l.classList.remove('hot'));
+    for (const b of st.badges || []) badge(b);
+    $('#say').textContent = st.say;
+    renderState(currentState(steps, i));
+    appendLog(st);
+    $('#count').textContent = `Step ${i + 1} / ${steps.length}`;
+    $('#bar').style.width = `${((i + 1) / steps.length) * 100}%`;
+    animatePackets(st.packets || []);
+    speak(st.say);
+    if (state.playing) schedule();
+  }
+
+  function badge({ node, text, tone }) {
+    const g = nodeEls[node];
+    if (!g) return;
+    const color = { ok: 'var(--res)', bad: 'var(--err)', warn: 'var(--evt)' }[tone] || 'var(--accent)';
+    const w = Math.max(34, text.length * 8.5 + 18);
+    const b = el('g', { class: 'badge', transform: `translate(${NODE_W - w + 8},-10)` });
+    b.append(el('rect', { width: w, height: 24, rx: 12, style: `fill:${color}` }), el('text', { x: w / 2, y: 17, 'text-anchor': 'middle' }, text));
+    g.append(b);
+  }
+
+  // the most recent state at or before step i, so the panel keeps showing the latest known values
+  function currentState(steps, i) {
+    for (let k = i; k >= 0; k--) if (steps[k].state) return steps[k].state;
+    return null;
+  }
+
+  function renderState(s) {
+    const box = $('#state'), card = box.closest('.card');
+    if (!s) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    $('#stateTitle').textContent = s.title || 'State';
+    box.innerHTML = Object.entries(s.rows || {}).map(([k, v]) => {
+      const changed = state.prevRows[k] !== undefined && state.prevRows[k] !== String(v);
+      return `<tr class="${changed ? 'changed' : ''}"><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    }).join('');
+    state.prevRows = Object.fromEntries(Object.entries(s.rows || {}).map(([k, v]) => [k, String(v)]));
+  }
+
+  function appendLog(st) {
+    const lines = [];
+    for (const p of st.packets || []) lines.push([p.kind || 'req', `${nodesById[p.from]?.label} → ${nodesById[p.to]?.label}: ${p.label}`]);
+    if (st.log) lines.push(['', st.log]);
+    for (const [cls, text] of lines) {
+      const li = document.createElement('li');
+      li.className = cls;
+      li.textContent = text;
+      $('#log').append(li);
+    }
+    $('#log').scrollTop = $('#log').scrollHeight;
+  }
+
+  // ---------- packets ----------
+  function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
+
+  // Where the line from one box to another leaves the first one, with room for the dot: a message never covers the name of a box.
+  function border(from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const t = Math.min(0.5, (NODE_W / 2 + 14) / Math.abs(dx || 1e-9), (NODE_H / 2 + 14) / Math.abs(dy || 1e-9));
+    return { x: from.x + dx * t, y: from.y + dy * t };
+  }
+
+  function animatePackets(packets) {
+    const dur = 900 / state.speed;
+    packets.forEach((p, k) => {
+      const from = nodesById[p.from], to = nodesById[p.to];
+      if (!from || !to) { console.error('packet with unknown node', p); return; }
+      const a = border(from, to), b = border(to, from);
+      const line = edgeEls[p.from + '>' + p.to];
+      if (line) line.classList.add('hot');
+      const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
+      const g = el('g', { class: 'pkt', opacity: 0 });
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', to.x > from.x ? { x: -8, y: -16, 'text-anchor': 'end' } : { x: 8, y: -16 }, p.label));
+      gPkts.append(g);
+      const start = performance.now() + k * dur * 0.6;
+      const frame = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e},${a.y + (b.y - a.y) * e})`);
+        g.setAttribute('opacity', now < start ? 0 : 1);
+        if (t < 1) state.anim.push(requestAnimationFrame(frame));
+      };
+      state.anim.push(requestAnimationFrame(frame));
+    });
+  }
+
+  // ---------- narration ----------
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
+  }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
+
+  let speaking = false;
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    speaking = false;
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
+    speaking = true;
+    synth.speak(u);
+  }
+
+  function setNarration(on) {
+    state.narrate = on;
+    store('wt-narrate', on ? 'on' : 'off');
+    const b = $('#narrate');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
+    b.setAttribute('aria-pressed', on);
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
+  }
+
+  // ---------- playback ----------
+  function schedule(afterSpeech) {
+    clearTimeout(state.timer);
+    if (state.narrate && speaking && !afterSpeech) return;     // wait for the sentence to finish
+    const delay = state.narrate ? 600 : Math.max(1800, 2600 / state.speed);
+    state.timer = setTimeout(next, delay);
+  }
+
+  function next() {
+    const steps = scenario().steps;
+    if (state.step < steps.length - 1) show(state.step + 1);
+    else if (state.scenario < W.scenarios.length - 1 && $('#autoNext').checked) select(state.scenario + 1);
+    else pause();
+  }
+
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
+
+  $('#play').onclick = () => (state.playing ? pause() : play());
+  $('#prev').onclick = () => { pause(); show(state.step - 1); };
+  $('#next').onclick = () => { pause(); show(state.step + 1); };
+  $('#restart').onclick = () => { pause(); select(state.scenario); };
+  $('#narrate').onclick = () => setNarration(!state.narrate);
+  $('#speed').value = String(state.speed);
+  $('#speed').onchange = e => { state.speed = +e.target.value; store('wt-speed', state.speed); };
+  $('#progress').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pause();
+    show(Math.floor(((e.clientX - r.left) / r.width) * scenario().steps.length));
+  };
+
+  // ---------- themes ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store('sd-theme', t);
+    document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('on', b.dataset.setTheme === t));
+  }
+  document.querySelectorAll('[data-set-theme]').forEach(b => (b.onclick = () => setTheme(b.dataset.setTheme)));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); show(state.step + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); show(state.step - 1); }
+    else if (e.key.toLowerCase() === 'n') setNarration(!state.narrate);
+    else if (e.key.toLowerCase() === 't') {
+      const order = ['light', 'medium', 'dark'];
+      setTheme(order[(order.indexOf(document.documentElement.dataset.theme) + 1) % 3]);
+    }
+  });
+
+  // ---------- start ----------
+  $('#title').textContent = W.title;
+  $('#subtitle').textContent = W.subtitle || '';
+  document.title = W.title + ' — walkthrough';
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  setNarration(state.narrate);
+  const hash = location.hash.replace('#', '');
+  const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
+  select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
+
+  // test hook: lets automated checks walk every step
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
+})();
+
+</script>
+</body>
+</html>

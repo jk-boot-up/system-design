@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0006: Corrections come from a replay with the same rules and are switched in</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Ad click aggregation</a>
+  <span class="src">0006-replay-with-the-same-rules.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="adr-0006-corrections-come-from-a-replay-with-the-same-rules-and-are-switched-in">ADR 0006: Corrections come from a replay with the same rules and are switched in</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>Live counts are exact for what the stream could know. They miss late clicks and cannot see fraud across partitions, and one day a rule itself will be wrong. Bills need a correction that can be explained and undone.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it gives</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Let late clicks change old minutes directly</td>
+<td>simple</td>
+<td>a &quot;final&quot; minute changes without a trace; fraud across partitions and wrong rules stay</td>
+</tr>
+<tr>
+<td>A separate batch program (stream and batch side by side)</td>
+<td>free choice of tools</td>
+<td>two versions of each rule. Every difference might be a late click or a bug, and nobody can tell</td>
+</tr>
+<tr>
+<td>Run the stream again into a second set of tables, then swap</td>
+<td>one program</td>
+<td>it still thinks in order: late stays late. It sees one partition at a time</td>
+</tr>
+<tr>
+<td>A replay job with the shared rules, looking at all partitions, result beside the live rows</td>
+<td>explains every difference; sees farms; can be undone</td>
+<td>the job remembers every id of the range: about 19.4 bytes each. Two hours at 11,574 clicks a second are 83 million ids, about 1.6 GB for the fingerprints alone, and more while the tables grow</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>The last one. <code>Recount</code> uses the same <code>Adjudicator</code> as the stream. A test counts random logs both ways: without late clicks every minute of every ad is equal, and with them the difference is exactly the late clicks.</p>
+<p>Results get a run id. <code>published_minute</code> points each minute to a run, and one transaction moves all minutes of a range. A run that changes the total by more than 20 % is held for a person.</p>
+<p>A replay is allowed only for minutes that are final, and only one runs at a time.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>Before and after are kept for each run, for each ad. That is what one shows to an advertiser who asks.</li>
+<li>Published minutes hide the live rows. A click that arrives after the replay waits for the next run, and until then only the live table <code>click_rejected_minute</code> shows it as late; the report API does not.</li>
+<li>The raw log must cover the range. The job checks that and fails rather than count too few.</li>
+<li>The table of rows from old runs grows. Runs that are not in force can be deleted after the bill is paid; this is not built.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>When a range no longer fits into one process (whole days, billions of clicks), run the same rules in Spark or Flink over files in object storage, first spread by click id and then by ad. When the correction must be visible as money, write bookings (&quot;+3 clicks for hats&quot;) instead of new totals; accountants prefer that.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

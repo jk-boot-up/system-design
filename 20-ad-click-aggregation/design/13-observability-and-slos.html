@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 Observability and service level objectives</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Ad click aggregation</a>
+  <span class="src">13-observability-and-slos.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="13-observability-and-service-level-objectives">13 Observability and service level objectives</h1>
+<h2 id="what-is-promised">What is promised <a class="headerlink" href="#what-is-promised" title="Permanent link">#</a></h2>
+<p>A service level objective (SLO) is a promise about a number that a user can feel.</p>
+<table>
+<thead>
+<tr>
+<th>Promise</th>
+<th>Goal</th>
+<th>Measured by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A person who clicks is sent on</td>
+<td>99.95 % of redirects answered, 99 % within 150 ms</td>
+<td><code>http_server_requests</code> of the collector, path <code>/c/{token}</code></td>
+</tr>
+<tr>
+<td>No accepted click is lost</td>
+<td>100 %; there is no budget for this one</td>
+<td>records in the log = verdicts in the books, checked after every load and smoke test</td>
+</tr>
+<tr>
+<td>Live numbers are fresh</td>
+<td>99 % of the minutes: a click is visible after 5 s</td>
+<td>the probe of the load test; in production a synthetic click each minute</td>
+</tr>
+<tr>
+<td>A minute becomes final</td>
+<td>99 % within 2 minutes after its end</td>
+<td><code>watermark_age_seconds</code></td>
+</tr>
+<tr>
+<td>Bills agree with the raw log</td>
+<td>stream and replay differ by less than 1 %, late clicks included</td>
+<td><code>clicks_before</code> and <code>clicks_after</code> of the hourly run</td>
+</tr>
+</tbody>
+</table>
+<p>The second line has no percentage on purpose. A lost click is not bad luck, it is a bug, and the system is built so that it can be shown.</p>
+<h2 id="metrics">Metrics <a class="headerlink" href="#metrics" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>From</th>
+<th>Tells</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clicks_written_total</code>, <code>clicks_write_failed_total</code></td>
+<td>collector</td>
+<td>the traffic, and whether Kafka takes it</td>
+</tr>
+<tr>
+<td><code>clicks_spilled_total</code>, <code>clicks_waiting_on_disk</code></td>
+<td>collector</td>
+<td>clicks that exist only on one disk: the most urgent number of the system</td>
+</tr>
+<tr>
+<td><code>clicks_judged_total{verdict}</code></td>
+<td>aggregator</td>
+<td>every record by its verdict; the share of each reason shows attacks and broken apps</td>
+</tr>
+<tr>
+<td><code>clicks_reread_total</code></td>
+<td>aggregator</td>
+<td>how much was read again after a partition moved</td>
+</tr>
+<tr>
+<td><code>clicks_unreadable_total</code></td>
+<td>aggregator</td>
+<td>records in <code>poison_record</code></td>
+</tr>
+<tr>
+<td><code>watermark_age_seconds</code></td>
+<td>aggregator</td>
+<td>how far the last final moment is behind the clock</td>
+</tr>
+<tr>
+<td><code>partitions_owned</code></td>
+<td>aggregator</td>
+<td>the sum over all workers must be the number of partitions</td>
+</tr>
+<tr>
+<td><code>checkpoint_seconds</code>, <code>checkpoint_failures_total</code></td>
+<td>aggregator</td>
+<td>the database</td>
+</tr>
+<tr>
+<td><code>http_server_requests_seconds</code></td>
+<td>collector, report API</td>
+<td>latency and errors for each path</td>
+</tr>
+</tbody>
+</table>
+<p>The lag in records can also be read with the normal Kafka tools: the workers write their position to the group <code>click-aggregator</code> for that purpose only.</p>
+<h2 id="alerts">Alerts <a class="headerlink" href="#alerts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Alert</th>
+<th>Condition</th>
+<th>Why this and not something else</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clicks only on a disk</td>
+<td><code>clicks_waiting_on_disk &gt; 0</code> for 2 minutes</td>
+<td>page someone: a lost disk now means lost money</td>
+</tr>
+<tr>
+<td>Final time stands still</td>
+<td><code>watermark_age_seconds &gt; 120</code> for 5 minutes</td>
+<td>covers a dead worker, a hanging partition, an unreachable Kafka and a slow database with one number</td>
+</tr>
+<tr>
+<td>Partition without an owner</td>
+<td><code>sum(partitions_owned)</code> is below the number of partitions for 2 minutes</td>
+<td>–</td>
+</tr>
+<tr>
+<td>A reason explodes</td>
+<td>the share of one verdict is 3 times its value of the same hour a week ago</td>
+<td>an attack, or a new version of an app with a wrong clock</td>
+</tr>
+<tr>
+<td>Replay held or failed</td>
+<td>the job did not end with 0</td>
+<td>bills for that hour are not corrected yet</td>
+</tr>
+<tr>
+<td>Unreadable records</td>
+<td>any</td>
+<td>a new collector writes something the aggregator does not understand</td>
+</tr>
+</tbody>
+</table>
+<p>There is no alert on processor load or on the lag in records. Neither says whether anybody is affected; the age of the watermark does.</p>
+<h2 id="logs-and-traces">Logs and traces <a class="headerlink" href="#logs-and-traces" title="Permanent link">#</a></h2>
+<p>All services log one JSON object on each line. (The compose stack switches the two web services to plain text, for reading.) A single click is not logged: the raw log is the record of every click, and it can be searched by offset and time. What is logged are events that are
+rare and change something: a partition is taken with an epoch and two offsets, an ad is split, a checkpoint fails, clicks wait on the disk.</p>
+<p>Tracing of single clicks is not built. The path has one asynchronous step, and <code>receivedAt</code> in the record together with <code>updated_at</code> in the database answers where the time went.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

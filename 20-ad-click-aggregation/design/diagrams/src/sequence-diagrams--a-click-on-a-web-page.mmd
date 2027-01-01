@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant B as Browser
+  participant C as click-collector
+  participant K as Kafka
+  participant A as click-aggregator
+  participant P as PostgreSQL
+  B->>C: GET /c/{token}
+  C->>C: check signature, look up splits by issue time
+  C->>K: click (acks=all)
+  alt answer within 100 ms
+    K-->>C: stored
+  else slower
+    Note over C: do not wait any longer
+  end
+  C-->>B: 302 to the shop
+  A->>K: poll
+  K-->>A: records of its partitions
+  A->>A: judge, add to the window of the event time
+  A->>P: once a second: counts + next offset, one transaction

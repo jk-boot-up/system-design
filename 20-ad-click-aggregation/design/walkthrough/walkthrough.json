@@ -1,0 +1,1894 @@
+{
+ "title": "Ad click aggregation",
+ "subtitle": "Counting clicks exactly once, by the time they happened, and correcting the bill later",
+ "nodes": [
+  {
+   "id": "person",
+   "label": "Person or app",
+   "kind": "client",
+   "tech": "browser · gateway",
+   "x": 134,
+   "y": 60
+  },
+  {
+   "id": "collector",
+   "label": "click-collector",
+   "kind": "service",
+   "tech": "signature · routing",
+   "x": 134,
+   "y": 270
+  },
+  {
+   "id": "kafka",
+   "label": "clicks.raw",
+   "kind": "queue",
+   "tech": "Kafka · 8 partitions",
+   "x": 570,
+   "y": 270
+  },
+  {
+   "id": "splits",
+   "label": "ad-splits",
+   "kind": "queue",
+   "tech": "split decisions",
+   "x": 570,
+   "y": 60
+  },
+  {
+   "id": "w1",
+   "label": "aggregator-1",
+   "kind": "service",
+   "tech": "windows · rules",
+   "x": 1010,
+   "y": 170
+  },
+  {
+   "id": "w2",
+   "label": "aggregator-2",
+   "kind": "service",
+   "tech": "windows · rules",
+   "x": 1010,
+   "y": 345
+  },
+  {
+   "id": "spill",
+   "label": "Spill file",
+   "kind": "storage",
+   "tech": "disk of the collector",
+   "x": 134,
+   "y": 470
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "counts + position",
+   "x": 570,
+   "y": 470
+  },
+  {
+   "id": "replay",
+   "label": "Replay",
+   "kind": "job",
+   "tech": "reads the log again",
+   "x": 1010,
+   "y": 560
+  },
+  {
+   "id": "report",
+   "label": "report-api",
+   "kind": "service",
+   "tech": "views · final or not",
+   "x": 570,
+   "y": 660
+  },
+  {
+   "id": "adv",
+   "label": "Advertiser",
+   "kind": "client",
+   "tech": "counts · bills",
+   "x": 134,
+   "y": 660
+  }
+ ],
+ "edges": [
+  {
+   "from": "person",
+   "to": "collector"
+  },
+  {
+   "from": "collector",
+   "to": "kafka"
+  },
+  {
+   "from": "collector",
+   "to": "splits"
+  },
+  {
+   "from": "collector",
+   "to": "spill"
+  },
+  {
+   "from": "kafka",
+   "to": "w1"
+  },
+  {
+   "from": "kafka",
+   "to": "w2"
+  },
+  {
+   "from": "w1",
+   "to": "splits"
+  },
+  {
+   "from": "w1",
+   "to": "pg"
+  },
+  {
+   "from": "w2",
+   "to": "pg"
+  },
+  {
+   "from": "kafka",
+   "to": "replay"
+  },
+  {
+   "from": "replay",
+   "to": "pg"
+  },
+  {
+   "from": "pg",
+   "to": "report"
+  },
+  {
+   "from": "report",
+   "to": "adv"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "click",
+   "title": "From a click to a bill",
+   "summary": "One impression, one record, one row",
+   "steps": [
+    {
+     "say": "A person sees an ad for shoes and clicks it. The link carries a signed token: which ad, which impression, when it was shown, and the price, a quarter of a dollar. Nobody without the secret can make such a link.",
+     "active": [
+      "person",
+      "collector"
+     ],
+     "packets": [
+      {
+       "from": "person",
+       "to": "collector",
+       "label": "GET /c/{token}",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The token",
+      "rows": {
+       "ad": "acme.shoes",
+       "impression": "i-71",
+       "shown at": "10:00:03",
+       "price": "$0.25",
+       "signature": "checked"
+      }
+     }
+    },
+    {
+     "say": "The collector replaces the network address and the device id with keyed hashes. Then it picks the partition: the hash of acme dot shoes, modulo eight, is zero. All clicks of this ad go there, so one worker can find copies alone.",
+     "active": [
+      "collector",
+      "kafka"
+     ],
+     "packets": [
+      {
+       "from": "collector",
+       "to": "kafka",
+       "label": "i-71 → partition 0",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "The token",
+      "rows": {
+       "ad": "acme.shoes",
+       "impression": "i-71",
+       "shown at": "10:00:03",
+       "price": "$0.25",
+       "signature": "checked",
+       "partition": "hash mod 8 = 0"
+      }
+     }
+    },
+    {
+     "say": "Kafka answers that the click is stored, and only now the browser is sent to the shop. If that took longer than a tenth of a second, the person would be sent on anyway. People do not wait for our bookkeeping.",
+     "active": [
+      "kafka",
+      "collector",
+      "person"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "collector",
+       "label": "stored, offset 1400",
+       "kind": "res"
+      },
+      {
+       "from": "collector",
+       "to": "person",
+       "label": "302 to the shop",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Raw log, partition 0",
+      "rows": {
+       "1398": "i-69 acme.hats",
+       "1399": "i-70 acme.shoes",
+       "1400": "i-71 acme.shoes"
+      }
+     }
+    },
+    {
+     "say": "The page is slow, so the person clicks again. It is the same impression with the same id. The collector does not judge it. The raw log keeps everything that happened, and the rules are applied later.",
+     "active": [
+      "person",
+      "collector",
+      "kafka"
+     ],
+     "packets": [
+      {
+       "from": "person",
+       "to": "collector",
+       "label": "the same link",
+       "kind": "req"
+      },
+      {
+       "from": "collector",
+       "to": "kafka",
+       "label": "i-71 again",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Raw log, partition 0",
+      "rows": {
+       "1399": "i-70 acme.shoes",
+       "1400": "i-71 acme.shoes",
+       "1401": "i-71 acme.shoes"
+      }
+     }
+    },
+    {
+     "say": "The aggregator reads both records. The first is new: one more click for the minute ten o'clock. The second id is already in memory, so it is a duplicate. It is counted too, but in another table. Every record gets exactly one verdict.",
+     "active": [
+      "kafka",
+      "w1"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "1400, 1401",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Worker memory, not saved yet",
+      "rows": {
+       "acme.shoes 10:00 billed": "+2 (i-70, i-71)",
+       "acme.shoes 10:00 duplicate": "+1",
+       "next offset": "1402"
+      }
+     }
+    },
+    {
+     "say": "Once a second the worker writes the difference and its new position in the log. Both are in one transaction. That is the whole secret of exact counting, and we will look at it when a worker dies.",
+     "active": [
+      "w1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "w1",
+       "to": "pg",
+       "label": "+2 clicks, position 1402",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "PostgreSQL",
+      "rows": {
+       "click_minute": "acme.shoes 10:00 p0: 2 clicks, $0.50",
+       "click_rejected_minute": "DUPLICATE: 1",
+       "partition_progress": "p0: next 1402, epoch 7"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "The advertiser sees two clicks after about a second, marked as not final. If they ask for the bill, the answer is no, not yet: clicks for this minute can still arrive. Guessing is fine for a chart, but not for money.",
+     "active": [
+      "pg",
+      "report",
+      "adv"
+     ],
+     "packets": [
+      {
+       "from": "report",
+       "to": "adv",
+       "label": "2 clicks, not final",
+       "kind": "res"
+      },
+      {
+       "from": "report",
+       "to": "adv",
+       "label": "bill: 409",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "PostgreSQL",
+      "rows": {
+       "click_minute": "acme.shoes 10:00 p0: 2 clicks, $0.50",
+       "final up to": "09:59",
+       "bill for 10:00": "refused for now"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "watermark",
+   "title": "When is a minute over?",
+   "summary": "Event time and the watermark in slow motion",
+   "steps": [
+    {
+     "say": "A click belongs to the minute in which it happened, not the minute in which it arrived. So when can we close ten o'clock? The worker keeps a watermark: the latest event time it has seen, minus thirty seconds.",
+     "active": [
+      "kafka",
+      "w1"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "happened 10:00:58",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Partition 0, watermark delay 30 s",
+      "rows": {
+       "latest event": "10:00:58",
+       "watermark": "10:00:28",
+       "window 10:00": "open, 1 click",
+       "window 10:01": "–"
+      }
+     },
+     "badges": [
+      {
+       "node": "w1",
+       "text": "10:00:28",
+       "tone": ""
+      }
+     ]
+    },
+    {
+     "say": "The next click happened at five seconds past ten oh one. It opens a new window. The old one stays open, because the watermark says ten, zero minutes, thirty-five seconds. Two windows are open at once, and that is normal.",
+     "active": [
+      "kafka",
+      "w1"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "happened 10:01:05",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Partition 0, watermark delay 30 s",
+      "rows": {
+       "latest event": "10:01:05",
+       "watermark": "10:00:35",
+       "window 10:00": "open, 1 click",
+       "window 10:01": "open, 1 click"
+      }
+     },
+     "badges": [
+      {
+       "node": "w1",
+       "text": "10:00:35",
+       "tone": ""
+      }
+     ]
+    },
+    {
+     "say": "Now one from a phone in a tunnel. It happened at ten, zero, fifty, and arrives twenty seconds later. By the clock on the wall its minute is over. By the watermark it is not. The click goes where it belongs.",
+     "active": [
+      "kafka",
+      "w1"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "happened 10:00:50",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Partition 0, watermark delay 30 s",
+      "rows": {
+       "latest event": "10:01:05",
+       "watermark": "10:00:35",
+       "window 10:00": "open, 2 clicks",
+       "window 10:01": "open, 1 click"
+      }
+     },
+     "ok": [
+      "w1"
+     ],
+     "badges": [
+      {
+       "node": "w1",
+       "text": "10:00:35",
+       "tone": ""
+      }
+     ]
+    },
+    {
+     "say": "A click from ten oh one, thirty. The watermark moves to ten oh one exactly, the end of the first window. That window is now closed for this partition. Nothing that comes later can change it.",
+     "active": [
+      "kafka",
+      "w1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "happened 10:01:30",
+       "kind": "event"
+      },
+      {
+       "from": "w1",
+       "to": "pg",
+       "label": "watermark 10:01:00",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Partition 0, watermark delay 30 s",
+      "rows": {
+       "latest event": "10:01:30",
+       "watermark": "10:01:00",
+       "window 10:00": "closed, 2 clicks",
+       "window 10:01": "open, 2 clicks"
+      }
+     },
+     "badges": [
+      {
+       "node": "w1",
+       "text": "10:01:00",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "One more for ten o'clock, but too late. It is a good click, so it is not thrown away. It is written down as late, and a replay will put it on the bill. A longer delay would catch more of these, and make every bill wait longer.",
+     "active": [
+      "kafka",
+      "w1"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "happened 10:00:55",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Partition 0, watermark delay 30 s",
+      "rows": {
+       "latest event": "10:01:30",
+       "watermark": "10:01:00",
+       "window 10:00": "closed, 2 clicks, 1 late",
+       "window 10:01": "open, 2 clicks"
+      }
+     },
+     "badges": [
+      {
+       "node": "w1",
+       "text": "LATE",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Here is a phone whose clock is set to next year. If we believed it, the watermark would jump a year ahead and every other click would be late. So event time is never later than the time of receipt, and the damage is two seconds.",
+     "active": [
+      "kafka",
+      "w1"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "claims 2027, got 10:01:32",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Partition 0, watermark delay 30 s",
+      "rows": {
+       "latest event": "10:01:32 (cut back)",
+       "watermark": "10:01:02",
+       "window 10:00": "closed, 2 clicks, 1 late",
+       "window 10:01": "open, 3 clicks"
+      }
+     },
+     "ok": [
+      "w1"
+     ],
+     "badges": [
+      {
+       "node": "w1",
+       "text": "10:01:02",
+       "tone": ""
+      }
+     ]
+    },
+    {
+     "say": "A minute is final for everybody only when all eight partitions have passed it. But partition five has no clicks at night. Its watermark stands still, and it would hold back every bill.",
+     "active": [
+      "w1",
+      "w2",
+      "pg"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Watermarks of the partitions",
+      "rows": {
+       "partition 0": "10:01:02",
+       "partition 5": "09:58:10",
+       "lowest = final up to": "09:58"
+      }
+     },
+     "bad": [
+      "w2"
+     ],
+     "badges": [
+      {
+       "node": "w2",
+       "text": "09:58:10",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "So after five quiet seconds the worker asks Kafka for the end of the log. If it matches the position, the partition is really empty, and its watermark follows the clock. If Kafka does not answer, nothing moves: silence is no proof.",
+     "active": [
+      "w2",
+      "kafka",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "w2",
+       "to": "kafka",
+       "label": "end of partition 5?",
+       "kind": "req"
+      },
+      {
+       "from": "kafka",
+       "to": "w2",
+       "label": "same as your position",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Watermarks of the partitions",
+      "rows": {
+       "partition 0": "10:01:40",
+       "partition 5": "10:01:38",
+       "lowest = final up to": "10:01"
+      }
+     },
+     "ok": [
+      "w2"
+     ],
+     "badges": [
+      {
+       "node": "w2",
+       "text": "10:01:38",
+       "tone": "ok"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crash",
+   "title": "Killed after the commit",
+   "summary": "Why position and counts share one transaction",
+   "steps": [
+    {
+     "say": "Worker one has read five hundred records of partition three, from position nine hundred to thirteen ninety-nine. All are good clicks. The database still has the state from before.",
+     "active": [
+      "kafka",
+      "w1"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "900 … 1399",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Partition 3",
+      "rows": {
+       "memory of worker 1": "+500 clicks",
+       "saved clicks": "880",
+       "saved position": "900",
+       "epoch": "7"
+      }
+     }
+    },
+    {
+     "say": "It writes the counts and the new position in one transaction, on the condition that the position is still nine hundred and the epoch is still seven. The commit succeeds. And in this very moment the process is killed.",
+     "active": [
+      "w1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "w1",
+       "to": "pg",
+       "label": "+500, 900 → 1400, epoch 7",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Partition 3",
+      "rows": {
+       "memory of worker 1": "gone",
+       "saved clicks": "1380",
+       "saved position": "1400",
+       "epoch": "7"
+      }
+     },
+     "bad": [
+      "w1"
+     ],
+     "badges": [
+      {
+       "node": "w1",
+       "text": "killed",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "Imagine for a moment that the position was kept somewhere else, and saved in a second step. The counts are in, the position is not. The next worker would start at nine hundred again and count five hundred clicks twice.",
+     "active": [
+      "pg"
+     ],
+     "packets": [],
+     "state": {
+      "title": "With two separate steps",
+      "rows": {
+       "saved clicks": "1380",
+       "saved position": "900",
+       "after the restart": "1880, wrong by 500"
+      }
+     },
+     "bad": [
+      "pg"
+     ],
+     "dim": [
+      "w1"
+     ],
+     "log": "A test in this project does exactly this, and counts too many"
+    },
+    {
+     "say": "Back to the real design. After ten seconds without a heartbeat, Kafka gives the partition to worker two. It claims it in the database: the epoch becomes eight, and the answer is, continue at fourteen hundred.",
+     "active": [
+      "w2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "w2",
+       "to": "pg",
+       "label": "claim partition 3",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "w2",
+       "label": "epoch 8, position 1400",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Partition 3",
+      "rows": {
+       "memory of worker 2": "empty",
+       "saved clicks": "1380",
+       "saved position": "1400",
+       "epoch": "8"
+      }
+     },
+     "dim": [
+      "w1"
+     ]
+    },
+    {
+     "say": "But which ids has worker one seen? That memory was never saved. It does not have to be, because the log is still there. Worker two reads the last sixteen minutes again, feeds the rules, and counts nothing.",
+     "active": [
+      "kafka",
+      "w2"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w2",
+       "label": "200 … 1399 again",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Partition 3",
+      "rows": {
+       "memory of worker 2": "1200 ids, counts per device",
+       "saved clicks": "1380",
+       "saved position": "1400",
+       "epoch": "8"
+      }
+     },
+     "dim": [
+      "w1"
+     ],
+     "badges": [
+      {
+       "node": "w2",
+       "text": "rebuilding",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "At fourteen hundred it begins to count. A copy of an old click arrives, and it is recognised, although this worker never judged the original. The verdict depends on the log alone, and not on who read it.",
+     "active": [
+      "kafka",
+      "w2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w2",
+       "label": "1400, 1401 (a copy)",
+       "kind": "event"
+      },
+      {
+       "from": "w2",
+       "to": "pg",
+       "label": "+1, 1400 → 1402, epoch 8",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Partition 3",
+      "rows": {
+       "memory of worker 2": "1201 ids",
+       "saved clicks": "1381",
+       "duplicates": "1",
+       "saved position": "1402",
+       "epoch": "8"
+      }
+     },
+     "ok": [
+      "w2",
+      "pg"
+     ],
+     "dim": [
+      "w1"
+     ]
+    },
+    {
+     "say": "What if worker one was only frozen, and now wakes up? It still believes it owns the partition, and tries to write. Epoch seven does not match eight. No row changes, the transaction is rolled back, and the old worker starts from the beginning.",
+     "active": [
+      "w1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "w1",
+       "to": "pg",
+       "label": "1400 → 1900, epoch 7",
+       "kind": "error"
+      },
+      {
+       "from": "pg",
+       "to": "w1",
+       "label": "0 rows",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Partition 3",
+      "rows": {
+       "write of worker 1": "refused",
+       "saved clicks": "1381",
+       "saved position": "1402",
+       "epoch": "8"
+      }
+     },
+     "ok": [
+      "pg"
+     ],
+     "bad": [
+      "w1"
+     ],
+     "badges": [
+      {
+       "node": "w1",
+       "text": "fenced",
+       "tone": "bad"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hot",
+   "title": "One ad gets everything",
+   "summary": "Finding a hot ad with 54 kilobytes, and splitting it safely",
+   "steps": [
+    {
+     "say": "A film star posts a link. The ad acme dot shoes now gets three thousand clicks each second, and all of them go to partition zero. More workers do not help, because a partition has only one owner.",
+     "active": [
+      "person",
+      "collector",
+      "kafka",
+      "w1"
+     ],
+     "packets": [
+      {
+       "from": "person",
+       "to": "collector",
+       "label": "3,000 clicks/s",
+       "kind": "req"
+      },
+      {
+       "from": "collector",
+       "to": "kafka",
+       "label": "all to partition 0",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Clicks per second",
+      "rows": {
+       "partition 0": "3,200",
+       "partitions 1 to 7": "200 each",
+       "limit for one ad": "1,000 per partition"
+      }
+     },
+     "bad": [
+      "w1"
+     ],
+     "badges": [
+      {
+       "node": "w1",
+       "text": "hot",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "Which ad is it? A counter for each of a million ads would be large. The worker uses a count-min sketch: five rows of two thousand seven hundred and nineteen counters. Each click raises one counter in each row, and the smallest one is the estimate.",
+     "active": [
+      "w1"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Count-min sketch, one pane of 10 s",
+      "rows": {
+       "row 1": "30,012",
+       "row 2": "30,000",
+       "row 3": "30,007",
+       "row 4": "30,000",
+       "row 5": "30,031",
+       "estimate = smallest": "30,000, so 3,000/s"
+      }
+     }
+    },
+    {
+     "say": "The sketch can count too high, when two ads share a counter, but never too low. So a hot ad cannot hide. The worker that owns the ad's home partition decides: four partitions are enough for three thousand.",
+     "active": [
+      "w1",
+      "splits"
+     ],
+     "packets": [
+      {
+       "from": "w1",
+       "to": "splits",
+       "label": "acme.shoes: 4, from 10:02:20",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Decision at 10:02:10",
+      "rows": {
+       "ad": "acme.shoes",
+       "splits before": "1",
+       "splits after": "4",
+       "for impressions from": "10:02:20"
+      }
+     }
+    },
+    {
+     "say": "The start lies ten seconds ahead, so that every collector has read the decision in time. And notice: it applies to impressions shown after that moment, not to clicks made after it. Why does that matter?",
+     "active": [
+      "splits",
+      "collector"
+     ],
+     "packets": [
+      {
+       "from": "splits",
+       "to": "collector",
+       "label": "acme.shoes: 4, from 10:02:20",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Decision at 10:02:10",
+      "rows": {
+       "ad": "acme.shoes",
+       "shown before 10:02:20": "partition 0",
+       "shown after 10:02:20": "0, 1, 2 or 3, by device"
+      }
+     }
+    },
+    {
+     "say": "Take an ad shown at ten oh two, fifteen, and clicked twice, once before and once after the change, through two different collectors. Both look at the same time, the time of the impression. Both choose partition zero. The copy is found.",
+     "active": [
+      "collector",
+      "kafka",
+      "w1"
+     ],
+     "packets": [
+      {
+       "from": "collector",
+       "to": "kafka",
+       "label": "i-90 → partition 0",
+       "kind": "event"
+      },
+      {
+       "from": "collector",
+       "to": "kafka",
+       "label": "i-90 copy → partition 0",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "The same impression, i-90",
+      "rows": {
+       "shown at": "10:02:15",
+       "sent at 10:02:16": "partition 0",
+       "sent at 10:02:31": "partition 0",
+       "verdicts": "VALID, DUPLICATE"
+      }
+     },
+     "ok": [
+      "w1"
+     ]
+    },
+    {
+     "say": "New impressions are spread by the hash of the device over partitions zero to three. One device always lands on the same one, so the limit of three clicks for each device still works without asking anybody.",
+     "active": [
+      "collector",
+      "kafka",
+      "w1",
+      "w2"
+     ],
+     "packets": [
+      {
+       "from": "collector",
+       "to": "kafka",
+       "label": "by device → 0, 1, 2, 3",
+       "kind": "event"
+      },
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "1,500/s",
+       "kind": "event"
+      },
+      {
+       "from": "kafka",
+       "to": "w2",
+       "label": "1,500/s",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Clicks per second",
+      "rows": {
+       "partition 0": "950",
+       "partition 1": "950",
+       "partition 2": "950",
+       "partition 3": "950",
+       "partitions 4 to 7": "200 each"
+      }
+     },
+     "ok": [
+      "w1",
+      "w2"
+     ]
+    },
+    {
+     "say": "Two workers now count the same ad. They write different rows, because the partition is part of the key. Nobody waits for a lock. The reader adds up four small rows, and that is the whole second stage.",
+     "active": [
+      "w1",
+      "w2",
+      "pg",
+      "report"
+     ],
+     "packets": [
+      {
+       "from": "w1",
+       "to": "pg",
+       "label": "rows for p0, p1",
+       "kind": "req"
+      },
+      {
+       "from": "w2",
+       "to": "pg",
+       "label": "rows for p2, p3",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "report",
+       "label": "sum of 4 rows",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "click_minute, acme.shoes 10:03",
+      "rows": {
+       "p0": "45,120",
+       "p1": "44,870",
+       "p2": "45,010",
+       "p3": "45,000",
+       "sum": "180,000"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fraud",
+   "title": "Clicks that nobody should pay for",
+   "summary": "The rules, and what a single partition cannot see",
+   "steps": [
+    {
+     "say": "A site owner earns a share of each click on their page. So they take one real link and send it again and again. The signature is genuine. But the impression has one id, and an id is billed once.",
+     "active": [
+      "person",
+      "collector",
+      "kafka",
+      "w1"
+     ],
+     "packets": [
+      {
+       "from": "person",
+       "to": "collector",
+       "label": "i-200, 50 times",
+       "kind": "error"
+      },
+      {
+       "from": "collector",
+       "to": "kafka",
+       "label": "50 records",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Impression i-200",
+      "rows": {
+       "VALID": "1",
+       "DUPLICATE": "49"
+      }
+     },
+     "bad": [
+      "person"
+     ]
+    },
+    {
+     "say": "What if they wait until we have forgotten the id? An impression can be billed for ten minutes. Then its window stays open for up to ninety seconds more. We remember ids for fourteen minutes. The second chance ends before the memory does.",
+     "active": [
+      "w1"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Impression i-200",
+      "rows": {
+       "billable until": "10:10:00",
+       "window closed by": "10:11:35 at the latest",
+       "id forgotten at": "10:15:00, at the earliest",
+       "second bill": "impossible"
+      }
+     },
+     "ok": [
+      "w1"
+     ]
+    },
+    {
+     "say": "Next they reload the page to get fresh impressions, and click each of them from the same browser. Ten clicks in one minute. Three are billed. For the other seven the advertiser pays nothing, and can see the reason.",
+     "active": [
+      "person",
+      "kafka",
+      "w1"
+     ],
+     "packets": [
+      {
+       "from": "person",
+       "to": "collector",
+       "label": "10 impressions, 1 device",
+       "kind": "error"
+      },
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "10 records",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "One device, one ad, 10:05",
+      "rows": {
+       "VALID": "3",
+       "REPEAT_CLICKER": "7"
+      }
+     },
+     "bad": [
+      "person"
+     ]
+    },
+    {
+     "say": "A crawler says so in its name. A script clicks twenty milliseconds after the ad was shown, faster than any hand. Each has its own rule. The order matters only for the reason we show, because every record gets just one verdict.",
+     "active": [
+      "kafka",
+      "w1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "5 records",
+       "kind": "event"
+      },
+      {
+       "from": "w1",
+       "to": "pg",
+       "label": "4 rows",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Verdicts at 10:06",
+      "rows": {
+       "VALID": "1",
+       "BOT_AGENT": "3",
+       "TOO_FAST": "1"
+      }
+     }
+    },
+    {
+     "say": "Now somebody smarter. One device clicks sixty different ads, one time each. The ads live on eight partitions, and each partition sees seven or eight polite clicks. No rule fires, and all sixty are billed. A stream that is split by ad is blind to this.",
+     "active": [
+      "kafka",
+      "w1",
+      "w2"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "30 ads",
+       "kind": "event"
+      },
+      {
+       "from": "kafka",
+       "to": "w2",
+       "label": "30 ads",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Device 9b1f",
+      "rows": {
+       "ads clicked": "60",
+       "seen by one partition": "7 or 8",
+       "billed": "60"
+      }
+     },
+     "bad": [
+      "w1",
+      "w2"
+     ]
+    },
+    {
+     "say": "The replay reads all partitions. It counts how many different ads each device has clicked, and sixty is more than fifty. All sixty clicks are taken off the bill. Fast and narrow first, slow and wide later: each covers the weakness of the other.",
+     "active": [
+      "kafka",
+      "replay",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "replay",
+       "label": "all 8 partitions",
+       "kind": "event"
+      },
+      {
+       "from": "replay",
+       "to": "pg",
+       "label": "DEVICE_FARM: 60",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Device 9b1f",
+      "rows": {
+       "ads clicked": "60",
+       "seen by the replay": "60",
+       "billed": "0",
+       "DEVICE_FARM": "60"
+      }
+     },
+     "ok": [
+      "replay"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "outage",
+   "title": "Kafka does not answer",
+   "summary": "People are sent on, and no click is lost",
+   "steps": [
+    {
+     "say": "The brokers cannot be reached. A person clicks an ad. The collector tries to write the click, and gets no answer. The person must not notice this: after a tenth of a second they are sent to the shop.",
+     "active": [
+      "person",
+      "collector",
+      "kafka"
+     ],
+     "packets": [
+      {
+       "from": "person",
+       "to": "collector",
+       "label": "GET /c/{token}",
+       "kind": "req"
+      },
+      {
+       "from": "collector",
+       "to": "kafka",
+       "label": "i-300",
+       "kind": "error"
+      },
+      {
+       "from": "collector",
+       "to": "person",
+       "label": "302 after 100 ms",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Collector",
+      "rows": {
+       "in memory": "1 click",
+       "on the disk": "0",
+       "answer to the person": "302"
+      }
+     },
+     "bad": [
+      "kafka"
+     ]
+    },
+    {
+     "say": "After five seconds the producer gives up. A browser will never send this click again, so the collector is the only one who still knows it. It writes the click to its own disk and forces it down.",
+     "active": [
+      "collector",
+      "spill"
+     ],
+     "packets": [
+      {
+       "from": "collector",
+       "to": "spill",
+       "label": "i-300",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Collector",
+      "rows": {
+       "in memory": "0",
+       "on the disk": "1 click",
+       "answer to the person": "302"
+      }
+     },
+     "bad": [
+      "kafka"
+     ],
+     "badges": [
+      {
+       "node": "spill",
+       "text": "1",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "An app gateway is different. It has its own buffer and can try again. So it gets an honest answer: five hundred and three, come back in five seconds. If we took the group and said yes, we would promise something we do not have.",
+     "active": [
+      "person",
+      "collector"
+     ],
+     "packets": [
+      {
+       "from": "person",
+       "to": "collector",
+       "label": "POST, 100 clicks",
+       "kind": "req"
+      },
+      {
+       "from": "collector",
+       "to": "person",
+       "label": "503, Retry-After 5",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Collector",
+      "rows": {
+       "in memory": "0",
+       "on the disk": "40 clicks",
+       "answer to the app": "503"
+      }
+     },
+     "bad": [
+      "kafka"
+     ],
+     "badges": [
+      {
+       "node": "spill",
+       "text": "40",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "The worker hears nothing either. Is the partition quiet, or is Kafka gone? It asks for the end of the log and gets no answer. So the watermark stays where it is, and no minute is called final while clicks are missing.",
+     "active": [
+      "w1",
+      "w2",
+      "kafka"
+     ],
+     "packets": [
+      {
+       "from": "w1",
+       "to": "kafka",
+       "label": "end of the log?",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Watermarks",
+      "rows": {
+       "clock": "10:20:40",
+       "partition 0": "10:19:28, not moved",
+       "final up to": "10:19"
+      }
+     },
+     "bad": [
+      "kafka"
+     ]
+    },
+    {
+     "say": "Kafka is back. The collector sends the file, five hundred clicks at a time, and deletes it only when all of them are stored. If it dies in between, some are sent twice. Their ids are the same, so that is harmless.",
+     "active": [
+      "spill",
+      "collector",
+      "kafka"
+     ],
+     "packets": [
+      {
+       "from": "spill",
+       "to": "collector",
+       "label": "40 clicks",
+       "kind": "event"
+      },
+      {
+       "from": "collector",
+       "to": "kafka",
+       "label": "40 clicks",
+       "kind": "event"
+      },
+      {
+       "from": "person",
+       "to": "collector",
+       "label": "the group again",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Collector",
+      "rows": {
+       "in memory": "0",
+       "on the disk": "0",
+       "answer to the app": "202"
+      }
+     },
+     "ok": [
+      "kafka",
+      "spill"
+     ]
+    },
+    {
+     "say": "The clicks carry the time when they happened, not the time of the repair. Some minutes have closed since then, so part of them is late. None is lost, but the live bill is too low. That is a job for the replay.",
+     "active": [
+      "kafka",
+      "w1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "140 clicks",
+       "kind": "event"
+      },
+      {
+       "from": "w1",
+       "to": "pg",
+       "label": "billed 108, late 32",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The 140 clicks of the outage",
+      "rows": {
+       "billed": "108",
+       "LATE": "32",
+       "lost": "0"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "replay",
+   "title": "An offline phone and a corrected bill",
+   "summary": "Count again, then switch all readers in one step",
+   "steps": [
+    {
+     "say": "The ad acme dot hats got twenty clicks. Three more happened in an aeroplane, eight minutes ago, and arrive now. Their minute is closed. The live count says twenty billed and three late.",
+     "active": [
+      "person",
+      "collector",
+      "kafka",
+      "w1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "person",
+       "to": "collector",
+       "label": "3 old clicks",
+       "kind": "req"
+      },
+      {
+       "from": "kafka",
+       "to": "w1",
+       "label": "3 old clicks",
+       "kind": "event"
+      },
+      {
+       "from": "w1",
+       "to": "pg",
+       "label": "LATE: 3",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "acme.hats",
+      "rows": {
+       "live, billed": "20",
+       "live, LATE": "3",
+       "readers see": "20"
+      }
+     }
+    },
+    {
+     "say": "Once an hour a replay starts. It is the same program with the same rules, because two versions of the rules would never agree. It takes a lock, and it refuses a range that is not closed yet.",
+     "active": [
+      "replay",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "replay",
+       "to": "pg",
+       "label": "lock, is 09:50 to 10:05 closed?",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "replay",
+       "label": "yes, final up to 10:05",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "acme.hats",
+      "rows": {
+       "live, billed": "20",
+       "live, LATE": "3",
+       "replay": "run 12, RUNNING",
+       "readers see": "20"
+      }
+     }
+    },
+    {
+     "say": "It reads the raw log of these minutes twice. On the first pass it learns what each device did on all ads. On the second it judges every click. For somebody who looks back, there is no such thing as late.",
+     "active": [
+      "kafka",
+      "replay"
+     ],
+     "packets": [
+      {
+       "from": "kafka",
+       "to": "replay",
+       "label": "pass one: devices",
+       "kind": "event"
+      },
+      {
+       "from": "kafka",
+       "to": "replay",
+       "label": "pass two: verdicts",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "acme.hats",
+      "rows": {
+       "live, billed": "20",
+       "replay": "run 12: 23 counted",
+       "LATE in the replay": "0",
+       "readers see": "20"
+      }
+     }
+    },
+    {
+     "say": "The result is written as new rows with the number of the run. The old rows are not touched. If the replay died now, no reader would ever know that it existed.",
+     "active": [
+      "replay",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "replay",
+       "to": "pg",
+       "label": "rows of run 12",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "acme.hats",
+      "rows": {
+       "click_minute": "20",
+       "replay_minute, run 12": "23",
+       "published": "no",
+       "readers see": "20"
+      }
+     }
+    },
+    {
+     "say": "Before it is published, somebody has to doubt it. If the total changes by more than twenty percent, the run is held, and a person must look. A wrong rule can destroy a day of bills much faster than late clicks can.",
+     "active": [
+      "replay",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "replay",
+       "to": "pg",
+       "label": "before 1,861, after 1,864",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Total of the range",
+      "rows": {
+       "before": "1,861",
+       "after": "1,864",
+       "change": "0.16 %",
+       "limit": "20 %",
+       "decision": "publish"
+      }
+     },
+     "ok": [
+      "replay"
+     ]
+    },
+    {
+     "say": "Publishing is one small transaction: for each minute, one row says, use run twelve. All readers go through a view that looks there first. They see the old bill or the new one, and never a mixture.",
+     "active": [
+      "replay",
+      "pg",
+      "report"
+     ],
+     "packets": [
+      {
+       "from": "replay",
+       "to": "pg",
+       "label": "15 minutes → run 12",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "report",
+       "label": "23",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "acme.hats",
+      "rows": {
+       "click_minute": "20",
+       "replay_minute, run 12": "23",
+       "published": "run 12",
+       "readers see": "23"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "And if the run was wrong after all? Point the minutes back, and the old numbers return, because nothing was overwritten. An auditor can still see both, and the difference between them, for each ad.",
+     "active": [
+      "pg",
+      "report",
+      "adv"
+     ],
+     "packets": [
+      {
+       "from": "report",
+       "to": "adv",
+       "label": "bill: 23 clicks, $5.75",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "acme.hats",
+      "rows": {
+       "live": "20",
+       "run 12": "23",
+       "difference": "+3",
+       "bill": "23 × $0.25 = $5.75"
+      }
+     },
+     "ok": [
+      "report"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "growth",
+   "title": "What breaks when it grows",
+   "summary": "The same picture with a billion clicks a day, and with ten billion",
+   "steps": [
+    {
+     "say": "One billion clicks a day are about twelve thousand each second, and five times as many at the peak. Compressed, that is about four megabytes a second for the log. For Kafka this is a quiet day. The number of clicks is not the problem.",
+     "active": [
+      "person",
+      "collector",
+      "kafka"
+     ],
+     "packets": [
+      {
+       "from": "collector",
+       "to": "kafka",
+       "label": "57,870 clicks/s",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "One billion clicks a day",
+      "rows": {
+       "average": "11,574/s",
+       "peak": "57,870/s",
+       "into the log": "4 MB/s, compressed",
+       "problem": "not here"
+      }
+     },
+     "ok": [
+      "kafka"
+     ]
+    },
+    {
+     "say": "Collectors keep nothing that others need, so we add more of them. For the log we choose sixty-four partitions on the first day. This number can never change later, because the home of every ad depends on it.",
+     "active": [
+      "collector",
+      "kafka"
+     ],
+     "packets": [],
+     "state": {
+      "title": "One billion clicks a day",
+      "rows": {
+       "collectors": "3 to 20",
+       "partitions": "64, fixed for ever",
+       "workers": "8, with 8 partitions each"
+      }
+     },
+     "badges": [
+      {
+       "node": "kafka",
+       "text": "64 partitions",
+       "tone": ""
+      }
+     ]
+    },
+    {
+     "say": "Each worker remembers ids for fourteen minutes. At the peak that is fifty-two million ids, and with about twenty bytes for each, one gigabyte over all workers. Still fine. As text in a hash map it would be almost seven.",
+     "active": [
+      "w1",
+      "w2"
+     ],
+     "packets": [],
+     "state": {
+      "title": "One billion clicks a day",
+      "rows": {
+       "ids in memory": "52 million",
+       "as fingerprints": "1.0 GB",
+       "as strings in a map": "6.7 GB"
+      }
+     },
+     "ok": [
+      "w1",
+      "w2"
+     ]
+    },
+    {
+     "say": "Now the database. If nearly every click lands on another ad, aggregation hardly helps within one second, and we write up to fifty-eight thousand rows a second. This is the first thing that breaks.",
+     "active": [
+      "w1",
+      "w2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "w1",
+       "to": "pg",
+       "label": "29,000 rows/s",
+       "kind": "error"
+      },
+      {
+       "from": "w2",
+       "to": "pg",
+       "label": "29,000 rows/s",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "One billion clicks a day",
+      "rows": {
+       "checkpoint every": "1 s",
+       "rows a second, worst case": "57,870",
+       "numbers visible after": "1 to 2 s"
+      }
+     },
+     "bad": [
+      "pg"
+     ],
+     "badges": [
+      {
+       "node": "pg",
+       "text": "too many rows",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "The cheapest cure costs no machine: save every ten seconds instead of every second. Clicks on the same ad then fall into the same row. The numbers on the dashboard become ten seconds older. Is that worth it? That is a question for the people who read them.",
+     "active": [
+      "w1",
+      "w2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "w1",
+       "to": "pg",
+       "label": "fewer, fuller rows",
+       "kind": "req"
+      },
+      {
+       "from": "w2",
+       "to": "pg",
+       "label": "fewer, fuller rows",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "One billion clicks a day",
+      "rows": {
+       "checkpoint every": "10 s",
+       "rows a second": "fewer, clicks share rows",
+       "numbers visible after": "10 s"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "With ten times more, one database is not enough. Give each group of advertisers its own, and let each partition of the log belong to one of them. Then position and counts are still in the same transaction. That rule survives every size.",
+     "active": [
+      "kafka",
+      "w1",
+      "w2",
+      "pg"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Ten billion clicks a day",
+      "rows": {
+       "peak": "578,700/s",
+       "partitions": "512",
+       "databases": "several, by advertiser",
+       "still true": "position + counts in one transaction"
+      }
+     },
+     "ok": [
+      "pg"
+     ],
+     "badges": [
+      {
+       "node": "pg",
+       "text": "one of several",
+       "tone": ""
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

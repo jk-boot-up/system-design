@@ -1,0 +1,15 @@
+flowchart LR
+  P[Person or app] -->|link or group of clicks| C[click-collector]
+  C -->|"signature checked, address and device replaced by pseudonyms"| R[(clicks.raw<br/>Kafka, 7 days)]
+  C -. "Kafka away" .-> D[(spill file<br/>on the disk)]
+  D -. "Kafka back" .-> R
+  R --> A[click-aggregator]
+  A -->|"counts + log position, one transaction"| M[(click_minute<br/>click_rejected_minute<br/>partition_progress)]
+  A -->|split decisions| S[(ad-splits<br/>compacted)]
+  S --> C
+  R --> Y[replay]
+  Y -->|new rows with a run id| N[(replay_minute<br/>published_minute)]
+  M --> V{{view ad_minute}}
+  N --> V
+  V --> T[report-api]
+  T -->|counts, bills, reasons| U[Advertiser]

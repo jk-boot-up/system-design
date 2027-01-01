@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: ad-click-aggregation }
+resources: [collector.yaml, aggregator.yaml, report.yaml, network.yaml]
+configMapGenerator:
+  - name: ad-clicks
+    literals:
+      - KAFKA_BOOTSTRAP=kafka.ad-click-aggregation-data:9092
+      - DB_URL=jdbc:postgresql://postgres.ad-click-aggregation-data:5432/clicks
+      - RAW_PARTITIONS=64
+      - TOPIC_REPLICAS=3
+      - WATERMARK_DELAY_MS=30000
+# The secret "ad-clicks-secrets" (token-secrets, privacy-secret, partner-keys, db-username, db-password, reporter-username, reporter-password,
+# report-keys) is created by the platform and never committed. DEV_IMPRESSIONS is not set anywhere here: it would let anyone sign clicks.

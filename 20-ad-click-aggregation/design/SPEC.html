@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Ad click aggregation</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification">Specification</h1>
+<h2 id="the-problem">The problem <a class="headerlink" href="#the-problem" title="Permanent link">#</a></h2>
+<p>An advertiser puts an ad on many pages and pays for each click. A page can produce a click twice (a double tap, a retry), late (a phone in an aeroplane), or falsely (a program, a site owner who wants the money). The system turns this stream into numbers that a person can be billed for.</p>
+<p>Two readers want different things from the same clicks. The <strong>dashboard</strong> wants to see something now and does not mind if it changes. The <strong>bill</strong> wants a number that never changes without a trace. Most of the design comes from serving both from one stream.</p>
+<h2 id="what-it-must-do">What it must do <a class="headerlink" href="#what-it-must-do" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Requirement</th>
+<th>Where it is checked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Accept a click from a link on a page and send the person on</td>
+<td><code>CollectorIT</code>, smoke test</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Accept groups of clicks from apps and partners, also hours old</td>
+<td><code>CollectorIT</code>, smoke test</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Count clicks and money for each ad and minute, by the time the click happened</td>
+<td><code>PartitionAggregatorTest</code></td>
+</tr>
+<tr>
+<td>F4</td>
+<td>Bill one impression at most once</td>
+<td><code>AdjudicatorTest</code>, <code>aTokenCannotBeBilledTwiceHoweverLongSomeoneWaits</code></td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Leave out clicks of crawlers, scripts, repeat clickers and click farms, and give the reason</td>
+<td><code>AdjudicatorTest</code>, <code>RecountTest</code></td>
+</tr>
+<tr>
+<td>F6</td>
+<td>Say for each minute whether its count is final, and refuse a bill before that</td>
+<td><code>ReportIT</code>, smoke test</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>Keep late clicks and put them on the bill later</td>
+<td><code>WorkerIT</code>, smoke test</td>
+</tr>
+<tr>
+<td>F8</td>
+<td>Count any closed range again from the raw log and replace the numbers in one step</td>
+<td><code>WorkerIT</code></td>
+</tr>
+<tr>
+<td>F9</td>
+<td>Show the ads with the most clicks</td>
+<td><code>ReportIT</code></td>
+</tr>
+<tr>
+<td>F10</td>
+<td>Notice an ad that is too hot for one partition and spread it, without breaking F3 and F4</td>
+<td><code>SketchAndSplitTest</code>, <code>WorkerIT</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="how-well-it-must-do-it">How well it must do it <a class="headerlink" href="#how-well-it-must-do-it" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>N1</td>
+<td><strong>Exact.</strong> Each record of the raw log is in the counts exactly once, whatever process dies at whatever moment</td>
+</tr>
+<tr>
+<td>N2</td>
+<td><strong>Accountable.</strong> Each record has exactly one verdict; the verdicts of all tables add up to the length of the log</td>
+</tr>
+<tr>
+<td>N3</td>
+<td><strong>Fresh.</strong> A click is visible within 5 seconds (99 of 100)</td>
+</tr>
+<tr>
+<td>N4</td>
+<td><strong>Final soon.</strong> A minute is final within 2 minutes after its end</td>
+</tr>
+<tr>
+<td>N5</td>
+<td><strong>Never in the way.</strong> A person who clicks waits at most 100 ms for the bookkeeping, also when Kafka is gone</td>
+</tr>
+<tr>
+<td>N6</td>
+<td><strong>No accepted click is lost</strong> when Kafka, PostgreSQL or a worker fails</td>
+</tr>
+<tr>
+<td>N7</td>
+<td>One billion clicks a day, with a peak of five times the average, by adding machines and not by changing the design</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-it-does-not-do">What it does not do <a class="headerlink" href="#what-it-does-not-do" title="Permanent link">#</a></h2>
+<ul>
+<li>It does not choose ads, run auctions or stop an ad when its budget is used up. The price comes with the impression.</li>
+<li>It does not count impressions. The same pipeline could, but there are about a hundred times more of them, and other limits would apply.</li>
+<li>It does not break numbers down by country or device type. The <a href="16-interview-guide.html">interview guide</a> discusses what that would cost.</li>
+<li>It does not detect organised fraud over weeks. It keeps the raw data and offers a safe way to correct the bill.</li>
+</ul>
+<h2 id="words">Words <a class="headerlink" href="#words" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Impression</td>
+<td>an ad was shown once to one person; the unit that can be billed once</td>
+</tr>
+<tr>
+<td>Event time</td>
+<td>when the click happened; the device says so, and it is never taken to be later than the receipt</td>
+</tr>
+<tr>
+<td>Window</td>
+<td>one minute of event time</td>
+</tr>
+<tr>
+<td>Watermark</td>
+<td>&quot;all clicks up to this time have probably arrived&quot;; the latest event time seen, minus a fixed delay</td>
+</tr>
+<tr>
+<td>Late</td>
+<td>a good click whose window was closed when it was read</td>
+</tr>
+<tr>
+<td>Checkpoint</td>
+<td>counts since the last time, and the position in the log, saved together</td>
+</tr>
+<tr>
+<td>Epoch</td>
+<td>a number that grows with every new owner of a partition; it keeps out old owners</td>
+</tr>
+<tr>
+<td>Verdict</td>
+<td>what was decided about one record: billed, or one of eight reasons why not</td>
+</tr>
+<tr>
+<td>Replay</td>
+<td>counting a closed range again from the raw log</td>
+</tr>
+<tr>
+<td>Micros</td>
+<td>millionths of a dollar</td>
+</tr>
+</tbody>
+</table>
+<h2 id="rules-for-a-click">Rules for a click <a class="headerlink" href="#rules-for-a-click" title="Permanent link">#</a></h2>
+<p>A click is billed if all of these are true, checked in this order: its impression was not seen in the last 14 minutes; the user agent is not a crawler; it happened between 150 milliseconds and 10 minutes after the impression; it is among the first 3 of its device and the
+first 60 of its network address for this ad in this minute; and its window is still open. All limits are settings.</p>
+<p>One relation between the settings is checked when a worker starts. Ids must be remembered for longer than <em>life of an impression + watermark delay + one window</em>, plus one minute because ids are kept in whole minutes. Otherwise a kept token could be billed twice. With the
+defaults: 10 min + 30 s + 1 min + 1 min = 12.5 minutes, and the memory is 14.</p>
+<h2 id="failure-behaviour">Failure behaviour <a class="headerlink" href="#failure-behaviour" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What fails</th>
+<th>Person who clicks</th>
+<th>Live numbers</th>
+<th>Bill</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A worker</td>
+<td>nothing</td>
+<td>up to about 10 s older for its partitions</td>
+<td>correct</td>
+</tr>
+<tr>
+<td>Kafka</td>
+<td>sent on after 100 ms</td>
+<td>stand still</td>
+<td>correct after a replay; many clicks of the outage are late</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>nothing</td>
+<td>stand still, then catch up</td>
+<td>correct</td>
+</tr>
+<tr>
+<td>A collector</td>
+<td>the next one answers</td>
+<td>nothing</td>
+<td>clicks in its memory that were not yet stored are lost: at most those of the last milliseconds, or up to 5 seconds of web clicks if Kafka fails at the same time</td>
+</tr>
+<tr>
+<td>The report API</td>
+<td>nothing</td>
+<td>not readable</td>
+<td>correct</td>
+</tr>
+</tbody>
+</table>
+<p>The third column of the collector row is the one honest gap in N6. It is discussed in <a href="adr/0005-acknowledge-and-spill.html">ADR 0005</a>.</p>
+<h2 id="done-when">Done when <a class="headerlink" href="#done-when" title="Permanent link">#</a></h2>
+<p>All tests in the third column pass; the smoke test passes on the local stack; after a minute of load the billed clicks equal the sent ones, less the copies; and a killed worker changes no number.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<configuration>
+  <appender name="out" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="ch.qos.logback.classic.encoder.JsonEncoder">
+      <withFormattedMessage>true</withFormattedMessage><withMessage>false</withMessage><withArguments>false</withArguments><withContext>false</withContext><withSequenceNumber>false</withSequenceNumber><withNanoseconds>false</withNanoseconds>
+    </encoder>
+  </appender>
+  <logger name="org.apache.kafka" level="WARN"/>
+  <logger name="org.flywaydb" level="WARN"/>
+  <logger name="com.zaxxer.hikari" level="WARN"/>
+  <root level="INFO"><appender-ref ref="out"/></root>
+</configuration>

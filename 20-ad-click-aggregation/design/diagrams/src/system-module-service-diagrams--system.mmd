@@ -1,0 +1,5 @@
+flowchart TB
+  ADS[Ad server] -. "signed links" .-> WEB[Web pages and apps]
+  WEB --> SYS["Ad click aggregation"]
+  SYS --> ADV[Advertisers: counts and bills]
+  SYS --> OPS[Operators: freshness, replays]

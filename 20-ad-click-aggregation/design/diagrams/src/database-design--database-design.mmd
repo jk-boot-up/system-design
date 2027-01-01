@@ -1,0 +1,61 @@
+erDiagram
+  partition_progress ||--o{ click_minute : "position covers"
+  partition_progress ||--o{ click_rejected_minute : "position covers"
+  partition_progress ||--o{ poison_record : "position covers"
+  replay_run ||--o{ replay_minute : has
+  replay_run ||--o{ replay_rejected_minute : has
+  replay_run ||--o{ published_minute : "is in force for"
+  click_minute {
+    text ad_id PK
+    timestamptz window_start PK
+    smallint source_partition PK
+    bigint clicks
+    bigint spend_micros
+  }
+  click_rejected_minute {
+    text ad_id PK
+    timestamptz window_start PK
+    smallint source_partition PK
+    text reason PK
+    bigint clicks
+  }
+  partition_progress {
+    smallint source_partition PK
+    bigint next_offset
+    bigint epoch
+    text owner
+    bigint watermark_ms
+    bigint max_received_ms
+  }
+  poison_record {
+    smallint source_partition PK
+    bigint log_offset PK
+    text error
+    bytea payload
+  }
+  replay_run {
+    bigint run_id PK
+    timestamptz range_start
+    timestamptz range_end
+    text status
+    bigint clicks_before
+    bigint clicks_after
+  }
+  replay_minute {
+    bigint run_id PK
+    text ad_id PK
+    timestamptz window_start PK
+    bigint clicks
+    bigint spend_micros
+  }
+  replay_rejected_minute {
+    bigint run_id PK
+    text ad_id PK
+    timestamptz window_start PK
+    text reason PK
+    bigint clicks
+  }
+  published_minute {
+    timestamptz window_start PK
+    bigint run_id FK
+  }

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Ad click aggregation</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="01-high-level-design">01 High-level design</h1>
+<figure class="diagram"><img alt="High-level design diagram" src="diagrams/high-level-design--high-level-design.light.svg" data-light="diagrams/high-level-design--high-level-design.light.svg" data-dark="diagrams/high-level-design--high-level-design.dark.svg" loading="lazy"></figure>
+<h2 id="the-idea-in-five-sentences">The idea in five sentences <a class="headerlink" href="#the-idea-in-five-sentences" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Write down first, decide later.</strong> The collector checks only the signature and appends the click to a log. All rules run behind the log, so they can be run again.</li>
+<li><strong>Count by the time it happened.</strong> Clicks are added to minutes of event time. A watermark says when a minute is probably complete.</li>
+<li><strong>One transaction holds the counts and the position in the log.</strong> Whoever continues after a crash starts at exactly the first record that is not counted.</li>
+<li><strong>Memory is rebuilt, not saved.</strong> To find copies, a worker has to know the ids of the last minutes. After a crash it reads these minutes of the log again.</li>
+<li><strong>Correct beside, not on top.</strong> A replay writes new rows and then switches the readers over. Old numbers stay where they were.</li>
+</ol>
+<h2 id="the-parts">The parts <a class="headerlink" href="#the-parts" title="Permanent link">#</a></h2>
+<p><strong>click-collector</strong> (Spring Boot). Checks the HMAC signature of the link, replaces address and device with pseudonyms, picks the partition, writes to Kafka with <code>acks=all</code>, and answers. It has no opinion about fraud. While Kafka is away, web clicks go to its disk,
+and apps are asked to try again. Any number of copies can run.</p>
+<p><strong>Kafka, topic <code>clicks.raw</code>.</strong> The source of truth, kept for 7 days. An ad has a home partition, so one worker sees all its clicks and can find copies and repeat clickers without asking others.</p>
+<p><strong>click-aggregator</strong> (plain Java). Each worker owns some partitions. For each it keeps the difference since the last checkpoint, the ids of the last 14 minutes, counts per device and address for the current minute, and a count-min sketch. Once a second it writes the difference to
+PostgreSQL.</p>
+<p><strong>PostgreSQL.</strong> Counts per ad, minute and partition; rejected clicks by reason; the position of each partition with an epoch that keeps out old owners.</p>
+<p><strong>replay.</strong> The same image with other arguments. It counts a closed range again, sees all partitions at once, accepts late clicks, and publishes the result if the change is plausible.</p>
+<p><strong>report-api</strong> (Spring Boot). Reads through two views that know whether the stream or a replay is in force. It says for each minute whether it is final, and refuses a bill for minutes that are not.</p>
+<h2 id="stream-and-batch-but-only-one-set-of-rules">Stream and batch, but only one set of rules <a class="headerlink" href="#stream-and-batch-but-only-one-set-of-rules" title="Permanent link">#</a></h2>
+<p>Two classic shapes exist for this problem. One runs a fast, inexact stream beside a slow, exact batch, with two programs. The other has only a stream, and corrects by running the stream again. This design is close to the second: the rules exist once, in the class <code>Adjudicator</code>, and stream and
+replay both call it. The replay adds what only a look back can offer: no click is late, and a device can be judged by all its clicks. <a href="adr/0001-own-worker-instead-of-a-framework.html">ADR 0001</a> and <a href="adr/0006-replay-with-the-same-rules.html">ADR 0006</a> give the reasons.</p>
+<h2 id="what-is-guaranteed-and-by-what">What is guaranteed, and by what <a class="headerlink" href="#what-is-guaranteed-and-by-what" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Guarantee</th>
+<th>Mechanism</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A record is counted exactly once</td>
+<td>position and counts in one transaction, conditional on epoch and old position</td>
+</tr>
+<tr>
+<td>An impression is billed at most once</td>
+<td>its id is remembered for longer than it can be billed; all copies reach the same partition</td>
+</tr>
+<tr>
+<td>The verdict does not depend on crashes</td>
+<td>every rule is a function of the last 16 minutes of the log</td>
+</tr>
+<tr>
+<td>A final minute never changes silently</td>
+<td>later clicks are LATE; only a replay with a number changes the bill</td>
+</tr>
+<tr>
+<td>One bad device cannot disturb time</td>
+<td>event time is cut back to the time of receipt</td>
+</tr>
+<tr>
+<td>A quiet partition does not stop time</td>
+<td>the broker confirms the end of the log, then the watermark follows the clock</td>
+</tr>
+</tbody>
+</table>
+<p>&quot;Exactly once&quot; is about the effect, not about delivery. The same record is delivered again after each crash. It is only <em>counted</em> once.</p>
+<h2 id="where-it-bends">Where it bends <a class="headerlink" href="#where-it-bends" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>The slowest partition decides when a minute is final.</strong> One hanging worker delays all bills. Live numbers of other ads are not affected.</li>
+<li><strong>The limit per address is per partition.</strong> For an ad that is split over 4 partitions, an address could get 4 × 60 clicks billed in the stream. The replay counts over all partitions and corrects it.</li>
+<li><strong>PostgreSQL has one primary.</strong> It receives a few thousand rows a second at the size of a billion clicks a day, which is well within its means; ten times more needs a second one or another kind of database (<a href="14-capacity-and-performance.html">capacity</a>).</li>
+<li><strong>Kafka holds the only copy of the raw clicks.</strong> After 7 days a bill cannot be recounted. In production the log is also copied to object storage; that part is not built here.</li>
+</ul>
+<h2 id="technology">Technology <a class="headerlink" href="#technology" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Choice</th>
+<th>Because</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A log that can be read again</td>
+<td>Kafka</td>
+<td>replay by time, order within a partition, one owner for each partition</td>
+</tr>
+<tr>
+<td>Counts and positions in one transaction</td>
+<td>PostgreSQL</td>
+<td>the transaction is the whole trick; no other store has to take part</td>
+</tr>
+<tr>
+<td>Stream program</td>
+<td>own worker, plain Java</td>
+<td>the brief of this folder is to show how it works; when to take Flink or Kafka Streams is in ADR 0001</td>
+</tr>
+<tr>
+<td>Web services</td>
+<td>Spring Boot with virtual threads</td>
+<td>ordinary HTTP work: validation, problem documents, health, metrics</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

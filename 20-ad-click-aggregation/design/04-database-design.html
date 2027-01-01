@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 Database design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Ad click aggregation</a>
+  <span class="src">04-database-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="04-database-design">04 Database design</h1>
+<p>PostgreSQL 18, one database, owned by the aggregator (<code>services/click-aggregator/src/main/resources/db/migration/V1__click_counts.sql</code>). The report API reads through a role that has only <code>SELECT</code>.</p>
+<figure class="diagram"><img alt="Database design diagram" src="diagrams/database-design--database-design.light.svg" data-light="diagrams/database-design--database-design.light.svg" data-dark="diagrams/database-design--database-design.dark.svg" loading="lazy"></figure>
+<h2 id="the-three-decisions-in-this-schema">The three decisions in this schema <a class="headerlink" href="#the-three-decisions-in-this-schema" title="Permanent link">#</a></h2>
+<p><strong>The partition is part of the key.</strong> A split ad is counted by several workers at the same time. If they all added to one row, each would wait for the row lock of the others, once a second, exactly for the
+busiest ad. With the partition in the key every row has one writer. The price is that a reader adds up to 8 rows (up to 64 in a large setup) for a minute of a split ad; an ad that is not split still has one.</p>
+<p><strong>The position is in the same database as the counts.</strong> <code>partition_progress</code> is not bookkeeping on the side. The transaction that adds counts also moves <code>next_offset</code>, with the condition that it still has the expected value and
+that the <code>epoch</code> is still ours:</p>
+<pre><code class="language-sql">UPDATE partition_progress SET next_offset = ?, watermark_ms = ?, max_received_ms = ?, updated_at = now()
+ WHERE source_partition = ? AND epoch = ? AND next_offset = ?
+</code></pre>
+<p>If no row changes, the whole transaction is rolled back. That one condition covers three cases: a worker that lost its partition, a checkpoint that is sent twice, and two workers that both believe they are the owner.</p>
+<p><strong>A replay never overwrites.</strong> Its rows carry a run id. <code>published_minute</code> says which run is in force for a minute; if there is no row, the live counts are. Publishing an hour is 60 small rows in one transaction, whatever the number of ads.
+The views <code>ad_minute</code> and <code>ad_rejected_minute</code> hide the choice from every reader. Going back to an earlier run is the same small change.</p>
+<h2 id="access-paths">Access paths <a class="headerlink" href="#access-paths" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clicks of one ad over time</td>
+<td>primary key <code>(ad_id, window_start, …)</code>: a day is one range of at most 1,440 rows for each partition of the ad</td>
+</tr>
+<tr>
+<td>Checkpoint</td>
+<td>the same key, for the conflict check</td>
+</tr>
+<tr>
+<td>Top ads in a range</td>
+<td><code>click_minute_by_time (window_start)</code>, then a sum over all ads of the range: the expensive one</td>
+</tr>
+<tr>
+<td>Is a minute final?</td>
+<td>the lowest <code>watermark_ms</code> of a table with as many rows as partitions</td>
+</tr>
+</tbody>
+</table>
+<h2 id="size-and-lifetime">Size and lifetime <a class="headerlink" href="#size-and-lifetime" title="Permanent link">#</a></h2>
+<p>A row of <code>click_minute</code> is about 100 bytes with its two index entries (24 bytes header, about 20 for the ad id, 8 + 2 + 8 + 8 for the rest, plus the key again in the index). 100,000 active ads in a minute make
+100,000 × 1,440 × 100 bytes = 14.4 GB a day. So minutes are not kept for ever: a sensible plan is 90 days in minutes and then one row for each hour. Neither the clean-up nor the hourly table is built here; at this size the table should first be
+partitioned by day, so that an old day is dropped and not deleted row by row.</p>
+<p><code>partition_progress</code> is written once a second for each partition and has a handful of rows. Its dead row versions are removed by the normal autovacuum; at 64 partitions that is 5.5 million updates a day, still small.</p>
+<h2 id="types">Types <a class="headerlink" href="#types" title="Permanent link">#</a></h2>
+<p>Money is a <code>bigint</code> in millionths of a dollar; sums of integers do not round. Windows are <code>timestamptz</code>, so a query in a local time zone cannot shift them. Watermarks are milliseconds as <code>bigint</code>, because they are compared with the
+timestamps in Kafka and never shown as they are.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

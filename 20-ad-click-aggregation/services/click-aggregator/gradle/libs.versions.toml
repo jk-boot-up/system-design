@@ -1,0 +1,21 @@
+[versions]
+java = "25"
+spring-boot = "4.2.1"
+testcontainers = "2.0.5"
+
+[libraries]
+# Only the list of tested versions is taken from Spring Boot; the framework itself is not on the class path.
+boot-versions = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+kafka-clients = { module = "org.apache.kafka:kafka-clients" }
+jackson = { module = "tools.jackson.core:jackson-databind" }
+hikari = { module = "com.zaxxer:HikariCP" }
+flyway-core = { module = "org.flywaydb:flyway-core" }
+flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+postgresql = { module = "org.postgresql:postgresql" }
+micrometer-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
+logback = { module = "ch.qos.logback:logback-classic" }
+junit = { module = "org.junit.jupiter:junit-jupiter" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+assertj = { module = "org.assertj:assertj-core" }
+testcontainers-kafka = { module = "org.testcontainers:testcontainers-kafka", version.ref = "testcontainers" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }

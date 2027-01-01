@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph host["your computer, 127.0.0.1"]
+    direction TB
+    subgraph net["compose project ad-click-aggregation, at most 1.9 GB"]
+      K["kafka 4.1.0<br/>:21092 · 600 MB<br/>8 partitions"]
+      G["postgres 18.7<br/>:21032 · 192 MB"]
+      C["collector<br/>:21080 · 288 MB"]
+      A1["aggregator-1<br/>:21082 · 288 MB"]
+      A2["aggregator-2<br/>:21083 · 288 MB"]
+      R["report<br/>:21081 · 256 MB"]
+      V[("volume spill")]
+    end
+  end
+  C --> K
+  C --- V
+  K --> A1 --> G
+  K --> A2 --> G
+  G --> R

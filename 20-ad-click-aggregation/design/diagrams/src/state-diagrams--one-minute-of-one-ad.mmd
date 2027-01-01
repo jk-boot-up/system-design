@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> Open: the click that begins it
+  Open --> Open: more clicks, shown at once as not final
+  Open --> Final: every partition's watermark passed its end
+  Final --> Final: late clicks are kept beside it
+  Final --> Corrected: a replay is published
+  Corrected --> Corrected: a newer replay is published
