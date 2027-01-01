@@ -1,0 +1,20 @@
+classDiagram
+  class LoadingCache {
+    +get(key, loader, protection) Result
+    +invalidate(key)
+  }
+  class CacheClient {
+    +getOrLease(key) Lookup
+    +setWithLease(...) boolean
+    +delete(key) boolean
+    +map() ClusterMap
+  }
+  LoadingCache --> CacheClient
+  LoadingCache *-- SingleFlight
+  LoadingCache *-- NearCache
+  LoadingCache ..> EarlyRefresh
+  LoadingCache ..> Envelope
+  CacheClient *-- CircuitBreaker : one per node
+  CacheClient *-- NodeConnection : two per node
+  CacheClient --> ClusterMap
+  ClusterMap *-- HashRing

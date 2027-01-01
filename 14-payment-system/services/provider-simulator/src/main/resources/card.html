@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Card field of the provider</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#b9c2d0, #4a5568); --text: light-dark(#1a2233, #e8edf6); --soft: light-dark(#5b6577, #a5b0c3); --bg: light-dark(#ffffff, #1a2130); }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 2px; font: 16px/1.4 system-ui, sans-serif; color: var(--text); background: transparent; }
+  .row { display: flex; gap: 8px; }
+  label { display: block; font-size: 13px; color: var(--soft); margin: 0 0 4px; }
+  input, select { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+  input:focus-visible, select:focus-visible { outline: 3px solid #4c8dff; outline-offset: 1px; }
+  .grow { flex: 1 1 60%; } .small { flex: 1 1 20%; }
+  #error { color: light-dark(#b3261e, #ff9a92); font-size: 14px; min-height: 20px; margin: 6px 0 0; }
+</style>
+<div style="margin-bottom:10px">
+  <label for="pick">Test card (it decides how the provider behaves)</label>
+  <select id="pick"></select>
+</div>
+<div class="row">
+  <div class="grow"><label for="number">Card number</label><input id="number" inputmode="numeric" autocomplete="cc-number"></div>
+  <div class="small"><label for="exp">Expires</label><input id="exp" value="12/30" autocomplete="cc-exp"></div>
+  <div class="small"><label for="cvc">Code</label><input id="cvc" value="123" autocomplete="cc-csc"></div>
+</div>
+<p id="error" role="alert"></p>
+<script>
+  // This page belongs to the provider. The shop's page around it can neither read these fields nor see what is typed: the browser keeps the origins apart.
+  const shop = '__SHOP_ORIGIN__', $ = id => document.getElementById(id);
+  fetch('/v1/test-cards').then(r => r.json()).then(cards => {
+    for (const c of cards) $('pick').add(new Option(c.number.slice(-4) + ': ' + c.meaning, c.number));
+    $('number').value = cards[0].number;
+  });
+  $('pick').onchange = () => { $('number').value = $('pick').value; };
+  addEventListener('message', async e => {
+    if (e.origin !== shop || e.data?.type !== 'tokenize') return;
+    $('error').textContent = '';
+    const r = await fetch('/v1/tokens', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number: $('number').value }) });
+    const body = await r.json();
+    if (!r.ok) $('error').textContent = body.error;
+    parent.postMessage(r.ok ? { type: 'token', token: body.token, last4: body.last4 } : { type: 'invalid' }, shop);
+  });
+</script>
+</html>

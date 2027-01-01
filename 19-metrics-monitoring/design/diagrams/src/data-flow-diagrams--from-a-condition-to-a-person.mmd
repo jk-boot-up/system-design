@@ -1,0 +1,6 @@
+flowchart LR
+  E1[rule on server a] -->|"firing, replica=a, valid until t"| D[remove replica]
+  E2[rule on server b] -->|"firing, replica=b, valid until t"| D
+  D --> G[group by alertname, job]
+  G -->|not silenced, not hidden by a cause| N[one message]
+  N -->|same key at every attempt| P[pager]

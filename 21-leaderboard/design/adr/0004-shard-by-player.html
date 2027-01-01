@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0004 Shards by player, not by score</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Leaderboard</a>
+  <span class="src">0004-shard-by-player.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0004-shards-by-player-not-by-score">0004 Shards by player, not by score</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>One Redis server does its work on one thread. A very big board, or many boards, has to be spread over several. The board is one ordered list, and there are two natural ways to cut it.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Head</th>
+<th>Rank of a player</th>
+<th>One new score</th>
+<th>Costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One sorted set</td>
+<td>one read</td>
+<td>one read</td>
+<td>one write</td>
+<td>one thread and one memory are the limit</td>
+</tr>
+<tr>
+<td>Cut by score: 0–25,000, 25,000–50,000, …</td>
+<td>one read from the top shard</td>
+<td>position in one shard, plus the sizes of the shards above</td>
+<td>often two shards: out of the old, into the new</td>
+<td>the cuts must follow the players; moving between shards is not atomic</td>
+</tr>
+<tr>
+<td><strong>Cut by player: hash of the id</strong></td>
+<td>the best K of every shard, merged</td>
+<td>one count in every shard, added up</td>
+<td>one shard, all boards at once</td>
+<td>every rank asks all shards</td>
+</tr>
+</tbody>
+</table>
+<p><code>./gradlew bench</code> measures both ways with a million results of 200,000 players. Most rounds end early, so low scores are common, as in real games. The score ranges are four equal parts of the scale.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Writes per shard</th>
+<th>Players per shard</th>
+<th>Improvements that move a player to another shard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>By player</td>
+<td>25.0 / 25.0 / 25.0 / 25.0 %</td>
+<td>25.0 / 25.0 / 25.0 / 25.0 %</td>
+<td>none</td>
+</tr>
+<tr>
+<td>By score</td>
+<td>48.3 / 21.0 / 16.6 / 14.1 %</td>
+<td>14.9 / 20.0 / 27.9 / 37.2 %</td>
+<td>33.5 %</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>By player: CRC32C of the id modulo the number of shards. The shard of a player is the same on all boards, so one submission is one script on one server, although it changes three boards.</p>
+<p>The merge needs only the best K of each shard. Somebody among the best K overall has fewer than K players ahead anywhere, so also in their own shard.</p>
+<p>Ranks add up exactly. Everybody ahead of me lives in one shard only, so nobody is counted twice. This needs the same tie rule everywhere, down to the order of bytes.</p>
+<p>There are more shards than servers (4 on 2 here, 16 on 2 in the Kubernetes files). A server is added by moving whole shards.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>Writes scale with the number of servers. Exact ranks do not: each asks every shard. With 4 shards that is nothing. With 100 shards, the slowest of a hundred answers decides, and 1,000 ranks a second become 100,000 calls. This is the reason for the <a href="0005-estimated-ranks-for-the-tail.html">estimate</a>.</li>
+<li>The shards are asked at the same time but not at the same instant. If somebody overtakes me between two answers, my rank can be wrong by one until the next request.</li>
+<li>One missing shard makes the whole board unknown. We never show a board with holes; PostgreSQL answers instead.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Up to some ten million players, one Redis is enough</strong>; use a single shard and all of this falls away. Set <code>LEADERBOARD_SHARDS=1</code>.</li>
+<li>By score, if nearly all reads are heads or deep pages and scores rarely change, for example the results of a yearly exam. Choose the cuts from the distribution and not from the scale.</li>
+<li>By region or league, if players only ever see their own group. Then each group is a small board of its own, which is the best cut of all.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

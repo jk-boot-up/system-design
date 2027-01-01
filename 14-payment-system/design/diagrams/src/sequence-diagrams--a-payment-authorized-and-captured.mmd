@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant M as Merchant
+  participant P as payment-service
+  participant D as PostgreSQL
+  participant X as Provider
+  M->>P: POST /v1/payments, Idempotency-Key K
+  P->>D: payment AUTHORIZING, operation A PENDING with key K
+  D-->>P: committed
+  Note over P: no connection held from here
+  P->>X: authorize, key A
+  X-->>P: succeeded
+  P->>D: A SUCCEEDED, payment CAPTURING, operation C PENDING, event
+  P->>X: capture, key C
+  X-->>P: succeeded
+  P->>D: C SUCCEEDED, payment CAPTURED, journal, event
+  P-->>M: 201 CAPTURED

@@ -1,0 +1,22 @@
+classDiagram
+  class CacheNode {
+    -view : map and servingUntil
+    +leaveAndClose()
+  }
+  class Membership {
+    <<pure state machine>>
+    +tick(now) messages
+    +receive(now, message) messages
+    +servingUntil() long
+  }
+  CacheNode *-- Membership
+  CacheNode *-- CacheStore
+  CacheNode *-- RespServer
+  CacheNode *-- AdminServer
+  CacheNode *-- Replicator
+  CacheNode *-- Rebalancer
+  CacheNode *-- HotKeys
+  RespServer --> CommandHandler
+  CommandHandler --> CacheNode : reads the view
+  Replicator --> PeerLinks
+  Rebalancer --> Replicator

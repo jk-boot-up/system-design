@@ -1,0 +1,17 @@
+# Scales on the plan that judge-service computes from the queue, not on processor load (see decision record 0003). The metric reaches the autoscaler through a metrics adapter.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: runner
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: runner }
+  minReplicas: 2
+  maxReplicas: 200
+  metrics:
+    - type: External
+      external:
+        metric: { name: judge_runners_desired }
+        target: { type: AverageValue, averageValue: "1" }      # desired pods = value of the metric
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [ { type: Percent, value: 100, periodSeconds: 15 } ] }
+    scaleDown: { stabilizationWindowSeconds: 300 }

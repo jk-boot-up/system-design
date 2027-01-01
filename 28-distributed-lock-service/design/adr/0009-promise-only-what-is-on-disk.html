@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0009 Nothing is promised before the disk has it, and a damaged log stops the node</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Distributed lock service</a>
+  <span class="src">0009-promise-only-what-is-on-disk.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0009-nothing-is-promised-before-the-disk-has-it-and-a-damaged-log-stops-the-node">0009 Nothing is promised before the disk has it, and a damaged log stops the node</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>In Raft a vote and a confirmation are promises for ever. A node that forgets one can make two leaders, or lose a lock that was already granted.
+Operating systems keep written data in memory for up to half a minute unless they are told to <code>fsync</code>.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Good</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Never call <code>fsync</code>, trust that five machines do not lose power together</td>
+<td>Fastest</td>
+<td>They do, when they share a room or a faulty update. In the simulator such disks broke a rule in @LIE@ of 40 histories</td>
+</tr>
+<tr>
+<td><code>fsync</code> once per command</td>
+<td>Simple</td>
+<td>@SYNC@ per write here, so a few hundred commands a second at best</td>
+</tr>
+<tr>
+<td><strong><code>fsync</code> once per turn of the loop, before any answer leaves</strong></td>
+<td>Correct, and the cost is shared</td>
+<td>Each command waits for one write</td>
+</tr>
+</tbody>
+</table>
+<p>For a record that fails its checksum when the node starts:</p>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Meaning</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The last record of the file</td>
+<td>The process died while writing; nobody was told</td>
+<td>Cut it off and go on</td>
+</tr>
+<tr>
+<td>A record with others behind it</td>
+<td>The disk changed data that may have been confirmed</td>
+<td>Refuse to start; a person decides</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>As marked. A failed <code>fsync</code> also ends the process: the system may have thrown the data away and would report success next time.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>Losing one node is harmless, so stopping is the cheap answer. A node with a wrong memory would not be harmless.</li>
+<li>Local numbers depend on what the disk of the Docker machine calls &quot;written&quot;. A cloud disk usually needs 1 to 5 ms, a local solid-state disk less.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>If every machine has memory that survives a power cut, <code>fsync</code> can be left out. If losing locks in a room-wide power cut is acceptable, one Redis is
+simpler than five nodes that are only fast because they forget.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

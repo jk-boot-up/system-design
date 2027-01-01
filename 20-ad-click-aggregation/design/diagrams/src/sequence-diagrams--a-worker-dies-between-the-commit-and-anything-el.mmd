@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant K as Kafka
+  participant W1 as worker 1
+  participant P as PostgreSQL
+  participant W2 as worker 2
+  K-->>W1: offsets 900 to 1399
+  W1->>P: BEGIN, position 900 to 1400 if epoch = 7, add counts, COMMIT
+  P-->>W1: done
+  Note over W1: killed
+  Note over K,W2: 10 s without a heartbeat, the group gives the partition to worker 2
+  W2->>P: claim: epoch = 8, returns position 1400
+  W2->>K: seek to the first record of the last 16 minutes, offset 200
+  K-->>W2: 200 to 1399
+  Note over W2: feeds the rules, counts nothing
+  K-->>W2: 1400 and later
+  Note over W2: counts

@@ -1,0 +1,38 @@
+# Who may talk to whom. Members reach only the gateway; the order port is open to the gateway alone, replication to the other engine alone.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: engine }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: engine } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [ { podSelector: { matchLabels: { app.kubernetes.io/name: gateway } } } ]
+      ports: [ { port: 9000 } ]
+    - from: [ { podSelector: { matchLabels: { app.kubernetes.io/name: engine } } } ]
+      ports: [ { port: 9001 } ]
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } } } ]
+      ports: [ { port: 9100 } ]
+  egress:
+    - to: [ { podSelector: { matchLabels: { app.kubernetes.io/name: engine } } } ]
+      ports: [ { port: 9001 } ]
+    - to: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: stock-exchange-data } } } ]
+      ports: [ { port: 5432 } ]
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: gateway }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: gateway } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: stock-exchange-edge } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [ { port: 8080 } ]
+  egress:
+    - to: [ { podSelector: { matchLabels: { app.kubernetes.io/name: engine } } } ]
+      ports: [ { port: 9000 } ]
+    - to: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: stock-exchange-data } } } ]
+      ports: [ { port: 5432 } ]
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]

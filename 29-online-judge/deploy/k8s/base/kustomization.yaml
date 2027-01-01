@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: online-judge }
+resources: [judge-deployment.yaml, judge-service.yaml, judge-hpa.yaml, judge-pdb.yaml, runner-deployment.yaml, runner-hpa.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: judge-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.online-judge-data:5432/judge
+      - LOG_FORMAT=ecs
+# The secrets "judge-service-secrets" (db-username, db-password, token-secret) and "runner-token" (runner-token) come from the platform and are never committed.

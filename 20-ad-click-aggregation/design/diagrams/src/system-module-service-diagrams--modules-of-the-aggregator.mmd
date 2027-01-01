@@ -1,0 +1,8 @@
+flowchart TB
+  MAIN[Main, Settings, Admin] --> STREAM[stream<br/>Worker, SplitLog, Topics, ClickCodec]
+  MAIN --> REPLAY[replay<br/>ReplayCommand, RawLog, Recount]
+  STREAM --> STORE[store<br/>CheckpointStore, ReplayStore]
+  REPLAY --> STORE
+  STREAM --> CORE[core<br/>rules, windows, sketch, routing]
+  REPLAY --> CORE
+  STORE --> CORE

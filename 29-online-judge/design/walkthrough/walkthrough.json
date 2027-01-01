@@ -1,0 +1,2066 @@
+{
+ "title": "Online judge",
+ "subtitle": "Running programs from strangers: a locked cage, a fair queue and one verdict from many runners",
+ "nodes": [
+  {
+   "id": "p",
+   "label": "People",
+   "kind": "client",
+   "tech": "contestants and admins",
+   "x": 130,
+   "y": 90
+  },
+  {
+   "id": "js",
+   "label": "judge-service",
+   "kind": "service",
+   "tech": "queue, verdicts, boards",
+   "x": 410,
+   "y": 90
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "tasks, tests, results",
+   "x": 410,
+   "y": 290
+  },
+  {
+   "id": "sb",
+   "label": "Scoreboard",
+   "kind": "cache",
+   "tech": "public and real",
+   "x": 130,
+   "y": 290
+  },
+  {
+   "id": "a1",
+   "label": "Agent 1",
+   "kind": "service",
+   "tech": "has the network",
+   "x": 720,
+   "y": 90
+  },
+  {
+   "id": "x1",
+   "label": "Sandbox 1",
+   "kind": "job",
+   "tech": "no network",
+   "x": 1010,
+   "y": 90
+  },
+  {
+   "id": "a2",
+   "label": "Agent 2",
+   "kind": "service",
+   "tech": "has the network",
+   "x": 720,
+   "y": 290
+  },
+  {
+   "id": "x2",
+   "label": "Sandbox 2",
+   "kind": "job",
+   "tech": "no network",
+   "x": 1010,
+   "y": 290
+  },
+  {
+   "id": "prog",
+   "label": "Submitted program",
+   "kind": "external",
+   "tech": "user 20102, no rights",
+   "x": 1010,
+   "y": 490
+  },
+  {
+   "id": "k",
+   "label": "Linux kernel",
+   "kind": "edge",
+   "tech": "limits and filters",
+   "x": 720,
+   "y": 490
+  },
+  {
+   "id": "as",
+   "label": "Autoscaler",
+   "kind": "analytics",
+   "tech": "number of runners",
+   "x": 130,
+   "y": 490
+  }
+ ],
+ "edges": [
+  {
+   "from": "p",
+   "to": "js"
+  },
+  {
+   "from": "js",
+   "to": "pg"
+  },
+  {
+   "from": "js",
+   "to": "sb"
+  },
+  {
+   "from": "a1",
+   "to": "js"
+  },
+  {
+   "from": "a2",
+   "to": "js"
+  },
+  {
+   "from": "a1",
+   "to": "x1"
+  },
+  {
+   "from": "a2",
+   "to": "x2"
+  },
+  {
+   "from": "x2",
+   "to": "prog"
+  },
+  {
+   "from": "k",
+   "to": "prog"
+  },
+  {
+   "from": "as",
+   "to": "js",
+   "dashed": true
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "journey",
+   "title": "One program, ten tests",
+   "summary": "From the browser to a verdict",
+   "steps": [
+    {
+     "say": "Ana sends a Python program for the problem Tide marks. The service does not run it. It stores it, queues one compile task in the same transaction, and answers accepted.",
+     "active": [
+      "p",
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "js",
+       "label": "POST submission",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "pg",
+       "label": "program + task",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "p",
+       "label": "202 accepted",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Submission 1",
+      "rows": {
+       "state": "QUEUED",
+       "COMPILE": "waiting",
+       "tests 1–5": "–",
+       "tests 6–10": "–",
+       "verdict": "–"
+      }
+     }
+    },
+    {
+     "say": "Runner one was already waiting with an open claim. A database signal wakes it, and it gets the task with a lease of fifteen seconds and attempt number one.",
+     "active": [
+      "js",
+      "pg",
+      "a1"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "js",
+       "label": "signal: work",
+       "kind": "event"
+      },
+      {
+       "from": "js",
+       "to": "a1",
+       "label": "COMPILE, attempt 1",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Submission 1",
+      "rows": {
+       "state": "COMPILING",
+       "COMPILE": "runner 1, attempt 1",
+       "tests 1–5": "–",
+       "tests 6–10": "–",
+       "verdict": "–"
+      }
+     }
+    },
+    {
+     "say": "The agent has the network but never starts a program. It hands the source over a socket file to its sandbox, which has no network at all. Even compiling happens there, because a source file can attack a compiler.",
+     "active": [
+      "a1",
+      "x1"
+     ],
+     "packets": [
+      {
+       "from": "a1",
+       "to": "x1",
+       "label": "source",
+       "kind": "req"
+      },
+      {
+       "from": "x1",
+       "to": "a1",
+       "label": "compiled",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Submission 1",
+      "rows": {
+       "state": "COMPILING",
+       "COMPILE": "done",
+       "tests 1–5": "–",
+       "tests 6–10": "–",
+       "verdict": "–"
+      }
+     }
+    },
+    {
+     "say": "The compiled program goes back, and now the work is fanned out: ten tests become two tasks of five. More runners make one submission faster, not only many.",
+     "active": [
+      "a1",
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "a1",
+       "to": "js",
+       "label": "compiled files",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "pg",
+       "label": "2 test tasks",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Submission 1",
+      "rows": {
+       "state": "RUNNING",
+       "COMPILE": "done",
+       "tests 1–5": "waiting",
+       "tests 6–10": "waiting",
+       "verdict": "–"
+      }
+     }
+    },
+    {
+     "say": "Both runners claim one. Skip locked lets each step over the row that the other one is taking, so they never wait for each other and never get the same task.",
+     "active": [
+      "js",
+      "a1",
+      "a2"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "a1",
+       "label": "tests 1–5",
+       "kind": "res"
+      },
+      {
+       "from": "js",
+       "to": "a2",
+       "label": "tests 6–10",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Submission 1",
+      "rows": {
+       "state": "RUNNING",
+       "COMPILE": "done",
+       "tests 1–5": "runner 1",
+       "tests 6–10": "runner 2",
+       "verdict": "–"
+      }
+     }
+    },
+    {
+     "say": "Each test starts a fresh process. The input goes in, the output comes back. The expected answer stays with the agent, so even a program that broke every wall would find no answers.",
+     "active": [
+      "a1",
+      "x1",
+      "a2",
+      "x2"
+     ],
+     "packets": [
+      {
+       "from": "a1",
+       "to": "x1",
+       "label": "input 1",
+       "kind": "req"
+      },
+      {
+       "from": "a2",
+       "to": "x2",
+       "label": "input 6",
+       "kind": "req"
+      },
+      {
+       "from": "x1",
+       "to": "a1",
+       "label": "output",
+       "kind": "res"
+      },
+      {
+       "from": "x2",
+       "to": "a2",
+       "label": "output",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Submission 1",
+      "rows": {
+       "state": "RUNNING",
+       "COMPILE": "done",
+       "tests 1–5": "runner 1",
+       "tests 6–10": "runner 2",
+       "verdict": "–"
+      }
+     }
+    },
+    {
+     "say": "Runner two finishes first. Everything passed, but tests one to five are still open, so there is no verdict yet. A lower test could still fail.",
+     "active": [
+      "a2",
+      "js"
+     ],
+     "packets": [
+      {
+       "from": "a2",
+       "to": "js",
+       "label": "6–10 passed",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Submission 1",
+      "rows": {
+       "state": "RUNNING",
+       "COMPILE": "done",
+       "tests 1–5": "runner 1",
+       "tests 6–10": "passed",
+       "verdict": "–"
+      }
+     }
+    },
+    {
+     "say": "Now the lower tests pass as well. The verdict is accepted, and it is written in the same transaction as the last result.",
+     "active": [
+      "a1",
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "a1",
+       "to": "js",
+       "label": "1–5 passed",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "pg",
+       "label": "ACCEPTED",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Submission 1",
+      "rows": {
+       "state": "FINISHED",
+       "COMPILE": "done",
+       "tests 1–5": "passed",
+       "tests 6–10": "passed",
+       "verdict": "ACCEPTED"
+      }
+     },
+     "ok": [
+      "js",
+      "pg"
+     ]
+    },
+    {
+     "say": "Ana's browser was waiting in a long poll. The signal wakes it, and the answer arrives at once, without asking again and again.",
+     "active": [
+      "p",
+      "js"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "js",
+       "label": "signal: verdict",
+       "kind": "event"
+      },
+      {
+       "from": "js",
+       "to": "p",
+       "label": "ACCEPTED",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Submission 1",
+      "rows": {
+       "state": "FINISHED",
+       "COMPILE": "done",
+       "tests 1–5": "passed",
+       "tests 6–10": "passed",
+       "verdict": "ACCEPTED"
+      }
+     },
+     "ok": [
+      "p"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fanout",
+   "title": "Two runners, one verdict",
+   "summary": "Why the faster runner does not decide",
+   "steps": [
+    {
+     "say": "This program has two mistakes. It fails at test three and at test seven. One runner alone would report test three, and two runners must report the same.",
+     "active": [
+      "js",
+      "a1",
+      "a2"
+     ],
+     "packets": [],
+     "state": {
+      "title": "What is known about submission 2",
+      "rows": {
+       "tests 1–5": "runner 1",
+       "tests 6–10": "runner 2",
+       "lowest failure": "none",
+       "verdict": "open"
+      }
+     }
+    },
+    {
+     "say": "Runner two reaches test seven first: wrong answer. It stops there, because the tests after a failure would only cost time.",
+     "active": [
+      "a2",
+      "js"
+     ],
+     "packets": [
+      {
+       "from": "a2",
+       "to": "js",
+       "label": "7: wrong answer",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "What is known about submission 2",
+      "rows": {
+       "tests 1–5": "runner 1",
+       "tests 6–10": "failed at 7",
+       "lowest failure": "7",
+       "verdict": "open"
+      }
+     },
+     "bad": [
+      "a2"
+     ]
+    },
+    {
+     "say": "If the service answered now, the verdict would depend on which machine was faster today. So it asks one question: is a task still open that starts below seven? Yes, so it waits.",
+     "active": [
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "pg",
+       "label": "open below 7?",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "js",
+       "label": "tests 1–5",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "What is known about submission 2",
+      "rows": {
+       "tests 1–5": "runner 1",
+       "tests 6–10": "failed at 7",
+       "lowest failure": "7",
+       "verdict": "open"
+      }
+     }
+    },
+    {
+     "say": "Runner one reports a time limit at test three. Three is lower than seven, and nothing below it is open. Now the answer cannot change any more.",
+     "active": [
+      "a1",
+      "js"
+     ],
+     "packets": [
+      {
+       "from": "a1",
+       "to": "js",
+       "label": "3: time limit",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "What is known about submission 2",
+      "rows": {
+       "tests 1–5": "failed at 3",
+       "tests 6–10": "failed at 7",
+       "lowest failure": "3",
+       "verdict": "open"
+      }
+     },
+     "bad": [
+      "a1"
+     ]
+    },
+    {
+     "say": "The verdict is time limit at test three, exactly what a single runner would have found. A test shuffles the order of finishing three thousand times and always gets this answer.",
+     "active": [
+      "js",
+      "pg",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "pg",
+       "label": "TIME_LIMIT, 3",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "p",
+       "label": "TIME_LIMIT at 3",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "What is known about submission 2",
+      "rows": {
+       "tests 1–5": "failed at 3",
+       "tests 6–10": "failed at 7",
+       "lowest failure": "3",
+       "verdict": "TIME_LIMIT at 3"
+      }
+     },
+     "ok": [
+      "js"
+     ]
+    },
+    {
+     "say": "Had test three failed first, the upper task would have been cancelled. Its runner learns it from the next heartbeat and stops, so a hopeless program does not hold two machines.",
+     "active": [
+      "js",
+      "a2"
+     ],
+     "packets": [
+      {
+       "from": "a2",
+       "to": "js",
+       "label": "heartbeat",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "a2",
+       "label": "409: stop",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "What is known about submission 2",
+      "rows": {
+       "tests 1–5": "failed at 3",
+       "tests 6–10": "cancelled",
+       "lowest failure": "3",
+       "verdict": "TIME_LIMIT at 3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "cage",
+   "title": "Inside the cage",
+   "summary": "One test in slow motion",
+   "steps": [
+    {
+     "say": "Before it takes any work, the supervisor inspects its own cage: no network, read-only root, a system call filter, limits on memory and processes. If one wall is missing, it refuses to start.",
+     "active": [
+      "x2",
+      "k"
+     ],
+     "packets": [
+      {
+       "from": "x2",
+       "to": "k",
+       "label": "are all walls closed?",
+       "kind": "req"
+      },
+      {
+       "from": "k",
+       "to": "x2",
+       "label": "yes",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The cage around one run",
+      "rows": {
+       "user": "0 (supervisor)",
+       "rights": "set user, set group",
+       "processes": "0",
+       "processor time": "–",
+       "folder": "empty"
+      }
+     },
+     "ok": [
+      "x2"
+     ]
+    },
+    {
+     "say": "The program is written to a folder that it will be able to read but not change. There is no place in the whole container where a submission can write.",
+     "active": [
+      "a2",
+      "x2"
+     ],
+     "packets": [
+      {
+       "from": "a2",
+       "to": "x2",
+       "label": "program and input",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The cage around one run",
+      "rows": {
+       "user": "0 (supervisor)",
+       "rights": "set user, set group",
+       "processes": "0",
+       "processor time": "–",
+       "folder": "main.py, read only"
+      }
+     }
+    },
+    {
+     "say": "A small launcher sets the limits first and changes the user last. When it leaves user zero, the kernel takes away every right, and a flag makes sure that no file can ever give one back.",
+     "active": [
+      "x2",
+      "k",
+      "prog"
+     ],
+     "packets": [
+      {
+       "from": "x2",
+       "to": "k",
+       "label": "limits",
+       "kind": "req"
+      },
+      {
+       "from": "x2",
+       "to": "prog",
+       "label": "start as 20102",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The cage around one run",
+      "rows": {
+       "user": "20102",
+       "rights": "none",
+       "processes": "1",
+       "processor time": "–",
+       "folder": "main.py, read only"
+      }
+     }
+    },
+    {
+     "say": "The input flows in. Every fifteen milliseconds the supervisor reads how much processor time, memory and how many tasks this user has. The kernel holds the hard limits, and this watch explains which one was reached.",
+     "active": [
+      "x2",
+      "prog",
+      "k"
+     ],
+     "packets": [
+      {
+       "from": "x2",
+       "to": "prog",
+       "label": "input",
+       "kind": "req"
+      },
+      {
+       "from": "k",
+       "to": "x2",
+       "label": "time, memory, tasks",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "The cage around one run",
+      "rows": {
+       "user": "20102",
+       "rights": "none",
+       "processes": "1",
+       "processor time": "counting",
+       "folder": "main.py, read only"
+      }
+     }
+    },
+    {
+     "say": "The output is counted while it is read. After one megabyte the program is stopped. Nothing is written to a disk, so a flood of output cannot fill one.",
+     "active": [
+      "prog",
+      "x2"
+     ],
+     "packets": [
+      {
+       "from": "prog",
+       "to": "x2",
+       "label": "output",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The cage around one run",
+      "rows": {
+       "user": "20102",
+       "rights": "none",
+       "processes": "1",
+       "processor time": "@PYCPU@",
+       "folder": "main.py, read only"
+      }
+     }
+    },
+    {
+     "say": "The program ends by itself. Still, the supervisor kills everything that belongs to its user, in one step inside the kernel. A forgotten child must not be there when the next program arrives.",
+     "active": [
+      "x2",
+      "k"
+     ],
+     "packets": [
+      {
+       "from": "x2",
+       "to": "k",
+       "label": "kill all of user 20102",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The cage around one run",
+      "rows": {
+       "user": "0 (supervisor)",
+       "rights": "set user, set group",
+       "processes": "0",
+       "processor time": "@PYCPU@",
+       "folder": "main.py, read only"
+      }
+     },
+     "ok": [
+      "x2"
+     ]
+    },
+    {
+     "say": "The supervisor returns facts, not a verdict: exit code, time, memory, output. It does not know the right answer. The agent compares, and says accepted.",
+     "active": [
+      "x2",
+      "a2"
+     ],
+     "packets": [
+      {
+       "from": "x2",
+       "to": "a2",
+       "label": "facts and output",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The cage around one run",
+      "rows": {
+       "user": "0 (supervisor)",
+       "rights": "set user, set group",
+       "processes": "0",
+       "processor time": "@PYCPU@",
+       "folder": "empty"
+      }
+     },
+     "ok": [
+      "a2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "attack",
+   "title": "Programs that attack",
+   "summary": "Each one meets more than one wall",
+   "steps": [
+    {
+     "say": "Now the programs are hostile. These samples are small and bounded, and they run only inside the sandbox container.",
+     "active": [
+      "prog",
+      "x2",
+      "k"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Hostile samples",
+      "rows": {
+       "spawner": "–",
+       "memory hog": "–",
+       "network": "–",
+       "files": "–",
+       "next honest program": "–"
+      }
+     },
+     "bad": [
+      "prog"
+     ]
+    },
+    {
+     "say": "The spawner wants two hundred processes. The kernel gives it sixty-four in all: itself and sixty-three children. The next start is refused.",
+     "active": [
+      "prog",
+      "k"
+     ],
+     "packets": [
+      {
+       "from": "prog",
+       "to": "k",
+       "label": "start process 65",
+       "kind": "req"
+      },
+      {
+       "from": "k",
+       "to": "prog",
+       "label": "refused",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Hostile samples",
+      "rows": {
+       "spawner": "refused after 63",
+       "memory hog": "–",
+       "network": "–",
+       "files": "–",
+       "next honest program": "–"
+      }
+     },
+     "ok": [
+      "k"
+     ],
+     "badges": [
+      {
+       "node": "prog",
+       "text": "64 tasks",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Killing them one by one would be a race against a program that keeps starting new ones. So the supervisor signals all processes of that user at once, and then counts: zero.",
+     "active": [
+      "x2",
+      "k",
+      "prog"
+     ],
+     "packets": [
+      {
+       "from": "x2",
+       "to": "k",
+       "label": "kill user 20102",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Hostile samples",
+      "rows": {
+       "spawner": "refused after 63, all gone",
+       "memory hog": "–",
+       "network": "–",
+       "files": "–",
+       "next honest program": "–"
+      }
+     },
+     "ok": [
+      "x2"
+     ],
+     "dim": [
+      "prog"
+     ]
+    },
+    {
+     "say": "The memory hog takes eight megabytes at a time. The watch sees it cross the limit and stops it. If it were faster, the container limit would catch it, and the kernel would take the hog, not the supervisor.",
+     "active": [
+      "prog",
+      "k",
+      "x2"
+     ],
+     "packets": [
+      {
+       "from": "prog",
+       "to": "k",
+       "label": "8 MB more",
+       "kind": "req"
+      },
+      {
+       "from": "x2",
+       "to": "prog",
+       "label": "stopped: memory",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Hostile samples",
+      "rows": {
+       "spawner": "refused after 63, all gone",
+       "memory hog": "MEMORY_LIMIT",
+       "network": "–",
+       "files": "–",
+       "next honest program": "–"
+      }
+     },
+     "ok": [
+      "k"
+     ]
+    },
+    {
+     "say": "The next one opens a network connection. The filter does not know internet sockets, so the kernel says not permitted. And behind that, there is no network interface to use.",
+     "active": [
+      "prog",
+      "k"
+     ],
+     "packets": [
+      {
+       "from": "prog",
+       "to": "k",
+       "label": "open a socket",
+       "kind": "req"
+      },
+      {
+       "from": "k",
+       "to": "prog",
+       "label": "not permitted",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Hostile samples",
+      "rows": {
+       "spawner": "refused after 63, all gone",
+       "memory hog": "MEMORY_LIMIT",
+       "network": "6 of 6 blocked",
+       "files": "–",
+       "next honest program": "–"
+      }
+     },
+     "ok": [
+      "k"
+     ]
+    },
+    {
+     "say": "Then one looks for secrets: password files, the supervisor's memory, the Docker socket. It gets eleven refusals. The best protection is behind them: there is no answer and no password in this container.",
+     "active": [
+      "prog",
+      "k",
+      "x2"
+     ],
+     "packets": [
+      {
+       "from": "prog",
+       "to": "x2",
+       "label": "read private files",
+       "kind": "req"
+      },
+      {
+       "from": "k",
+       "to": "prog",
+       "label": "denied",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Hostile samples",
+      "rows": {
+       "spawner": "refused after 63, all gone",
+       "memory hog": "MEMORY_LIMIT",
+       "network": "6 of 6 blocked",
+       "files": "11 of 11 blocked",
+       "next honest program": "–"
+      }
+     },
+     "ok": [
+      "k",
+      "x2"
+     ]
+    },
+    {
+     "say": "The last check is the one that matters. After every attack an honest program runs in the same cage, finds only itself, and is accepted.",
+     "active": [
+      "a2",
+      "x2",
+      "prog"
+     ],
+     "packets": [
+      {
+       "from": "a2",
+       "to": "x2",
+       "label": "honest program",
+       "kind": "req"
+      },
+      {
+       "from": "x2",
+       "to": "a2",
+       "label": "ACCEPTED",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Hostile samples",
+      "rows": {
+       "spawner": "refused after 63, all gone",
+       "memory hog": "MEMORY_LIMIT",
+       "network": "6 of 6 blocked",
+       "files": "11 of 11 blocked",
+       "next honest program": "ACCEPTED"
+      }
+     },
+     "ok": [
+      "a2",
+      "x2",
+      "prog"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fair",
+   "title": "Thirty programs against one",
+   "summary": "Fair order without priorities by hand",
+   "steps": [
+    {
+     "say": "Greg sends thirty programs with a script. In a plain queue, everybody who comes after him would wait for all thirty.",
+     "active": [
+      "p",
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "js",
+       "label": "30 programs",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Queue, by start tag",
+      "rows": {
+       "clock": "0",
+       "Greg, next tags": "0, 11, 22, 33 …",
+       "Ana": "–",
+       "runs next": "Greg, tag 0"
+      }
+     },
+     "badges": [
+      {
+       "node": "pg",
+       "text": "30 waiting",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Each program costs eleven units: one for compiling and ten for the tests. Greg's programs are placed one after another on his own line of time: zero, eleven, twenty-two, thirty-three.",
+     "active": [
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "pg",
+       "label": "tags 0, 11, 22 …",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Queue, by start tag",
+      "rows": {
+       "clock": "0",
+       "Greg, next tags": "0, 11, 22, 33 …",
+       "Ana": "–",
+       "runs next": "Greg, tag 0"
+      }
+     }
+    },
+    {
+     "say": "The runners always take the smallest tag, and the clock of the queue moves with them. Three of Greg's programs have started, so the clock stands at twenty-two.",
+     "active": [
+      "js",
+      "a1",
+      "a2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "a1",
+       "label": "Greg, tag 11",
+       "kind": "res"
+      },
+      {
+       "from": "js",
+       "to": "a2",
+       "label": "Greg, tag 22",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Queue, by start tag",
+      "rows": {
+       "clock": "22",
+       "Greg, next tags": "33, 44, 55 …",
+       "Ana": "–",
+       "runs next": "Greg, tag 33"
+      }
+     }
+    },
+    {
+     "say": "Now Ana sends one program. She has used nothing, so she starts at the present time of the clock: twenty-two.",
+     "active": [
+      "p",
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "js",
+       "label": "1 program",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "pg",
+       "label": "tag 22",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Queue, by start tag",
+      "rows": {
+       "clock": "22",
+       "Greg, next tags": "33, 44, 55 …",
+       "Ana": "22",
+       "runs next": "Ana, tag 22"
+      }
+     },
+     "ok": [
+      "p"
+     ]
+    },
+    {
+     "say": "Twenty-two is smaller than thirty-three. Ana is next, ahead of twenty-seven waiting programs, and nobody had to give her a priority.",
+     "active": [
+      "js",
+      "pg",
+      "a1"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "a1",
+       "label": "Ana, tag 22",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Queue, by start tag",
+      "rows": {
+       "clock": "22",
+       "Greg, next tags": "33, 44, 55 …",
+       "Ana": "running",
+       "runs next": "Greg, tag 33"
+      }
+     },
+     "ok": [
+      "a1"
+     ]
+    },
+    {
+     "say": "Greg is not punished. If the machines are free, he gets them all. And because tags only grow, each of his programs is the smallest one day. Nobody starves.",
+     "active": [
+      "js",
+      "a1",
+      "a2"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "a2",
+       "label": "Greg, tag 33",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Queue, by start tag",
+      "rows": {
+       "clock": "33",
+       "Greg, next tags": "44, 55, 66 …",
+       "Ana": "done",
+       "runs next": "Greg, tag 44"
+      }
+     }
+    },
+    {
+     "say": "In a contest the cost is divided by four. The same program then moves its owner only two point seven five units forward, so contest work gets four turns for every turn of practice. Measured here: Ana waited @ANA@ seconds, Greg's last program @GREG@.",
+     "active": [
+      "js",
+      "pg"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Queue, by start tag",
+      "rows": {
+       "clock": "33",
+       "Greg, next tags": "44, 55, 66 …",
+       "contest program": "cost 11 ÷ 4 = 2.75",
+       "runs next": "Greg, tag 44"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "silent",
+   "title": "The runner that fell silent",
+   "summary": "Leases, and a fence against late answers",
+   "steps": [
+    {
+     "say": "Runner one works on task seven. It promises to be alive: every four seconds it sends a heartbeat, and each one renews the lease to fifteen seconds.",
+     "active": [
+      "a1",
+      "js"
+     ],
+     "packets": [
+      {
+       "from": "a1",
+       "to": "js",
+       "label": "heartbeat",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Task 7",
+      "rows": {
+       "state": "LEASED",
+       "attempt": "1",
+       "runner": "runner 1",
+       "lease ends in": "15 s"
+      }
+     }
+    },
+    {
+     "say": "Then its machine freezes. Nobody can tell a dead runner from a slow one. All that the service sees is silence.",
+     "active": [
+      "a1",
+      "x1"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Task 7",
+      "rows": {
+       "state": "LEASED",
+       "attempt": "1",
+       "runner": "runner 1",
+       "lease ends in": "11 s"
+      }
+     },
+     "bad": [
+      "a1",
+      "x1"
+     ]
+    },
+    {
+     "say": "The lease runs out. A sweep, once a second on every node, puts the task back. It keeps its old place in the order, because its owner has waited long enough.",
+     "active": [
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "pg",
+       "label": "lease over: requeue",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Task 7",
+      "rows": {
+       "state": "QUEUED",
+       "attempt": "1",
+       "runner": "–",
+       "lease ends in": "–"
+      }
+     },
+     "bad": [
+      "a1"
+     ]
+    },
+    {
+     "say": "Runner two claims it. The attempt number goes up to two. That number is the fence.",
+     "active": [
+      "js",
+      "a2"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "a2",
+       "label": "task 7, attempt 2",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Task 7",
+      "rows": {
+       "state": "LEASED",
+       "attempt": "2",
+       "runner": "runner 2",
+       "lease ends in": "15 s"
+      }
+     },
+     "ok": [
+      "a2"
+     ],
+     "bad": [
+      "a1"
+     ]
+    },
+    {
+     "say": "And now runner one wakes up. It does not know that time has passed, and proudly sends its result for attempt one.",
+     "active": [
+      "a1",
+      "js"
+     ],
+     "packets": [
+      {
+       "from": "a1",
+       "to": "js",
+       "label": "result, attempt 1",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Task 7",
+      "rows": {
+       "state": "LEASED",
+       "attempt": "2",
+       "runner": "runner 2",
+       "lease ends in": "15 s"
+      }
+     }
+    },
+    {
+     "say": "One is not two. The service refuses with a conflict. Without the fence, a submission could be put together from two different runs.",
+     "active": [
+      "js",
+      "a1"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "a1",
+       "label": "409 stale attempt",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Task 7",
+      "rows": {
+       "state": "LEASED",
+       "attempt": "2",
+       "runner": "runner 2",
+       "lease ends in": "15 s"
+      }
+     },
+     "ok": [
+      "js"
+     ]
+    },
+    {
+     "say": "Runner two sends its result. Suppose the answer gets lost and it sends it again: same attempt, already done, so the service just says yes once more. A result counts exactly once.",
+     "active": [
+      "a2",
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "a2",
+       "to": "js",
+       "label": "result, attempt 2",
+       "kind": "req"
+      },
+      {
+       "from": "a2",
+       "to": "js",
+       "label": "again",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "a2",
+       "label": "204, 204",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Task 7",
+      "rows": {
+       "state": "DONE",
+       "attempt": "2",
+       "runner": "runner 2",
+       "lease ends in": "–"
+      }
+     },
+     "ok": [
+      "a2",
+      "js"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "blame",
+   "title": "When the judge is at fault",
+   "summary": "A program that no runner survives",
+   "steps": [
+    {
+     "say": "Ben's program has bad luck, or bad intentions: every sandbox that runs it dies. The first one is gone in the middle of a test.",
+     "active": [
+      "a1",
+      "x1"
+     ],
+     "packets": [
+      {
+       "from": "a1",
+       "to": "x1",
+       "label": "input",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Submission 9",
+      "rows": {
+       "attempt": "1 of 3",
+       "runner": "runner 1",
+       "verdict": "open",
+       "wrong attempts of Ben": "0"
+      }
+     },
+     "bad": [
+      "x1"
+     ]
+    },
+    {
+     "say": "The agent notices the broken connection. It gives the task back at once instead of letting the lease run out, and claims nothing more until its sandbox answers again.",
+     "active": [
+      "a1",
+      "js"
+     ],
+     "packets": [
+      {
+       "from": "a1",
+       "to": "js",
+       "label": "give back task",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Submission 9",
+      "rows": {
+       "attempt": "1 of 3",
+       "runner": "–",
+       "verdict": "open",
+       "wrong attempts of Ben": "0"
+      }
+     },
+     "bad": [
+      "x1"
+     ]
+    },
+    {
+     "say": "Runner two gets it, and loses its sandbox too. Its container restarts empty, which takes a few seconds.",
+     "active": [
+      "js",
+      "a2",
+      "x2"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "a2",
+       "label": "attempt 2",
+       "kind": "res"
+      },
+      {
+       "from": "a2",
+       "to": "js",
+       "label": "give back task",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Submission 9",
+      "rows": {
+       "attempt": "2 of 3",
+       "runner": "runner 2",
+       "verdict": "open",
+       "wrong attempts of Ben": "0"
+      }
+     },
+     "bad": [
+      "x2"
+     ]
+    },
+    {
+     "say": "The third attempt fails as well. Trying for ever would let one poisonous program walk through the whole fleet and stop everybody.",
+     "active": [
+      "js",
+      "a1"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "a1",
+       "label": "attempt 3",
+       "kind": "res"
+      },
+      {
+       "from": "a1",
+       "to": "js",
+       "label": "give back task",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Submission 9",
+      "rows": {
+       "attempt": "3 of 3",
+       "runner": "runner 1",
+       "verdict": "open",
+       "wrong attempts of Ben": "0"
+      }
+     },
+     "bad": [
+      "x1"
+     ]
+    },
+    {
+     "say": "So the service gives up and says: internal error. That is honest. It means the judge failed, not the program.",
+     "active": [
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "pg",
+       "label": "INTERNAL_ERROR",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Submission 9",
+      "rows": {
+       "attempt": "3 of 3",
+       "runner": "–",
+       "verdict": "INTERNAL_ERROR",
+       "wrong attempts of Ben": "0"
+      }
+     },
+     "bad": [
+      "js"
+     ]
+    },
+    {
+     "say": "On the board it costs Ben nothing: no wrong attempt, no penalty. An alert tells the operators, and after the repair the problem is judged again.",
+     "active": [
+      "js",
+      "sb",
+      "p"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "sb",
+       "label": "no penalty",
+       "kind": "event"
+      },
+      {
+       "from": "js",
+       "to": "p",
+       "label": "the judge failed",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Submission 9",
+      "rows": {
+       "attempt": "3 of 3",
+       "runner": "–",
+       "verdict": "INTERNAL_ERROR",
+       "wrong attempts of Ben": "0"
+      }
+     },
+     "ok": [
+      "sb"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "board",
+   "title": "The last thirty minutes",
+   "summary": "Freeze, reveal, and a wrong test",
+   "steps": [
+    {
+     "say": "In the contest, Ana was wrong at minute ten and right at minute thirty. Her penalty is thirty minutes plus twenty for the wrong attempt: fifty.",
+     "active": [
+      "p",
+      "js",
+      "sb"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "sb",
+       "label": "Ana: 30 + 20",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Board of the Harbour cup",
+      "rows": {
+       "Ana, real": "1 solved, 50 min",
+       "Ben, real": "0 solved",
+       "Ana, public": "1 solved, 50 min",
+       "Ben, public": "0 solved",
+       "frozen": "no"
+      }
+     }
+    },
+    {
+     "say": "Each cell is rebuilt from the submissions, never counted up. So a verdict that arrives twice or out of order cannot spoil it.",
+     "active": [
+      "js",
+      "pg",
+      "sb"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "pg",
+       "label": "all attempts for this cell",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "sb",
+       "label": "new cell",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Board of the Harbour cup",
+      "rows": {
+       "Ana, real": "1 solved, 50 min",
+       "Ben, real": "0 solved",
+       "Ana, public": "1 solved, 50 min",
+       "Ben, public": "0 solved",
+       "frozen": "no"
+      }
+     }
+    },
+    {
+     "say": "At minute ninety the board freezes. Ben solves two problems at minute ninety-five. He sees his verdicts, but the public sees only question marks.",
+     "active": [
+      "p",
+      "js",
+      "sb"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "p",
+       "label": "ACCEPTED, only to Ben",
+       "kind": "res"
+      },
+      {
+       "from": "js",
+       "to": "sb",
+       "label": "pending for everybody",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Board of the Harbour cup",
+      "rows": {
+       "Ana, real": "1 solved, 50 min",
+       "Ben, real": "2 solved, 190 min",
+       "Ana, public": "1 solved, 50 min",
+       "Ben, public": "? and ?",
+       "frozen": "yes"
+      }
+     }
+    },
+    {
+     "say": "Many thousand people look at the board now. Each node computes it once a second at most and gives everybody the same copy, so the audience costs almost nothing.",
+     "active": [
+      "p",
+      "sb",
+      "js"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "js",
+       "label": "board, many times",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "sb",
+       "label": "once a second",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Board of the Harbour cup",
+      "rows": {
+       "Ana, real": "1 solved, 50 min",
+       "Ben, real": "2 solved, 190 min",
+       "Ana, public": "1 solved, 50 min",
+       "Ben, public": "? and ?",
+       "frozen": "yes"
+      }
+     }
+    },
+    {
+     "say": "After the end an administrator reveals the result. Ben has two problems, Ana has one. More problems win, whatever the penalty is.",
+     "active": [
+      "p",
+      "js",
+      "sb"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "js",
+       "label": "reveal",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "sb",
+       "label": "Ben is ahead",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Board of the Harbour cup",
+      "rows": {
+       "Ana, real": "1 solved, 50 min",
+       "Ben, real": "2 solved, 190 min",
+       "Ana, public": "1 solved, 50 min",
+       "Ben, public": "2 solved, 190 min",
+       "frozen": "no"
+      }
+     },
+     "ok": [
+      "sb"
+     ]
+    },
+    {
+     "say": "Then somebody finds a wrong test. The administrator corrects it. Test data is named by its content, so the corrected file is a new name, and no runner can use an old copy by mistake.",
+     "active": [
+      "p",
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "js",
+       "label": "correct test 4",
+       "kind": "req"
+      },
+      {
+       "from": "js",
+       "to": "pg",
+       "label": "new blob",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Problem Tide marks",
+      "rows": {
+       "test 4 before": "9c1f…",
+       "test 4 now": "07aa…",
+       "generation": "1"
+      }
+     }
+    },
+    {
+     "say": "Every submission is judged again as generation two. Late answers of generation one are refused, and this work runs with half the weight of practice, so people who submit now hardly notice.",
+     "active": [
+      "js",
+      "pg",
+      "a1",
+      "a2"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "a1",
+       "label": "generation 2",
+       "kind": "res"
+      },
+      {
+       "from": "js",
+       "to": "a2",
+       "label": "generation 2",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Problem Tide marks",
+      "rows": {
+       "test 4 before": "9c1f…",
+       "test 4 now": "07aa…",
+       "generation": "2"
+      }
+     },
+     "ok": [
+      "js"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "growth",
+   "title": "A contest begins",
+   "summary": "Waiting time decides, not processor load",
+   "steps": [
+    {
+     "say": "On a quiet day two runners are enough. They wait with open claims, and the queue is empty.",
+     "active": [
+      "as",
+      "js",
+      "a1",
+      "a2"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Plan of the fleet",
+      "rows": {
+       "waiting tasks": "0",
+       "seconds for a task": "2",
+       "runners": "2",
+       "desired": "2"
+      }
+     }
+    },
+    {
+     "say": "The contest opens and a thousand tasks arrive within a minute. Processor load on the runners says one hundred percent. It would say the same with ten tasks waiting, so it cannot tell how many machines are missing.",
+     "active": [
+      "p",
+      "js",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "p",
+       "to": "js",
+       "label": "1000 tasks",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Plan of the fleet",
+      "rows": {
+       "waiting tasks": "1000",
+       "seconds for a task": "2",
+       "runners": "2",
+       "desired": "?"
+      }
+     },
+     "badges": [
+      {
+       "node": "a1",
+       "text": "100 %",
+       "tone": "warn"
+      },
+      {
+       "node": "a2",
+       "text": "100 %",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "The service asks a better question. A thousand tasks of two seconds are two thousand seconds of work. We promise twenty seconds of waiting. That needs one hundred runners, plus the two that are busy.",
+     "active": [
+      "js",
+      "as"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "as",
+       "label": "desired: 102",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Plan of the fleet",
+      "rows": {
+       "waiting tasks": "1000",
+       "seconds for a task": "2",
+       "runners": "2",
+       "desired": "1000 × 2 ÷ 20 + 2 = 102"
+      }
+     }
+    },
+    {
+     "say": "Runners need no introduction. A new one just starts to claim. Nobody keeps a list, and one that disappears is noticed by its lease.",
+     "active": [
+      "as",
+      "a1",
+      "a2",
+      "js"
+     ],
+     "packets": [
+      {
+       "from": "a1",
+       "to": "js",
+       "label": "claim",
+       "kind": "req"
+      },
+      {
+       "from": "a2",
+       "to": "js",
+       "label": "claim",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Plan of the fleet",
+      "rows": {
+       "waiting tasks": "400",
+       "seconds for a task": "2",
+       "runners": "102",
+       "desired": "142"
+      }
+     },
+     "ok": [
+      "a1",
+      "a2"
+     ]
+    },
+    {
+     "say": "When the queue is empty the fleet shrinks by a quarter at a time, because contestants come in waves. Fast up and slow down costs a little money and saves a lot of waiting.",
+     "active": [
+      "as",
+      "js"
+     ],
+     "packets": [
+      {
+       "from": "js",
+       "to": "as",
+       "label": "desired: 77",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Plan of the fleet",
+      "rows": {
+       "waiting tasks": "0",
+       "seconds for a task": "2",
+       "runners": "102",
+       "desired": "77"
+      }
+     }
+    },
+    {
+     "say": "What gives way next? Not the runners, they are independent. Here judge-service with PostgreSQL took @SUBS@ submissions a second with pretended runners. Beyond that, the queue is split by contest.",
+     "active": [
+      "js",
+      "pg"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Plan of the fleet",
+      "rows": {
+       "measured submissions/s": "@SUBS@",
+       "measured tasks/s": "@TASKS@",
+       "next step": "one queue for each contest"
+      }
+     },
+     "badges": [
+      {
+       "node": "pg",
+       "text": "limit",
+       "tone": "warn"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

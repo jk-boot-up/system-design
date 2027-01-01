@@ -1,0 +1,8 @@
+flowchart TD
+  A[Start at the head, top lane, passed = 0] --> B{Next node in this lane<br/>is ahead of the target?}
+  B -- yes --> C[passed += span of the link<br/>step to the node]
+  C --> B
+  B -- no --> D{Bottom lane?}
+  D -- no --> E[One lane down]
+  E --> B
+  D -- yes --> F[passed = players ahead]

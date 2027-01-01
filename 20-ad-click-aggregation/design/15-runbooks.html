@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Ad click aggregation</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="15-runbooks">15 Runbooks</h1>
+<p><code>P='docker compose -f deploy/compose/compose.yaml exec -T postgres psql -U clicks -d clicks'</code> is used below.</p>
+<h2 id="numbers-are-not-final-any-more">Numbers are not final any more <a class="headerlink" href="#numbers-are-not-final-any-more" title="Permanent link">#</a></h2>
+<p><strong>Sign:</strong> <code>watermark_age_seconds</code> over 120, <code>finalUpTo</code> in <code>/v1/freshness</code> stands still.</p>
+<ol>
+<li>Which partition is behind? <code>$P -c &quot;SELECT source_partition, owner, epoch, to_timestamp(watermark_ms/1000), updated_at FROM partition_progress ORDER BY watermark_ms NULLS FIRST LIMIT 5&quot;</code></li>
+<li><code>updated_at</code> is old and other partitions of the same owner move: look at the log of that worker.</li>
+<li><code>updated_at</code> is old for all partitions of a worker: the worker hangs or is gone. Restart it. No count can be lost or doubled by that.</li>
+<li><code>updated_at</code> is fresh, the watermark is old: the worker reads old records and is catching up. Compare <code>clicks_judged_total</code> with the rate of <code>clicks_written_total</code>. If it does not catch up, add workers (up to the number of partitions).</li>
+<li><code>watermark_ms</code> is empty: the partition was never read. Is <code>RAW_PARTITIONS</code> the same for all services?</li>
+</ol>
+<p>One slow partition holds back all bills. That is intended: a bill without the clicks of one partition is wrong. Live numbers are not affected.</p>
+<h2 id="records-were-deleted-before-they-were-counted">&quot;records were deleted before they were counted&quot; <a class="headerlink" href="#records-were-deleted-before-they-were-counted" title="Permanent link">#</a></h2>
+<p>The aggregator was away for longer than the log is kept (7 days). It refuses to jump over the gap.</p>
+<ol>
+<li>Give up the gap knowingly: <code>UPDATE partition_progress SET next_offset = &lt;beginning of the log&gt; WHERE source_partition = &lt;n&gt;</code>.</li>
+<li>Write down the times of the gap. The bills for these minutes are too low and no replay can repair them.</li>
+<li>Before it happens: alert when the oldest uncounted record is older than one day.</li>
+</ol>
+<h2 id="the-worker-starts-again-and-again-with-no-longer-owns-it">The worker starts again and again with &quot;no longer owns it&quot; <a class="headerlink" href="#the-worker-starts-again-and-again-with-no-longer-owns-it" title="Permanent link">#</a></h2>
+<p>Two workers write to the same partitions. This is safe, but one of them should not be there.</p>
+<ol>
+<li><code>SELECT owner, count(*), max(epoch) FROM partition_progress GROUP BY owner</code>. Epochs that grow by the second show the fight.</li>
+<li>Usual cause: a second installation with the same database and another Kafka group, or a long pause of one worker (memory, processor). Look at the garbage collection metrics.</li>
+<li>Stop the one that is too many.</li>
+</ol>
+<h2 id="the-database-is-away">The database is away <a class="headerlink" href="#the-database-is-away" title="Permanent link">#</a></h2>
+<p><strong>Sign:</strong> <code>checkpoint_failures_total</code> grows, the log says &quot;reading is paused&quot;.</p>
+<p>Do nothing to the workers. They keep the counts of the last second, stop reading and try again each second. Repair the database. After that the lag goes down by itself. If the database came back from a backup, position and counts are
+from the same moment, because they are in the same transaction: the workers read the missing part again. Restart all workers in that case, so that they take the position from the database.</p>
+<h2 id="kafka-is-away">Kafka is away <a class="headerlink" href="#kafka-is-away" title="Permanent link">#</a></h2>
+<p><strong>Sign:</strong> <code>clicks_write_failed_total</code>, <code>clicks_spilled_total</code>, <code>clicks_waiting_on_disk</code> grow. Apps get <code>503</code>.</p>
+<ol>
+<li>Repair Kafka. Do not delete collector pods and never their volumes.</li>
+<li>When Kafka is back, <code>clicks_waiting_on_disk</code> must fall to zero within a minute.</li>
+<li>The clicks of the outage have their real event times, so many are late. Replay the hours of the outage: <code>replay --from … --to … --reason &quot;Kafka outage&quot;</code>.</li>
+<li>How long does the disk last? About 350 bytes for a click: 10 GB hold about 28 million clicks.</li>
+</ol>
+<h2 id="a-replay-was-held">A replay was held <a class="headerlink" href="#a-replay-was-held" title="Permanent link">#</a></h2>
+<ol>
+<li><code>GET /v1/replays</code> shows before and after; <code>GET /v1/replays/{id}/differences</code> shows which ads changed.</li>
+<li>One ad or one advertiser: probably fraud that the wider view of the replay found, or an app that was offline. Tell the advertiser, then run again with <code>--force</code>.</li>
+<li>All ads: probably a changed rule or a wrong setting. Compare the rejections by reason before and after. Do not force it.</li>
+<li>Clicks <em>before</em> were near zero: the stream was away. Force it.</li>
+</ol>
+<h2 id="taking-a-published-replay-back">Taking a published replay back <a class="headerlink" href="#taking-a-published-replay-back" title="Permanent link">#</a></h2>
+<p><code>UPDATE published_minute SET run_id = &lt;earlier run&gt; WHERE window_start &gt;= … AND window_start &lt; …</code>, or <code>DELETE</code> the rows to return to the live counts. It is one transaction, and nothing is lost.</p>
+<h2 id="one-ad-is-very-hot">One ad is very hot <a class="headerlink" href="#one-ad-is-very-hot" title="Permanent link">#</a></h2>
+<p>It is split by itself within about 20 seconds: 10 to see it, 10 until the decision applies. <code>GET /hot</code> on the workers shows it, and the log says &quot;ad … uses 8 partition(s)&quot;. If all partitions are already used and one worker is still at its limit, the
+way out is more partitions, and that is a move to a new topic: hash and position both depend on the number.</p>
+<h2 id="an-unreadable-record">An unreadable record <a class="headerlink" href="#an-unreadable-record" title="Permanent link">#</a></h2>
+<p><code>SELECT source_partition, log_offset, error, convert_from(payload, 'UTF8') FROM poison_record ORDER BY seen_at DESC LIMIT 5</code>. The partition went on. After the reader is repaired, a replay of that hour counts the record.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+flowchart TB
+  subgraph client [cache-client, a library without dependencies]
+    ring --> cluster
+    cluster --> ring
+    clientpkg[client] --> cluster
+    clientpkg --> resp
+  end
+  subgraph node [cache-node, plain JDK]
+    nodepkg[node] --> store
+  end
+  subgraph app [catalog-api, Spring Boot]
+    catalog
+  end
+  nodepkg --> clientpkg
+  nodepkg --> resp
+  store -->|only the hash function| ring
+  catalog --> clientpkg

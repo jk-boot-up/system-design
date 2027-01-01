@@ -1,0 +1,11 @@
+sequenceDiagram
+  participant K as Kubernetes
+  participant S as Server
+  participant C as Clients
+  participant O as Other servers
+  K->>S: stop
+  S-->>C: close, code 1012
+  C->>C: wait 100 to 300 ms, each a random time
+  C->>O: hello, with the last number read
+  O-->>C: what is missing, usually nothing
+  S->>K: gone

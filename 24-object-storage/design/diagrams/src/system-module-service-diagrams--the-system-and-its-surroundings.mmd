@@ -1,0 +1,6 @@
+flowchart LR
+  APP[Applications] --> OS[object storage]
+  B[Browsers with a link] --> OS
+  CDN[content delivery network] -->|fetches on a miss| OS
+  OS -->|change feed| T[thumbnails, search, copies]
+  OP[Operators] -->|admin interface, metrics| OS

@@ -1,0 +1,14 @@
+<configuration>
+  <!-- One of the two appenders is never used; without this line logback would report that at every start. -->
+  <statusListener class="ch.qos.logback.core.status.NopStatusListener"/>
+  <!-- One JSON object per line when QUEUE_LOG=json (containers), readable text otherwise (tests, command line). -->
+  <appender name="text" class="ch.qos.logback.core.ConsoleAppender">
+    <target>System.err</target>
+    <encoder><pattern>%d{HH:mm:ss.SSS} %-5level %logger{0} %msg%n</pattern></encoder>
+  </appender>
+  <appender name="json" class="ch.qos.logback.core.ConsoleAppender">
+    <target>System.err</target>
+    <encoder class="ch.qos.logback.classic.encoder.JsonEncoder"/>
+  </appender>
+  <root level="${QUEUE_LOG_LEVEL:-INFO}"><appender-ref ref="${QUEUE_LOG:-text}"/></root>
+</configuration>

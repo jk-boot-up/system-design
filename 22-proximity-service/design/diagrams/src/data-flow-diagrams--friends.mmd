@@ -1,0 +1,15 @@
+flowchart TD
+  phone([Mara's phone]) -->|exact position| gate{Is it news?}
+  gate -->|too soon, or less than 10 m| drop[Dropped]
+  gate -->|yes| snap{Sharing}
+  snap -->|OFF| stop[Goes nowhere]
+  snap -->|APPROXIMATE| cell[Middle of the cell]
+  snap -->|EXACT| exact[As it is]
+  cell --> script[Script: epoch, time]
+  exact --> script
+  script -->|store for 120 s| key[("loc:{mara}")]
+  script -->|publish| ch((channel loc:mara))
+  ch --> n[Every node with a friend of Mara]
+  n -->|distance to each viewer| box[Outbox: newest for each friend]
+  box --> other([Ilo's phone])
+  key -.->|on connection, and every 15 s| n

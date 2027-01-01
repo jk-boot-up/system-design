@@ -1,0 +1,34 @@
+classDiagram
+  class EditorSocket
+  class Client {
+    <<interface>>
+    +send(json)
+    +close(code, reason)
+  }
+  class SessionRegistry {
+    +join(document, client, seq, site)
+    +observe()
+  }
+  class DocumentSession {
+    -inbox
+    -replica
+    -seq
+    +step(commands)
+  }
+  class DocumentStore {
+    <<interface>>
+    +append(document, block)
+    +updatesAfter(document, seq, limit)
+    +saveSnapshot(document, snapshot)
+  }
+  class DocumentBus {
+    <<interface>>
+    +publish(document, message)
+  }
+  EditorSocket ..|> Client : each connection
+  EditorSocket --> SessionRegistry
+  SessionRegistry *-- DocumentSession
+  DocumentSession --> DocumentStore
+  DocumentSession --> DocumentBus
+  JdbcDocumentStore ..|> DocumentStore
+  RedisDocumentBus ..|> DocumentBus

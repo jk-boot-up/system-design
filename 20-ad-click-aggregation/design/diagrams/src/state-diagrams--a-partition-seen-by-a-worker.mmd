@@ -1,0 +1,12 @@
+stateDiagram-v2
+  [*] --> Claimed: epoch + 1
+  Claimed --> Rebuilding: seek 16 minutes back
+  Rebuilding --> Counting: reached the saved position
+  Counting --> Waiting: database does not answer
+  Waiting --> Counting: checkpoint saved
+  Counting --> Quiet: 5 s nothing, and the broker confirms the end
+  Quiet --> Counting: a record
+  Counting --> Released: handed over after a last checkpoint
+  Counting --> Fenced: another epoch
+  Fenced --> [*]: memory is thrown away
+  Released --> [*]

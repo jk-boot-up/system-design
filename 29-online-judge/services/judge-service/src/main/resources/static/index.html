@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Online judge</title>
+<style>
+:root { color-scheme: light dark; --bg: light-dark(#f6f7f9, #14171c); --card: light-dark(#fff, #1d2128); --line: light-dark(#d9dde4, #333a45); --text: light-dark(#1c222b, #e6e9ee); --soft: light-dark(#5b6675, #9aa5b4);
+  --good: light-dark(#1a7f4b, #4cc38a); --bad: light-dark(#c0362c, #ff7b6e); --blue: light-dark(#2458c6, #7aa7ff); }
+* { box-sizing: border-box } body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif }
+header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 22px; border-bottom: 1px solid var(--line); background: var(--card) }
+h1 { font-size: 19px; margin: 0 auto 0 0 } main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; padding: 18px 22px; max-width: 1400px; margin: auto }
+@media (max-width: 850px) { main { grid-template-columns: minmax(0, 1fr) } }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px } h2 { font-size: 17px; margin: 0 0 8px }
+input, select, button, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px }
+button { background: var(--blue); color: light-dark(#fff, #10141a); border: 0; font-weight: 600; cursor: pointer } button:disabled { opacity: .5 }
+textarea { width: 100%; height: 330px; font: 14px/1.45 ui-monospace, monospace; resize: vertical; tab-size: 4 } pre { background: var(--bg); padding: 9px 12px; border-radius: 7px; overflow: auto; font-size: 14px; margin: 4px 0 10px }
+.text { white-space: pre-line } .row { display: flex; gap: 10px; align-items: center; margin: 10px 0; flex-wrap: wrap } .soft { color: var(--soft); font-size: 14px }
+.tiles { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 } .tile { width: 58px; padding: 5px 0; border-radius: 7px; border: 1.5px dashed var(--line); text-align: center; font-size: 13px } .tile b { display: block; font-size: 15px }
+.good { color: var(--good) } .bad { color: var(--bad) } .tile.good, .tile.bad { border: 1.5px solid currentColor } #verdict { font-size: 20px; font-weight: 700 }
+table { border-collapse: collapse; width: 100% } td, th { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left }
+</style>
+</head>
+<body>
+<header><h1>Online judge</h1><label class="soft" for="name">Name</label><input id="name" size="12" value="ana" pattern="[a-zA-Z0-9_\-]{1,40}"><label class="soft" for="contest">Contest number</label><input id="contest" size="4" placeholder="none"><button id="join">Join and show board</button></header>
+<main>
+<section><div class="row"><label for="problem">Problem</label><select id="problem"></select></div><h2 id="title"></h2><p class="text" id="statement"></p><p class="soft" id="limits"></p><div id="samples"></div></section>
+<div><section><div class="row"><label for="language">Language</label><select id="language"><option>PYTHON</option><option>JAVA</option></select><button id="send">Submit</button><span class="soft" id="note" role="status"></span></div>
+<textarea id="source" spellcheck="false" aria-label="Source code"></textarea><div id="verdict" aria-live="polite"></div><div class="tiles" id="tiles"></div><pre id="message" hidden></pre></section>
+<section id="board" style="margin-top:18px" hidden><h2 id="boardTitle"></h2><div style="overflow:auto"><table id="rows"></table></div></section></div>
+</main>
+<script>
+const $ = id => document.getElementById(id), start = { PYTHON: 'import sys\ndata = sys.stdin.read().split()\n', JAVA: 'import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n    }\n}\n' };
+let current, tokens = {};
+async function api(method, path, body, headers = {}) {
+  const name = $('name').value.trim();
+  if (!tokens[name]) { const r = await fetch('/api/v1/dev/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: name }) }); if (!r.ok) throw new Error('This name cannot be used.'); tokens[name] = (await r.json()).token; }
+  const r = await fetch('/api/v1' + path, { method, headers: { Authorization: 'Bearer ' + tokens[name], 'Content-Type': 'application/json', ...headers }, body: body && JSON.stringify(body) });
+  const text = await r.text(), data = text ? JSON.parse(text) : null;
+  if (!r.ok) throw new Error(data?.detail || 'Error ' + r.status);
+  return data;
+}
+async function open(slug) {
+  current = await (await fetch('/api/v1/problems/' + slug)).json();
+  $('title').textContent = current.title; $('statement').textContent = current.statement.replace(/([^\n])\n(?!\n|Input|Output)/g, '$1 '); limits();
+  $('samples').replaceChildren(...current.samples.flatMap(s => [label('Sample input ' + s.no), pre(s.input), label('Output'), pre(s.output)])); tiles([]); $('verdict').textContent = ''; $('message').hidden = true;
+}
+function limits() { const l = current.limits[$('language').value]; $('limits').textContent = `${l.cpuMillis} ms of processor time and ${l.memoryMb} MB for each of ${current.tests} tests`; }
+function label(t) { const e = document.createElement('div'); e.className = 'soft'; e.textContent = t; return e; }
+function pre(t) { const e = document.createElement('pre'); e.textContent = t; return e; }
+function tiles(results) {
+  $('tiles').replaceChildren(...Array.from({ length: current.tests }, (_, i) => { const r = results.find(x => x.no === i + 1), e = document.createElement('div'), b = document.createElement('b'); e.className = 'tile ' + (!r ? '' : r.verdict === 'ACCEPTED' ? 'good' : 'bad'); b.textContent = i + 1; e.append(b, r ? r.cpuMillis + ' ms' : '–'); e.title = r ? r.verdict : 'not run'; return e; }));
+}
+$('send').onclick = async () => {
+  $('send').disabled = true; $('message').hidden = true; $('note').textContent = '';
+  try {
+    const contest = $('contest').value.trim();
+    let s = await api('POST', '/submissions', { problem: current.slug, language: $('language').value, source: $('source').value, ...(contest && { contestId: +contest }) }, { 'Idempotency-Key': crypto.randomUUID() });
+    while (!s.verdict) { $('verdict').className = ''; $('verdict').textContent = s.state.toLowerCase() + ' …'; tiles(s.results); await new Promise(r => setTimeout(r, 250)); s = await api('GET', '/submissions/' + s.id); }
+    tiles(s.results); $('verdict').className = s.verdict === 'ACCEPTED' ? 'good' : 'bad'; $('verdict').textContent = s.verdict.replace('_', ' ').toLowerCase() + (s.failedTest ? ' at test ' + s.failedTest : '');
+    const detail = s.message || s.results.map(r => r.detail).filter(Boolean).pop(); if (detail) { $('message').hidden = false; $('message').textContent = detail; }
+    if (contest) board();
+  } catch (e) { $('note').textContent = e.message; } finally { $('send').disabled = false; }
+};
+async function board() {
+  const id = $('contest').value.trim(); if (!id) return;
+  const b = await (await fetch(`/api/v1/contests/${id}/scoreboard`)).json(); if (!b.rows) { $('note').textContent = b.detail; return; }
+  $('board').hidden = false; $('boardTitle').textContent = b.name + (b.frozen ? ' (frozen)' : '');
+  const row = (cells, tag) => { const tr = document.createElement('tr'); tr.append(...cells.map(c => { const e = document.createElement(tag); e.textContent = c; return e; })); return tr; };
+  $('rows').replaceChildren(row(['Rank', 'Name', 'Solved', 'Penalty', ...b.problems], 'th'), ...b.rows.map(r => row([r.rank, r.user, r.solved, r.penalty, ...b.problems.map(p => { const c = r.cells[p]; return !c ? '' : c.solvedMinute != null ? `✓ ${c.solvedMinute}′` + (c.wrong ? ` (${c.wrong} wrong)` : '') : c.pending ? `? (${c.pending})` : c.wrong ? `${c.wrong} wrong` : ''; })], 'td')));
+}
+$('join').onclick = async () => { try { await api('PUT', `/contests/${$('contest').value.trim()}/registration`); $('note').textContent = ''; board(); } catch (e) { $('note').textContent = e.message; } };
+$('language').onchange = () => { if (!$('source').value.trim() || Object.values(start).includes($('source').value)) $('source').value = start[$('language').value]; limits(); };
+$('problem').onchange = e => open(e.target.value);
+(async () => { const list = await (await fetch('/api/v1/problems')).json(); $('problem').replaceChildren(...list.map(p => new Option(p.title, p.slug))); $('source').value = start.PYTHON; await open(list[0].slug); setInterval(() => { if (!$('board').hidden) board(); }, 5000); })();
+</script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hotel reservation</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Hotel reservation</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="hotel-reservation">Hotel reservation</h1>
+<p>One room is left for a wanted night, and forty people press &quot;book&quot;. Paying takes them minutes, the payment provider sometimes gives no answer, and some guests who book will
+never arrive. This system sells rooms by night, holds them while a guest pays, never sells one twice by accident, and overbooks only on purpose.</p>
+<p><strong><a href="design/walkthrough/index.html">Watch the animation</a></strong> · <a href="design/SPEC.html">Specification</a> · <a href="design/16-interview-guide.html">Interview guide</a> · <a href="design/adr/README.html">Decision records</a> · <a href="design/README.html">All documents</a></p>
+<h2 id="the-design-in-short">The design in short <a class="headerlink" href="#the-design-in-short" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>One counter row per room type and night.</strong> A stay adds one to each of its nights, in date order, in one transaction, and only where the limit allows it: <code>UPDATE … WHERE held + sold + n &lt;= sell_limit</code>.</li>
+<li><strong>Counting is enough.</strong> If no night has more stays than rooms, everybody fits into one room for the whole stay, as long as room numbers are given at check-in. A test checks it against 3,000 random hotels.</li>
+<li><strong>No transaction waits for the payment provider.</strong> No answer means &quot;unknown&quot;: the room stays taken until the provider has settled the payment key.</li>
+<li><strong>Search may be 30 seconds old; booking may not.</strong> Search reads Redis, booking never does.</li>
+<li><strong>Every &quot;today&quot; is the hotel's.</strong> Nights are dates, deadlines are instants, and the hotel's day ends at six in the morning.</li>
+<li><strong>The books are checked.</strong> One statement compares all counters with all reservations: every minute, after every container test, and at the end of the smoke test.</li>
+</ul>
+<h2 id="run-it">Run it <a class="headerlink" href="#run-it" title="Permanent link">#</a></h2>
+<pre><code class="language-bash">./run.sh up      # builds and starts two nodes, PostgreSQL, Redis and a payment simulator
+./run.sh demo    # tells the story in the terminal and checks every claim, also with the provider and Redis stopped
+./run.sh test    # unit and container tests
+./run.sh load    # load test, a little over a minute
+./run.sh down    # stops everything and removes its data
+</code></pre>
+<p>Needs Docker and Java 25; see <a href="PREREQUISITES.html">PREREQUISITES</a>. The stack may use 1,376 MB of memory.</p>
+<p>What the demo shows: forty guests and three rooms · the same race without protection · the same request twice · the money moved, but the answer was lost · cancelling · search after a booking ·
+the provider is down · Redis is down · the books balance.</p>
+<p>Try it by hand:</p>
+<pre><code class="language-bash">T=$(curl -s -X POST localhost:21681/api/v1/dev/token -H 'Content-Type: application/json' -d '{&quot;name&quot;:&quot;anna&quot;}' | python3 -c 'import json,sys;print(json.load(sys.stdin)[&quot;token&quot;])')
+curl -s &quot;localhost:21681/api/v1/search?city=Lindenau&amp;checkIn=$(date -v+30d +%F)&amp;checkOut=$(date -v+33d +%F)&quot; | python3 -m json.tool | head -20
+curl -s -X POST localhost:21681/api/v1/dev/race -H 'Content-Type: application/json' -d '{&quot;strategy&quot;:&quot;UNPROTECTED&quot;,&quot;rooms&quot;:3,&quot;racers&quot;:100,&quot;nights&quot;:1}'
+</code></pre>
+<p>(<code>date -v</code> is for macOS; on Linux use <code>date -d '+30 days' +%F</code>.)</p>
+<h2 id="what-is-where">What is where <a class="headerlink" href="#what-is-where" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>services/reservation-service</code></td>
+<td>The service: <code>core</code> (rules without a framework), <code>inventory</code> (four ways to take a room), <code>booking</code>, <code>search</code>, <code>payments</code>, <code>events</code>, <code>lab</code></td>
+</tr>
+<tr>
+<td><code>services/payment-simulator</code></td>
+<td>A payment provider that can be slow, absent or restarted; plain JDK</td>
+</tr>
+<tr>
+<td><code>deploy/compose</code>, <code>deploy/k8s</code></td>
+<td>This computer, and a cluster</td>
+</tr>
+<tr>
+<td><code>tests/e2e</code>, <code>tests/performance</code></td>
+<td>The checked story, the load test and its <a href="tests/performance/results.html">results</a></td>
+</tr>
+<tr>
+<td><code>design</code></td>
+<td>Documents, decision records and the animation</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not <a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Here?</th>
+<th>Why not, and what stands in for it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two nodes, PostgreSQL, Redis, payment provider</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>All races and failures of the specification</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>20,000 hotels with 36.5 million nights</td>
+<td>No</td>
+<td>The table would load, but with its key it is about 6.3 GB, and PostgreSQL has 320 MB here. 40 invented hotels with 21,600 nights stand in; the row that is fought over is the same</td>
+</tr>
+<tr>
+<td>4,000 searches a second for hours</td>
+<td>No</td>
+<td>The load generator shares the processor with the system it measures</td>
+</tr>
+<tr>
+<td>A standby database in another zone, and switching to it</td>
+<td>No</td>
+<td>It needs machines that fail separately. Described in <a href="design/03-deployment.html">deployment</a> and the <a href="design/15-runbooks.html">runbooks</a></td>
+</tr>
+<tr>
+<td>Two regions</td>
+<td>No</td>
+<td>80 ms between them is distance. The guide explains why each hotel keeps one home region</td>
+</tr>
+<tr>
+<td>The Kubernetes manifests</td>
+<td>Rendered only</td>
+<td>A cluster next to the stack does not fit in 4 GB. <code>kubectl kustomize</code> checks both overlays</td>
+</tr>
+<tr>
+<td>A real card provider</td>
+<td>No</td>
+<td>Needs a contract. The simulator keeps the same promises: one charge per key, and keys that can be closed</td>
+</tr>
+</tbody>
+</table>
+<p><a href="STATUS.html">STATUS</a> says what was run and with what result.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

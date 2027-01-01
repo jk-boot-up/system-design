@@ -1,0 +1,24 @@
+# Nothing is reachable unless it is listed here. The two web services accept the edge only; the aggregator accepts nobody but the scraper.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: everyone }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } } } ]
+      ports: [ { port: 8080 } ]
+  egress:
+    - to: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ad-click-aggregation-data } } } ]
+      ports: [ { port: 5432 }, { port: 9092 } ]
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: web }
+spec:
+  podSelector: { matchExpressions: [ { key: app.kubernetes.io/name, operator: In, values: [click-collector, report-api] } ] }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress } } } ]
+      ports: [ { port: 8080 } ]

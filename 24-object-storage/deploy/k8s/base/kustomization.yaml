@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: object-storage }
+resources: [storage-nodes.yaml, gateway.yaml, maintenance.yaml, policies.yaml]
+configMapGenerator:
+  - name: object-gateway
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.object-storage-data:5432/objects
+      - LOG_FORMAT=ecs
+      - OBJECTS_NODES=1=a=http://storage-a-0.storage-a:9000,2=a=http://storage-a-1.storage-a:9000,3=a=http://storage-a-2.storage-a:9000,4=b=http://storage-b-0.storage-b:9000,5=b=http://storage-b-1.storage-b:9000,6=b=http://storage-b-2.storage-b:9000,7=c=http://storage-c-0.storage-c:9000,8=c=http://storage-c-1.storage-c:9000,9=c=http://storage-c-2.storage-c:9000
+# The secret "object-storage-secrets" (db-username, db-password, node-token, access-keys) comes from the platform's secret store and is never committed.

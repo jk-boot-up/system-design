@@ -1,0 +1,10 @@
+flowchart LR
+  C[Client<br/>curl, browser, service] -->|signed HTTP| G[object-gateway<br/>two or more, no state]
+  G -->|names, versions, stripes| P[(PostgreSQL<br/>metadata)]
+  G -->|shards of 1 MiB| N1[storage nodes<br/>zone a]
+  G --> N2[storage nodes<br/>zone b]
+  G --> N3[storage nodes<br/>zone c]
+  M[maintenance<br/>repair, clean, audit] --> P
+  M --> N1
+  M --> N2
+  M --> N3

@@ -1,0 +1,39 @@
+spring:
+  application.name: places-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:21232/places}
+    username: ${DB_USER:places}
+    password: ${DB_PASSWORD:places}
+    hikari: { maximum-pool-size: 10, connection-timeout: 1000, initialization-fail-timeout: 30000, data-source-properties: { socketTimeout: 5, connectTimeout: 2 } }
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:21279}
+    timeout: 100ms                # the cache is there to be fast: a slow answer counts as no answer
+    connect-timeout: 500ms
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+  lifecycle.timeout-per-shutdown-phase: 20s
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health:
+    probes.enabled: true
+    group.readiness.include: readinessState,index       # no traffic before the index is loaded
+  health.redis.enabled: false     # without Redis the service is slower, not broken
+  metrics.distribution.percentiles-histogram:
+    places.search: true
+    http.server.requests: true
+logging.structured.format.console: ${LOG_FORMAT:ecs}
+places:
+  token-secret: ${PLACES_TOKEN_SECRET:}
+  dev-tokens: ${PLACES_DEV_TOKENS:false}
+  compare: ${PLACES_COMPARE:false}
+  index: ${PLACES_INDEX:cells}    # cells, geohash or quadtree
+  read-url: ${DB_READ_URL:}       # a read replica for the index feed and the details; empty means the primary
+  seed-count: ${PLACES_SEED:0}
+  poll-interval: 500ms
+  token-ttl: 1h
+  details-ttl: 30m
+  max-radius-metres: 50000

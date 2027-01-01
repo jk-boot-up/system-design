@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search the generated web</title>
+<style>
+:root { color-scheme: light dark; --line: light-dark(#d9dee7, #333c4b); --soft: light-dark(#5a6473, #9aa6b8); --link: light-dark(#1a4fb4, #8ab4ff); --mark: light-dark(#fff0b8, #5c4a12); --text: light-dark(#1b2230, #e6ebf3); }
+body { font: 16px/1.5 system-ui, sans-serif; color: var(--text); background: light-dark(#fff, #161b24); max-width: 760px; margin: 0 auto; padding: 32px 20px; }
+form { display: flex; gap: 8px; } input { flex: 1; font: inherit; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; }
+button { font: inherit; padding: 10px 18px; border-radius: 10px; border: 0; background: var(--link); color: light-dark(#fff, #10151d); cursor: pointer; }
+.info { color: var(--soft); font-size: 14px; margin: 14px 0; min-height: 1.5em; } article { margin: 0 0 22px; } h2 { font-size: 18px; margin: 0; font-weight: 600; color: var(--link); }
+.url, .score { color: var(--soft); font-size: 13px; overflow-wrap: anywhere; } p { margin: 4px 0; } em { font-style: normal; background: var(--mark); border-radius: 3px; padding: 0 2px; }
+</style>
+</head>
+<body>
+<h1>Search the generated web</h1>
+<form id="f"><input id="q" name="q" autocomplete="off" aria-label="Query" placeholder='lantern repair · "lantern wick" · bridge -violin · site:lantern-guide.test' autofocus><button>Search</button></form>
+<div class="info" id="info" aria-live="polite"></div>
+<main id="out"></main>
+<script src="app.js"></script>
+</body>
+</html>

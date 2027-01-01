@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Metrics and monitoring</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="16-interview-guide">16 Interview guide</h1>
+<p>&quot;Design a metrics and monitoring system.&quot; This guide is a plan for 45 minutes, with the answers that the code in this folder can back up.</p>
+<h2 id="questions-to-ask-first">Questions to ask first <a class="headerlink" href="#questions-to-ask-first" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it matters</th>
+<th>Assumed here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Metrics only, or logs and traces too?</td>
+<td>they need different stores</td>
+<td>metrics only</td>
+</tr>
+<tr>
+<td>How many targets, how many series each, how often?</td>
+<td>gives every other number</td>
+<td>2 000 × 500, every 15 s</td>
+</tr>
+<tr>
+<td>How long must samples be kept, and how fine?</td>
+<td>decides on coarse copies</td>
+<td>15 days raw, 2 years by the hour</td>
+</tr>
+<tr>
+<td>Who reads: people, alerts, or programs?</td>
+<td>alerts read the newest minutes all the time, people read history rarely</td>
+<td>both</td>
+</tr>
+<tr>
+<td>How bad is a lost sample? A late alert?</td>
+<td>decides on replication</td>
+<td>a gap is fine, a missing alert is not</td>
+</tr>
+<tr>
+<td>Do targets live long enough to be asked?</td>
+<td>pull or push</td>
+<td>nearly all</td>
+</tr>
+</tbody>
+</table>
+<h2 id="a-plan-for-45-minutes">A plan for 45 minutes <a class="headerlink" href="#a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>Topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>the questions above; say what you leave out</td>
+</tr>
+<tr>
+<td>5–10</td>
+<td>the estimate</td>
+</tr>
+<tr>
+<td>10–18</td>
+<td>the picture: targets, scraper, store, query, rules, router; two copies</td>
+</tr>
+<tr>
+<td>18–30</td>
+<td>the store: head, log, chunk, block, index</td>
+</tr>
+<tr>
+<td>30–37</td>
+<td>alerts: waiting, firing, doubles, groups</td>
+</tr>
+<tr>
+<td>37–42</td>
+<td>growth: coarse blocks, splitting by target, asking many servers</td>
+</tr>
+<tr>
+<td>42–45</td>
+<td>what can fail, what you would watch, what you would do next</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-estimate-spoken-aloud">The estimate, spoken aloud <a class="headerlink" href="#the-estimate-spoken-aloud" title="Permanent link">#</a></h2>
+<p>&quot;2 000 targets with 500 series each are one million series. Every 15 seconds, that is 67 000 samples a second. A sample is 16 bytes, so 1.1 megabytes a second or 92 gigabytes a day. Neighbouring samples are alike, so I expect one to three bytes instead of sixteen: say 12 gigabytes a day, 180 for 15 days. That fits on one disk. The memory is the harder limit: each active series needs labels, an open chunk and index entries, about 2 600 bytes here. A million series are therefore some gigabytes. One large machine can do it, and I take two for safety.&quot;</p>
+<p>The point of the estimate is the last sentence: this is <strong>not</strong> a problem that needs a cluster from the start.</p>
+<h2 id="the-trade-off-at-the-centre">The trade-off at the centre <a class="headerlink" href="#the-trade-off-at-the-centre" title="Permanent link">#</a></h2>
+<p>A general database can change, join and delete any row. Metrics need none of that. By giving it up we get about @RATIO@ times less space than a table with a primary key, writes that are only appends, and deleting by removing a folder. Everything else follows from this trade.</p>
+<h2 id="deep-dives-with-answers">Deep dives, with answers <a class="headerlink" href="#deep-dives-with-answers" title="Permanent link">#</a></h2>
+<p><strong>How does the compression work?</strong> For the time, store the change of the distance between samples. Scrapes are regular, so it is nearly always zero: one bit. For the value, XOR with the one before. Equal values give zero: one bit. Similar values share the front bits, so store where the difference is and only those bits. Measured: 0.42 bytes for a constant, 2.23 for a busy counter, 7.44 for noise. <em>Mention that a chunk can only be read from its start, and that this is why it ends after 120 samples: 3.1 microseconds to its last value.</em></p>
+<p><strong>How do you find series?</strong> An inverted index: for each label value a sorted list of series numbers. Intersect, the shortest list first, with growing steps through the long one. <code>!=</code> and patterns that accept &quot;nothing&quot; are solved by subtraction. In a million series, <code>metric_7</code> on <code>host42</code> is found in 15 microseconds.</p>
+<p><strong>What if the process dies?</strong> The log has every accepted sample. Replay stops at the first damaged record. The interesting case is a crash after the block was written and before the log was shortened: replay skips everything before the end of the newest block.</p>
+<p><strong>How do you avoid counting twice while blocks are swapped?</strong> Readers hold a shared lock while they collect samples. The swap takes the exclusive side for one short step in which the block appears and the head forgets.</p>
+<p><strong>What does <code>rate</code> do when a process restarts?</strong> A counter that falls has restarted at zero. 90, 100, 3 is a growth of 13. And samples do not lie on the edges of the window, so the growth is stretched to them, but never below the counter's zero.</p>
+<p><strong>Why not average the p95 of all instances?</strong> Because it is not the p95 of anything. One instance with 1 000 fast requests and one with 10 slow ones would count the same. Add the buckets, then take the quantile.</p>
+<p><strong>How do two servers not send two messages?</strong> They do not agree with each other; that would tie together what we made independent. Both report. The router removes the label that tells them apart and sees one alert. It ends when the last of the two says so, or when its time runs out.</p>
+<h2 id="follow-up-questions-with-answers">Follow-up questions, with answers <a class="headerlink" href="#follow-up-questions-with-answers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ten million series?</td>
+<td>Ten pairs. A target belongs to the pair that a hash of its address gives. A query layer asks all of them; sums, counts and maxima combine, quantiles combine as buckets.</td>
+</tr>
+<tr>
+<td>Years of raw data?</td>
+<td>Put finished blocks into object storage. They never change, so copying and caching are simple. Query servers read the index first and then only the byte ranges of the chunks they need.</td>
+</tr>
+<tr>
+<td>Scrape every second?</td>
+<td>Fifteen times the samples, the same number of series. Chunks fill in two minutes. CPU and disk grow, memory for labels does not. Do it only for the few targets that need it.</td>
+</tr>
+<tr>
+<td>Why not Kafka in front?</td>
+<td>It would absorb bursts, but scraping has no bursts: the server sets the pace. It would add a system that the monitoring depends on. With pushes from everywhere, the answer changes.</td>
+</tr>
+<tr>
+<td>How would you see late or old samples?</td>
+<td>Here they are refused once their hours are in a block. Allowing them needs a second head for old times and blocks that overlap.</td>
+</tr>
+<tr>
+<td>Is <code>up == 0</code> always an outage?</td>
+<td>No: it means &quot;I cannot see it&quot;. The network between them may be broken. The second server gives a second opinion; a check from outside gives a third.</td>
+</tr>
+<tr>
+<td>Why count age from the newest sample?</td>
+<td>A machine with a wrong clock would delete everything at the start.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="common-mistakes">Common mistakes <a class="headerlink" href="#common-mistakes" title="Permanent link">#</a></h2>
+<ul>
+<li>Starting with a list of products instead of the number of series.</li>
+<li>Sharding on the first drawing. One node carries a million series; show that you know when it stops.</li>
+<li>Forgetting that the label index, not the samples, fills the memory.</li>
+<li>Averaging quantiles.</li>
+<li>An alert without a waiting time, or one that has no end.</li>
+<li>Letting the monitoring depend on the systems it watches: the same database, the same queue, the same cluster.</li>
+<li>No answer to &quot;and who tells you when the monitoring is dead?&quot;</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

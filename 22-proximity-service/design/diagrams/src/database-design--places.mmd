@@ -1,0 +1,15 @@
+erDiagram
+  PLACES {
+    bigint id PK
+    text owner
+    text name
+    text category "one of eight"
+    float8 lat
+    float8 lng
+    geography location "computed from lat and lng"
+    int version "plus 1 with every change"
+    bool deleted "never removed for good"
+    text idempotency_key UK "owner and key"
+    xid8 changed_by_tx "transaction that wrote last"
+    timestamptz updated_at
+  }

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metadata in one relational database</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Object storage</a>
+  <span class="src">0003-metadata-in-a-relational-database.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="metadata-in-one-relational-database">Metadata in one relational database</h1>
+<p>Status: accepted</p>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>The bytes are large and never change; the names are small and change all the time. After a successful PUT, a GET and a listing through any gateway must
+show the new object. Several rows must change together: the old version ends, the new one starts, the old bytes become garbage, an event is written.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Read after write</th>
+<th>Listing by prefix</th>
+<th>Conditional write</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Metadata beside the shards on the nodes</td>
+<td>needs a quorum read</td>
+<td>ask all nodes and merge</td>
+<td>hard</td>
+<td>no single point, much more code</td>
+</tr>
+<tr>
+<td>Eventually consistent key-value store</td>
+<td>sometimes old</td>
+<td>often old, or not ordered</td>
+<td>not possible safely</td>
+<td>cheap to scale</td>
+</tr>
+<tr>
+<td><strong>PostgreSQL, data apart from it</strong></td>
+<td>always</td>
+<td>index range scan</td>
+<td>row and lock in the transaction</td>
+<td>one primary limits the writes</td>
+</tr>
+<tr>
+<td>Distributed SQL with ranges</td>
+<td>always</td>
+<td>range scan over shards</td>
+<td>yes</td>
+<td>2 to 3 network rounds per commit; heavy to run locally</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>PostgreSQL holds buckets, versions, parts, stripes, uploads, and the lists of work for repair and cleaning. The order of a write is fixed:</p>
+<ol>
+<li>Insert a blob row with the state <code>PENDING</code>.</li>
+<li>Store the shards on the nodes, and wait until they are on disk.</li>
+<li>In one transaction: lock the key, make the blob <code>LIVE</code>, insert stripes and version, retire the old version, write the event.</li>
+</ol>
+<p>A reader sees the state before step 3 or after it. A crash leaves at worst a <code>PENDING</code> blob, which the cleaner removes after its time to live.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>Strong consistency for reads, listings and conditional writes comes from one place and needs no protocol of our own.</li>
+<li>4 MiB of data cost one stripe row of about 150 bytes: 1 PB of user data is about 250 million rows, or 40 GB with its key; the GIN index comes on top.</li>
+<li>Commits per second are limited by one primary. <a href="../14-capacity-and-performance.html">Capacity</a> shows when this is reached.</li>
+<li>If PostgreSQL is down, nothing can be read either, although the bytes are fine. Production needs a synchronous standby.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Above roughly ten thousand commits per second, or billions of versions:</strong> split by bucket and key range. The transaction touches only one bucket and one key, so it
+stays inside one shard. The <code>PENDING</code> protocol does not change.</li>
+<li><strong>If old listings are acceptable</strong> and cost is everything: a key-value store with a later index. S3 itself worked like this for its listings and moved to
+strong consistency, because applications kept building their own workarounds.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

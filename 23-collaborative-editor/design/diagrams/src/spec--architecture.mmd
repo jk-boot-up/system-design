@@ -1,0 +1,7 @@
+flowchart LR
+  A[Editor of Ada<br/>replica, unsent edits] <-->|WebSocket| S1[editor-service one<br/>one thread per document]
+  B[Editor of Ben<br/>replica, unsent edits] <-->|WebSocket| S2[editor-service two<br/>one thread per document]
+  S1 -->|append under the document's lock| P[(PostgreSQL<br/>log, snapshots, roles)]
+  S2 -->|append, read what is missing| P
+  S1 <-.->|new head, cursors| R[(Redis<br/>publish and subscribe)]
+  S2 <-.->|new head, cursors| R

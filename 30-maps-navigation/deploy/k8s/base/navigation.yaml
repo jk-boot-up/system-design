@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: maps-navigation, labels: { app.kubernetes.io/name: maps-navigation } }
+spec:
+  replicas: 3
+  strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  selector: { matchLabels: { app.kubernetes.io/name: maps-navigation } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: maps-navigation }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app.kubernetes.io/name: maps-navigation } } }
+      containers:
+        - name: app
+          image: maps-navigation/maps-service:0.1.0
+          ports: [ { name: http, containerPort: 8080 } ]
+          envFrom: [ { configMapRef: { name: maps } } ]
+          env:
+            - { name: MAPS_ROLE, value: navigation }
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: maps-secrets, key: db-username } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: maps-secrets, key: db-password } } }
+            - { name: MAPS_OPERATOR_TOKEN, valueFrom: { secretKeyRef: { name: maps-secrets, key: operator-token } } }
+          resources: { requests: { cpu: "1", memory: 1Gi }, limits: { memory: 1Gi } }
+          # Reading the map and preparing its shortcuts takes seconds here and minutes for a country, so starting has its own, patient probe.
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 3, failureThreshold: 100 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 10, failureThreshold: 6 }
+          lifecycle: { preStop: { sleep: { seconds: 8 } } }
+          securityContext: { runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: {} } ]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: maps-navigation }
+spec:
+  selector: { app.kubernetes.io/name: maps-navigation }
+  ports: [ { name: http, port: 80, targetPort: http } ]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: maps-navigation }
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: maps-navigation } }
+---
+# Searching is processor work, so the processor decides how many nodes there are. New nodes need their preparation time: scale early, at half load.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: maps-navigation }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: maps-navigation }
+  minReplicas: 3
+  maxReplicas: 30
+  metrics: [ { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 50 } } } ]
+  behavior: { scaleDown: { stabilizationWindowSeconds: 600 } }

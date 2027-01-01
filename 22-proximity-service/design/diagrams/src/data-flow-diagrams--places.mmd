@@ -1,0 +1,10 @@
+flowchart TD
+  owner([Owner]) -->|name, category, position, version seen| api[places-service: write]
+  api -->|INSERT or UPDATE, one statement| t[(places)]
+  t -->|"rows with horizon ≤ changed_by_tx < new horizon"| feed[IndexFeed on every node]
+  feed -->|put, remove| idx[[Index in memory]]
+  person([Person]) -->|position, radius| s[places-service: search]
+  idx -->|20 ids with versions| s
+  s <-->|"place:id:vN"| c[(Details cache)]
+  s -.->|only what is missing| t
+  s -->|names and distances| person

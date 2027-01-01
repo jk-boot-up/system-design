@@ -1,0 +1,39 @@
+# Alert rules for Prometheus. Every alert names the runbook in design/15-runbooks.md.
+groups:
+  - name: distributed-cache
+    rules:
+      - alert: CacheNodeNotServing
+        expr: cache_serving == 0
+        for: 30s
+        labels: { severity: page }
+        annotations: { summary: "{{ $labels.instance }} cannot hear a majority of the voters or is no member", runbook: "A node does not serve" }
+      - alert: CacheClusterTooSmall
+        expr: min(cache_map_nodes) < 3
+        for: 5m
+        labels: { severity: ticket }
+        annotations: { summary: "The cluster has fewer nodes than voters", runbook: "A node died and did not come back" }
+      - alert: CacheMapsDiffer
+        expr: max(cache_map_epoch) != min(cache_map_epoch)
+        for: 1m
+        labels: { severity: page }
+        annotations: { summary: "Nodes have held different maps for a minute", runbook: "Nodes disagree about the map" }
+      - alert: CacheHitRatioLow
+        expr: sum(rate(cache_hits_total[10m])) / (sum(rate(cache_hits_total[10m])) + sum(rate(cache_misses_total[10m]))) < 0.8
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "The hit ratio is below 80 %", runbook: "The hit ratio falls" }
+      - alert: CacheDeletesUnconfirmed
+        expr: sum(rate(cache_deletes_unconfirmed_total[5m])) > 1
+        for: 2m
+        labels: { severity: ticket }
+        annotations: { summary: "Copies do not confirm deletes", runbook: "Readers see old values" }
+      - alert: InvalidationsPile
+        expr: max(catalog_invalidations_pending) > 1000
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "Changes do not reach the cache", runbook: "Readers see old values" }
+      - alert: DatabaseLoadsRejected
+        expr: sum(rate(catalog_cache_rejected_loads_total[1m])) > 0
+        for: 1m
+        labels: { severity: page }
+        annotations: { summary: "The database is at its limit of concurrent loads", runbook: "The database is flooded by misses" }

@@ -1,0 +1,15 @@
+flowchart TB
+  subgraph za [Zone A]
+    A1[lock-node-0]
+    A2[lock-node-1]
+  end
+  subgraph zb [Zone B]
+    B1[lock-node-2]
+    B2[lock-node-3]
+  end
+  subgraph zc [Zone C]
+    C1[lock-node-4]
+  end
+  A1 --- B1 & C1
+  A2 --- B2 & C1
+  B1 --- C1

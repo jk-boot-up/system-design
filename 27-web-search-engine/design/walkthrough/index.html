@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#141b2e;--panel2:#1b243d;--line:#2a3554;--fg:#e8edf7;--mut:#93a0bd;--accent:#6d8cff;--req:#6d8cff;--res:#2fc46b;--evt:#f5a524;--err:#f0525b;--node:#18213a;--glow:rgba(109,140,255,.55)}
+[data-theme="medium"]{--bg:#283041;--panel:#333b50;--panel2:#3d465c;--line:#56607a;--fg:#eef1f7;--mut:#b7bfd2;--accent:#8aa5ff;--req:#8aa5ff;--res:#4fd88a;--evt:#ffb84d;--err:#ff7078;--node:#2f3850;--glow:rgba(138,165,255,.55)}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d3d9e8;--fg:#18202f;--mut:#5b6780;--accent:#3d63f2;--req:#3d63f2;--res:#138a45;--evt:#c77700;--err:#cc2b35;--node:#ffffff;--glow:rgba(61,99,242,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sub{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{background:var(--panel);color:var(--mut);border:0;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.btn{border:1px solid var(--line);border-radius:10px}
+.btn:hover,.seg button:hover{color:var(--fg)}
+.btn.on{border-color:var(--accent);color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside.left{display:none}}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+aside.right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.scn{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.scn small{display:block;color:var(--mut);font-size:12px}
+.scn.on{background:var(--panel2);border-color:var(--accent)}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px}
+.stage svg{width:100%;height:100%;max-height:calc(100vh - 150px)}
+.edge{stroke:var(--line);stroke-width:2;fill:none}
+.edge.dashed{stroke-dasharray:6 6}
+.edge.hot{stroke:var(--accent);stroke-width:3}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node text{fill:var(--fg);font-size:21px;font-weight:650}
+.node text.tech{fill:var(--mut);font-size:16px;font-weight:500}
+.node text.icon{font-size:28px}
+.node.active rect{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 10px var(--glow))}
+.node.ok rect{stroke:var(--res);stroke-width:3}
+.node.bad rect{stroke:var(--err);stroke-width:3}
+.node.dim{opacity:.35}
+.badge rect{rx:9}
+.badge text{font-size:14px;font-weight:700;fill:#fff}
+.pkt circle{stroke:#fff;stroke-width:2}
+.pkt text{font-size:17px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--fg)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.say{font-size:16px;min-height:5.5em}
+.kv{width:100%;border-collapse:collapse;font-size:13px}
+.kv td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:first-child{color:var(--mut);white-space:nowrap}
+.kv tr.changed td{color:var(--evt);font-weight:600}
+.log{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:220px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log .req{color:var(--req)}.log .res{color:var(--res)}.log .event{color:var(--evt)}.log .error{color:var(--err)}
+footer{display:flex;gap:10px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.progress{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:120px;cursor:pointer}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.count{color:var(--mut);font-size:13px;min-width:90px;text-align:right}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div class="grow"></div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--req)"></i>request</span><span><i style="background:var(--res)"></i>response</span>
+    <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
+  </div>
+  <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
+  </div>
+  <a class="btn" href="../README.html" title="Back to the design document">⟵ Design</a>
+</header>
+<main>
+  <aside class="left"><div id="scenarios" role="list" aria-label="Scenarios"></div></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="right">
+    <div class="card"><h3>Narration</h3><div class="say" id="say" aria-live="polite"></div></div>
+    <div class="card"><h3 id="stateTitle">State</h3><table class="kv"><tbody id="state"></tbody></table></div>
+    <div class="card"><h3>Message log</h3><ul class="log" id="log"></ul></div>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="restart" title="Restart scenario">⟲</button>
+  <button class="btn" id="prev" title="Previous step (←)">◀</button>
+  <button class="btn" id="play" title="Play / pause (space)">▶ Play</button>
+  <button class="btn" id="next" title="Next step (→)">▶|</button>
+  <div class="progress" id="progress" title="Jump to a step"><div id="bar"></div></div>
+  <span class="count" id="count"></span>
+  <label class="sub">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
+  <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
+</footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
+<script>
+window.WALKTHROUGH = {"title": "Web search engine", "subtitle": "From a few words to the ten best pages, while pages change and machines fail", "nodes": [{"id": "reader", "label": "Reader", "kind": "client", "tech": "types a few words", "x": 134, "y": 70}, {"id": "root", "label": "Root", "kind": "service", "tech": "asks, merges", "x": 434, "y": 70}, {"id": "cache", "label": "Answer cache", "kind": "cache", "tech": "kept 10 seconds", "x": 134, "y": 210}, {"id": "crawler", "label": "Crawler", "kind": "client", "tech": "brings pages", "x": 134, "y": 400}, {"id": "log", "label": "Page log", "kind": "db", "tech": "PostgreSQL", "x": 434, "y": 400}, {"id": "builder", "label": "Builder", "kind": "job", "tech": "PageRank, at night", "x": 134, "y": 560}, {"id": "a0", "label": "Leaf 0a", "kind": "search", "tech": "shard 0, one copy", "x": 760, "y": 70}, {"id": "b0", "label": "Leaf 0b", "kind": "search", "tech": "shard 0, its twin", "x": 760, "y": 200}, {"id": "a1", "label": "Leaf 1a", "kind": "search", "tech": "shard 1, one copy", "x": 760, "y": 430}, {"id": "b1", "label": "Leaf 1b", "kind": "search", "tech": "shard 1, its twin", "x": 760, "y": 560}, {"id": "dict", "label": "Words and lists", "kind": "analytics", "tech": "postings, packed", "x": 1060, "y": 70}, {"id": "seg", "label": "Segments", "kind": "storage", "tech": "files, never changed", "x": 1060, "y": 240}, {"id": "merge", "label": "Merger", "kind": "job", "tech": "joins small ones", "x": 1060, "y": 410}], "edges": [{"from": "reader", "to": "root"}, {"from": "root", "to": "cache"}, {"from": "root", "to": "a0"}, {"from": "root", "to": "b0"}, {"from": "root", "to": "a1"}, {"from": "root", "to": "b1"}, {"from": "crawler", "to": "root"}, {"from": "root", "to": "log"}, {"from": "builder", "to": "log"}, {"from": "log", "to": "a0", "dashed": true}, {"from": "log", "to": "b0", "dashed": true}, {"from": "log", "to": "a1", "dashed": true}, {"from": "log", "to": "b1", "dashed": true}, {"from": "a0", "to": "dict"}, {"from": "dict", "to": "seg"}, {"from": "seg", "to": "merge"}, {"from": "b0", "to": "seg"}], "scenarios": [{"id": "lists", "title": "From pages to lists", "summary": "Turn the collection inside out, once", "steps": [{"say": "Four short pages. To find the word lantern you could read all four. With ten billion pages that would take days. So the reading is done once, beforehand, and the result is kept in a better order.", "active": ["crawler", "root", "log"], "packets": [{"from": "crawler", "to": "root", "label": "4 pages", "kind": "event"}, {"from": "root", "to": "log", "label": "numbered", "kind": "event"}], "state": {"title": "Four pages", "rows": {"page 0": "The lantern needs a wick", "page 1": "A wick and clean glass", "page 2": "Lanterns, glass and lantern oil", "page 3": "The harbour crane"}}}, {"say": "First each text becomes terms. Capital letters go, accents go, and the plural ending goes, so Lanterns and lantern are one word. The query will pass through the very same code. If it did not, words would silently never meet.", "active": ["a0"], "packets": [{"from": "log", "to": "a0", "label": "texts", "kind": "event"}], "state": {"title": "After the analyzer", "rows": {"page 0": "the · lantern · need · a · wick", "page 1": "a · wick · and · clean · glass", "page 2": "lantern · glass · and · lantern · oil", "page 3": "the · harbour · crane"}}}, {"say": "Now turn it around. Instead of a page with its words, keep a word with its pages. Lantern: page zero and page two. That list, sorted by page number, is called a postings list, and it answers the question without looking at a single page.", "active": ["a0", "dict"], "packets": [{"from": "a0", "to": "dict", "label": "invert", "kind": "req"}], "ok": ["dict"], "state": {"title": "The index of four pages", "rows": {"lantern": "0, 2", "wick": "0, 1", "glass": "1, 2", "the": "0, 3"}}}, {"say": "Each entry also says how often the word occurs, and where. Page two has lantern twice, at places zero and three. How often is needed for the score. Where is needed for phrases: words side by side have neighbouring places.", "active": ["dict"], "packets": [], "state": {"title": "The index of four pages", "rows": {"lantern": "0 ×1 at 1 · 2 ×2 at 0, 3", "wick": "0 ×1 at 4 · 1 ×1 at 1", "glass": "1 ×1 at 4 · 2 ×1 at 1", "the": "0 ×1 at 0 · 3 ×1 at 0"}}}, {"say": "Long lists are packed. Only the gaps between page numbers are stored, and gaps are small. Blocks of one hundred twenty-eight numbers share one width in bits. A word that is in every page has gaps of one; we store one less, zero, and zeros take no room at all.", "active": ["dict", "seg"], "packets": [{"from": "dict", "to": "seg", "label": "packed blocks", "kind": "req"}], "state": {"title": "Packing one block", "rows": {"pages": "5, 6, 7, 11, 12 …", "gaps minus one": "5, 0, 0, 3, 0 …", "largest in the block": "5, so 3 bits for each", "128 numbers": "48 bytes instead of 512"}}}, {"say": "Now the ranking. Lantern is in two of four pages, so it is worth zero point six nine at most. Page zero has it once and gets zero point three zero. Page two has it twice and gets zero point four two. Twice as often is not twice as good, and that is on purpose.", "active": ["dict", "a0"], "packets": [{"from": "dict", "to": "a0", "label": "lists", "kind": "res"}], "ok": ["a0"], "badges": [{"node": "a0", "text": "page 2", "tone": "ok"}], "state": {"title": "BM25 for \"lantern\"", "rows": {"rarity of lantern": "0.693", "page 0, once": "0.301", "page 2, twice": "0.420", "winner": "page 2"}}}, {"say": "Here is why it levels off. Take a word worth three points. Once gives one point three six, twice one point eight eight, forty times two point nine one. A page that repeats its keyword a thousand times gets just under three. Shouting does not pay.", "active": ["a0"], "packets": [], "state": {"title": "One word, rarity 3", "rows": {"1 time": "1.36", "2 times": "1.88", "5 times": "2.42", "40 times": "2.91", "1000 times": "just under 3"}}, "log": "a word never gives more than its rarity"}]}, {"id": "search", "title": "One search, two shards", "summary": "Ask everybody, fetch only the winners", "steps": [{"say": "The pages are dealt out to two shards, and each shard has two copies. A reader types lantern wick. The root starts a clock: four hundred milliseconds, for everything, whatever happens.", "active": ["reader", "root"], "packets": [{"from": "reader", "to": "root", "label": "lantern wick", "kind": "req"}], "state": {"title": "The search", "rows": {"query": "lantern wick", "time left": "400 ms", "shards answered": "0 of 2"}}}, {"say": "Was this asked a moment ago? Word order does not matter, so wick lantern has the same key. Not in the cache this time. Popular questions are, and then none of the following happens.", "active": ["root", "cache"], "packets": [{"from": "root", "to": "cache", "label": "look up", "kind": "req"}, {"from": "cache", "to": "root", "label": "nothing", "kind": "res"}], "state": {"title": "The search", "rows": {"key": "lantern, wick", "cache": "miss", "time left": "400 ms", "shards answered": "0 of 2"}}}, {"say": "No shard knows the best pages of all, so every shard must be asked. For each one the root picks the copy that has been quick and is not busy. The call carries the time that is left, so that no leaf works for somebody who has gone.", "active": ["root", "a0", "b1"], "packets": [{"from": "root", "to": "a0", "label": "20 best, 300 ms", "kind": "req"}, {"from": "root", "to": "b1", "label": "20 best, 300 ms", "kind": "req"}], "state": {"title": "The search", "rows": {"asked": "0a and 1b", "wanted from each": "20 best", "time for this phase": "300 ms", "shards answered": "0 of 2"}}}, {"say": "Inside shard zero. Wick is rarer, 377 pages against 463 for lantern, so wick leads. For each of its pages the other list jumps straight there. 313 pages have both words, and only 7 blocks were unpacked.", "active": ["a0", "dict"], "packets": [{"from": "a0", "to": "dict", "label": "wick leads", "kind": "req"}, {"from": "dict", "to": "a0", "label": "313 pages", "kind": "res"}], "state": {"title": "Inside leaf 0a", "rows": {"wick": "377 pages, leads", "lantern": "463 pages, follows", "both": 313, "blocks unpacked": 7}}}, {"say": "Each shard sends back its twenty best, as bare numbers: page, score, and a fingerprint of the text. No titles yet. Most of these forty pages will not be shown, and fetching their texts would be work for the bin.", "active": ["a0", "b1", "root"], "packets": [{"from": "a0", "to": "root", "label": "20 rows", "kind": "res"}, {"from": "b1", "to": "root", "label": "20 rows", "kind": "res"}], "state": {"title": "The search", "rows": {"rows received": "40", "to be shown": "10", "shards answered": "2 of 2", "texts fetched": "0"}}}, {"say": "The root merges. The fingerprints show that some pages are copies of others, differing in at most three of sixty-four bits. Only the best of them stays. Then the texts of the ten winners are fetched, each from the shard that owns it.", "active": ["root", "a0", "b1"], "packets": [{"from": "root", "to": "a0", "label": "texts of its winners", "kind": "req"}, {"from": "root", "to": "b1", "label": "texts of its winners", "kind": "req"}, {"from": "a0", "to": "root", "label": "snippets", "kind": "res"}, {"from": "b1", "to": "root", "label": "snippets", "kind": "res"}], "state": {"title": "The search", "rows": {"rows received": "40", "copies hidden": 1, "shown": "10", "texts fetched": "10"}}}, {"say": "Done. 622 pages have both words; here are the best ten, with the found words marked. The answer also says that it is complete. That little field will matter when we start to switch machines off.", "active": ["reader", "root", "cache"], "packets": [{"from": "root", "to": "cache", "label": "keep 10 s", "kind": "req"}, {"from": "root", "to": "reader", "label": "10 results", "kind": "res"}], "ok": ["root", "reader"], "state": {"title": "The answer", "rows": {"found": 622, "shown": "10", "complete": "yes", "shards answered": "2 of 2"}}}]}, {"id": "skip", "title": "Skipping what cannot win", "summary": "Common words made cheap, in slow motion", "steps": [{"say": "Now a harder question: any of the words the, violin, rosin. The word the is in 9708 of 10031 pages of this shard. Whoever scores every page that has one of the words does 9721 calculations to find ten pages.", "active": ["a0", "dict"], "packets": [{"from": "a0", "to": "dict", "label": "any of 3 words", "kind": "req"}], "state": {"title": "Work to do", "rows": {"the": "9708 pages", "violin": "464 pages", "rosin": "398 pages", "without skipping": "9721 scores"}}}, {"say": "Look at the most each word can give. That is its rarity: 0.03 for the, 3.07 for violin, 3.23 for rosin. And no page gets more than 1.48 for its fame. These limits are known before a single page is looked at.", "active": ["dict"], "packets": [], "state": {"title": "Limits", "rows": {"the, at most": "0.03", "violin, at most": "3.07", "rosin, at most": "3.23", "fame, at most": "1.48", "bar": "none yet"}}}, {"say": "The first pages are scored in full, and the ten best are kept. The worst of these ten is the bar. It rises with every better page. At the end of this search it stands at 5.55.", "active": ["a0"], "packets": [], "state": {"title": "Limits", "rows": {"the, at most": "0.03", "violin, at most": "3.07", "rosin, at most": "3.23", "fame, at most": "1.48", "bar": "rising to 5.55"}}}, {"say": "A page that has only the. At most 0.03 plus 1.48, that is 1.51. Far below the bar. So no such page needs a look, and there are thousands of them. The list of the is not even touched.", "active": ["dict"], "packets": [], "dim": ["seg"], "badges": [{"node": "dict", "text": "skip", "tone": "warn"}], "state": {"title": "Can it win?", "rows": {"only \"the\"": "1.51", "bar": "5.55", "verdict": "skip"}}}, {"say": "And a page with the and rosin, but no violin? 0.03 plus 3.23 plus 1.48 makes 4.74. Still below the bar. From now on a page needs both violin and rosin to have a chance, although the question asked for any of the words. Nobody programmed that. It follows from the limits.", "active": ["dict"], "packets": [], "badges": [{"node": "dict", "text": "skip", "tone": "warn"}], "state": {"title": "Can it win?", "rows": {"\"the\" and rosin": "4.74", "bar": "5.55", "verdict": "skip", "needed": "violin and rosin"}}}, {"say": "It gets sharper. Every block of one hundred twenty-eight pages keeps its own limit: the largest count and the shortest page inside. Reading it costs twenty bytes. If the block cannot reach the bar, we jump behind it without unpacking it.", "active": ["dict", "seg"], "packets": [{"from": "dict", "to": "seg", "label": "20 bytes", "kind": "req"}, {"from": "seg", "to": "dict", "label": "limit", "kind": "res"}], "state": {"title": "A skip entry", "rows": {"block": "128 pages", "its entry": "20 bytes", "says": "last page, largest count, shortest page", "too low": "jump behind it"}}}, {"say": "The bill. 35 pages scored instead of 9721, and 17 blocks unpacked instead of 84. And the ten results are the same, down to the last digit. A limit is never below the truth, so nothing that was skipped could have won.", "active": ["a0"], "packets": [{"from": "dict", "to": "a0", "label": "10 best", "kind": "res"}], "ok": ["a0"], "badges": [{"node": "a0", "text": "same answer", "tone": "ok"}], "state": {"title": "The bill", "rows": {"pages scored": "35 instead of 9721", "blocks unpacked": "17 instead of 84", "results": "exactly the same"}}}]}, {"id": "fame", "title": "Fame by links", "summary": "Why a thousand worthless links are worth nothing", "steps": [{"say": "Words can be faked. In our small web some pages repeat the same three words forty times. Another sign of quality is needed, one that an author cannot write into the own page: links from others.", "active": ["builder", "log"], "packets": [{"from": "log", "to": "builder", "label": "links", "kind": "res"}], "state": {"title": "Three pages", "rows": {"page A": "links to C", "page B": "links to C", "page C": "links to nobody"}}}, {"say": "Picture a reader who follows links at random and, in fifteen of a hundred steps, jumps to any page. Where does this reader spend the time? At the start we know nothing, so every page gets one third.", "active": ["builder"], "packets": [], "state": {"title": "Share of the time", "rows": {"page A": "0.333", "page B": "0.333", "page C": "0.333", "round": "0"}}}, {"say": "One round. A and B hand on their share to C. C has no links, so the reader jumps from there to anywhere. C rises to zero point seven one, and the two others fall to zero point one four.", "active": ["builder"], "packets": [], "state": {"title": "Share of the time", "rows": {"page A": "0.144", "page B": "0.144", "page C": "0.711", "round": "1"}}}, {"say": "The next round swings back, because C now gives much away to everybody. Then it swings less, and less. After a hundred rounds nothing moves: zero point two one, zero point two one, zero point five seven.", "active": ["builder"], "packets": [], "state": {"title": "Share of the time", "rows": {"page A": "0.213", "page B": "0.213", "page C": "0.574", "round": "settled"}}}, {"say": "Now try to cheat. Make a thousand new pages that all link to yours. Nobody links to them, so each has next to nothing to hand on. A link is worth what its page is worth. One link from a well known page beats them all.", "active": ["builder"], "packets": [], "state": {"title": "What a link is worth", "rows": {"link from a famous page": "worth much", "link from a new page": "next to nothing", "to rise": "be linked by pages that are linked"}}}, {"say": "Fame must help and never rule. An average page gets zero point three eight points, one with fifty times the average one point four two, and nobody more than one point five. A rare word gives about three. So fame decides between good answers, and cannot turn a wrong page into one.", "active": ["builder", "log", "a0"], "packets": [{"from": "builder", "to": "log", "label": "new ranks", "kind": "event"}, {"from": "log", "to": "a0", "label": "version 1", "kind": "event"}], "ok": ["a0"], "state": {"title": "Points for fame", "rows": {"average page": "0.38", "5 times the average": "0.94", "50 times": "1.42", "limit": "1.50"}}}]}, {"id": "change", "title": "A page changes", "summary": "Searchable in about a second, and never seen twice", "steps": [{"say": "The crawler brings a new version of a page. It is written to the page log and gets the next number of its shard, 10032. The number is given out under a lock that lasts until the commit, so no reader can ever see 10033 before 10032.", "active": ["crawler", "root", "log"], "packets": [{"from": "crawler", "to": "root", "label": "new version", "kind": "event"}, {"from": "root", "to": "log", "label": "numbered", "kind": "event"}], "state": {"title": "Shard 0", "rows": {"last number in the log": 10032, "leaf 0a has read to": 10031, "leaf 0b has read to": 10031, "segments of 0a": "6"}}}, {"say": "Nobody sends the change to the leaves. Each of them asks for everything after its own number, five times a second. A copy that was away for an hour asks the same question and simply gets a longer answer.", "active": ["log", "a0", "b0"], "packets": [{"from": "log", "to": "a0", "label": "change 10032", "kind": "event"}, {"from": "log", "to": "b0", "label": "change 10032", "kind": "event"}], "state": {"title": "Shard 0", "rows": {"last number in the log": 10032, "leaf 0a has read to": 10032, "leaf 0b has read to": 10032, "segments of 0a": "6", "in the buffer": "1 page"}}}, {"say": "The packed lists cannot be changed in the middle. So they are not. Once a second the buffer becomes a new, tiny segment. The old version of the page is still inside an older one, and it gets a mark: deleted.", "active": ["a0", "seg"], "packets": [{"from": "a0", "to": "seg", "label": "new segment", "kind": "req"}], "state": {"title": "Leaf 0a", "rows": {"older segment": "2000 pages, 1 marked", "new segment": "1 page", "visible": "not yet"}}}, {"say": "Then one reference is exchanged, and both become visible in the same instant: the new page and the mark. If these were two steps, a search in between would find the page twice, or not at all. Searches that are under way keep the old list.", "active": ["a0", "seg"], "packets": [], "ok": ["seg"], "badges": [{"node": "seg", "text": "one switch", "tone": "ok"}], "state": {"title": "Leaf 0a", "rows": {"older segment": "2000 pages, 1 marked", "new segment": "1 page", "visible": "both at once"}}}, {"say": "Small segments pile up, and each costs every search a little. When six of similar size have gathered, a background thread joins them, and leaves marked pages out for good. Nothing is analysed again; sorted lists are merely read and written.", "active": ["seg", "merge"], "packets": [{"from": "seg", "to": "merge", "label": "6 small", "kind": "req"}, {"from": "merge", "to": "seg", "label": "1 larger", "kind": "res"}], "state": {"title": "Leaf 0a", "rows": {"before": "1 large, 6 small", "after": "1 large, 1 medium", "marked pages": "gone from the joined part"}}}, {"say": "Every thirty seconds the segments are written to disk, and a small file called the manifest is renamed into place. The rename is the commit. The power fails just before it? Then the old manifest counts, with the old files and the old number.", "active": ["a0", "seg"], "packets": [{"from": "a0", "to": "seg", "label": "files, then rename", "kind": "req"}], "bad": ["a0"], "badges": [{"node": "a0", "text": "crash", "tone": "bad"}], "state": {"title": "On disk", "rows": {"new files": "written", "manifest": "still says 10031", "power": "fails now"}}}, {"say": "The leaf starts again, reads the manifest, and asks the log for everything after 10031. The change comes a second time, and that does no harm. Files that no manifest names are swept away. Nothing is lost, and no leaf needs a log of its own.", "active": ["log", "a0", "seg"], "packets": [{"from": "seg", "to": "a0", "label": "contained: 10031", "kind": "res"}, {"from": "log", "to": "a0", "label": "change 10032", "kind": "event"}], "ok": ["a0"], "state": {"title": "After the restart", "rows": {"manifest": 10031, "read again from": 10032, "lost changes": "0"}}}]}, {"id": "stall", "title": "One leaf stalls", "summary": "Do not wait for the slowest", "steps": [{"say": "Every machine pauses now and then. Here leaf zero a stalls for one hundred fifty milliseconds in one call of twenty. That sounds harmless. But a search waits for all its shards. With a hundred shards, sixty-three of a hundred searches would meet a stall of one in a hundred.", "active": ["a0"], "packets": [], "bad": ["a0"], "badges": [{"node": "a0", "text": "stalls", "tone": "warn"}], "state": {"title": "Searches that meet a stall", "rows": {"1 shard, 1 % stalls": "1 in 100 searches", "2 shards": "2 in 100", "100 shards": "63 in 100", "500 shards": "99 in 100"}}}, {"say": "A search arrives. Shard one answers at once. Leaf zero a says nothing. Is it broken, or only busy? From outside there is no telling, and it does not matter.", "active": ["root", "a0", "a1"], "packets": [{"from": "root", "to": "a0", "label": "search", "kind": "req"}, {"from": "root", "to": "a1", "label": "search", "kind": "req"}, {"from": "a1", "to": "root", "label": "answer", "kind": "res"}], "bad": ["a0"], "state": {"title": "The search", "rows": {"shard 1": "answered", "shard 0": "silent", "extra calls saved up": "10"}}}, {"say": "The root knows how long ninety-five of a hundred answers take on the quickest copy, here about 12 milliseconds. When that time is over, it asks the twin as well. Not earlier, or every call would be made twice.", "active": ["root", "b0"], "packets": [{"from": "root", "to": "b0", "label": "the same search", "kind": "req"}], "bad": ["a0"], "state": {"title": "The search", "rows": {"waited": "12 ms", "asked as well": "leaf 0b", "extra calls saved up": "9"}}}, {"say": "The twin is fine and answers. The root takes what comes first and cancels the other call. The reader notices nothing. And the root remembers: zero a has taken at least this long. The next calls will rather go to its twin.", "active": ["root", "b0", "reader"], "packets": [{"from": "b0", "to": "root", "label": "answer", "kind": "res"}, {"from": "root", "to": "a0", "label": "cancel", "kind": "error"}, {"from": "root", "to": "reader", "label": "10 results", "kind": "res"}], "ok": ["b0", "root"], "state": {"title": "The search", "rows": {"answer from": "leaf 0b", "shard 0": "answered", "complete": "yes", "extra calls saved up": "9"}}}, {"say": "Now the danger. When all leaves are overloaded, all calls are late, and doubling them would make it worse. So there is a budget: one extra call for ten normal ones, ten saved up at most. In an overload it is empty at once, and the extra calls stop.", "active": ["root"], "packets": [], "badges": [{"node": "root", "text": "budget", "tone": "warn"}], "state": {"title": "The budget", "rows": {"each normal call": "adds 0.1", "each extra call": "costs 1", "saved up at most": "10", "in an overload": "0, no extra calls"}}}, {"say": "Measured on this computer, with one stall in twenty. Without the second call, ninety-nine of a hundred searches were done within 0 milliseconds. With it, within 0. The price was 0 extra calls for every hundred.", "active": ["root", "a0", "b0"], "packets": [], "ok": ["root"], "state": {"title": "Measured", "rows": {"95 of 100, without": "0 ms", "95 of 100, with": "0 ms", "99 of 100, without": "0 ms", "99 of 100, with": "0 ms", "extra calls": "0 %"}}}]}, {"id": "lost", "title": "A shard is lost, and comes back", "summary": "Half an answer that admits it", "steps": [{"say": "Leaf one a dies. The next call to it is refused at once, and a refusal is not a silence: the root asks the twin without waiting. After three failures in a row it leaves the dead copy alone. The reader sees nothing of all this.", "active": ["root", "a1", "b1"], "packets": [{"from": "root", "to": "a1", "label": "search", "kind": "req"}, {"from": "a1", "to": "root", "label": "refused", "kind": "error"}, {"from": "root", "to": "b1", "label": "search", "kind": "req"}, {"from": "b1", "to": "root", "label": "answer", "kind": "res"}], "ok": ["b1"], "bad": ["a1"], "state": {"title": "Shard 1", "rows": {"leaf 1a": "3 failures, paused", "leaf 1b": "alone", "answers": "complete"}}}, {"say": "Then the twin dies too. Half of all pages are out of reach. There are three ways to react. Wait, until every reader has left. Fail, and throw away the good half. Or answer with what there is.", "active": ["root", "a1", "b1"], "packets": [{"from": "b1", "to": "root", "label": "refused", "kind": "error"}], "bad": ["a1", "b1"], "state": {"title": "Shard 1", "rows": {"leaf 1a": "dead", "leaf 1b": "dead", "shard 0": "answers", "choice": "wait, fail, or answer?"}}}, {"say": "We answer, and we say so: partial, one of two shards. This half sentence is the difference between a system that is degraded and one that lies. And nobody watching only the response times would have noticed, because they are wonderful.", "active": ["root", "reader", "a0"], "packets": [{"from": "a0", "to": "root", "label": "answer", "kind": "res"}, {"from": "root", "to": "reader", "label": "10 results, partial", "kind": "res"}], "bad": ["a1", "b1"], "badges": [{"node": "root", "text": "partial", "tone": "warn"}], "state": {"title": "The answer", "rows": {"results": "10", "partial": "true", "shards answered": "1 of 2", "status": "200"}}}, {"say": "Two things are now forbidden. This answer may not go into the cache, or the gap would live on for ten seconds after the repair. And no spelling may be corrected, because the word that we cannot find may be written on the missing pages.", "active": ["root", "cache"], "packets": [{"from": "root", "to": "cache", "label": "do not keep", "kind": "error"}], "bad": ["a1", "b1"], "dim": ["cache"], "state": {"title": "While a shard is missing", "rows": {"keep in the cache": "no", "correct spelling": "no", "widen the search": "no"}}}, {"say": "Leaf one a starts again. It opens its files, checks every checksum, and reads from the log what it has missed. Until it has caught up it reports not ready. An answer with unknown holes would be worse than none.", "active": ["a1", "log", "seg"], "packets": [{"from": "log", "to": "a1", "label": "missed changes", "kind": "event"}], "bad": ["b1"], "badges": [{"node": "a1", "text": "catching up", "tone": "warn"}], "state": {"title": "Leaf 1a", "rows": {"checksums": "good", "missed changes": "being read", "ready": "not yet"}}}, {"say": "Every two seconds the root sends one single real search to a paused copy, as a trial. This one is answered. The copy is back in service, and nobody had to press a button. Answers are complete again.", "active": ["root", "a1", "reader"], "packets": [{"from": "root", "to": "a1", "label": "trial", "kind": "req"}, {"from": "a1", "to": "root", "label": "answer", "kind": "res"}, {"from": "root", "to": "reader", "label": "complete", "kind": "res"}], "ok": ["a1", "root"], "bad": ["b1"], "state": {"title": "Shard 1", "rows": {"leaf 1a": "in service", "partial": "false", "shards answered": "2 of 2"}}}, {"say": "And the database? Stop it, and searching simply goes on. The leaves have everything they need. Even a leaf that is restarted now comes up from its files. Only new pages have to wait: they are refused with a friendly try again later.", "active": ["log", "root", "reader", "crawler"], "packets": [{"from": "crawler", "to": "root", "label": "new page", "kind": "error"}, {"from": "root", "to": "log", "label": "refused", "kind": "error"}, {"from": "root", "to": "reader", "label": "complete", "kind": "res"}], "ok": ["root", "a0", "a1"], "bad": ["log"], "state": {"title": "Without the database", "rows": {"searches": "complete", "page changes": "503, try again", "leaf restart": "works from disk"}}}]}, {"id": "growth", "title": "Ten billion pages", "summary": "The same picture, five hundred times wider", "steps": [{"say": "How large is the real thing? Ten billion pages with three kilobytes of text make thirty terabytes, and the index is about as large. One machine should hold its part in memory, sixty gigabytes. So there are five hundred shards.", "active": ["log", "seg"], "packets": [], "state": {"title": "The estimate", "rows": {"pages": "10 billion", "index": "30 TB", "for each shard": "60 GB, 20 million pages", "shards": "500"}}}, {"say": "A billion searches a day are about twelve thousand a second, and three times that in the evening. The cache answers four of ten. Twenty-one thousand a second remain, and every one of them visits all five hundred shards.", "active": ["reader", "root", "cache"], "packets": [{"from": "reader", "to": "root", "label": "35 000 / s", "kind": "req"}, {"from": "root", "to": "cache", "label": "40 %", "kind": "req"}], "state": {"title": "The estimate", "rows": {"at the peak": "35 000 a second", "after the cache": "21 000 a second", "leaf searches": "10.5 million a second", "shards": "500"}}}, {"say": "A machine manages perhaps three thousand two hundred of them a second. That makes three thousand three hundred machines, or six to seven copies of each shard. Pages decide the number of shards, searches the number of copies, and the product is the bill.", "active": ["a0", "b0", "a1", "b1"], "packets": [], "state": {"title": "The estimate", "rows": {"leaf searches": "10.5 million a second", "one machine": "3 200 a second", "machines": "3 300", "copies of each shard": "6.6"}}}, {"say": "The root becomes too narrow. Five hundred shards times twenty rows in readable text are one megabyte for each search. So the rows become binary, and a level of roots is put in between, each asking twenty-five leaves.", "active": ["root", "a0", "b0", "a1", "b1"], "packets": [{"from": "a0", "to": "root", "label": "20 rows", "kind": "res"}, {"from": "b0", "to": "root", "label": "20 rows", "kind": "res"}, {"from": "a1", "to": "root", "label": "20 rows", "kind": "res"}, {"from": "b1", "to": "root", "label": "20 rows", "kind": "res"}], "badges": [{"node": "root", "text": "too narrow", "tone": "warn"}], "state": {"title": "Messages", "rows": {"rows for one search": "10 000", "as JSON": "1 MB", "as binary": "280 KB", "levels of roots": "2"}}}, {"say": "And the best saving: do not ask everybody. Most answers come from the few pages that people trust. Put the best tenth into a small, quick tier and ask it first. Ask the rest only when that is not enough.", "active": ["root", "a0", "b0"], "packets": [{"from": "root", "to": "a0", "label": "best pages first", "kind": "req"}], "dim": ["a1", "b1"], "state": {"title": "Tiers", "rows": {"ask first": "best tenth, 50 shards", "ask the rest": "only if needed", "price": "a rare page may come a little later"}}}, {"say": "What stays the same is the shape. Lists that are skipped, not read. Files that never change. A log that heals every copy. One deadline, a second call when the first is late, and an answer that admits what it is missing. All of that runs on your computer now.", "active": ["reader", "root", "log", "a0", "b0", "a1", "b1"], "packets": [{"from": "root", "to": "reader", "label": "10 results", "kind": "res"}], "ok": ["root"], "state": {"title": "What to remember", "rows": {"lists": "skipped, not read", "files": "never changed", "copies": "healed by the log", "answers": "honest"}}}]}]};
+</script>
+<script>
+/*
+ * Walkthrough engine: animates a system diagram step by step.
+ * Data (window.WALKTHROUGH) = { title, subtitle, nodes[], edges[], scenarios[] }
+ *   node:     { id, label, kind, tech, x, y }          kind: client | edge | service | db | cache | queue | search | external | job
+ *   edge:     { from, to, dashed }
+ *   scenario: { id, title, summary, steps[] }
+ *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
+ *             packet kind: req | res | event | error
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
+ */
+(function () {
+  'use strict';
+  const W = window.WALKTHROUGH;
+  const $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICONS = { client: '👤', edge: '🛡', service: '⚙', db: '🛢', cache: '⚡', queue: '📨', search: '🔎', external: '🌐', job: '⏱', analytics: '📊', storage: '🗂' };
+  const NODE_W = 228, NODE_H = 78;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
+  const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
+
+  // ---------- diagram ----------
+  const svg = document.createElementNS(NS, 'svg');
+  const maxX = Math.max(...W.nodes.map(n => n.x)) + NODE_W / 2 + 20, maxY = Math.max(...W.nodes.map(n => n.y)) + NODE_H / 2 + 30;
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', W.title + ' architecture diagram');
+  const gEdges = el('g'), gNodes = el('g'), gPkts = el('g');
+  svg.append(gEdges, gNodes, gPkts);
+  $('#stage').append(svg);
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  const edgeEls = {};
+  for (const e of W.edges || []) {
+    const a = nodesById[e.from], b = nodesById[e.to];
+    if (!a || !b) { console.error('edge with unknown node', e); continue; }
+    const line = el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'edge' + (e.dashed ? ' dashed' : '') });
+    gEdges.append(line);
+    edgeEls[e.from + '>' + e.to] = edgeEls[e.to + '>' + e.from] = line;
+  }
+  const nodeEls = {};
+  for (const n of W.nodes) {
+    const g = el('g', { class: 'node', transform: `translate(${n.x - NODE_W / 2},${n.y - NODE_H / 2})` });
+    g.append(el('rect', { width: NODE_W, height: NODE_H, rx: n.kind === 'db' || n.kind === 'cache' ? 18 : 12 }));
+    g.append(el("text", { x: 16, y: 48, class: "icon" }, ICONS[n.kind] || "■"));
+    g.append(el("text", { x: 56, y: 34 }, n.label));
+    if (n.tech) g.append(el("text", { x: 56, y: 57, class: "tech" }, n.tech));
+    const title = el('title', {}, `${n.label}${n.tech ? ' — ' + n.tech : ''}`);
+    g.append(title);
+    gNodes.append(g);
+    nodeEls[n.id] = g;
+  }
+
+  // ---------- scenario list ----------
+  W.scenarios.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'scn';
+    b.innerHTML = `${esc(s.title)}<small>${esc(s.summary || '')}</small>`;
+    b.onclick = () => { pause(); select(i); };
+    $('#scenarios').append(b);
+  });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- rendering a step ----------
+  function scenario() { return W.scenarios[state.scenario]; }
+
+  function select(i) {
+    state.scenario = i;
+    state.step = -1;
+    state.prevRows = {};
+    document.querySelectorAll('.scn').forEach((b, j) => b.classList.toggle('on', j === i));
+    $('#log').innerHTML = '';
+    show(0);
+  }
+
+  function show(i) {
+    const steps = scenario().steps;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i < state.step) {           // going back: rebuild the log up to this step
+      $('#log').innerHTML = '';
+      state.prevRows = {};
+      for (let k = 0; k < i; k++) appendLog(steps[k]);
+    }
+    state.step = i;
+    const st = steps[i];
+    clearAnimations();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle('active', (st.active || []).includes(id));
+      g.classList.toggle('ok', (st.ok || []).includes(id));
+      g.classList.toggle('bad', (st.bad || []).includes(id));
+      g.classList.toggle('dim', (st.dim || []).includes(id));
+      g.querySelectorAll('.badge').forEach(b => b.remove());
+    }
+    Object.values(edgeEls).forEach(l => l.classList.remove('hot'));
+    for (const b of st.badges || []) badge(b);
+    $('#say').textContent = st.say;
+    renderState(currentState(steps, i));
+    appendLog(st);
+    $('#count').textContent = `Step ${i + 1} / ${steps.length}`;
+    $('#bar').style.width = `${((i + 1) / steps.length) * 100}%`;
+    animatePackets(st.packets || []);
+    speak(st.say);
+    if (state.playing) schedule();
+  }
+
+  function badge({ node, text, tone }) {
+    const g = nodeEls[node];
+    if (!g) return;
+    const color = { ok: 'var(--res)', bad: 'var(--err)', warn: 'var(--evt)' }[tone] || 'var(--accent)';
+    const w = Math.max(34, text.length * 8.5 + 18);
+    const b = el('g', { class: 'badge', transform: `translate(${NODE_W - w + 8},-10)` });
+    b.append(el('rect', { width: w, height: 24, rx: 12, style: `fill:${color}` }), el('text', { x: w / 2, y: 17, 'text-anchor': 'middle' }, text));
+    g.append(b);
+  }
+
+  // the most recent state at or before step i, so the panel keeps showing the latest known values
+  function currentState(steps, i) {
+    for (let k = i; k >= 0; k--) if (steps[k].state) return steps[k].state;
+    return null;
+  }
+
+  function renderState(s) {
+    const box = $('#state'), card = box.closest('.card');
+    if (!s) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    $('#stateTitle').textContent = s.title || 'State';
+    box.innerHTML = Object.entries(s.rows || {}).map(([k, v]) => {
+      const changed = state.prevRows[k] !== undefined && state.prevRows[k] !== String(v);
+      return `<tr class="${changed ? 'changed' : ''}"><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    }).join('');
+    state.prevRows = Object.fromEntries(Object.entries(s.rows || {}).map(([k, v]) => [k, String(v)]));
+  }
+
+  function appendLog(st) {
+    const lines = [];
+    for (const p of st.packets || []) lines.push([p.kind || 'req', `${nodesById[p.from]?.label} → ${nodesById[p.to]?.label}: ${p.label}`]);
+    if (st.log) lines.push(['', st.log]);
+    for (const [cls, text] of lines) {
+      const li = document.createElement('li');
+      li.className = cls;
+      li.textContent = text;
+      $('#log').append(li);
+    }
+    $('#log').scrollTop = $('#log').scrollHeight;
+  }
+
+  // ---------- packets ----------
+  function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
+
+  function animatePackets(packets) {
+    const dur = 900 / state.speed;
+    packets.forEach((p, k) => {
+      const a = nodesById[p.from], b = nodesById[p.to];
+      if (!a || !b) { console.error('packet with unknown node', p); return; }
+      const line = edgeEls[p.from + '>' + p.to];
+      if (line) line.classList.add('hot');
+      const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
+      const g = el('g', { class: 'pkt', opacity: 0 });
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', { x: 14, y: -12 }, p.label));
+      gPkts.append(g);
+      const start = performance.now() + k * dur * 0.6;
+      const frame = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e},${a.y + (b.y - a.y) * e})`);
+        g.setAttribute('opacity', now < start ? 0 : 1);
+        if (t < 1) state.anim.push(requestAnimationFrame(frame));
+      };
+      state.anim.push(requestAnimationFrame(frame));
+    });
+  }
+
+  // ---------- narration ----------
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
+  }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
+
+  let speaking = false;
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    speaking = false;
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
+    speaking = true;
+    synth.speak(u);
+  }
+
+  function setNarration(on) {
+    state.narrate = on;
+    store('wt-narrate', on ? 'on' : 'off');
+    const b = $('#narrate');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
+    b.setAttribute('aria-pressed', on);
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
+  }
+
+  // ---------- playback ----------
+  function schedule(afterSpeech) {
+    clearTimeout(state.timer);
+    if (state.narrate && speaking && !afterSpeech) return;     // wait for the sentence to finish
+    const delay = state.narrate ? 600 : Math.max(1800, 2600 / state.speed);
+    state.timer = setTimeout(next, delay);
+  }
+
+  function next() {
+    const steps = scenario().steps;
+    if (state.step < steps.length - 1) show(state.step + 1);
+    else if (state.scenario < W.scenarios.length - 1 && $('#autoNext').checked) select(state.scenario + 1);
+    else pause();
+  }
+
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
+
+  $('#play').onclick = () => (state.playing ? pause() : play());
+  $('#prev').onclick = () => { pause(); show(state.step - 1); };
+  $('#next').onclick = () => { pause(); show(state.step + 1); };
+  $('#restart').onclick = () => { pause(); select(state.scenario); };
+  $('#narrate').onclick = () => setNarration(!state.narrate);
+  $('#speed').value = String(state.speed);
+  $('#speed').onchange = e => { state.speed = +e.target.value; store('wt-speed', state.speed); };
+  $('#progress').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pause();
+    show(Math.floor(((e.clientX - r.left) / r.width) * scenario().steps.length));
+  };
+
+  // ---------- themes ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store('sd-theme', t);
+    document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('on', b.dataset.setTheme === t));
+  }
+  document.querySelectorAll('[data-set-theme]').forEach(b => (b.onclick = () => setTheme(b.dataset.setTheme)));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); show(state.step + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); show(state.step - 1); }
+    else if (e.key.toLowerCase() === 'n') setNarration(!state.narrate);
+    else if (e.key.toLowerCase() === 't') {
+      const order = ['light', 'medium', 'dark'];
+      setTheme(order[(order.indexOf(document.documentElement.dataset.theme) + 1) % 3]);
+    }
+  });
+
+  // ---------- start ----------
+  $('#title').textContent = W.title;
+  $('#subtitle').textContent = W.subtitle || '';
+  document.title = W.title + ' — walkthrough';
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  setNarration(state.narrate);
+  const hash = location.hash.replace('#', '');
+  const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
+  select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
+
+  // test hook: lets automated checks walk every step
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
+})();
+
+</script>
+</body>
+</html>

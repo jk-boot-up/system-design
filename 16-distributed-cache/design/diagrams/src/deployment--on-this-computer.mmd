@@ -1,0 +1,10 @@
+flowchart TB
+  H[Your terminal and browser] -->|20621, 20622| C1[catalog-1 and catalog-2<br/>320 MB each]
+  H -->|20611 to 20614| ADM[admin ports of the nodes]
+  subgraph net [Docker network distributed-cache_default]
+    C1 --> N[cache-1, cache-2, cache-3<br/>256 MB each, 64 MB of entries]
+    C1 --> P[(postgres<br/>192 MB)]
+    N -.- N4[cache-4, profile grow<br/>256 MB]
+    L[load, profile load<br/>256 MB] --> N
+    L --> C1
+  end

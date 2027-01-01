@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0005 — Search reads a cache that may be wrong for up to 30 seconds</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Hotel reservation</a>
+  <span class="src">0005-availability-cache.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0005-search-reads-a-cache-that-may-be-wrong-for-up-to-30-seconds">0005 — Search reads a cache that may be wrong for up to 30 seconds</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>For each booking there are about a hundred searches. A search for three nights in a city with ten hotels and three room types reads 90 counters. Search only has
+to be useful; the booking has to be right.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>How old an answer can be</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Always read PostgreSQL</td>
+<td>Not at all</td>
+<td>Searches and bookings share the same connections; the busiest hour hits both</td>
+</tr>
+<tr>
+<td>A read replica</td>
+<td>The replication lag</td>
+<td>A second database; still 90 index reads per search</td>
+</tr>
+<tr>
+<td>Cache with a time to live only</td>
+<td>30 s for every booking</td>
+<td>Many refusals right after a night fills up</td>
+</tr>
+<tr>
+<td>Delete after commit, and a time to live</td>
+<td>Usually milliseconds, 30 s at worst</td>
+<td>One delete per change, and a rare race</td>
+</tr>
+<tr>
+<td>Write the new value into the cache</td>
+<td>Usually milliseconds</td>
+<td>Two writers can finish in the wrong order, and the older value wins</td>
+</tr>
+<tr>
+<td>A search index fed by events</td>
+<td>Seconds</td>
+<td>The right answer for text and maps; too much for counters alone</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>Redis with one string per room type and night (<code>av:17:2027-05-14</code> → <code>7:12900</code>), deleted after each commit, with 30 seconds to live. A miss reads
+PostgreSQL once for all missing room types. A booking never reads the cache: the conditional update decides, and a <code>SOLD_OUT</code> deletes the nights
+that had promised too much.</p>
+<p><strong>Why not one hash per room type?</strong> Filling one missing night would have to renew the life of the whole hash. A wrong field could then live as long as
+its neighbours are filled, which on a busy hotel means for ever.</p>
+<p><strong>Without Redis</strong> each node goes to PostgreSQL directly, and leaves Redis alone for two seconds after each failure, so not every search waits for the
+timeout. At most six searches per node may do that at once. The other six connections belong to the guests who are booking.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>One race stays: a reader loads the old value, a booking commits and deletes, and the reader writes the old value back. It lasts at most 30 seconds and costs a guest a polite refusal, never a double booking.</li>
+<li>The number of rooms left is a hint, also in the text shown to guests.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<ul>
+<li>With filters on text, stars, distance and facilities, put a search index in front and keep this cache for the counters.</li>
+<li>If a refusal at the last step is very expensive, check the first page of results against PostgreSQL before showing it.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

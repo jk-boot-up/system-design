@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant M as Maintenance
+  participant H as Head
+  participant D as Disk
+  participant Q as Queries
+  M->>H: refuse samples before 12:00
+  M->>D: write block 10–12 beside, force
+  Note over D: dies here: the unfinished folder is removed at the start
+  M->>D: rename
+  Note over D: dies here: block and log both hold 10–12,<br/>replay skips what lies before the end of the newest block
+  M->>Q: wait until running reads are done
+  M->>H: show the block, forget 10–12
+  M->>D: checkpoint, delete old log files
+  Note over D: dies here: old log files with a number<br/>up to that of the checkpoint are removed at the start

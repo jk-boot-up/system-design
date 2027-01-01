@@ -1,0 +1,32 @@
+classDiagram
+  class Tsdb {
+    +append(Batch)
+    +select(matchers, from, to, want, resolution, limit)
+    +maintain()
+    +sync()
+  }
+  class Head {
+    -appendLock
+    +append(Batch)
+    ~raiseFloor(t)
+    ~truncate(t)
+    ~checkpoint()
+  }
+  class MemSeries { -XorChunk open; -Deque~ChunkData~ done }
+  class XorChunk { +append(t, v); +read(...)$ }
+  class Wal { +append(record); +sync(); +replay(sink); +checkpoint(n, records) }
+  class LabelIndex { <<interface>> +postings(name, value); +select(matchers) }
+  class MemIndex
+  class Block { ~series(n); ~chunk(ref) }
+  Tsdb --> Head
+  Tsdb --> "many" Block
+  Head --> Wal
+  Head --> MemIndex
+  Head --> "many" MemSeries
+  MemSeries --> XorChunk
+  LabelIndex <|.. MemIndex
+  LabelIndex <|.. Block
+  Tsdb ..> Compactor
+  Tsdb ..> Downsampler
+  Compactor ..> BlockWriter
+  Downsampler ..> BlockWriter

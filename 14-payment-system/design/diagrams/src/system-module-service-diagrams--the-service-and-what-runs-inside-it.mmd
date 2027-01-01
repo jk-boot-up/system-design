@@ -1,0 +1,19 @@
+flowchart TB
+  subgraph node[One payment-service node]
+    API[Payment API] --> SV[PaymentService]
+    WH[Webhook] --> OA
+    SV --> GW[Provider gateway: 2 s, 64 open calls]
+    SV --> OA[OutcomeApplier]
+    RW[Recovery, every 0.5 s] --> GW
+    RW --> OA
+    RC[Reconciliation, 02:30 UTC] --> OA
+    RC --> LG[Ledger]
+    OA --> LG
+    PO[Payouts] --> LG
+    OR[Outbox relay, every 0.1 s]
+    CP[Checkpoints, every 60 s] --> LG
+  end
+  LG --> DB[(PostgreSQL)]
+  OA --> DB
+  OR --> DB
+  OR --> K[[Kafka]]

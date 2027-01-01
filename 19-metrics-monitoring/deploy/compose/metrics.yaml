@@ -1,0 +1,53 @@
+# Configuration of both metrics servers in the local stack. Times are short, so that a demo shows in minutes what production does in days.
+store:
+  block: 2m                 # production: 2h
+  levels: 2                 # 3 blocks become one, twice: 2m, 6m, 18m
+  retention: 2h             # production: 15d
+  retentionBytes: 200000000
+  maxSeries: 200000
+  sync: 1s
+  downsample:
+    - {resolution: 20s, retention: 1d}     # production: 5m, 90d
+    - {resolution: 2m, retention: 7d}      # production: 1h, 2y
+scrape:
+  interval: 2s
+  timeout: 1500ms
+  sampleLimit: 3000
+  jobs:
+    - {job: shop, targets: ["demo-shop:8080"], labels: {env: demo}}
+    - {job: metrics-server, targets: ["metrics-a:8080", "metrics-b:8080"]}      # each watches itself and its twin
+    - {job: alert-router, targets: ["alert-router:8080"]}
+    - {job: fleet, interval: 5s, timeout: 3s, targets: ["demo-shop:8080/fleet/{1..20}/metrics"]}
+rules:
+  interval: 2s
+  record:
+    - {name: "job:http_errors:ratio_rate30s", expr: "sum by (job) (rate(http_requests_total{code=~\"5..\"}[30s])) / sum by (job) (rate(http_requests_total[30s]))"}
+  alert:
+    - name: TargetDown
+      expr: up == 0
+      for: 6s
+      labels: {severity: page}
+      annotations: {summary: "{{ labels.instance }} of {{ labels.job }} does not answer"}
+    - name: HighErrorRate
+      expr: job:http_errors:ratio_rate30s > 0.05
+      for: 10s
+      keepFiringFor: 10s
+      labels: {severity: page}
+      annotations: {summary: "{{ value }} of all requests to {{ labels.job }} fail"}
+    - name: SlowCheckout
+      expr: histogram_quantile(0.95, sum by (job, route, le) (rate(http_request_duration_seconds_bucket{route="/checkout"}[30s]))) > 0.5
+      for: 10s
+      labels: {severity: ticket}
+      annotations: {summary: "95% of requests to {{ labels.route }} take up to {{ value }} s"}
+    - name: SeriesNearLimit
+      expr: store_head_series > 150000
+      for: 1m
+      labels: {severity: ticket}
+      annotations: {summary: "{{ labels.instance }} holds {{ value }} series; look at /api/v1/status/cardinality"}
+    - name: Watchdog
+      expr: sum(up) >= 0
+      labels: {severity: none}
+      annotations: {summary: "Always firing. If this message stops, the monitoring is broken."}
+alerting:
+  routers: ["http://alert-router:8080/api/v1/alerts"]
+  resend: 5s

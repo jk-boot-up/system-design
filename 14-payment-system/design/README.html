@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payment system: design documents</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Payment system</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="payment-system-design-documents">Payment system: design documents</h1>
+<p>Start with the <a href="walkthrough/index.html">animation</a> for the idea, the <a href="SPEC.html">specification</a> for the rules, and the <a href="16-interview-guide.html">interview guide</a> to practise.</p>
+<table>
+<thead>
+<tr>
+<th>Document</th>
+<th>It answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="SPEC.html">SPEC</a></td>
+<td>What must always be true, and what is out of scope</td>
+</tr>
+<tr>
+<td><a href="01-high-level-design.html">01 High-level design</a></td>
+<td>The parts, and why each one exists</td>
+</tr>
+<tr>
+<td><a href="02-data-flow-diagrams.html">02 Data flow</a></td>
+<td>Where card data, money facts and secrets travel</td>
+</tr>
+<tr>
+<td><a href="03-deployment.html">03 Deployment</a></td>
+<td>One computer, and a cluster</td>
+</tr>
+<tr>
+<td><a href="04-database-design.html">04 Database</a></td>
+<td>Tables, constraints, locks, balances</td>
+</tr>
+<tr>
+<td><a href="05-sequence-diagrams.html">05 Sequences</a></td>
+<td>A payment, a lost answer, a race, a crash</td>
+</tr>
+<tr>
+<td><a href="06-flow-diagrams.html">06 Flows</a></td>
+<td>Decisions: idempotency, recovery, reconciliation</td>
+</tr>
+<tr>
+<td><a href="07-state-diagrams.html">07 States</a></td>
+<td>A payment, an operation, a break</td>
+</tr>
+<tr>
+<td><a href="08-class-diagrams.html">08 Classes</a></td>
+<td>How the code is cut</td>
+</tr>
+<tr>
+<td><a href="09-api-catalogue.html">09 API</a> · <a href="10-event-catalogue.html">10 Events</a></td>
+<td>Addresses, codes, messages</td>
+</tr>
+<tr>
+<td><a href="11-system-module-service-diagrams.html">11 System, module and service diagrams</a></td>
+<td>The same system at three distances</td>
+</tr>
+<tr>
+<td><a href="12-security-design.html">12 Security</a></td>
+<td>Card numbers, keys, signatures, threats</td>
+</tr>
+<tr>
+<td><a href="13-observability-and-slos.html">13 Observability</a> · <a href="15-runbooks.html">15 Runbooks</a></td>
+<td>How we notice, and what we do then</td>
+</tr>
+<tr>
+<td><a href="14-capacity-and-performance.html">14 Capacity and performance</a></td>
+<td>The estimate, the measured numbers, 10 times and 100 times more</td>
+</tr>
+<tr>
+<td><a href="16-interview-guide.html">16 Interview guide</a></td>
+<td>A 45-minute plan, questions with answers</td>
+</tr>
+<tr>
+<td><a href="adr/README.html">Decision records</a></td>
+<td>Why this and not that</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

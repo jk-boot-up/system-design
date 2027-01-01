@@ -1,0 +1,11 @@
+flowchart LR
+  S[Shopper's browser] -->|card number, only here| PF[Provider: card field]
+  PF -->|token| S
+  S -->|order and token| M[Merchant's server]
+  M -->|payment, Idempotency-Key| P1[payment-service, several equal nodes]
+  P1 <-->|operations, ledger, outbox| DB[(PostgreSQL)]
+  P1 -->|operation, same key on every attempt| PR[Card provider]
+  PR -->|signed webhooks| P1
+  PR -->|daily settlement report| P1
+  P1 -->|events| K[[Kafka: payment.events]]
+  K --> C[Receipts, analytics, shops]

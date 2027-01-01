@@ -1,0 +1,6 @@
+flowchart LR
+  p([People who search]) --> s{{Proximity service}}
+  o([Owners of places]) --> s
+  f([Friends who share]) <--> s
+  s -.->|token check, in production| id[Identity provider]
+  s -.->|metrics| m[Prometheus]

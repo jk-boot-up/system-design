@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: proximity-service }
+resources: [places-service.yaml, friends-service.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: places-service
+    literals:
+      - DB_URL=jdbc:postgresql://places-primary.proximity-data:5432/places
+      - DB_READ_URL=jdbc:postgresql://places-replicas.proximity-data:5432/places
+      - REDIS_HOST=details-cache.proximity-data
+      - REDIS_PORT=6379
+  - name: friends-service
+    literals:
+      - DB_URL=jdbc:postgresql://friends-primary.proximity-data:5432/friends
+      - REDIS_URI=redis://positions.proximity-data:6379
+      - FRIENDS_ORIGINS=https://maps.example.com
+# The secrets places-service-secrets and friends-service-secrets (db-username, db-password, token-secret) come from the platform, never from this repository.
+# Two Redis installations: the details cache may evict what it likes, the positions may not lose the guard against old sharing settings.

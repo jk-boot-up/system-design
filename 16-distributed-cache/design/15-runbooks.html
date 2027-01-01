@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed cache</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="15-runbooks">15 Runbooks</h1>
+<p>Begin with two questions: does the application answer, and does the database live? If both are yes, there is time.</p>
+<pre><code class="language-bash">curl -s http://NODE:7100/cluster            # its map, whether it serves, entries, hot keys
+curl -s http://CATALOG:8080/api/v1/stats    # where answers come from
+</code></pre>
+<h2 id="a-node-does-not-serve">A node does not serve <a class="headerlink" href="#a-node-does-not-serve" title="Permanent link">#</a></h2>
+<p><strong>Alert:</strong> <code>CacheNodeNotServing</code>. The process lives, but it is fenced or not on the map.</p>
+<ol>
+<li><code>/cluster</code> on all nodes. Do the others have a map without it? Then it was cut off and will join when it is heard again; look at the network between it and the voters.</li>
+<li>Is <em>no</em> node serving? Then the majority of voters is gone. How many of <code>CLUSTER_VOTERS</code> are running? Start those first. The application uses the database meanwhile: go to &quot;The database is flooded by misses&quot;.</li>
+<li>Did it start less than a second ago? A voter abstains for 800 ms after its start.</li>
+<li>Does its log repeat <code>map-changed</code>? Its link is bad in one direction. Take the machine out.</li>
+</ol>
+<p><strong>Do not</strong> restart the other voters to &quot;clean up&quot;. Each restart takes away a vote.</p>
+<h2 id="a-node-died-and-did-not-come-back">A node died and did not come back <a class="headerlink" href="#a-node-died-and-did-not-come-back" title="Permanent link">#</a></h2>
+<p><strong>Alert:</strong> <code>CacheClusterTooSmall</code>. Nothing is broken now: the copies answer and new copies have been made. But the memory is smaller, and a second death among three voters ends the cache.</p>
+<ol>
+<li>Why did it die? <code>OOMKilled</code> means the limit is too small for <code>CAPACITY_MB</code>; the heap must be at least twice that.</li>
+<li>Start it again under the same name. Watch <code>cache_entries</code> grow; that is the refill.</li>
+<li>If the machine is lost, start a node with the same name elsewhere. The name counts, not the address.</li>
+</ol>
+<h2 id="nodes-disagree-about-the-map">Nodes disagree about the map <a class="headerlink" href="#nodes-disagree-about-the-map" title="Permanent link">#</a></h2>
+<p><strong>Alert:</strong> <code>CacheMapsDiffer</code>. For a second after each change that is normal. For a minute it means that a node hears nobody, and then it does not serve either (check <code>serving</code>).</p>
+<ol>
+<li>The node with the lowest epoch is the one that is cut off. Look at its network.</li>
+<li>If it does serve with an old map, stop it. This must not happen; keep its log and the logs of the voters for the developers.</li>
+</ol>
+<h2 id="the-hit-ratio-falls">The hit ratio falls <a class="headerlink" href="#the-hit-ratio-falls" title="Permanent link">#</a></h2>
+<p><strong>Alert:</strong> <code>CacheHitRatioLow</code>.</p>
+<ol>
+<li>Since when? At a deployment: did the format in the key change (<code>v1</code> to <code>v2</code>)? Then it recovers within one time to live.</li>
+<li>A node was replaced: recovers within minutes.</li>
+<li>Evictions high: the data has outgrown the memory. Add a node (below).</li>
+<li>Many different keys, each asked once: a crawler or an attack. Find the client at the edge and limit it. W-TinyLFU keeps the popular keys meanwhile.</li>
+<li>Tastes changed quickly, and nothing else fits: try <code>EVICTION=LRU</code> on one node and compare its ratio with the others for an hour.</li>
+</ol>
+<h2 id="readers-see-old-values">Readers see old values <a class="headerlink" href="#readers-see-old-values" title="Permanent link">#</a></h2>
+<p><strong>Alerts:</strong> <code>CacheDeletesUnconfirmed</code>, <code>InvalidationsPile</code>; or a complaint about a price.</p>
+<ol>
+<li>Is the row in the database new? If not, the cache is innocent.</li>
+<li><code>SELECT count(*), min(not_before), max(attempts) FROM cache_invalidations;</code> Many old rows: the relay does not run, or the cluster does not confirm.</li>
+<li>Was the row changed by hand? Then nobody told the cache. Write the note yourself:
+<code>INSERT INTO cache_invalidations (cache_key, not_before) VALUES ('product:v1:42', now());</code></li>
+<li>Everything at once is wrong, for example after a wrong import: go through the keys with notes like this in batches. Do not restart all nodes at once; that is a cold start.</li>
+</ol>
+<h2 id="the-database-is-flooded-by-misses">The database is flooded by misses <a class="headerlink" href="#the-database-is-flooded-by-misses" title="Permanent link">#</a></h2>
+<p><strong>Alert:</strong> <code>DatabaseLoadsRejected</code>. The limit does its work: some readers get 503 so that the database lives.</p>
+<ol>
+<li>Is the cache serving? If not, repair that first.</li>
+<li>If the database has room (CPU under 60 %), raise <code>MAX_LOADS</code> step by step: 16 → 24 → 32 per process. Too much makes every query slower and the filling longer.</li>
+<li>One hot key that is loaded again and again? Then storing fails: look at <code>refusedStores</code> in <code>/api/v1/stats</code>. A writer that changes the same product many times per second ends each lease.</li>
+<li>Do not lift the limit &quot;to get through it faster&quot;. Without it the queries queue up in the database, where nobody can refuse them.</li>
+</ol>
+<h2 id="adding-and-removing-a-node">Adding and removing a node <a class="headerlink" href="#adding-and-removing-a-node" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Add:</strong> raise the replicas of the StatefulSet by one, wait until <code>cache_entries_moved_total</code> stands still on all nodes, then the next one. Expect 1/n of the keys to move.</li>
+<li><strong>Remove:</strong> lower the replicas by one. The node hands over by itself (up to 15 seconds here; raise the grace period for large nodes). Never remove a voter this way.</li>
+<li>Best time: not at the evening peak, because the moves use the same network.</li>
+</ul>
+<h2 id="restarting-everything">Restarting everything <a class="headerlink" href="#restarting-everything" title="Permanent link">#</a></h2>
+<p>Avoid it. If it must be: one node at a time, 60 seconds apart. If all are down already, start the voters together, let traffic in slowly at the edge (10 %, 25 %, 50 %, 100 %), and watch the hit ratio before each step.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

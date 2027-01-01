@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> Gathering: an alert arrives
+  Gathering --> [*]: over before anybody was told
+  Gathering --> Sending: groupWait is over
+  Sending --> Told: delivered
+  Sending --> Retrying: failed
+  Retrying --> Sending: pause over, pause doubles
+  Told --> Sending: news, or repeatInterval
+  Told --> [*]: all ended and told

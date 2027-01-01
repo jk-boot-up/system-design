@@ -1,0 +1,38 @@
+erDiagram
+  document ||--o{ document_member : "is open to"
+  document ||--o{ document_site : "was edited from"
+  document ||--o{ document_update : "log"
+  document ||--o{ document_snapshot : "newest two"
+  document {
+    uuid id PK
+    text title
+    text owner
+    bigint head_seq "number of the newest update"
+    bigint snapshot_seq
+    int next_site
+    int access_version "raised when a role changes"
+    text idempotency_key "unique for each owner"
+  }
+  document_member {
+    uuid document_id PK
+    text user_id PK
+    text role "VIEWER, EDITOR, OWNER"
+  }
+  document_site {
+    uuid document_id PK
+    int site PK
+    text user_id
+  }
+  document_update {
+    uuid document_id PK
+    bigint seq PK
+    int site
+    int from_counter
+    int next_counter
+    bytea body
+  }
+  document_snapshot {
+    uuid document_id PK
+    bigint seq PK
+    bytea body
+  }

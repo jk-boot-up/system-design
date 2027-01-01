@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wayfinder</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="map" tabindex="0" aria-label="City map. Arrow keys move it, plus and minus zoom."></canvas>
+
+<main id="panel">
+  <header><h1 id="city">Loading the map</h1><p id="sub"></p></header>
+  <nav role="tablist" aria-label="What to do">
+    <button role="tab" id="tab-route" aria-selected="true">Directions</button>
+    <button role="tab" id="tab-compare" aria-selected="false">Searches</button>
+    <button role="tab" id="tab-trace" aria-selected="false">Map matching</button>
+  </nav>
+
+  <section id="ends">
+    <div class="field"><span class="pin a">A</span><input id="from" autocomplete="off" placeholder="Start: name or click the map" aria-label="Start"><ul id="from-list" hidden></ul></div>
+    <div class="field"><span class="pin b">B</span><input id="to" autocomplete="off" placeholder="Destination" aria-label="Destination"><ul id="to-list" hidden></ul></div>
+    <button id="swap" aria-label="Swap start and destination">⇅</button>
+  </section>
+
+  <section id="view-route">
+    <label class="row">Leave <select id="when"><option value="now">now</option><option value="3">Monday, 03:00</option><option value="8">Monday, 08:00</option><option value="17">Monday, 17:00</option><option value="129">Saturday, 09:00</option></select></label>
+    <div id="routes"></div>
+    <ol id="steps"></ol>
+  </section>
+
+  <section id="view-compare" hidden>
+    <p class="hint">The same trip on free roads, searched in five ways. Dots are the junctions that each search had to look at.</p>
+    <div id="methods"></div>
+  </section>
+
+  <section id="view-trace" hidden>
+    <p class="hint">Drives the route with a phone that is wrong by about 12 metres, then finds the roads again.</p>
+    <button id="drive" class="main">Drive and match</button>
+    <p id="trace-result" aria-live="polite"></p>
+  </section>
+  <p id="message" role="status" aria-live="polite"></p>
+</main>
+
+<aside id="traffic">
+  <label><input type="checkbox" id="show-traffic" checked> Live traffic</label>
+  <span id="traffic-state"></span>
+  <span class="legend"><i class="l0"></i>free<i class="l1"></i>slow<i class="l2"></i>heavy<i class="l3"></i>jam</span>
+</aside>
+<div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button id="home" aria-label="Show the whole city">⌂</button></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

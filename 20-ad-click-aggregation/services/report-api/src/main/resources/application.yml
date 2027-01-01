@@ -1,0 +1,24 @@
+spring:
+  application.name: report-api
+  threads.virtual.enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:21032/clicks}
+    username: ${DB_USER:reporter}                       # may only read
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 8
+      connection-timeout: 2000
+      data-source-properties: { socketTimeout: 10, options: "-c statement_timeout=5000" }
+server:
+  port: 8080
+  shutdown: graceful
+logging.structured.format.console: ${LOG_FORMAT:ecs}
+management:
+  endpoints.web.exposure.include: health,prometheus
+  endpoint.health:
+    probes.enabled: true
+    group.readiness.include: readinessState,db
+  metrics.distribution.percentiles.http.server.requests: 0.5,0.95,0.99
+report:
+  keys: ${REPORT_KEYS:}                                 # advertiser:key,*:key — no default
+  partitions: ${RAW_PARTITIONS:8}

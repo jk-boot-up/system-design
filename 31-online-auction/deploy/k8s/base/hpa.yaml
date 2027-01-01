@@ -1,0 +1,14 @@
+# More nodes help with many auctions and many viewers. They do not make one hot auction faster: its row lock is the limit.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: auction-service
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: auction-service }
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 55 } }
+  behavior:
+    scaleDown: { stabilizationWindowSeconds: 600 }        # each removed pod makes its viewers connect again

@@ -1,0 +1,31 @@
+spring:
+  application.name: maps-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:22032/maps}
+    username: ${DB_USER:maps}
+    password: ${DB_PASSWORD:maps}
+    hikari: { maximum-pool-size: 4, minimum-idle: 0, connection-timeout: 2000, initialization-fail-timeout: -1 }
+  flyway.enabled: false                  # the traffic role migrates by itself; the navigation role must start without a database
+  jackson.deserialization.fail-on-unknown-properties: true
+  mvc.problemdetails.enabled: true
+  threads.virtual.enabled: true
+  web.resources.cache.cachecontrol.max-age: 60s
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  compression: { enabled: true, mime-types: "application/json,text/html,text/css,text/javascript,application/vnd.mapbox-vector-tile", min-response-size: 1KB }
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  health.db.enabled: false               # a lost database must not take routing out of service
+  metrics.distribution.percentiles-histogram: { maps.route: true, maps.customize: true, http.server.requests: true }
+maps:
+  role: ${MAPS_ROLE:navigation}
+  kafka: ${KAFKA:localhost:22092}
+  operator-token: ${MAPS_OPERATOR_TOKEN:}
+  city-size: ${MAPS_CITY_SIZE:200}
+  fleet:
+    vehicles: ${FLEET_VEHICLES:250}
+    navigation-url: ${NAVIGATION_URL:http://localhost:22081}
+    traffic-url: ${TRAFFIC_URL:http://localhost:22083}
+logging.level: { org.apache.kafka: ERROR }

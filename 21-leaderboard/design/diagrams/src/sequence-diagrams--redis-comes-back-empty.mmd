@@ -1,0 +1,21 @@
+sequenceDiagram
+  participant V as Viewer
+  participant S as leaderboard-service
+  participant R as Redis
+  participant D as PostgreSQL
+  V->>S: GET top
+  S->>R: top.lua
+  R-->>S: -1, no warm marker
+  S->>D: ORDER BY sort_key DESC LIMIT 100
+  S-->>V: rows, source "database"
+  S->>D: try the advisory lock (one node fills)
+  S->>R: loading marker = token
+  S->>R: banned players
+  loop open boards, 500 rows at a time
+    D-->>S: rows of the board
+    S->>R: load.lua: raise
+  end
+  S->>R: warm.lua: only if the token is still there
+  V->>S: GET top
+  S->>R: top.lua
+  S-->>V: rows, source "shards"

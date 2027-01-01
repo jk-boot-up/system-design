@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant V as Viewer
+  participant A as API
+  participant E as Engine
+  participant T as Store
+  V->>A: query_range, 6 h, step 90 s
+  A->>A: one of four places free? else 503 after 2 s
+  A->>E: evaluate for 241 steps
+  E->>T: select(labels, time, purpose, resolution)
+  T->>T: plan blocks, then the head
+  T-->>E: samples per series, up to the limit
+  E->>E: rate for each step, then sum
+  E-->>A: rows
+  A-->>V: JSON

@@ -1,0 +1,14 @@
+flowchart LR
+  subgraph write[takes clicks]
+    C[click-collector<br/>Spring Boot]
+  end
+  subgraph compute[counts]
+    A[click-aggregator stream<br/>plain Java]
+    R[click-aggregator replay<br/>same image]
+  end
+  subgraph read[answers]
+    T[report-api<br/>Spring Boot]
+  end
+  C --> K[(Kafka)] --> A --> P[(PostgreSQL)] --> T
+  K --> R --> P
+  A -.-> K -.-> C

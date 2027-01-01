@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: editor-service
+spec:
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }      # one at a time: every server that stops sends all its editors elsewhere
+  minReadySeconds: 20
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8080"
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: editor-service } }
+      containers:
+        - name: app
+          image: collaborative-editor/editor-service:0.1.0
+          ports: [ { name: http, containerPort: 8080 } ]
+          envFrom: [ { configMapRef: { name: editor-service } } ]
+          env:
+            - { name: EDITOR_NODE, valueFrom: { fieldRef: { fieldPath: metadata.name } } }
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: editor-service-secrets, key: db-username } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: editor-service-secrets, key: db-password } } }
+            - { name: EDITOR_TOKEN_SECRET, valueFrom: { secretKeyRef: { name: editor-service-secrets, key: token-secret } } }
+          resources:
+            requests: { cpu: 500m, memory: 768Mi }
+            limits: { memory: 768Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+            failureThreshold: 6
+          lifecycle:
+            preStop: { sleep: { seconds: 8 } }              # until the load balancer knows, new connections still find a server
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: { sizeLimit: 64Mi } } ]

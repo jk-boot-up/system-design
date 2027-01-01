@@ -1,0 +1,17 @@
+# The nodes find each other here, also while they are not ready yet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: lock-peers
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  ports: [ { name: peer, port: 7000 }, { name: http, port: 8080 } ]
+---
+# For watches and local reads, which any node can answer. Writes go to the leader by its own name (lock-node-0.lock-peers and so on).
+apiVersion: v1
+kind: Service
+metadata:
+  name: lock-node
+spec:
+  ports: [ { name: http, port: 80, targetPort: http } ]

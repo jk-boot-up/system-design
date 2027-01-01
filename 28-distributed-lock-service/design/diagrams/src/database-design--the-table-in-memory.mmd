@@ -1,0 +1,19 @@
+erDiagram
+  SESSION ||--o{ CLAIM : "makes"
+  LOCK ||--|| CLAIM : "holder"
+  LOCK ||--o{ CLAIM : "waiters, in order"
+  SESSION {
+    string id "chosen by the client"
+    string principal "client that opened it"
+    string owner "for people"
+    int ttlMs
+    long lastRequest "highest request number seen"
+  }
+  LOCK {
+    string name
+    long token "of the present holder"
+  }
+  CLAIM {
+    string session
+    long request
+  }

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 Keep the locks in a Raft log, not in one Redis or one database row</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Distributed lock service</a>
+  <span class="src">0001-replicated-log-not-redis-or-a-row.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0001-keep-the-locks-in-a-raft-log-not-in-one-redis-or-one-database-row">0001 Keep the locks in a Raft log, not in one Redis or one database row</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>A lock service is asked one question, &quot;who may do this now?&quot;, and a wrong answer damages somebody else's data. It must therefore give the same
+answer after a crash of any one machine, and it must hand out a number that grows with every holder (see <a href="0002-one-counter-for-all-tokens.html">0002</a>).
+It is also small: a few thousand changes a second and a few megabytes of state. So correctness decides, and speed only has to be sufficient.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it gives</th>
+<th>What it costs</th>
+<th>Measured here, 16 clients on their own locks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A key with an expiry in one Redis</td>
+<td>Very little to run; fastest</td>
+<td>The lock is gone after a restart without persistence, or after a failover to a replica that had not received the key. No token that grows</td>
+<td>@REDIS@</td>
+</tr>
+<tr>
+<td>The same key in several independent Redis servers, majority wins</td>
+<td>Survives the loss of one server</td>
+<td>Correct only while clocks and pauses behave; still no token</td>
+<td>not built</td>
+</tr>
+<tr>
+<td>A row in PostgreSQL with holder, end of lease and counter</td>
+<td>Durable, has a token, often already there</td>
+<td>One primary: a failover takes the locks down with it, and a replica that lags may forget one. No queue, clients poll. Rows must be kept for ever</td>
+<td>@PG@</td>
+</tr>
+<tr>
+<td>A finished product with a replicated log</td>
+<td>Years of use</td>
+<td>A black box in a repository that is meant to explain it</td>
+<td>not built</td>
+</tr>
+<tr>
+<td><strong>A replicated log written here</strong></td>
+<td>Survives two of five machines, has tokens, queues and watches</td>
+<td>Most code, needs the strictest tests (<a href="0008-a-simulator-before-a-cluster.html">0008</a>)</td>
+<td>@RAFT@</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>Five nodes hold the lock table and copy every change through Raft. A change counts when three of them have it on disk.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>Any two machines may fail and no lock is lost or given twice. With three gone, it makes no changes and confirms nothing; it never guesses.</li>
+<li>Every change costs a round trip to the second-fastest follower and a disk write there.</li>
+<li>There are five machines to care for, for a few megabytes of data. Many teams should share one cluster.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<ul>
+<li>If the lock only saves work, for example so that a report is not computed twice, take the Redis key. A rare double run costs less than five nodes.</li>
+<li>If all protected data lives in one PostgreSQL, take the row, or simply lock the data itself with <code>select … for update</code>. No lock service is needed.</li>
+<li>In production and without a reason to build, run a finished product. The value of this code is that it can be read, broken and measured.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

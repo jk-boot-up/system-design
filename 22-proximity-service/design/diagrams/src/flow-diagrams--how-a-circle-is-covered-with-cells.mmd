@@ -1,0 +1,12 @@
+flowchart TD
+  f[Faces of the cube that touch the circle] --> o[Take the largest open cell]
+  o --> i{All inside the circle,<br/>or small enough?}
+  i -->|yes| k[Keep it]
+  i -->|no| p[Its children that touch the circle]
+  p --> b{Would that be more<br/>than 16 cells?}
+  b -->|yes| k
+  b -->|no| add[Open the children]
+  k --> e{Any open cell left?}
+  add --> e
+  e -->|yes| o
+  e -->|no| z[Done: no gap, at most 16]

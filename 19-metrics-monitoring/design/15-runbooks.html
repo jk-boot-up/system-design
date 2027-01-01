@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Metrics and monitoring</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="15-runbooks">15 Runbooks</h1>
+<p>Addresses are those of the local stack. In a cluster use a port forward to the pod, not the service, so that you know which copy you are talking to.</p>
+<h2 id="the-page-says-a-target-is-down">The page says a target is down <a class="headerlink" href="#the-page-says-a-target-is-down" title="Permanent link">#</a></h2>
+<ol>
+<li>Read the reason: <code>curl -s http://127.0.0.1:20900/api/v1/targets</code>, field <code>error</code>.</li>
+<li><code>no complete answer within …</code>: the target is slow or gone. Open its <code>/metrics</code> from the pod of the metrics server.</li>
+<li><code>more than the limit of … samples</code>: the target is healthy but exposes too much. Go to the next section.</li>
+<li><code>line 17: …</code>: its text is broken. The line number is right; tell the team.</li>
+<li>Does the twin say the same? If not, the problem is the network between this server and the target.</li>
+</ol>
+<h2 id="too-many-series">Too many series <a class="headerlink" href="#too-many-series" title="Permanent link">#</a></h2>
+<p>Signs: <code>SeriesNearLimit</code>, memory grows, new graphs stay empty.</p>
+<ol>
+<li><code>curl -s http://127.0.0.1:20900/api/v1/status/cardinality</code>. Look for a metric or a label that does not belong at the top.</li>
+<li>Which target? <code>topk(5, scrape_samples_scraped)</code>.</li>
+<li>Set <code>sampleLimit</code> for that job below its present number and restart one server, then the other. The target now counts as down, the store is safe.</li>
+<li>The team removes the label. The old series leave the memory when their hours move into a block, after up to three hours.</li>
+<li>Do not raise <code>maxSeries</code> first. The memory for it must be there: about 2 600 bytes a series with three hours of samples.</li>
+</ol>
+<h2 id="a-query-is-slow-or-refused">A query is slow or refused <a class="headerlink" href="#a-query-is-slow-or-refused" title="Permanent link">#</a></h2>
+<ul>
+<li><code>422</code>: too many samples; the message names the limit (20 million, or a quarter of the heap). Ask for fewer series, a shorter time, or a larger step; from a step of 5 minutes on coarse blocks are used.</li>
+<li><code>503</code>: four queries run already. Look for a dashboard that refreshes every second.</li>
+<li>The same costly query on many screens: make it a recording rule.</li>
+</ul>
+<h2 id="the-disk-is-nearly-full">The disk is nearly full <a class="headerlink" href="#the-disk-is-nearly-full" title="Permanent link">#</a></h2>
+<ol>
+<li>Which part? <code>curl -s http://127.0.0.1:20900/api/v1/status/store</code>.</li>
+<li>The log is large: maintenance fails. Look for <code>background_task_failed</code>. The usual reason is that there is no room to write the next block.</li>
+<li>Set <code>retentionBytes</code> lower and restart. The oldest raw blocks go at the next maintenance; coarse blocks stay.</li>
+<li>In an emergency a folder of an old block may be deleted by hand <strong>while the server is stopped</strong>. Take the oldest <code>raw-…</code>. Never touch <code>wal</code>.</li>
+</ol>
+<p>When the disk is completely full, scrapes are refused as a whole and nothing half-written stays in the log.</p>
+<h2 id="a-server-does-not-start">A server does not start <a class="headerlink" href="#a-server-does-not-start" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Meaning</th>
+<th>Do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>unknown setting …</code>, <code>two alert rules are called …</code></td>
+<td>mistake in the configuration</td>
+<td>repair it; the other server still runs with the old one</td>
+</tr>
+<tr>
+<td><code>the index fails its checksum</code></td>
+<td>a block is damaged</td>
+<td>move that folder away, start, and take a copy of the same block from the twin if its hours matter</td>
+</tr>
+<tr>
+<td><code>store_open</code> with <code>dropped_bytes</code> above 0</td>
+<td>the log was cut at a torn record</td>
+<td>normal after a power cut; after an ordinary restart look at the disk</td>
+</tr>
+</tbody>
+</table>
+<h2 id="graphs-fail-with-damaged-block">Graphs fail with &quot;Damaged block&quot; <a class="headerlink" href="#graphs-fail-with-damaged-block" title="Permanent link">#</a></h2>
+<p>One chunk no longer has the bytes that were written. The answer is refused on purpose. Use the twin. Then stop the server, remove the block that is named, copy the folder of the same name from the twin, start. If the names differ because the twin merged at another moment, leave the gap.</p>
+<h2 id="alerts-do-not-arrive">Alerts do not arrive <a class="headerlink" href="#alerts-do-not-arrive" title="Permanent link">#</a></h2>
+<ol>
+<li>Is it firing? <code>curl -s http://127.0.0.1:20900/api/v1/alerts</code>. <code>pending</code> means that <code>for</code> is not over.</li>
+<li>Does the router know it? <code>curl -s http://127.0.0.1:20902/api/v1/alerts</code>.</li>
+<li>Is it silenced? <code>curl -s http://127.0.0.1:20902/api/v1/silences</code>. Is there a cause that hides it (<code>inhibitions</code>)?</li>
+<li><code>router_delivery_failures_total</code> grows: the receiver does not answer. The router goes on trying, at the latest every <code>retryMaxMs</code>.</li>
+</ol>
+<h2 id="too-many-messages">Too many messages <a class="headerlink" href="#too-many-messages" title="Permanent link">#</a></h2>
+<p>Do not silence first and think later. Look which of the four it is: no <code>for</code> (spikes), no <code>keepFiringFor</code> (flutter), too fine <code>groupBy</code> (one cause, many messages), or a rule about a cause that no customer feels. The last kind should become a ticket.</p>
+<h2 id="planned-work">Planned work <a class="headerlink" href="#planned-work" title="Permanent link">#</a></h2>
+<pre><code>curl -s -X POST http://127.0.0.1:20902/api/v1/silences \
+  -d '{&quot;match&quot;:{&quot;job&quot;:&quot;shop&quot;},&quot;minutes&quot;:60,&quot;by&quot;:&quot;your name&quot;,&quot;reason&quot;:&quot;new version&quot;}'
+</code></pre>
+<p>A silence ends by itself. If the work takes longer, make a new one.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

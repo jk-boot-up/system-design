@@ -1,0 +1,19 @@
+flowchart LR
+  person([Person searching]) -->|nearby, nearest| P
+  owner([Place owner]) -->|add, change, remove| P
+  subgraph places [Places: many reads, few writes]
+    P["places-service nodes<br/>whole index in memory"]
+    PG[("PostgreSQL + PostGIS<br/>source of truth")]
+    RC[("Redis<br/>details by id and version")]
+    P -->|write| PG
+    PG -->|changes since the horizon, every 500 ms| P
+    P <-->|20 names at once| RC
+  end
+  phones([Phones of friends]) <-->|WebSocket| F
+  subgraph friends [Friends: everything moves]
+    F["friends-service nodes<br/>open connections"]
+    RB[("Redis<br/>latest position + channels")]
+    FG[("PostgreSQL<br/>friendships, settings")]
+    F <-->|publish, hear| RB
+    F -->|who may see whom| FG
+  end

@@ -1,0 +1,11 @@
+flowchart LR
+  C[Client] -->|JSON over HTTP| H[HttpApi on the leader]
+  H -->|command| Q[[Queue]]
+  Q -->|up to 1,024 at once| R[RaftNode]
+  R -->|entries| W[(Log on the leader)]
+  R -->|AppendRequest| F[Followers]
+  F -->|one write| WF[(Log on each follower)]
+  F -->|AppendResponse| R
+  R -->|committed entries in order| T[LockTable]
+  T -->|result| H
+  T -->|events| E[EventHub]

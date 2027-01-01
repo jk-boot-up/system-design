@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 PostgreSQL holds the truth, an outbox feeds Redis</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Leaderboard</a>
+  <span class="src">0003-ledger-and-outbox.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0003-postgresql-holds-the-truth-an-outbox-feeds-redis">0003 PostgreSQL holds the truth, an outbox feeds Redis</h1>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>A score must survive a crash. A board must be fast. No single store here does both well, so there are two, and two stores can disagree: the process may die after writing to one and before writing to the other.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Good</th>
+<th>Costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Redis only, with its append-only file</td>
+<td>one store, fastest writes</td>
+<td>up to a second of scores is lost in a crash with the usual setting; no history to judge cheating or to recount</td>
+</tr>
+<tr>
+<td>Write to Redis, copy to the database later</td>
+<td>fast answers</td>
+<td>a crash in between loses a score that the player has already seen</td>
+</tr>
+<tr>
+<td>Write to both, one after the other</td>
+<td>simple</td>
+<td>a crash in between leaves them different for ever, and nobody notices</td>
+</tr>
+<tr>
+<td>A log such as Kafka in front, two consumers</td>
+<td>decouples well, replays</td>
+<td>another cluster to run; the player waits for a consumer before seeing their own score</td>
+</tr>
+<tr>
+<td><strong>PostgreSQL transaction with an outbox row; Redis after the commit</strong></td>
+<td>nothing is lost, the player sees the score at once</td>
+<td>every score costs a disk write; one more table</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>One transaction writes the submission, the best per board, and a row in <code>projection_outbox</code>. After the commit the request itself brings the change to Redis. The relay does it again within 200 ms and then deletes the row.</p>
+<p>Delivering twice looks wasteful. It means the request does not have to report whether it succeeded, which would be a further database write per score. The relay deletes in batches of up to 500.</p>
+<p>This works only because raising to a maximum can be <strong>repeated and reordered</strong> without changing the result. So there are no sequence numbers, no leader and no ordering between nodes. It is the reason why the boards rank by best score and not by sum.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>PostgreSQL limits how many scores can be taken; the measured number is in <a href="../14-capacity-and-performance.html">14</a>.</li>
+<li>Redis may be wiped at any time. See <a href="0006-redis-without-disk.html">0006</a>.</li>
+<li>A failed-over Redis replica can miss writes that the relay already deleted. Deleting the warm marker starts a new filling, which repairs it.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Points that add up</strong> (experience, distance): a sum is not repeatable. Either keep the sum in PostgreSQL and send the new total, which is a maximum again as long as totals only grow, or remember processed ids per player.</li>
+<li>More than some ten thousand scores a second: put a log in front, partitioned by player, and write to the database in batches.</li>
+<li>A party game whose board lives for an hour: Redis alone is enough.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

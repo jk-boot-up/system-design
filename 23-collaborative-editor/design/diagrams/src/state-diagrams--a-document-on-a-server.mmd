@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> opening: first client joins
+  opening --> open: snapshot and log are read
+  open --> empty: last client leaves
+  empty --> open: a client joins
+  empty --> [*]: after 30 s
+  open --> opening: an internal error, read afresh

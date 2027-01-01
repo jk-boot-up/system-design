@@ -1,0 +1,20 @@
+flowchart TB
+  subgraph pl [places-service]
+    direction TB
+    api1[places: HTTP, tokens, problems] --> geo[geo: indexes, no framework]
+    api1 --> store1[PlaceStore, Details]
+    feed[IndexFeed] --> geo
+    feed --> store1
+    world[world: generated places] --> geo
+  end
+  subgraph fr [friends-service]
+    direction TB
+    sock[FriendsSocket, FriendsController] --> hub[Hub]
+    hub --> core[core: Viewer, Outbox, Gate, Book, Geo]
+    hub --> bus[Bus]
+    hub --> store2[FriendStore]
+  end
+  store1 --> d1[(places)]
+  store1 --> c[(details cache)]
+  store2 --> d2[(friends)]
+  bus --> r[(positions, channels)]

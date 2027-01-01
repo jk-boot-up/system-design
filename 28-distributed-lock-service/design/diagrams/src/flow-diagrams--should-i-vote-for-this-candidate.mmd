@@ -1,0 +1,10 @@
+flowchart TB
+  A[Vote request] --> P{Only a question?}
+  P -->|yes| P1{Heard a leader within 1 s?}
+  P1 -->|yes| N[no]
+  P1 -->|no| C
+  P -->|no| B{Already voted for another in this term?}
+  B -->|yes| N
+  B -->|no| C{Is its last entry at least as new as mine?}
+  C -->|no| N
+  C -->|yes| Y[yes, after writing the vote to disk]

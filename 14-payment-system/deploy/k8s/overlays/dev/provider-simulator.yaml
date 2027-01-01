@@ -1,0 +1,35 @@
+# Only in dev: production talks to a real provider.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: provider-simulator
+spec:
+  replicas: 1                                    # its books are in memory, so there can be only one
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app.kubernetes.io/name: provider-simulator } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: provider-simulator }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: app
+          image: payment-system/provider-simulator:0.1.0
+          ports: [ { name: http, containerPort: 8080 } ]
+          env:
+            - { name: WEBHOOK_URLS, value: http://payment-service/v1/webhooks/provider }
+            - { name: PROVIDER_API_KEY, valueFrom: { secretKeyRef: { name: payment-service, key: provider-api-key } } }
+            - { name: WEBHOOK_SECRET, valueFrom: { secretKeyRef: { name: payment-service, key: simulator-webhook-secret } } }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 256Mi } }
+          readinessProbe: { httpGet: { path: /health, port: http } }
+          securityContext: { runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] }, seccompProfile: { type: RuntimeDefault } }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: {} } ]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: provider-simulator
+spec:
+  selector: { app.kubernetes.io/name: provider-simulator }
+  ports: [ { name: http, port: 80, targetPort: http } ]

@@ -1,0 +1,31 @@
+# Clients reach the brokers, only brokers reach the controller, only the monitoring namespace reads the metrics.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: broker }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: broker } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: broker } }
+        - namespaceSelector: { matchLabels: { message-queue/client: "true" } }
+      ports: [ { port: 9092 } ]
+    - from: [ { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } } } ]
+      ports: [ { port: 8080 } ]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: broker } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: controller } }
+      ports: [ { port: 9092 } ]
+    - ports: [ { port: 53, protocol: UDP }, { port: 53, protocol: TCP } ]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: controller }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: controller } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [ { podSelector: { matchLabels: { app.kubernetes.io/name: broker } } } ]
+      ports: [ { port: 9092 } ]
+  egress: []

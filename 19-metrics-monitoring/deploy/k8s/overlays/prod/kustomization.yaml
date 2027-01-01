@@ -1,0 +1,12 @@
+# A million series: 14-capacity-and-performance.md shows where 6 GiB come from.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../../base]
+patches:
+  - target: { kind: StatefulSet, name: metrics-server }
+    patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: "4", memory: 6Gi }, limits: { memory: 6Gi } } }
+      - { op: replace, path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage, value: 500Gi }
+images:
+  - { name: metrics-monitoring/metrics-server, newName: ghcr.io/jk-boot-up/metrics-monitoring/metrics-server, newTag: 0.1.0 }
+  - { name: metrics-monitoring/alert-router, newName: ghcr.io/jk-boot-up/metrics-monitoring/alert-router, newTag: 0.1.0 }

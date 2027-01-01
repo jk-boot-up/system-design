@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Leaderboard</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="16-interview-guide">16 Interview guide</h1>
+<h2 id="questions-to-ask-first">Questions to ask first <a class="headerlink" href="#questions-to-ask-first" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it changes the design</th>
+<th>Assumed here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Best score, or a sum of points?</td>
+<td>a maximum may be repeated, a sum may not</td>
+<td>best score</td>
+</tr>
+<tr>
+<td>How many players on one board?</td>
+<td>below ten million one Redis is enough</td>
+<td>30 million in a season</td>
+</tr>
+<tr>
+<td>Must every rank be exact?</td>
+<td>exact ranks ask every shard</td>
+<td>exact to 10,000, then within 1 %</td>
+</tr>
+<tr>
+<td>What if two scores are equal?</td>
+<td>decides what the sorting number contains</td>
+<td>the earlier one is ahead</td>
+</tr>
+<tr>
+<td>Which boards, and when do they start again?</td>
+<td>names, time zones, closing</td>
+<td>day, week, season in UTC</td>
+</tr>
+<tr>
+<td>Do prizes depend on it?</td>
+<td>then the end must be counted from the truth, once</td>
+<td>medals</td>
+</tr>
+<tr>
+<td>Can the client be trusted?</td>
+<td>it cannot; how much effort is a cheat worth?</td>
+<td>limit by time, moderators</td>
+</tr>
+<tr>
+<td>How fresh?</td>
+<td>allows caches</td>
+<td>one second</td>
+</tr>
+</tbody>
+</table>
+<h2 id="a-plan-for-45-minutes">A plan for 45 minutes <a class="headerlink" href="#a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>the questions above; write down three calls: hand in a score, head, my rank</td>
+</tr>
+<tr>
+<td>5–10</td>
+<td>the estimate below</td>
+</tr>
+<tr>
+<td>10–18</td>
+<td>the simple design: one table with an index. Show where it breaks: the rank</td>
+</tr>
+<tr>
+<td>18–28</td>
+<td>the sorted set, why it can count, ties in the number, two stores and the outbox</td>
+</tr>
+<tr>
+<td>28–38</td>
+<td>one deep dive of the interviewer's choice: shards, tail, failure, midnight, cheats</td>
+</tr>
+<tr>
+<td>38–43</td>
+<td>what fails and what then happens</td>
+</tr>
+<tr>
+<td>43–45</td>
+<td>what you left out and would do next</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-estimate">The estimate <a class="headerlink" href="#the-estimate" title="Permanent link">#</a></h2>
+<ul>
+<li>10 million players a day × 5 rounds = 50 million scores a day. Divided by 86,400 seconds: <strong>579 a second</strong>, and five times that in the evening: <strong>about 2,900</strong>.</li>
+<li>Every player looks ten times a day at head, rank and neighbours: 300 million reads a day = <strong>3,472 a second</strong>, at peak <strong>about 17,400</strong>.</li>
+<li>Memory: 30 million (season) + 20 million (week) + 10 million (day) = 60 million entries. At about @@BYTES@@ bytes each, measured, that is <strong>@@REDISGB@@ GB</strong>.</li>
+<li>One write to a sorted set takes microseconds. So the number of players sets the number of Redis servers, and the durable writes set the limit for scores.</li>
+</ul>
+<p>Say the conclusion aloud: &quot;This is not a throughput problem. It is a counting problem, with a small durability problem next to it.&quot;</p>
+<h2 id="the-core-trade-off">The core trade-off <a class="headerlink" href="#the-core-trade-off" title="Permanent link">#</a></h2>
+<p><strong>Exact and fresh against cheap at any size.</strong> One sorted set gives both until it is full. With shards, an exact rank costs a call to each of them. An estimate costs none and is wrong by a known amount. The good answer is not to choose one, but to see who needs what: the top wants exact numbers, the tail wants a quick and honest &quot;about&quot;.</p>
+<h2 id="deep-dives">Deep dives <a class="headerlink" href="#deep-dives" title="Permanent link">#</a></h2>
+<p><strong>Why can a sorted set count, and an index cannot?</strong>
+Both find a player in log n steps. The index does not know how many entries it skipped on the way. A sorted set stores with every link how many places it jumps, so the sum along the search path is the rank. We measured counting in PostgreSQL with a million players: @@SQL100@@ ms at rank 100 and @@SQL990@@ ms at rank 990,000. The skip list needs about 1.6 microseconds anywhere.</p>
+<p><strong>How do you break ties by time?</strong>
+Put the time into the number. The score goes into the upper 31 bits, and 2^22 − 1 minus the seconds since the start into the lower 22. Together 53 bits, exactly what a double can count. Mention the price: whole seconds, and boards of at most 48.5 days.</p>
+<p><strong>Redis and the database disagree. What now?</strong>
+Name the moment: after the commit, before the write to Redis. A note in the same transaction survives it, and a relay delivers. The relay may die after applying and before deleting, so each change arrives at least once. That is harmless, because <code>ZADD GT</code> keeps the maximum. Say what would not be harmless: <code>ZINCRBY</code>.</p>
+<p><strong>How do you shard?</strong>
+By player. A score touches one shard; heads are merged; ranks are added. By score looks attractive, since the head is in one shard, but in our measurement 48 % of the writes hit one shard of four and every third improvement had to move between two shards.</p>
+<p><strong>How do you estimate a rank, and how wrong is it?</strong>
+Keep the keys at places 0, 1, 2 and then at places that grow by 2 %. A key between two of them is wrong by at most half the distance, so at most 1 % of the rank. With a million players this takes 2,040 numbers.</p>
+<p><strong>What happens at midnight?</strong>
+Nothing. The board's name comes from the time of the score. One minute later one node writes the final places in one transaction, from PostgreSQL.</p>
+<p><strong>How do you stop cheating?</strong>
+You make it dear, you do not stop it. The server signs a ticket when a round starts and compares score and time at the end. Doubtful scores wait for a person. For prizes, replay the recorded inputs of the few who enter the top.</p>
+<h2 id="follow-up-questions">Follow-up questions <a class="headerlink" href="#follow-up-questions" title="Permanent link">#</a></h2>
+<p><strong>A celebrity shares the board and a million people open it.</strong> The head is the same for all. The edge keeps it for one second, each node for half a second. The shards see at most two reads a second per node.</p>
+<p><strong>Show my rank among my friends.</strong> Fetch the keys of up to a few hundred friends and sort them. No board per person: it would have to be updated by every friend's score.</p>
+<p><strong>Redis is full. What happens?</strong> It refuses writes, because eviction is off. Scores are still safe in PostgreSQL and wait in the outbox. With eviction on, whole boards would disappear without a sound.</p>
+<p><strong>Can I read from Redis replicas?</strong> For heads, yes. For ranks, the key and the count may come from two different moments; ask the same replica for both.</p>
+<p><strong>Why no Kafka?</strong> Nobody else listens, and the player wants to see their own score at once. With several consumers, or from about ten thousand scores a second on, a log in front makes sense, partitioned by player.</p>
+<p><strong>Points add up. What changes?</strong> Keep the total in PostgreSQL and send the new total. As long as totals only grow, that is a maximum again.</p>
+<p><strong>Two players overtake each other while you ask the shards.</strong> The answers come from slightly different moments, so a rank can be off by one for a moment. A snapshot over all shards would cost a lock on the whole board, and nobody would see the difference.</p>
+<p><strong>Delete a player's data on request.</strong> Rows in PostgreSQL by player id, the name in the shards, and a neutral name in the final places.</p>
+<p><strong>How would you test this?</strong> Compare with something simple. Random boards against a list that is sorted from scratch, the same test for Redis and for the skip list. Then break it on purpose: freeze a Redis, empty it in the middle of a filling, die between commit and delivery.</p>
+<h2 id="common-mistakes">Common mistakes <a class="headerlink" href="#common-mistakes" title="Permanent link">#</a></h2>
+<ul>
+<li><code>ORDER BY score LIMIT 10</code> and then &quot;the rank works the same way&quot;. It does not; this is the whole question.</li>
+<li>Only Redis, and no answer to &quot;and when it restarts?&quot;.</li>
+<li>An empty board after a restart, shown as if it were true.</li>
+<li>Adding a time fraction to the score without counting digits.</li>
+<li><code>ZINCRBY</code> together with at-least-once delivery.</li>
+<li>A job that empties the board at midnight.</li>
+<li>Sharding by score without asking how scores are distributed.</li>
+<li>Trusting a time or a score from the client.</li>
+<li>Designing for ten thousand shards when the memory fits into two servers.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

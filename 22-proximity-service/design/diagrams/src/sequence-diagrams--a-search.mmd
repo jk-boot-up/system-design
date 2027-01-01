@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant A as App
+  participant N as places node
+  participant I as Index in memory
+  participant R as Redis
+  participant D as PostgreSQL
+  A->>N: GET /places/nearby?lat&lng&radius=2000
+  N->>I: nearest 20 within 2,000 m
+  I->>I: 100 m circle: 7 ranges, 47 checked, 24 inside
+  I-->>N: 20 ids with versions
+  N->>R: MGET place:105360:v1, … (20 keys)
+  R-->>N: 19 values
+  N->>D: SELECT … WHERE id = ANY(1 id)
+  D-->>N: 1 row
+  N->>R: SETEX for that one
+  N-->>A: 20 places with distances

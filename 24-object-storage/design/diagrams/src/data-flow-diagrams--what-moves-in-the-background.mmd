@@ -1,0 +1,14 @@
+flowchart LR
+  N[(storage nodes)] -->|sign of life, fill level| W[watcher]
+  N -->|names of damaged shards| W
+  W -->|status, repair tasks| P[(PostgreSQL)]
+  P -->|weakest stripes first| R[repairer]
+  N -->|any 4 shards| R
+  R -->|the rebuilt shard| N
+  R -->|new place| P
+  P -->|deleted blobs| G[cleaner]
+  G -->|delete blob| N
+  N -->|list of all shards| D[auditor]
+  P -->|list of all stripes| D
+  D -->|missing: repair task| P
+  D -->|too many: delete| N

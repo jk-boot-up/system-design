@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 Database design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Payment system</a>
+  <span class="src">04-database-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="04-database-design">04 Database design</h1>
+<p>PostgreSQL 18, one schema, made by Flyway (<code>V1__payments_and_ledger.sql</code>). The constraints are not decoration. They hold when the code has a bug, and when somebody opens a SQL prompt at three in the morning.</p>
+<h2 id="tables">Tables <a class="headerlink" href="#tables" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Tables diagram" src="diagrams/database-design--tables.light.svg" data-light="diagrams/database-design--tables.light.svg" data-dark="diagrams/database-design--tables.dark.svg" loading="lazy"></figure>
+<p><code>outbox</code> and <code>webhook_event</code> stand alone: both are lists of messages.</p>
+<h2 id="the-idempotency-key-is-a-column-not-a-table">The idempotency key is a column, not a table <a class="headerlink" href="#the-idempotency-key-is-a-column-not-a-table" title="Permanent link">#</a></h2>
+<p>The merchant's key sits in the operation it started, with a unique constraint on <code>(merchant_id, idempotency_key)</code>. The usual design has a separate table with &quot;in progress&quot;, &quot;done&quot; and a stored response, and then needs rules for a process that dies in between. Here key and operation are one row: there is no in between. A repeated request finds the operation and reports its present state. The hash of the request catches a key that is reused for something else.</p>
+<h2 id="indexes-each-with-its-query">Indexes, each with its query <a class="headerlink" href="#indexes-each-with-its-query" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Index</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>operation (merchant_id, idempotency_key)</code> unique</td>
+<td>Every write request</td>
+</tr>
+<tr>
+<td><code>operation (next_attempt_at) WHERE status = 'PENDING' AND next_attempt_at IS NOT NULL</code></td>
+<td>Recovery, twice a second on every node. Partial: it holds only open work, a few dozen entries among millions of rows</td>
+</tr>
+<tr>
+<td><code>operation (payment_id) WHERE type IN ('CAPTURE','VOID') AND status = 'PENDING'</code> unique</td>
+<td>A second defence: capture and void exclude each other</td>
+</tr>
+<tr>
+<td><code>journal_line (account_id, xid) INCLUDE (amount_minor)</code></td>
+<td>Balances, from the index alone</td>
+</tr>
+<tr>
+<td><code>payment (merchant_id, id DESC)</code></td>
+<td>A merchant's latest payments; ids are UUID version 7 and sort by time</td>
+</tr>
+</tbody>
+</table>
+<h2 id="locks-and-isolation">Locks and isolation <a class="headerlink" href="#locks-and-isolation" title="Permanent link">#</a></h2>
+<p>Everything runs in <code>READ COMMITTED</code> with explicit row locks (<a href="adr/0004-read-committed-with-row-locks.html">ADR 0004</a>).</p>
+<ul>
+<li><strong>Every writer of a payment locks its row before anything else.</strong> One lock, always first: no deadlock between two writers of a payment.</li>
+<li><strong>A payout locks the merchant's account row</strong> and only then reads the balance. The lock is <code>FOR NO KEY UPDATE</code>. With <code>FOR UPDATE</code> it would block every capture of that merchant, because each new ledger line takes a <code>KEY SHARE</code> lock on its account through the foreign key. A test holds the lock and lets a capture pass.</li>
+<li><strong>Recovery</strong> takes rows with <code>FOR UPDATE SKIP LOCKED</code>, and moves <code>next_attempt_at</code> forward as a lease.</li>
+</ul>
+<h2 id="a-journal-that-adds-up">A journal that adds up <a class="headerlink" href="#a-journal-that-adds-up" title="Permanent link">#</a></h2>
+<p>Three guards: the Java type cannot be built unbalanced; a deferred constraint trigger recounts when the transaction commits; a line can only join a journal of its own transaction, so a finished journal cannot grow. <code>UPDATE</code>, <code>DELETE</code> and <code>TRUNCATE</code> on the ledger raise an error. A mistake is corrected by another journal, and both stay visible.</p>
+<h2 id="a-balance-without-a-hot-row">A balance without a hot row <a class="headerlink" href="#a-balance-without-a-hot-row" title="Permanent link">#</a></h2>
+<p>Every payment touches the account <code>fee_revenue:EUR</code>. If its balance were a column, every payment in the company would wait for the same row. So no balance is stored when booking. A balance is computed: <strong>checkpoint plus the lines after it.</strong></p>
+<p>&quot;After it&quot; is where this usually goes wrong. The obvious cut is the line's id: remember the largest id, add everything above. But ids are handed out when a line is inserted, not when it is committed:</p>
+<table>
+<thead>
+<tr>
+<th>Time</th>
+<th>Transaction A</th>
+<th>Transaction B</th>
+<th>Checkpoint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>inserts line 101, still open</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td></td>
+<td>inserts line 102, commits</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td></td>
+<td></td>
+<td>sums what it sees, up to id 102</td>
+</tr>
+<tr>
+<td>4</td>
+<td>commits line 101</td>
+<td></td>
+<td>line 101 is below 102 and is never counted</td>
+</tr>
+</tbody>
+</table>
+<p>Instead every line stores the id of its transaction, and the checkpoint cuts at <code>pg_snapshot_xmin</code>: the oldest transaction that was still running. Everything below that horizon is finished; everything that commits later is at or above it. The test <code>aCheckpointDoesNotLoseATransactionThatCommitsLate</code> plays exactly this table.</p>
+<p>The price: transaction ids belong to one database cluster. After a dump and restore into a new one they mean nothing, and the restore needs the step in <a href="15-runbooks.html">runbook &quot;Restore from a dump&quot;</a>. Physical copies (standby, point-in-time recovery) keep them.</p>
+<h2 id="growth-and-retention">Growth and retention <a class="headerlink" href="#growth-and-retention" title="Permanent link">#</a></h2>
+<p><code>journal</code>, <code>journal_line</code> and <code>operation</code> only grow; measured sizes for each payment are in <a href="14-capacity-and-performance.html">14</a>. <code>webhook_event</code> can be deleted after 30 days, longer than the provider repeats itself. <code>outbox</code> is empty most of the time; its rows live for a fraction of a second, so its table is vacuumed after every 1,000 dead rows. At a few hundred million lines <code>journal_line</code> is partitioned by month; checkpoints make old partitions unnecessary for balances.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

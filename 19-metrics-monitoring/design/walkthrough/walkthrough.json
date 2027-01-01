@@ -1,0 +1,1586 @@
+{
+ "title": "Metrics and monitoring",
+ "subtitle": "A time-series store, its queries and its alerts, from one scrape to ninety days",
+ "nodes": [
+  {
+   "id": "shop",
+   "label": "Shop",
+   "kind": "service",
+   "tech": "exposes /metrics",
+   "x": 134,
+   "y": 80
+  },
+  {
+   "id": "job",
+   "label": "Short job",
+   "kind": "client",
+   "tech": "gone in seconds",
+   "x": 134,
+   "y": 330
+  },
+  {
+   "id": "view",
+   "label": "Viewer",
+   "kind": "client",
+   "tech": "graphs, dashboards",
+   "x": 134,
+   "y": 580
+  },
+  {
+   "id": "maint",
+   "label": "Maintenance",
+   "kind": "job",
+   "tech": "cuts and merges",
+   "x": 438,
+   "y": 830
+  },
+  {
+   "id": "scr",
+   "label": "Scraper",
+   "kind": "job",
+   "tech": "a thread per target",
+   "x": 438,
+   "y": 80
+  },
+  {
+   "id": "wal",
+   "label": "Write-ahead log",
+   "kind": "storage",
+   "tech": "with checksums",
+   "x": 438,
+   "y": 330
+  },
+  {
+   "id": "qe",
+   "label": "Query engine",
+   "kind": "service",
+   "tech": "rate, sum",
+   "x": 438,
+   "y": 580
+  },
+  {
+   "id": "head",
+   "label": "Head",
+   "kind": "cache",
+   "tech": "newest samples",
+   "x": 742,
+   "y": 80
+  },
+  {
+   "id": "blk",
+   "label": "Raw blocks",
+   "kind": "storage",
+   "tech": "2 hours each",
+   "x": 742,
+   "y": 330
+  },
+  {
+   "id": "coarse",
+   "label": "Coarse blocks",
+   "kind": "storage",
+   "tech": "5 min, 1 h windows",
+   "x": 742,
+   "y": 580
+  },
+  {
+   "id": "idx",
+   "label": "Label index",
+   "kind": "search",
+   "tech": "label → series",
+   "x": 134,
+   "y": 830
+  },
+  {
+   "id": "rules",
+   "label": "Rules",
+   "kind": "job",
+   "tech": "pending, firing",
+   "x": 1046,
+   "y": 80
+  },
+  {
+   "id": "router",
+   "label": "Alert router",
+   "kind": "service",
+   "tech": "groups, silences",
+   "x": 1046,
+   "y": 330
+  },
+  {
+   "id": "pager",
+   "label": "Pager",
+   "kind": "external",
+   "tech": "wakes a person",
+   "x": 1046,
+   "y": 580
+  },
+  {
+   "id": "twin",
+   "label": "Second server",
+   "kind": "service",
+   "tech": "same targets",
+   "x": 742,
+   "y": 830
+  }
+ ],
+ "edges": [
+  {
+   "from": "shop",
+   "to": "scr"
+  },
+  {
+   "from": "scr",
+   "to": "head"
+  },
+  {
+   "from": "scr",
+   "to": "wal"
+  },
+  {
+   "from": "job",
+   "to": "head"
+  },
+  {
+   "from": "view",
+   "to": "qe"
+  },
+  {
+   "from": "qe",
+   "to": "head"
+  },
+  {
+   "from": "qe",
+   "to": "blk"
+  },
+  {
+   "from": "qe",
+   "to": "coarse"
+  },
+  {
+   "from": "qe",
+   "to": "idx"
+  },
+  {
+   "from": "maint",
+   "to": "blk"
+  },
+  {
+   "from": "maint",
+   "to": "coarse"
+  },
+  {
+   "from": "head",
+   "to": "blk"
+  },
+  {
+   "from": "head",
+   "to": "rules"
+  },
+  {
+   "from": "rules",
+   "to": "router"
+  },
+  {
+   "from": "router",
+   "to": "pager"
+  },
+  {
+   "from": "twin",
+   "to": "router"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "graph",
+   "title": "A scrape becomes a graph",
+   "summary": "The main path, from a counter to a line",
+   "steps": [
+    {
+     "say": "Every fifteen seconds the scraper asks the shop for its numbers. We pull instead of waiting for a push, because then silence means something: a target that does not answer is down, and we know it.",
+     "active": [
+      "shop",
+      "scr"
+     ],
+     "packets": [
+      {
+       "from": "scr",
+       "to": "shop",
+       "label": "GET /metrics",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Series http_requests_total{route=\"/cart\"}",
+      "rows": {
+       "last sample": "12:00:00 → 1000",
+       "next scrape": "12:00:15"
+      }
+     }
+    },
+    {
+     "say": "The answer is plain text, one line for each series. This line says that the cart has served one thousand and ten requests since the shop started. A counter only grows, so a missed scrape loses detail but never loses requests.",
+     "active": [
+      "shop",
+      "scr"
+     ],
+     "packets": [
+      {
+       "from": "shop",
+       "to": "scr",
+       "label": "…{route=\"/cart\"} 1010",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Series http_requests_total{route=\"/cart\"}",
+      "rows": {
+       "last sample": "12:00:00 → 1000",
+       "next scrape": "arrived: 1010"
+      }
+     }
+    },
+    {
+     "say": "The samples of the whole scrape go into the write-ahead log first, as one record with a checksum. Only then may anybody see them. If the process dies now, the log still has them.",
+     "active": [
+      "scr",
+      "wal"
+     ],
+     "packets": [
+      {
+       "from": "scr",
+       "to": "wal",
+       "label": "one record, 500 samples",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Series http_requests_total{route=\"/cart\"}",
+      "rows": {
+       "last sample": "12:00:00 → 1000",
+       "in the log": "12:00:15 → 1010"
+      }
+     },
+     "ok": [
+      "wal"
+     ]
+    },
+    {
+     "say": "Now the sample is added to the open chunk of its series in memory. The scraper remembers which line belongs to which series, so it does not parse or look up labels that it has seen before.",
+     "active": [
+      "scr",
+      "head"
+     ],
+     "packets": [
+      {
+       "from": "scr",
+       "to": "head",
+       "label": "append 1010",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Series http_requests_total{route=\"/cart\"}",
+      "rows": {
+       "open chunk": "1000, 1010",
+       "last sample": "12:00:15 → 1010"
+      }
+     },
+     "ok": [
+      "head"
+     ]
+    },
+    {
+     "say": "A person opens a graph and asks for the rate over one minute. A counter by itself is a boring line that climbs. Its rate is what people mean by traffic.",
+     "active": [
+      "view",
+      "qe"
+     ],
+     "packets": [
+      {
+       "from": "view",
+       "to": "qe",
+       "label": "rate(http_requests_total[1m])",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Series http_requests_total{route=\"/cart\"}",
+      "rows": {
+       "open chunk": "1000, 1010, 1020, 1030, 1040",
+       "window": "the last 60 s"
+      }
+     }
+    },
+    {
+     "say": "The engine asks the index which series match, and loads the samples of the whole graph once. Loading them again for every point would decode the same chunk again and again.",
+     "active": [
+      "qe",
+      "idx",
+      "head"
+     ],
+     "packets": [
+      {
+       "from": "qe",
+       "to": "idx",
+       "label": "route=\"/cart\"",
+       "kind": "req"
+      },
+      {
+       "from": "head",
+       "to": "qe",
+       "label": "1010 … 1040",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Series http_requests_total{route=\"/cart\"}",
+      "rows": {
+       "samples in the window": "1010, 1020, 1030, 1040",
+       "growth": "30 in 45 s"
+      }
+     }
+    },
+    {
+     "say": "Thirty more in forty-five seconds. The window is sixty seconds long, so the engine stretches the growth to the edges and gets forty in a minute, or two thirds of a request each second. That is one point of the line.",
+     "active": [
+      "qe",
+      "view"
+     ],
+     "packets": [
+      {
+       "from": "qe",
+       "to": "view",
+       "label": "0.667 a second",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Series http_requests_total{route=\"/cart\"}",
+      "rows": {
+       "growth, stretched": "40 in 60 s",
+       "rate": "0.667 a second"
+      }
+     },
+     "ok": [
+      "view"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bits",
+   "title": "Sixteen bytes become two bits",
+   "summary": "Compression in slow motion",
+   "steps": [
+    {
+     "say": "A sample is a time and a value, eight bytes each. A million series every fifteen seconds would be more than ninety gigabytes a day. But neighbours look alike, and we only have to store what changed.",
+     "active": [
+      "head"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Chunk of open_carts",
+      "rows": {
+       "samples": "0",
+       "bits used": "0",
+       "bytes a sample": "16 without compression"
+      }
+     }
+    },
+    {
+     "say": "The first sample is written in full: sixty-four bits of time, sixty-four bits of value. The value is one thousand.",
+     "active": [
+      "head"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Chunk of open_carts",
+      "rows": {
+       "sample": "12:00:00 → 1000",
+       "written": "64 + 64 bits",
+       "bits used": "128"
+      }
+     }
+    },
+    {
+     "say": "The second comes fifteen thousand milliseconds later. That distance is new, and costs twenty-eight bits. The value one thousand and ten differs from one thousand in only a few bits in the middle, so we write where they are, and those four bits.",
+     "active": [
+      "head"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Chunk of open_carts",
+      "rows": {
+       "sample": "12:00:15 → 1010",
+       "time": "distance 15000: 28 bits",
+       "value": "XOR has 4 bits that count: 17 bits",
+       "bits used": "173"
+      }
+     }
+    },
+    {
+     "say": "The third is again fifteen seconds later. The distance did not change, and that is said with a single zero bit. The changed bits of the value fit in the same place as before, so the place is not repeated. Six bits.",
+     "active": [
+      "head"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Chunk of open_carts",
+      "rows": {
+       "sample": "12:00:30 → 1020",
+       "time": "same distance: 1 bit",
+       "value": "same place, 4 bits: 6 bits",
+       "bits used": "180"
+      }
+     },
+     "ok": [
+      "head"
+     ]
+    },
+    {
+     "say": "This scrape was twelve milliseconds late, and the distance changed. Nine bits for the time. The value stayed the same: one bit. That is why the scraper writes down the planned moment whenever it was only a little late.",
+     "active": [
+      "scr",
+      "head"
+     ],
+     "packets": [
+      {
+       "from": "scr",
+       "to": "head",
+       "label": "12 ms late",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Chunk of open_carts",
+      "rows": {
+       "sample": "12:00:45.012 → 1020",
+       "time": "12 ms more: 9 bits",
+       "value": "unchanged: 1 bit",
+       "bits used": "190"
+      }
+     },
+     "badges": [
+      {
+       "node": "scr",
+       "text": "12 ms late",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "A quiet gauge that is scraped on time costs two bits a sample: same distance, same value. A busy counter costs more. In our measurement it takes 2.23 bytes a sample instead of sixteen.",
+     "active": [
+      "head"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Bytes a sample, measured",
+      "rows": {
+       "constant value": "0.42",
+       "counter": "2.23",
+       "gauge with one decimal": "6.08",
+       "random numbers": "7.44"
+      }
+     },
+     "ok": [
+      "head"
+     ]
+    },
+    {
+     "say": "After one hundred and twenty samples the chunk is closed and a new one begins. A longer chunk would be a little smaller, but whoever wants its last value has to unpack all of it from the start.",
+     "active": [
+      "head"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Length of a chunk, measured",
+      "rows": {
+       "30 samples": "2.87",
+       "120 samples, ours": "2.27",
+       "480 samples": "2.10"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "labels",
+   "title": "One customer number too many",
+   "summary": "How series are found, and how they explode",
+   "steps": [
+    {
+     "say": "A series is named by its labels. For each value of each label the index keeps a sorted list of series numbers. This is the same idea as the index at the end of a book.",
+     "active": [
+      "idx"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Label index",
+      "rows": {
+       "name = http_requests_total": "1, 2, 3, 4",
+       "route = /cart": "2, 4, 9",
+       "code = 500": "3, 4, 11"
+      }
+     }
+    },
+    {
+     "say": "Someone asks for the errors of the cart. The engine takes the shortest list and looks each number up in the others. Only series four is in all three. No other series is touched, no matter how many there are.",
+     "active": [
+      "view",
+      "qe",
+      "idx"
+     ],
+     "packets": [
+      {
+       "from": "view",
+       "to": "qe",
+       "label": "route=\"/cart\", code=\"500\"",
+       "kind": "req"
+      },
+      {
+       "from": "qe",
+       "to": "idx",
+       "label": "intersect",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Label index",
+      "rows": {
+       "name = http_requests_total": "1, 2, 3, 4",
+       "route = /cart": "2, 4, 9",
+       "code = 500": "3, 4, 11",
+       "in all lists": "4"
+      }
+     },
+     "ok": [
+      "idx"
+     ]
+    },
+    {
+     "say": "Now a developer adds a label with the customer number, to see who logs in. It looks harmless. But every new value is a new series, with its own chunk in memory and its own places in the index.",
+     "active": [
+      "shop",
+      "scr"
+     ],
+     "packets": [
+      {
+       "from": "shop",
+       "to": "scr",
+       "label": "logins_total{user_id=\"u1\"} …",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Series in memory",
+      "rows": {
+       "http_requests_total": "6",
+       "logins_total": "2 000 and growing",
+       "one more customer": "one more series"
+      }
+     },
+     "bad": [
+      "shop"
+     ]
+    },
+    {
+     "say": "With fifty thousand customers the text of the shop is over its limit of three thousand samples. The whole scrape is refused, not a part of it. Half of the samples would make every sum wrong, and nobody would notice.",
+     "active": [
+      "scr",
+      "shop"
+     ],
+     "packets": [
+      {
+       "from": "shop",
+       "to": "scr",
+       "label": "50 000 lines",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Limits",
+      "rows": {
+       "samples from one target": "3 000 allowed",
+       "this scrape": "refused",
+       "up": "0"
+      }
+     },
+     "bad": [
+      "scr",
+      "shop"
+     ],
+     "badges": [
+      {
+       "node": "scr",
+       "text": "limit",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "If many targets grow slowly, no single limit is hit. Then the limit of the whole store holds. New series are refused, the known ones go on. An explosion must not take away the graphs that we need to find it.",
+     "active": [
+      "scr",
+      "head"
+     ],
+     "packets": [
+      {
+       "from": "scr",
+       "to": "head",
+       "label": "new series",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Limits",
+      "rows": {
+       "series in the store": "200 000 of 200 000",
+       "known series": "stored",
+       "new series": "refused and counted"
+      }
+     },
+     "badges": [
+      {
+       "node": "head",
+       "text": "full",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "The cardinality page lists the metrics with the most series. The guilty one is on top. The repair is to drop the label: customer numbers belong in logs, where a line is written once and not kept as a series.",
+     "active": [
+      "view",
+      "head"
+     ],
+     "packets": [
+      {
+       "from": "view",
+       "to": "qe",
+       "label": "status/cardinality",
+       "kind": "req"
+      },
+      {
+       "from": "qe",
+       "to": "view",
+       "label": "logins_total is on top",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Series by metric",
+      "rows": {
+       "logins_total": "2 000",
+       "node_work_total": "7 500",
+       "after the repair": "logins_total: gone"
+      }
+     },
+     "ok": [
+      "shop",
+      "view"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kill",
+   "title": "Killed in the middle of a write",
+   "summary": "The log, a torn record, and what is lost",
+   "steps": [
+    {
+     "say": "The newest two or three hours exist only in memory and in the log. Let us see what the log is worth. A scrape arrives and its record is written.",
+     "active": [
+      "scr",
+      "wal"
+     ],
+     "packets": [
+      {
+       "from": "scr",
+       "to": "wal",
+       "label": "record 41",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Log file 00000007",
+      "rows": {
+       "record 40": "complete",
+       "record 41": "complete",
+       "record 42": "—"
+      }
+     }
+    },
+    {
+     "say": "Now the process is killed while record forty-two is on its way to the disk. Its length says five thousand six hundred bytes, but only two thousand arrived.",
+     "active": [
+      "wal",
+      "scr",
+      "head"
+     ],
+     "packets": [
+      {
+       "from": "scr",
+       "to": "wal",
+       "label": "record 42, cut short",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Log file 00000007",
+      "rows": {
+       "record 40": "complete",
+       "record 41": "complete",
+       "record 42": "torn"
+      }
+     },
+     "bad": [
+      "scr",
+      "head",
+      "wal"
+     ],
+     "dim": [
+      "qe",
+      "maint",
+      "rules"
+     ]
+    },
+    {
+     "say": "The server starts again. It reads the log from the beginning and checks each record: is the length possible, does the checksum fit? Forty and forty-one are good, and their samples go back to memory.",
+     "active": [
+      "wal",
+      "head"
+     ],
+     "packets": [
+      {
+       "from": "wal",
+       "to": "head",
+       "label": "replay",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Log file 00000007",
+      "rows": {
+       "record 40": "checksum good",
+       "record 41": "checksum good",
+       "record 42": "not checked yet"
+      }
+     }
+    },
+    {
+     "say": "Record forty-two is shorter than it claims. Here the log ends. The torn rest is cut off, because the next record must not be written behind garbage. Nobody had been told that these samples were stored.",
+     "active": [
+      "wal"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Log file 00000007",
+      "rows": {
+       "record 40": "checksum good",
+       "record 41": "checksum good",
+       "record 42": "cut off"
+      }
+     },
+     "ok": [
+      "wal"
+     ],
+     "badges": [
+      {
+       "node": "wal",
+       "text": "tail cut",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "In our smoke test we kill a server like this and count the samples of the last minute before and after. The numbers are equal. What is missing are the seconds in which nobody scraped.",
+     "active": [
+      "head",
+      "qe"
+     ],
+     "packets": [],
+     "state": {
+      "title": "After the restart",
+      "rows": {
+       "samples before the kill": "all there",
+       "seconds of the outage": "a gap in the line",
+       "second server": "has no gap"
+      }
+     },
+     "ok": [
+      "head"
+     ]
+    },
+    {
+     "say": "A power cut is harder: the operating system may still hold the last writes. We force the log to the disk once a second, so one second is what we can lose. Doing it at each scrape would cost much and save a few dots.",
+     "active": [
+      "wal"
+     ],
+     "packets": [],
+     "state": {
+      "title": "What can be lost",
+      "rows": {
+       "process killed": "nothing that was accepted",
+       "power cut": "up to 1 s",
+       "disk broken": "this copy; the second server has its own"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "blocks",
+   "title": "From memory to a block, and a crash in between",
+   "summary": "How data moves without a gap or a double",
+   "steps": [
+    {
+     "say": "Three hours of samples are in memory. That is one and a half blocks, and time to move the older two hours to the disk. The last hour stays, so that a late scrape still finds its place.",
+     "active": [
+      "head",
+      "maint"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Where the samples are",
+      "rows": {
+       "10:00 to 12:00": "memory + log",
+       "12:00 to 13:00": "memory + log",
+       "blocks": "none"
+      }
+     }
+    },
+    {
+     "say": "First the door is closed: samples from before twelve are refused from now on. Without that, one could slip into memory behind the back of the writer and then be deleted unseen.",
+     "active": [
+      "head"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Where the samples are",
+      "rows": {
+       "10:00 to 12:00": "memory + log, closed",
+       "12:00 to 13:00": "memory + log",
+       "blocks": "none"
+      }
+     },
+     "badges": [
+      {
+       "node": "head",
+       "text": "closed before 12",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "The block is written under a temporary name, forced to the disk, and then renamed. A rename happens completely or not at all. So there is no moment with half a block.",
+     "active": [
+      "head",
+      "blk"
+     ],
+     "packets": [
+      {
+       "from": "head",
+       "to": "blk",
+       "label": "chunks, index, meta",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Where the samples are",
+      "rows": {
+       "10:00 to 12:00": "memory + log + block",
+       "12:00 to 13:00": "memory + log",
+       "blocks": "raw 10–12"
+      }
+     }
+    },
+    {
+     "say": "And here the process dies. The block is there, but the log still has the same two hours. After the restart they would be counted twice.",
+     "active": [
+      "head",
+      "blk",
+      "wal"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Where the samples are",
+      "rows": {
+       "10:00 to 12:00": "block + log",
+       "12:00 to 13:00": "log",
+       "blocks": "raw 10–12"
+      }
+     },
+     "bad": [
+      "head"
+     ],
+     "badges": [
+      {
+       "node": "head",
+       "text": "crash",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "They are not. At the start the server looks at its blocks first and sees that the newest one ends at twelve. While it replays the log it skips everything before that. No flag and no transaction, just one comparison.",
+     "active": [
+      "wal",
+      "head",
+      "blk"
+     ],
+     "packets": [
+      {
+       "from": "wal",
+       "to": "head",
+       "label": "only after 12:00",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Where the samples are",
+      "rows": {
+       "10:00 to 12:00": "block",
+       "12:00 to 13:00": "memory + log",
+       "blocks": "raw 10–12"
+      }
+     },
+     "ok": [
+      "head",
+      "blk"
+     ]
+    },
+    {
+     "say": "Later, three blocks are merged into one, and three of those into a bigger one. Each block repeats all label texts, and every query has to open it. The merged block names its parents, so leftovers of a crash are recognised in the same way.",
+     "active": [
+      "maint",
+      "blk"
+     ],
+     "packets": [
+      {
+       "from": "maint",
+       "to": "blk",
+       "label": "merge 3 into 1",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Where the samples are",
+      "rows": {
+       "06:00 to 12:00": "one block of 6 h",
+       "parents": "raw 6–8, raw 8–10, raw 10–12",
+       "parents on disk": "deleted"
+      }
+     },
+     "ok": [
+      "blk"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alert",
+   "title": "Two servers see it, one person is told",
+   "summary": "From a bad minute to one message",
+   "steps": [
+    {
+     "say": "A third of the requests begin to fail. Both servers scrape the shop on their own, and both evaluate the same rule: more than five percent errors.",
+     "active": [
+      "shop",
+      "scr",
+      "rules",
+      "twin"
+     ],
+     "packets": [
+      {
+       "from": "shop",
+       "to": "scr",
+       "label": "code=\"500\"",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Alert HighErrorRate",
+      "rows": {
+       "server a": "condition true for 0 s",
+       "server b": "condition true for 0 s",
+       "router": "knows nothing"
+      }
+     },
+     "bad": [
+      "shop"
+     ]
+    },
+    {
+     "say": "The alert is only pending. The rule wants to see the problem for ten seconds. One bad scrape at three in the morning is no reason to wake anybody.",
+     "active": [
+      "rules"
+     ],
+     "packets": [
+      {
+       "from": "head",
+       "to": "rules",
+       "label": "0.31 > 0.05",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Alert HighErrorRate",
+      "rows": {
+       "server a": "PENDING since 03:00:00",
+       "server b": "PENDING since 03:00:01",
+       "router": "knows nothing"
+      }
+     },
+     "badges": [
+      {
+       "node": "rules",
+       "text": "pending",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Ten seconds have passed and it is still true. The alert fires, on both servers, and both tell the router. The start is stored as a series, so a server that restarts now does not begin to count again.",
+     "active": [
+      "rules",
+      "router",
+      "twin"
+     ],
+     "packets": [
+      {
+       "from": "rules",
+       "to": "router",
+       "label": "firing, replica=a",
+       "kind": "event"
+      },
+      {
+       "from": "twin",
+       "to": "router",
+       "label": "firing, replica=b",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Alert HighErrorRate",
+      "rows": {
+       "server a": "FIRING",
+       "server b": "FIRING",
+       "router": "2 reports"
+      }
+     },
+     "badges": [
+      {
+       "node": "rules",
+       "text": "firing",
+       "tone": "bad"
+      },
+      {
+       "node": "twin",
+       "text": "firing",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "The router removes the label that tells the servers apart. Now both reports are the same alert. It waits three seconds for company: when a switch fails, forty machines report it, and that should be one message.",
+     "active": [
+      "router"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Alert HighErrorRate",
+      "rows": {
+       "router": "1 alert, 2 senders",
+       "group": "HighErrorRate, shop",
+       "waits until": "03:00:14"
+      }
+     }
+    },
+    {
+     "say": "One message goes out. The pager does not answer. The router tries again after one second, then two, then four, always with the same key. If the first one did arrive after all, the pager can see the repeat.",
+     "active": [
+      "router",
+      "pager"
+     ],
+     "packets": [
+      {
+       "from": "router",
+       "to": "pager",
+       "label": "key …#7",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Alert HighErrorRate",
+      "rows": {
+       "attempt 1": "no answer",
+       "attempt 2": "after 1 s, same key",
+       "group": "HighErrorRate, shop"
+      }
+     },
+     "bad": [
+      "pager"
+     ]
+    },
+    {
+     "say": "It arrives, and one person is awake, once. Nothing more is sent while nothing changes, except a reminder after hours.",
+     "active": [
+      "router",
+      "pager"
+     ],
+     "packets": [
+      {
+       "from": "router",
+       "to": "pager",
+       "label": "HighErrorRate",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Alert HighErrorRate",
+      "rows": {
+       "attempt 2": "delivered",
+       "told": "firing",
+       "next message": "when something changes"
+      }
+     },
+     "ok": [
+      "pager"
+     ]
+    },
+    {
+     "say": "The errors stop. The rule keeps firing for ten more seconds, because a value that dances around its limit should make one alert and not twenty. Then both servers say that it is over, and one last message goes out.",
+     "active": [
+      "rules",
+      "router",
+      "pager",
+      "twin"
+     ],
+     "packets": [
+      {
+       "from": "rules",
+       "to": "router",
+       "label": "resolved, a",
+       "kind": "event"
+      },
+      {
+       "from": "twin",
+       "to": "router",
+       "label": "resolved, b",
+       "kind": "event"
+      },
+      {
+       "from": "router",
+       "to": "pager",
+       "label": "resolved",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Alert HighErrorRate",
+      "rows": {
+       "server a": "RESOLVED",
+       "server b": "RESOLVED",
+       "told": "resolved"
+      }
+     },
+     "ok": [
+      "shop",
+      "rules",
+      "router",
+      "pager",
+      "twin"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reset",
+   "title": "The counter that fell",
+   "summary": "Why a restart is not a negative rate",
+   "steps": [
+    {
+     "say": "The shop counts requests and is at one hundred. Then a new version is rolled out, the process starts again, and counts from zero. The next scrape says three.",
+     "active": [
+      "shop",
+      "scr"
+     ],
+     "packets": [
+      {
+       "from": "shop",
+       "to": "scr",
+       "label": "3",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Samples, one every 10 s",
+      "rows": {
+       "values": "90, 100, 3, 13, 23, 33",
+       "window": "60 s"
+      }
+     },
+     "badges": [
+      {
+       "node": "shop",
+       "text": "restarted",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Last value minus first value is minus fifty-seven. A graph with minus one request a second would be nonsense, and an average over it would hide real traffic.",
+     "active": [
+      "qe"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Samples, one every 10 s",
+      "rows": {
+       "values": "90, 100, 3, 13, 23, 33",
+       "last − first": "−57"
+      }
+     },
+     "bad": [
+      "qe"
+     ]
+    },
+    {
+     "say": "A counter can only fall when its process began again. So the engine treats each fall as a restart from zero. From ninety to one hundred is ten. From zero to three is three. Then thirty more. Together forty-three.",
+     "active": [
+      "qe"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Samples, one every 10 s",
+      "rows": {
+       "values": "90, 100 | 3, 13, 23, 33",
+       "growth": "10 + 3 + 30 = 43"
+      }
+     },
+     "ok": [
+      "qe"
+     ]
+    },
+    {
+     "say": "The samples cover fifty seconds and the window has sixty. Forty-three is stretched by six fifths, to fifty-one point six. A real Prometheus gives the same number: we load the same samples into both and compare the answers.",
+     "active": [
+      "qe",
+      "view"
+     ],
+     "packets": [
+      {
+       "from": "qe",
+       "to": "view",
+       "label": "51.6 in a minute",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Samples, one every 10 s",
+      "rows": {
+       "growth": "43 in 50 s",
+       "stretched to 60 s": "51.6",
+       "rate": "0.86 a second"
+      }
+     },
+     "ok": [
+      "view"
+     ]
+    },
+    {
+     "say": "What happened between the last scrape and the restart is lost: nobody saw it. That is the price of asking every few seconds. For money you need a log of events. For watching a system this is precise enough.",
+     "active": [
+      "shop",
+      "scr"
+     ],
+     "packets": [],
+     "state": {
+      "title": "What a counter can tell",
+      "rows": {
+       "seen": "every request up to the last scrape",
+       "lost": "at most one interval per restart",
+       "good for": "rates, ratios, alerts"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "growth",
+   "title": "Ninety days in one graph",
+   "summary": "Coarse blocks, and the next ten times",
+   "steps": [
+    {
+     "say": "Someone wants to see a quarter of a year. At one sample every fifteen seconds that is more than half a million samples for each series, to draw a line that is a thousand pixels wide.",
+     "active": [
+      "view",
+      "qe"
+     ],
+     "packets": [
+      {
+       "from": "view",
+       "to": "qe",
+       "label": "90 days",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "One series, 90 days",
+      "rows": {
+       "raw samples": "518 400",
+       "pixels": "about 1 000"
+      }
+     }
+    },
+    {
+     "say": "So maintenance makes coarse copies. For each window of five minutes, and of one hour, it stores seven numbers: count, sum, lowest, highest, first, last, and how much a counter grew.",
+     "active": [
+      "maint",
+      "blk",
+      "coarse"
+     ],
+     "packets": [
+      {
+       "from": "maint",
+       "to": "coarse",
+       "label": "7 numbers a window",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "One series, one window",
+      "rows": {
+       "count, sum": "for averages",
+       "min, max": "a peak stays visible",
+       "first, last, increase": "for rates"
+      }
+     }
+    },
+    {
+     "say": "There is no average among them, and that is on purpose. An average of averages is wrong when one window has fewer samples. Sum and count can be added up over any number of windows and divided at the end.",
+     "active": [
+      "coarse"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Two windows",
+      "rows": {
+       "window 1": "20 samples, sum 200",
+       "window 2": "5 samples, sum 150",
+       "average of averages": "20, wrong",
+       "sum ÷ count": "350 ÷ 25 = 14, right"
+      }
+     }
+    },
+    {
+     "say": "The engine takes the coarsest blocks that still give each step its own data. For the quarter that is the hourly copy. It has two thousand one hundred and sixty windows, and reading it takes 6 milliseconds instead of 196.",
+     "active": [
+      "qe",
+      "coarse",
+      "view"
+     ],
+     "packets": [
+      {
+       "from": "coarse",
+       "to": "qe",
+       "label": "2 160 windows",
+       "kind": "res"
+      },
+      {
+       "from": "qe",
+       "to": "view",
+       "label": "the line",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "10 series, 90 days, measured",
+      "rows": {
+       "raw": "196 ms",
+       "5 minutes": "40 ms",
+       "1 hour": "6 ms"
+      }
+     },
+     "ok": [
+      "view"
+     ]
+    },
+    {
+     "say": "Raw samples can go after fifteen days, five-minute windows after ninety, and the hourly ones stay for two years. Most questions about last year are about months, not about seconds.",
+     "active": [
+      "maint",
+      "blk",
+      "coarse"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Kept for",
+      "rows": {
+       "raw": "15 days",
+       "5 minutes": "90 days",
+       "1 hour": "2 years"
+      }
+     }
+    },
+    {
+     "say": "And when one server is too small? Then several share the targets: each takes the ones that a hash gives it, and a query asks all of them. A sum can be added up from parts. That step comes at about a million series, not before.",
+     "active": [
+      "scr",
+      "head",
+      "twin"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "up to about 1 million series": "one server and its twin",
+       "10 times": "ten pairs, targets split by hash",
+       "100 times": "blocks in object storage, separate query servers"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "watcher",
+   "title": "Who watches the watcher",
+   "summary": "When the monitoring itself fails",
+   "steps": [
+    {
+     "say": "The machine of the first server loses its power. Every second graph would now be empty, and no alert would ever come from it. A dead monitoring system looks exactly like a healthy company: it is quiet.",
+     "active": [
+      "scr",
+      "head",
+      "rules",
+      "wal"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Watching",
+      "rows": {
+       "server a": "dead",
+       "server b": "scrapes and evaluates",
+       "router": "alive"
+      }
+     },
+     "bad": [
+      "scr",
+      "head",
+      "rules",
+      "wal"
+     ],
+     "dim": [
+      "maint",
+      "idx"
+     ]
+    },
+    {
+     "say": "The second server shares nothing with the first: own scrapes, own disk, own rules. It goes on as if nothing had happened. And because each server scrapes the other, it sees that its twin does not answer.",
+     "active": [
+      "twin",
+      "router"
+     ],
+     "packets": [
+      {
+       "from": "twin",
+       "to": "router",
+       "label": "TargetDown: server a",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Watching",
+      "rows": {
+       "server a": "dead",
+       "server b": "up{instance=a} = 0",
+       "router": "TargetDown from b"
+      }
+     },
+     "ok": [
+      "twin"
+     ]
+    },
+    {
+     "say": "What about the alerts that only the first server had reported? Each report says how long it is valid, four rounds ahead. The dead server does not renew it. The time runs out, and the router closes the alert by itself.",
+     "active": [
+      "router"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Alert reported by a",
+      "rows": {
+       "valid until": "four rounds after the last report",
+       "renewed by a": "no more",
+       "renewed by b": "yes, so it stays open"
+      }
+     }
+    },
+    {
+     "say": "If the router dies too, nobody can tell us anything. So one rule is always true. It sends a heartbeat to a service outside our own house. That one raises the alarm when the heartbeat stops.",
+     "active": [
+      "twin",
+      "router",
+      "pager"
+     ],
+     "packets": [
+      {
+       "from": "twin",
+       "to": "router",
+       "label": "Watchdog",
+       "kind": "event"
+      },
+      {
+       "from": "router",
+       "to": "pager",
+       "label": "heartbeat",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Dead man's switch",
+      "rows": {
+       "Watchdog": "always firing",
+       "heartbeat": "arrives: all is well",
+       "heartbeat missing": "the outside service calls"
+      }
+     }
+    },
+    {
+     "say": "The first server comes back, replays its log and goes on. Its graphs have a gap for the time of the outage. We do not copy the missing samples from the twin: a viewer who needs them asks the other server.",
+     "active": [
+      "scr",
+      "head",
+      "rules",
+      "wal",
+      "twin"
+     ],
+     "packets": [
+      {
+       "from": "wal",
+       "to": "head",
+       "label": "replay",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Watching",
+      "rows": {
+       "server a": "back, with a gap",
+       "server b": "complete",
+       "told": "TargetDown resolved"
+      }
+     },
+     "ok": [
+      "scr",
+      "head",
+      "rules",
+      "wal",
+      "twin"
+     ]
+    }
+   ]
+  }
+ ]
+}

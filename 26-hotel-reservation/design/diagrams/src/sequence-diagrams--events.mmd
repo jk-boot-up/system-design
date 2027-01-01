@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant T as Transaction
+  participant D as PostgreSQL
+  participant L as Relay (one at a time)
+  participant X as Redis stream
+  participant M as Mailer
+  T->>D: CONFIRMED and outbox row, one COMMIT
+  L->>D: rows not sent, by id
+  L->>X: XADD eventId, type, payload
+  Note over L: dies here: the row is still "not sent"
+  L->>X: XADD again after the restart
+  X->>M: the same eventId twice
+  M->>D: INSERT … ON CONFLICT DO NOTHING
+  M->>X: XACK

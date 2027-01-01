@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 Security design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Leaderboard</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="12-security-design">12 Security design</h1>
+<p>A leaderboard has an unusual enemy: its own players. The attack that matters is a false score, not stolen data.</p>
+<h2 id="what-we-defend-and-against-whom">What we defend, and against whom <a class="headerlink" href="#what-we-defend-and-against-whom" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Defence here</th>
+<th>What is left open</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Send any score with a script</td>
+<td>a score needs a signed run ticket, and may not exceed 1,000 + 500 points per second since the ticket was handed out</td>
+<td>a script that waits and then sends a believable score</td>
+</tr>
+<tr>
+<td>Collect a hundred tickets, wait, hand in a hundred long games</td>
+<td>a new run replaces the one before it (<code>player.current_run</code>)</td>
+<td>many accounts; the sign-in service has to make accounts costly</td>
+</tr>
+<tr>
+<td>Use one ticket twice with a better score</td>
+<td>the run id is the primary key of <code>submission</code></td>
+<td>nothing</td>
+</tr>
+<tr>
+<td>Use somebody else's ticket</td>
+<td>the ticket contains the player id and is signed</td>
+<td>a stolen sign-in token</td>
+</tr>
+<tr>
+<td>Change the time to win a tie or enter yesterday's board</td>
+<td>only the server's clock is used; a <code>time</code> field in the request is refused</td>
+<td>clocks of two nodes differ by milliseconds; ties are decided in whole seconds</td>
+</tr>
+<tr>
+<td>Learn the rule by trial</td>
+<td>the answer is 202 and says only QUARANTINED</td>
+<td>patience and many accounts</td>
+</tr>
+<tr>
+<td>Come back after a ban</td>
+<td>the banned set in every shard, <code>banned_at</code> in PostgreSQL</td>
+<td>a new account</td>
+</tr>
+<tr>
+<td>Overload by asking for ranks</td>
+<td>the estimate costs no round trip to the shards beyond one lookup; counting in SQL is limited to four at a time per node and 500 ms</td>
+<td>request limits per client belong in the gateway and are not built here</td>
+</tr>
+</tbody>
+</table>
+<p>A server that plays the round again from the recorded inputs would find almost every false score. That depends on the game: it must be deterministic. It fits in as a second check for scores that are about to enter the top 1,000. This is not built.</p>
+<h2 id="identity-and-permissions">Identity and permissions <a class="headerlink" href="#identity-and-permissions" title="Permanent link">#</a></h2>
+<ul>
+<li>Players: bearer token, HMAC-SHA256, 60 minutes. Moderators: the same token, with the id listed in <code>LEADERBOARD_ADMINS</code>. In production both come from the identity provider, and moderators need a second factor.</li>
+<li>The purpose is part of the signed text, so a run ticket never passes as a sign-in token.</li>
+<li>The secret must have 32 characters or the service does not start. Signatures are compared in constant time.</li>
+<li><code>POST /dev/token</code> answers 404 unless it is switched on; the Kubernetes files never do.</li>
+</ul>
+<h2 id="network-and-containers">Network and containers <a class="headerlink" href="#network-and-containers" title="Permanent link">#</a></h2>
+<ul>
+<li>Compose publishes on <code>127.0.0.1</code> only. In Kubernetes only the edge namespace reaches the service, and only the service reaches Redis.</li>
+<li>Redis has no password here. The network policy is the lock; where several teams share a cluster, add an access control list and transport encryption.</li>
+<li>Containers run as a normal user with a read-only file system and no capabilities.</li>
+</ul>
+<h2 id="data">Data <a class="headerlink" href="#data" title="Permanent link">#</a></h2>
+<p>Player ids are pseudonyms limited to <code>[A-Za-z0-9_-]{1,40}</code>. That rule also keeps ids out of trouble in Redis keys, Lua and logs. Deleting a person means deleting their <code>submission</code>, <code>board_best</code> and <code>player</code> rows and banning the id in the shards; final standings keep the place with the id replaced. There is no endpoint for this yet.</p>
+<p>SQL uses bound parameters only. The one concatenated value is the statement timeout, an integer constant.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

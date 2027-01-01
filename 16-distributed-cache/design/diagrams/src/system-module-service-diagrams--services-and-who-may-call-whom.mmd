@@ -1,0 +1,8 @@
+flowchart LR
+  shopper --> catalog-api
+  editor -- X-Api-Key --> catalog-api
+  catalog-api -- password --> cache-node
+  cache-node -- password --> cache-node
+  catalog-api --> postgres
+  prometheus --> catalog-api
+  prometheus --> cache-node

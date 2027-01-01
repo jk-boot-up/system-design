@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant C as Client
+  participant L as Leader, term 3
+  participant N as Next leader, term 4
+  C->>L: acquire, request 1
+  L->>N: entry 42
+  Note over L: crash
+  C--xL: no answer
+  Note over N: no heartbeat for 1 to 2 s, asks for votes, wins
+  N->>N: marker entry 43 of term 4 is committed, and 42 with it
+  C->>N: acquire, request 1 (the same number)
+  N-->>C: token 7

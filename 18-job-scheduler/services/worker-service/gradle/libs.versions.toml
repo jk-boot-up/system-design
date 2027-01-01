@@ -1,0 +1,11 @@
+[versions]
+java = "25"
+spring-boot = "4.2.0"
+
+[libraries]
+# Only for its table of versions: the worker itself uses no Spring.
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+jackson = { module = "tools.jackson.core:jackson-databind" }
+junit = { module = "org.junit.jupiter:junit-jupiter" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+assertj = { module = "org.assertj:assertj-core" }

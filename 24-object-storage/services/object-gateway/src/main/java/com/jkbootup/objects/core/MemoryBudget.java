@@ -1,0 +1,40 @@
+package com.jkbootup.objects.core;
+
+import java.time.Duration;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Bytes that requests may hold in buffers at one time. A gateway of 192 MB heap can carry about a dozen full stripes; the next request waits a moment and is
+ * then told to slow down. Refusing one request is better than an out-of-memory error, which ends all of them.
+ */
+public final class MemoryBudget {
+    private static final int UNIT = 64 << 10;
+    private final Semaphore units;
+    private final int total;
+    private final Duration patience;
+
+    public static final class Exhausted extends RuntimeException { Exhausted() { super("the gateway is busy; try again"); } }
+
+    public interface Lease extends AutoCloseable { @Override void close(); }
+
+    public MemoryBudget(long bytes, Duration patience) {
+        total = Math.toIntExact(bytes / UNIT);
+        units = new Semaphore(total, true);
+        this.patience = patience;
+    }
+
+    public Lease acquire(long bytes) {
+        int n = (int) Math.min(total, Math.max(1, Math.ceilDiv(bytes, UNIT)));
+        try {
+            if (!units.tryAcquire(n, patience.toMillis(), TimeUnit.MILLISECONDS)) throw new Exhausted();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Exhausted();
+        }
+        var open = new java.util.concurrent.atomic.AtomicBoolean(true);
+        return () -> { if (open.getAndSet(false)) units.release(n); };
+    }
+
+    public long free() { return (long) units.availablePermits() * UNIT; }
+}

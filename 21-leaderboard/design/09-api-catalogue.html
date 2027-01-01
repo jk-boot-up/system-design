@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 API catalogue</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Leaderboard</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="09-api-catalogue">09 API catalogue</h1>
+<p>Base path <code>/api/v1</code>. JSON in and out. Errors are problem documents (RFC 9457) with a stable <code>code</code>. Unknown fields are refused, so a misspelt field is noticed.</p>
+<table>
+<thead>
+<tr>
+<th>Method and path</th>
+<th>Who</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /dev/token</code></td>
+<td>local only</td>
+<td>a sign-in token for any player id; 404 unless <code>LEADERBOARD_DEV_TOKENS=true</code></td>
+</tr>
+<tr>
+<td><code>POST /runs</code></td>
+<td>player</td>
+<td>start a game; the answer holds the signed ticket</td>
+</tr>
+<tr>
+<td><code>POST /scores</code></td>
+<td>player</td>
+<td>hand in the ticket and the score</td>
+</tr>
+<tr>
+<td><code>GET /boards</code></td>
+<td>everybody</td>
+<td>the three open boards with start, end and number of players</td>
+</tr>
+<tr>
+<td><code>GET /boards/{board}/top?limit=10&amp;offset=0</code></td>
+<td>everybody</td>
+<td>the head; <code>limit</code> up to 100, <code>offset</code> up to 900</td>
+</tr>
+<tr>
+<td><code>GET /boards/{board}/players/{player}?rank=auto</code></td>
+<td>everybody</td>
+<td>rank of a player: <code>auto</code>, <code>exact</code> or <code>approx</code></td>
+</tr>
+<tr>
+<td><code>GET /boards/{board}/players/{player}/neighbours?radius=3</code></td>
+<td>everybody</td>
+<td>the player and up to 25 on each side</td>
+</tr>
+<tr>
+<td><code>GET /admin/reviews</code></td>
+<td>moderator</td>
+<td>the oldest 100 scores that were set aside, with the reason</td>
+</tr>
+<tr>
+<td><code>POST /admin/reviews/{runId}</code></td>
+<td>moderator</td>
+<td><code>{&quot;approve&quot;: true}</code> or <code>false</code></td>
+</tr>
+<tr>
+<td><code>POST /admin/players/{player}/ban</code></td>
+<td>moderator</td>
+<td>remove from the open boards, for good</td>
+</tr>
+</tbody>
+</table>
+<p><code>{board}</code> is <code>daily</code>, <code>weekly</code> or <code>season</code> for the one that is open now, or a full id: <code>daily-2026-12-31</code>, <code>weekly-2026-W53</code>, <code>season-12</code>.</p>
+<h2 id="handing-in-a-score">Handing in a score <a class="headerlink" href="#handing-in-a-score" title="Permanent link">#</a></h2>
+<pre><code class="language-http">POST /api/v1/scores
+Authorization: Bearer &lt;player token&gt;
+
+{&quot;runToken&quot;: &quot;cnVufDE3...&quot;, &quot;score&quot;: 840}
+</code></pre>
+<pre><code class="language-json">{&quot;runId&quot;: &quot;5f0c...&quot;, &quot;player&quot;: &quot;mira&quot;, &quot;score&quot;: 840, &quot;acceptedAt&quot;: &quot;2026-12-31T12:00:05Z&quot;, &quot;status&quot;: &quot;RANKED&quot;,
+ &quot;improvedBoards&quot;: [&quot;daily-2026-12-31&quot;, &quot;weekly-2026-W53&quot;, &quot;season-12&quot;]}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+<th>What the client does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>201</td>
+<td>counted</td>
+<td>show it</td>
+</tr>
+<tr>
+<td>200</td>
+<td>this run was handed in before; the earlier result is returned</td>
+<td>show it</td>
+</tr>
+<tr>
+<td>202</td>
+<td>taken, set aside for a moderator</td>
+<td>say thank you</td>
+</tr>
+<tr>
+<td>409 <code>run-already-used</code></td>
+<td>the same run with another score</td>
+<td>a bug or a cheat; do not retry</td>
+</tr>
+<tr>
+<td>409 <code>run-superseded</code></td>
+<td>a newer run was started</td>
+<td>drop it</td>
+</tr>
+<tr>
+<td>422 <code>run-invalid</code></td>
+<td>the ticket is forged or older than 30 minutes</td>
+<td>drop it</td>
+</tr>
+<tr>
+<td>503 <code>try-again</code></td>
+<td>the database did not answer</td>
+<td>send <strong>the same</strong> request again after <code>Retry-After</code></td>
+</tr>
+<tr>
+<td>503 <code>busy</code></td>
+<td>this node is already working on 64 requests</td>
+<td>the same, on any node</td>
+</tr>
+</tbody>
+</table>
+<p>The run id is the idempotency key. The client does not invent one and cannot forget it.</p>
+<h2 id="a-rank">A rank <a class="headerlink" href="#a-rank" title="Permanent link">#</a></h2>
+<pre><code class="language-json">{&quot;board&quot;: &quot;season-12&quot;, &quot;source&quot;: &quot;shards&quot;, &quot;player&quot;: &quot;mira&quot;, &quot;rank&quot;: 512340, &quot;exact&quot;: false, &quot;marginPercent&quot;: 1.0,
+ &quot;score&quot;: 1204, &quot;reachedAt&quot;: &quot;2026-12-20T18:11:09Z&quot;, &quot;players&quot;: 1000000}
+</code></pre>
+<ul>
+<li><code>exact: false</code> means estimated: at the time of the last summary (at most about five seconds ago) the true rank was within <code>marginPercent</code> percent of the shown one. An interface should show it rounded, &quot;about 512,000&quot;.</li>
+<li><code>source</code> is <code>shards</code>, <code>database</code> (a shard is missing) or <code>final</code> (the board is closed). It is there for people who run the system; clients may ignore it.</li>
+<li><code>players</code> is taken from the last summary, and 0 while there is none.</li>
+</ul>
+<h2 id="why-offset-stops-at-900">Why offset stops at 900 <a class="headerlink" href="#why-offset-stops-at-900" title="Permanent link">#</a></h2>
+<p>Page 90,000 of a leaderboard would make every shard send everything ahead of it. Nobody reads it; people look at the head and at themselves. The head is <code>top</code>, &quot;themselves&quot; is <code>neighbours</code>, and both cost the same at any size.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

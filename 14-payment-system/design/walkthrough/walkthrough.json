@@ -1,0 +1,2037 @@
+{
+ "title": "Payment system",
+ "subtitle": "One key, one charge, books that add up, and what happens when the answer never comes",
+ "nodes": [
+  {
+   "id": "sh",
+   "label": "Shop",
+   "kind": "client",
+   "tech": "merchant key",
+   "x": 134,
+   "y": 80
+  },
+  {
+   "id": "n1",
+   "label": "Payment node 1",
+   "kind": "service",
+   "tech": "Java 25",
+   "x": 430,
+   "y": 80
+  },
+  {
+   "id": "n2",
+   "label": "Payment node 2",
+   "kind": "service",
+   "tech": "the same program",
+   "x": 735,
+   "y": 215
+  },
+  {
+   "id": "pv",
+   "label": "Card provider",
+   "kind": "external",
+   "tech": "one key, one charge",
+   "x": 1010,
+   "y": 80
+  },
+  {
+   "id": "db",
+   "label": "Payments",
+   "kind": "db",
+   "tech": "payment · operation",
+   "x": 430,
+   "y": 370
+  },
+  {
+   "id": "lg",
+   "label": "Ledger",
+   "kind": "db",
+   "tech": "journals add up to 0",
+   "x": 740,
+   "y": 400
+  },
+  {
+   "id": "rc",
+   "label": "Reconciliation",
+   "kind": "job",
+   "tech": "every night",
+   "x": 1010,
+   "y": 370
+  },
+  {
+   "id": "kf",
+   "label": "Kafka",
+   "kind": "queue",
+   "tech": "payment.events",
+   "x": 430,
+   "y": 530
+  },
+  {
+   "id": "rx",
+   "label": "Receipts",
+   "kind": "service",
+   "tech": "reads the events",
+   "x": 134,
+   "y": 530
+  },
+  {
+   "id": "op",
+   "label": "Finance",
+   "kind": "client",
+   "tech": "explains differences",
+   "x": 1010,
+   "y": 530
+  }
+ ],
+ "edges": [
+  {
+   "from": "sh",
+   "to": "n1"
+  },
+  {
+   "from": "sh",
+   "to": "n2"
+  },
+  {
+   "from": "n1",
+   "to": "pv"
+  },
+  {
+   "from": "n2",
+   "to": "pv"
+  },
+  {
+   "from": "n1",
+   "to": "db"
+  },
+  {
+   "from": "n2",
+   "to": "db"
+  },
+  {
+   "from": "n1",
+   "to": "lg"
+  },
+  {
+   "from": "n2",
+   "to": "lg"
+  },
+  {
+   "from": "db",
+   "to": "lg"
+  },
+  {
+   "from": "rc",
+   "to": "pv"
+  },
+  {
+   "from": "rc",
+   "to": "lg"
+  },
+  {
+   "from": "rc",
+   "to": "op"
+  },
+  {
+   "from": "db",
+   "to": "kf"
+  },
+  {
+   "from": "kf",
+   "to": "rx"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "pay",
+   "title": "A hundred euros",
+   "summary": "The main path, and what is written down",
+   "steps": [
+    {
+     "say": "A shopper pays one hundred euros. The shop's server sends the order, a card token and a key of its own. The card number is not in there. It went straight from the browser to the provider, so nobody here can lose it.",
+     "active": [
+      "sh",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "sh",
+       "to": "n1",
+       "label": "pay 100.00, key order-7",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Tables",
+      "rows": {
+       "payment": "none",
+       "authorize": "none",
+       "capture": "none",
+       "ledger lines": "none"
+      }
+     }
+    },
+    {
+     "say": "Before anybody calls the provider, the node writes down what it is about to do, and commits. If the computer dies one moment later, the wish is still there, and somebody else can carry it out.",
+     "active": [
+      "n1",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "intention, commit",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Tables",
+      "rows": {
+       "payment": "AUTHORIZING",
+       "authorize": "PENDING · key order-7",
+       "capture": "none",
+       "ledger lines": "none"
+      }
+     }
+    },
+    {
+     "say": "Only now it asks the provider to reserve the money. The number of the operation travels along as the provider's key. While we wait, no database connection is held, because a slow provider must not use up our connections.",
+     "active": [
+      "n1",
+      "pv"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pv",
+       "label": "authorize",
+       "kind": "req"
+      },
+      {
+       "from": "pv",
+       "to": "n1",
+       "label": "approved",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Tables",
+      "rows": {
+       "payment": "AUTHORIZING",
+       "authorize": "PENDING · asked",
+       "capture": "none",
+       "ledger lines": "none"
+      }
+     }
+    },
+    {
+     "say": "Approved. One transaction records the answer and also writes the next intention, the capture. Together, so there is no gap in which the payment is authorized and nobody remembers to take the money.",
+     "active": [
+      "n1",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "answer + next intention",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Tables",
+      "rows": {
+       "payment": "CAPTURING",
+       "authorize": "SUCCEEDED",
+       "capture": "PENDING",
+       "ledger lines": "none"
+      }
+     }
+    },
+    {
+     "say": "The provider captures. Now money really moves, and so now the ledger speaks. The provider owes us one hundred. We owe the merchant ninety six euros eighty. Three euros twenty are our fee.",
+     "active": [
+      "n1",
+      "pv",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pv",
+       "label": "capture",
+       "kind": "req"
+      },
+      {
+       "from": "pv",
+       "to": "n1",
+       "label": "done",
+       "kind": "res"
+      },
+      {
+       "from": "n1",
+       "to": "lg",
+       "label": "journal",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Tables",
+      "rows": {
+       "payment": "CAPTURED",
+       "authorize": "SUCCEEDED",
+       "capture": "SUCCEEDED",
+       "ledger lines": "receivable +100.00 · merchant −96.80 · fee −3.20 · sum 0"
+      }
+     },
+     "ok": [
+      "lg"
+     ]
+    },
+    {
+     "say": "The three lines add up to zero. That is not a habit, it is a rule. The program cannot build a journal that is off by a cent, and the database counts again when the transaction commits.",
+     "active": [
+      "lg",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "lg",
+       "to": "db",
+       "label": "sum = 0",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "One journal",
+      "rows": {
+       "provider receivable": "+100.00",
+       "merchant payable": "−96.80",
+       "fee revenue": "−3.20",
+       "sum": "0.00"
+      }
+     },
+     "ok": [
+      "lg"
+     ],
+     "badges": [
+      {
+       "node": "lg",
+       "text": "sum 0",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The event for the receipt was written in that same transaction. A moment later it goes to Kafka. So there is never a receipt for a payment that was rolled back, and never a payment without its event.",
+     "active": [
+      "db",
+      "kf",
+      "rx"
+     ],
+     "packets": [
+      {
+       "from": "db",
+       "to": "kf",
+       "label": "payment.captured",
+       "kind": "event"
+      },
+      {
+       "from": "kf",
+       "to": "rx",
+       "label": "send receipt",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Outbox",
+      "rows": {
+       "payment.authorized": "sent",
+       "payment.captured": "sent",
+       "rows waiting": "0"
+      }
+     },
+     "ok": [
+      "rx"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "twice",
+   "title": "Two presses, one payment",
+   "summary": "Two nodes, the same key, the same millisecond",
+   "steps": [
+    {
+     "say": "The page seems to hang, so the shopper presses again. Both requests leave with the same key, and the load balancer sends them to different nodes. Neither node knows about the other one.",
+     "active": [
+      "sh",
+      "n1",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "sh",
+       "to": "n1",
+       "label": "key order-8",
+       "kind": "req"
+      },
+      {
+       "from": "sh",
+       "to": "n2",
+       "label": "key order-8",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Rows with key order-8",
+      "rows": {
+       "node 1": "about to insert",
+       "node 2": "about to insert",
+       "committed rows": "0"
+      }
+     }
+    },
+    {
+     "say": "Both look for the key and find nothing. A check in the program would now let both through. That gap between looking and writing is where double charges are born.",
+     "active": [
+      "n1",
+      "n2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "key known?",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "db",
+       "label": "key known?",
+       "kind": "req"
+      },
+      {
+       "from": "db",
+       "to": "n1",
+       "label": "no",
+       "kind": "res"
+      },
+      {
+       "from": "db",
+       "to": "n2",
+       "label": "no",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Rows with key order-8",
+      "rows": {
+       "node 1": "saw nothing",
+       "node 2": "saw nothing",
+       "committed rows": "0"
+      }
+     },
+     "badges": [
+      {
+       "node": "db",
+       "text": "the gap",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "So both insert. The database has one unique index on merchant and key. Node one is a little faster. Node two is not refused, it has to wait, because the first row might still be rolled back.",
+     "active": [
+      "n1",
+      "n2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "insert order-8",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "db",
+       "label": "insert order-8",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Rows with key order-8",
+      "rows": {
+       "node 1": "inserted, open",
+       "node 2": "waits on the index",
+       "committed rows": "0"
+      }
+     },
+     "badges": [
+      {
+       "node": "n2",
+       "text": "waits",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Node one commits. Now node two learns that the key exists. It drops its own half finished payment and reads the one that is there.",
+     "active": [
+      "n1",
+      "n2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "commit",
+       "kind": "req"
+      },
+      {
+       "from": "db",
+       "to": "n2",
+       "label": "key exists",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Rows with key order-8",
+      "rows": {
+       "node 1": "committed",
+       "node 2": "rolled back, reads the row",
+       "committed rows": "1"
+      }
+     },
+     "ok": [
+      "n1"
+     ]
+    },
+    {
+     "say": "Only node one calls the provider. Node two answers with the state of the same payment. If it is still under way, the answer is two hundred and two, which means, wait. It never means, pay again.",
+     "active": [
+      "n1",
+      "n2",
+      "pv",
+      "sh"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pv",
+       "label": "charge",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "sh",
+       "label": "202 same payment",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Rows with key order-8",
+      "rows": {
+       "node 1": "asks the provider",
+       "node 2": "answered 202",
+       "committed rows": "1"
+      }
+     }
+    },
+    {
+     "say": "Two presses, one payment, one charge. We tried it with twenty presses on two nodes, and with forty in one test. The key is not in a cache and has no expiry. It is a column of the operation itself, so it lives as long as the payment.",
+     "active": [
+      "sh",
+      "db",
+      "pv"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "sh",
+       "label": "201 CAPTURED",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Result",
+      "rows": {
+       "requests": "20",
+       "payments": "1",
+       "captures at the provider": "1"
+      }
+     },
+     "ok": [
+      "pv",
+      "db"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "late",
+   "title": "The answer that came too late",
+   "summary": "A timeout is not a failure",
+   "steps": [
+    {
+     "say": "Twenty euros. The intention is stored, and the node asks the provider. The provider approves within milliseconds. But its answer is stuck somewhere on the way.",
+     "active": [
+      "n1",
+      "pv",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "PENDING, next try in 5 s",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "pv",
+       "label": "authorize",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Operation A",
+      "rows": {
+       "status": "PENDING",
+       "attempts by recovery": "0",
+       "next attempt": "in 5 s",
+       "at the provider": "approved"
+      }
+     }
+    },
+    {
+     "say": "After two seconds the node stops waiting. What does it know? Nothing. The money may be reserved, or the request may never have arrived. Calling this failed would be a guess, and half of the time a wrong one.",
+     "active": [
+      "n1",
+      "pv"
+     ],
+     "packets": [
+      {
+       "from": "pv",
+       "to": "n1",
+       "label": "too late",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Operation A",
+      "rows": {
+       "status": "PENDING",
+       "attempts by recovery": "0",
+       "next attempt": "in 3 s",
+       "at the provider": "approved"
+      }
+     },
+     "bad": [
+      "n1"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "no answer",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "So it tells the truth. Two hundred and two, not known yet. The shop shows, your payment is being confirmed. It must not offer to pay again, because that could charge the card twice.",
+     "active": [
+      "n1",
+      "sh"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "sh",
+       "label": "202 AUTHORIZING",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Operation A",
+      "rows": {
+       "status": "PENDING",
+       "attempts by recovery": "0",
+       "next attempt": "in 3 s",
+       "at the provider": "approved"
+      }
+     }
+    },
+    {
+     "say": "Recovery runs on every node. Node two asks for operations that are due, and skips rows that somebody else has locked. It moves the next attempt forward, like a lease. If node two dies now, the row becomes due again.",
+     "active": [
+      "n2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "db",
+       "label": "due? skip locked",
+       "kind": "req"
+      },
+      {
+       "from": "db",
+       "to": "n2",
+       "label": "operation A",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Operation A",
+      "rows": {
+       "status": "PENDING",
+       "attempts by recovery": "1",
+       "next attempt": "lease of 6 s",
+       "at the provider": "approved"
+      }
+     },
+     "badges": [
+      {
+       "node": "n2",
+       "text": "recovery",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "It sends exactly the same command with exactly the same key. The provider has seen this key, so it does not reserve money again. It repeats the answer that was lost.",
+     "active": [
+      "n2",
+      "pv"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pv",
+       "label": "same key",
+       "kind": "req"
+      },
+      {
+       "from": "pv",
+       "to": "n2",
+       "label": "approved, as before",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Operation A",
+      "rows": {
+       "status": "SUCCEEDED by recovery",
+       "attempts by recovery": "1",
+       "next attempt": "none",
+       "at the provider": "approved once"
+      }
+     },
+     "ok": [
+      "pv"
+     ]
+    },
+    {
+     "say": "The rest is the normal path. Capture, ledger, event. The shopper sees a confirmation a few seconds late. That is annoying. A second charge would have been worse.",
+     "active": [
+      "n2",
+      "lg",
+      "sh"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "lg",
+       "label": "journal",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "sh",
+       "label": "CAPTURED",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Payment",
+      "rows": {
+       "status": "CAPTURED",
+       "captures at the provider": "1",
+       "journals": "1"
+      }
+     },
+     "ok": [
+      "lg",
+      "sh"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crash",
+   "title": "A node dies in the middle",
+   "summary": "The intention outlives the process",
+   "steps": [
+    {
+     "say": "Node one has stored the authorization's answer, and with it the intention to capture thirty euros. It is just about to call the provider.",
+     "active": [
+      "n1",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "commit",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Tables",
+      "rows": {
+       "payment": "CAPTURING",
+       "authorize": "SUCCEEDED",
+       "capture": "PENDING, due in 5 s",
+       "owner": "node 1, in memory"
+      }
+     }
+    },
+    {
+     "say": "And then it is gone. No goodbye, no clean shutdown. In our test this is a kill signal. Everything that node one had in its memory is lost.",
+     "active": [
+      "n1"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Tables",
+      "rows": {
+       "payment": "CAPTURING",
+       "authorize": "SUCCEEDED",
+       "capture": "PENDING, due in 5 s",
+       "owner": "nobody"
+      }
+     },
+     "bad": [
+      "n1"
+     ],
+     "badges": [
+      {
+       "node": "n1",
+       "text": "killed",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "But the plan was never only in memory. The database still says, capture, pending. This is the reason for writing before asking. The other order, ask and then write, would leave a charge that nobody knows about.",
+     "active": [
+      "db"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Tables",
+      "rows": {
+       "payment": "CAPTURING",
+       "authorize": "SUCCEEDED",
+       "capture": "PENDING, due now",
+       "owner": "nobody"
+      }
+     },
+     "ok": [
+      "db"
+     ],
+     "bad": [
+      "n1"
+     ]
+    },
+    {
+     "say": "The shopper tries again, with the same key, and lands on node two. It finds the payment and answers, still under way. It does not call the provider itself, because calling is the job of recovery.",
+     "active": [
+      "sh",
+      "n2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "sh",
+       "to": "n2",
+       "label": "same key",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "sh",
+       "label": "202 same payment",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Tables",
+      "rows": {
+       "payment": "CAPTURING",
+       "authorize": "SUCCEEDED",
+       "capture": "PENDING, due now",
+       "owner": "nobody"
+      }
+     },
+     "bad": [
+      "n1"
+     ]
+    },
+    {
+     "say": "Half a second later recovery on node two takes the row and captures. Had node one's call gone out before it died, the same key would now return the old answer. Both cases end the same way.",
+     "active": [
+      "n2",
+      "pv",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pv",
+       "label": "capture",
+       "kind": "req"
+      },
+      {
+       "from": "pv",
+       "to": "n2",
+       "label": "done",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "db",
+       "label": "SUCCEEDED",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Tables",
+      "rows": {
+       "payment": "CAPTURED",
+       "authorize": "SUCCEEDED",
+       "capture": "SUCCEEDED by recovery",
+       "owner": "node 2"
+      }
+     },
+     "ok": [
+      "n2"
+     ],
+     "bad": [
+      "n1"
+     ]
+    },
+    {
+     "say": "Node one starts again and has nothing to repair. No node is special, there is no leader to elect, and no list to hand over. The table of open operations is the hand-over.",
+     "active": [
+      "n1",
+      "n2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "anything due?",
+       "kind": "req"
+      },
+      {
+       "from": "db",
+       "to": "n1",
+       "label": "no",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Tables",
+      "rows": {
+       "payment": "CAPTURED",
+       "authorize": "SUCCEEDED",
+       "capture": "SUCCEEDED by recovery",
+       "owner": "none needed"
+      }
+     },
+     "ok": [
+      "n1",
+      "n2",
+      "db"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hooks",
+   "title": "Webhooks, newest first",
+   "summary": "Late, three times each, and in the wrong order",
+   "steps": [
+    {
+     "say": "The provider also reports by webhook. Here it behaves badly. The capture's event comes first, the older authorization event comes last, and each of them comes three times.",
+     "active": [
+      "pv"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Payment and inbox",
+      "rows": {
+       "payment": "CAPTURED",
+       "events stored": "0",
+       "journals": "1"
+      }
+     },
+     "badges": [
+      {
+       "node": "pv",
+       "text": "6 deliveries",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "The node first checks the signature. It covers the body and the time, so nobody can invent an event, change one, or send a recorded one again tomorrow.",
+     "active": [
+      "pv",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "pv",
+       "to": "n2",
+       "label": "capture.succeeded",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Payment and inbox",
+      "rows": {
+       "payment": "CAPTURED",
+       "events stored": "0",
+       "journals": "1",
+       "signature": "valid, 1 s old"
+      }
+     }
+    },
+    {
+     "say": "The event does not say, set the payment to captured. We read it as a fact about one operation. Capture C has succeeded. We knew that already, so nothing changes, and the event is stored.",
+     "active": [
+      "n2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "db",
+       "label": "C succeeded?",
+       "kind": "req"
+      },
+      {
+       "from": "db",
+       "to": "n2",
+       "label": "already known",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Payment and inbox",
+      "rows": {
+       "payment": "CAPTURED",
+       "events stored": "1 · ALREADY KNOWN",
+       "journals": "1"
+      }
+     },
+     "ok": [
+      "db"
+     ]
+    },
+    {
+     "say": "The same event twice more. Its number is the primary key of the inbox, so the copies are recognised at once. We still answer two hundred, or the provider would go on sending.",
+     "active": [
+      "pv",
+      "n1",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "pv",
+       "to": "n1",
+       "label": "same event",
+       "kind": "event"
+      },
+      {
+       "from": "pv",
+       "to": "n2",
+       "label": "same event",
+       "kind": "event"
+      },
+      {
+       "from": "n2",
+       "to": "pv",
+       "label": "200",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Payment and inbox",
+      "rows": {
+       "payment": "CAPTURED",
+       "events stored": "1 · 2 duplicates",
+       "journals": "1"
+      }
+     }
+    },
+    {
+     "say": "Now the late one. Authorization succeeded. A system that copies the newest event into a status field would jump back from captured to authorized here, and perhaps capture again.",
+     "active": [
+      "pv",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "pv",
+       "to": "n1",
+       "label": "authorization.succeeded",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Payment and inbox",
+      "rows": {
+       "payment": "CAPTURED",
+       "events stored": "1 · 2 duplicates",
+       "journals": "1"
+      }
+     },
+     "badges": [
+      {
+       "node": "n1",
+       "text": "older event",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Here it is a fact about operation A, and A is resolved. Nothing to do. So the order of events simply does not matter, and we need no sequence numbers and no waiting for missing ones.",
+     "active": [
+      "n1",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "A succeeded?",
+       "kind": "req"
+      },
+      {
+       "from": "db",
+       "to": "n1",
+       "label": "already known",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Payment and inbox",
+      "rows": {
+       "payment": "CAPTURED",
+       "events stored": "2 · 4 duplicates",
+       "journals": "1"
+      }
+     },
+     "ok": [
+      "db"
+     ]
+    },
+    {
+     "say": "If an event says the opposite of what we know, it is kept as a conflict and somebody is called. A computer should not choose between two stories about money.",
+     "active": [
+      "n1",
+      "op"
+     ],
+     "packets": [],
+     "state": {
+      "title": "What an event can be",
+      "rows": {
+       "APPLIED": "it was news",
+       "ALREADY KNOWN": "nothing to do",
+       "DUPLICATE": "same event again",
+       "CONFLICT": "a person looks",
+       "UNMATCHED": "not about us"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "refund",
+   "title": "Two refunds, one hundred euros",
+   "summary": "A race for the same money, then a payout race",
+   "steps": [
+    {
+     "say": "A hundred euros were captured. Two people in customer service press refund at the same moment, both for the full amount. These are two different wishes with two different keys, so idempotency does not help.",
+     "active": [
+      "sh",
+      "n1",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "sh",
+       "to": "n1",
+       "label": "refund 100.00, key a",
+       "kind": "req"
+      },
+      {
+       "from": "sh",
+       "to": "n2",
+       "label": "refund 100.00, key b",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Payment row",
+      "rows": {
+       "captured": "100.00",
+       "refund pending": "0.00",
+       "refunded": "0.00",
+       "can still be refunded": "100.00"
+      }
+     }
+    },
+    {
+     "say": "Every change of a payment starts by locking its row. Node one gets the lock. Node two waits, for a few milliseconds.",
+     "active": [
+      "n1",
+      "n2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "lock row",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "db",
+       "label": "lock row",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Payment row",
+      "rows": {
+       "captured": "100.00",
+       "refund pending": "0.00",
+       "refunded": "0.00",
+       "can still be refunded": "100.00",
+       "locked by": "node 1"
+      }
+     },
+     "badges": [
+      {
+       "node": "n2",
+       "text": "waits",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Node one reserves the hundred euros right now, although the provider has not been asked. If it waited for the answer, node two would still see a hundred euros to give away.",
+     "active": [
+      "n1",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "reserve 100.00",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Payment row",
+      "rows": {
+       "captured": "100.00",
+       "refund pending": "100.00",
+       "refunded": "0.00",
+       "can still be refunded": "0.00",
+       "locked by": "nobody"
+      }
+     }
+    },
+    {
+     "say": "Now node two has the lock and looks again. Zero can still be refunded. It refuses, without asking the provider. In the test, twenty refunds at once lead to one refund and nineteen refusals.",
+     "active": [
+      "n2",
+      "db",
+      "sh"
+     ],
+     "packets": [
+      {
+       "from": "db",
+       "to": "n2",
+       "label": "0.00 left",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "sh",
+       "label": "422 at most 0",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Payment row",
+      "rows": {
+       "captured": "100.00",
+       "refund pending": "100.00",
+       "refunded": "0.00",
+       "can still be refunded": "0.00"
+      }
+     },
+     "bad": [
+      "n2"
+     ]
+    },
+    {
+     "say": "The provider confirms the first one. The reservation becomes a refund, and a new journal turns the money around. The old journal stays as it was. Books are never corrected with an eraser.",
+     "active": [
+      "n1",
+      "pv",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pv",
+       "label": "refund",
+       "kind": "req"
+      },
+      {
+       "from": "pv",
+       "to": "n1",
+       "label": "done",
+       "kind": "res"
+      },
+      {
+       "from": "n1",
+       "to": "lg",
+       "label": "journal",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Payment row",
+      "rows": {
+       "captured": "100.00",
+       "refund pending": "0.00",
+       "refunded": "100.00",
+       "can still be refunded": "0.00",
+       "journals": "2"
+      }
+     },
+     "ok": [
+      "lg"
+     ]
+    },
+    {
+     "say": "Payouts have the same problem. Thirty requests for ninety euros, and one thousand in the account. Here the row to lock is the merchant's account, because the decision depends on its balance.",
+     "active": [
+      "n1",
+      "n2",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "lg",
+       "label": "lock account",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "lg",
+       "label": "lock account",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Merchant account",
+      "rows": {
+       "balance": "1,000.00",
+       "payouts asked": "30 × 90.00",
+       "paid": "0",
+       "refused": "0"
+      }
+     }
+    },
+    {
+     "say": "Eleven are paid, nineteen refused, and ten euros are left. New payments are not held up meanwhile. The lock we take is the weaker kind, which still allows new ledger lines that point to the account.",
+     "active": [
+      "lg",
+      "n1",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "lg",
+       "to": "n1",
+       "label": "11 paid",
+       "kind": "res"
+      },
+      {
+       "from": "lg",
+       "to": "n2",
+       "label": "19 refused",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Merchant account",
+      "rows": {
+       "balance": "10.00",
+       "payouts asked": "30 × 90.00",
+       "paid": "11",
+       "refused": "19"
+      }
+     },
+     "ok": [
+      "lg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "balance",
+   "title": "A balance without a hot row",
+   "summary": "Why there is no balance column, and the trap in the cure",
+   "steps": [
+    {
+     "say": "Every payment adds to our fee account. If its balance were one number in one row, every payment in the company would queue for that row. So booking only adds lines, and nobody waits.",
+     "active": [
+      "n1",
+      "n2",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "lg",
+       "label": "line",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "lg",
+       "label": "line",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Fee account",
+      "rows": {
+       "lines": "… 98, 99, 100",
+       "checkpoint": "none",
+       "balance": "sum of all lines"
+      }
+     }
+    },
+    {
+     "say": "But adding up a year of lines for each question is slow. So once a minute the finished lines are folded into a checkpoint. A balance is then the checkpoint plus the lines after it.",
+     "active": [
+      "lg"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Fee account",
+      "rows": {
+       "lines": "… 98, 99, 100",
+       "checkpoint": "320.00",
+       "balance": "checkpoint + newer lines"
+      }
+     }
+    },
+    {
+     "say": "After it. That sounds easy, and it is a trap. Transaction A takes line number one hundred and one, and is slow to commit. Transaction B takes one hundred and two, and commits at once.",
+     "active": [
+      "n1",
+      "n2",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "lg",
+       "label": "line 101, open",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "lg",
+       "label": "line 102, commit",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Fee account",
+      "rows": {
+       "line 101": "3.20 · not committed",
+       "line 102": "0.90 · committed",
+       "checkpoint": "320.00"
+      }
+     },
+     "badges": [
+      {
+       "node": "n1",
+       "text": "slow",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Now a checkpoint that remembers the largest line number would note, everything up to one hundred and two is counted. When line one hundred and one is committed, it is already behind the mark. Its three euros twenty are never counted again.",
+     "active": [
+      "lg",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "lg",
+       "label": "commit 101",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Cut by line number",
+      "rows": {
+       "line 101": "3.20 · lost",
+       "line 102": "0.90 · counted",
+       "checkpoint": "320.90 up to 102",
+       "balance": "320.90 · wrong"
+      }
+     },
+     "bad": [
+      "lg"
+     ],
+     "badges": [
+      {
+       "node": "lg",
+       "text": "3.20 missing",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "So we cut by transaction and not by line. Each line knows which transaction wrote it. The checkpoint asks the database for the oldest transaction that is still running, and counts only what is older.",
+     "active": [
+      "lg"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Cut by transaction",
+      "rows": {
+       "oldest still running": "A",
+       "line 101": "3.20 · written by A",
+       "line 102": "0.90 · written by B, after A",
+       "checkpoint": "320.00, before A"
+      }
+     },
+     "ok": [
+      "lg"
+     ]
+    },
+    {
+     "say": "Both lines are now behind the cut and are added each time, until A is finished. The balance is right at every moment, and the next checkpoint folds both of them in.",
+     "active": [
+      "lg"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Cut by transaction",
+      "rows": {
+       "oldest still running": "none",
+       "line 101": "3.20 · counted",
+       "line 102": "0.90 · counted",
+       "checkpoint": "324.10",
+       "balance": "324.10 · right"
+      }
+     },
+     "ok": [
+      "lg"
+     ],
+     "badges": [
+      {
+       "node": "lg",
+       "text": "324.10",
+       "tone": "ok"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "report",
+   "title": "The daily report",
+   "summary": "Three differences, one repair",
+   "steps": [
+    {
+     "say": "Forty two euros are missing an answer. The provider took the money, but every question about it ends in an error, and no webhook came. After twelve attempts we stop asking, and still do not call it failed.",
+     "active": [
+      "n2",
+      "pv",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pv",
+       "label": "same key",
+       "kind": "req"
+      },
+      {
+       "from": "pv",
+       "to": "n2",
+       "label": "503",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Open question",
+      "rows": {
+       "capture 42.00": "PENDING, parked",
+       "attempts": "12",
+       "suspense": "0.00"
+      }
+     },
+     "bad": [
+      "pv"
+     ]
+    },
+    {
+     "say": "At night the provider's report arrives. It lists what really moved. A last line says how many rows there are. Without that line the file was cut off, and we refuse it, because half a report looks like missing money.",
+     "active": [
+      "rc",
+      "pv"
+     ],
+     "packets": [
+      {
+       "from": "rc",
+       "to": "pv",
+       "label": "report?",
+       "kind": "req"
+      },
+      {
+       "from": "pv",
+       "to": "rc",
+       "label": "rows + end line",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Report",
+      "rows": {
+       "42.00": "capture",
+       "49.99": "capture",
+       "7.00": "capture",
+       "last line": "complete"
+      }
+     }
+    },
+    {
+     "say": "The forty two euros are in it. That is the certain answer nobody could give us. It goes through the same door as every other answer. The payment is captured, and the merchant gets the money.",
+     "active": [
+      "rc",
+      "db",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "rc",
+       "to": "lg",
+       "label": "capture 42.00",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Findings",
+      "rows": {
+       "42.00": "repaired",
+       "49.99": "not looked at yet",
+       "7.00": "not looked at yet",
+       "suspense": "0.00"
+      }
+     },
+     "ok": [
+      "lg"
+     ]
+    },
+    {
+     "say": "The next one we booked as fifty euros, and the report says forty nine ninety nine. The bank account follows the report, because that is what arrives. The missing cent goes to an account called suspense.",
+     "active": [
+      "rc",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "rc",
+       "to": "lg",
+       "label": "one cent to suspense",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Findings",
+      "rows": {
+       "42.00": "repaired",
+       "49.99": "AMOUNT DIFFERS by 0.01",
+       "7.00": "not looked at yet",
+       "suspense": "0.01"
+      }
+     },
+     "badges": [
+      {
+       "node": "lg",
+       "text": "0.01",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "And seven euros that we never asked for. We do not give them to anybody. They go to suspense too, on the other side. Suspense is not a dustbin. It is a list of questions, and its balance is always the sum of the open ones.",
+     "active": [
+      "rc",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "rc",
+       "to": "lg",
+       "label": "7.00 to suspense",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Findings",
+      "rows": {
+       "42.00": "repaired",
+       "49.99": "AMOUNT DIFFERS by 0.01",
+       "7.00": "UNKNOWN HERE",
+       "suspense": "0.01 − 7.00 = −6.99"
+      }
+     },
+     "badges": [
+      {
+       "node": "lg",
+       "text": "−6.99",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "In the morning a person looks. The cent is rounding, and is written off with a journal and a reason. The seven euros need a phone call. The computer finds differences. It does not explain them away.",
+     "active": [
+      "op",
+      "rc",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "op",
+       "to": "rc",
+       "label": "write off",
+       "kind": "req"
+      },
+      {
+       "from": "rc",
+       "to": "lg",
+       "label": "adjustment",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Findings",
+      "rows": {
+       "42.00": "repaired",
+       "49.99": "resolved: rounding",
+       "7.00": "open",
+       "suspense": "−7.00"
+      }
+     },
+     "ok": [
+      "op"
+     ]
+    },
+    {
+     "say": "And if the job runs twice, or starts again after a crash? Every row of the report has a reference, and a reference is booked once. The second run finds nothing new.",
+     "active": [
+      "rc",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "rc",
+       "to": "lg",
+       "label": "again",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Second run",
+      "rows": {
+       "rows read": "3",
+       "rows new": "0",
+       "journals written": "0",
+       "suspense": "−7.00"
+      }
+     },
+     "ok": [
+      "rc",
+      "lg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "growth",
+   "title": "From a laptop to a hundred times more",
+   "summary": "What breaks first, and what never has to change",
+   "steps": [
+    {
+     "say": "How big is this really? Two million payments a day are twenty three in a second. Ten times that in the evening is two hundred and thirty. This is not a problem of scale. One good database can do it. It is a problem of being right.",
+     "active": [
+      "sh",
+      "n1",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "sh",
+       "to": "n1",
+       "label": "orders",
+       "kind": "req"
+      },
+      {
+       "from": "sh",
+       "to": "n2",
+       "label": "orders",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Load",
+      "rows": {
+       "payments a day": "2,000,000",
+       "average": "23 / s",
+       "peak": "230 / s",
+       "databases": "1"
+      }
+     }
+    },
+    {
+     "say": "On one busy laptop we measured 106 payments a second, at best. The processors were the limit, and not a lock, because booking a payment touches no row that another payment needs.",
+     "active": [
+      "n1",
+      "n2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "commit",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "db",
+       "label": "commit",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Measured here",
+      "rows": {
+       "payments a second": "106",
+       "ledger alone": "2,539 bookings / s",
+       "with a shared balance row": "540 bookings / s"
+      }
+     }
+    },
+    {
+     "say": "Watch the provider, not the requests. At three tenths of a second for each call, a hundred and thirty eight calls are open at the peak. If it slows down to one second, there would be four hundred and sixty.",
+     "active": [
+      "n1",
+      "n2",
+      "pv"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pv",
+       "label": "calls",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pv",
+       "label": "calls",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Open calls at the peak",
+      "rows": {
+       "provider at 0.3 s": "138",
+       "provider at 1 s": "460",
+       "our limit": "3 × 64 = 192",
+       "above the limit": "PENDING, done later"
+      }
+     },
+     "badges": [
+      {
+       "node": "pv",
+       "text": "slow",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Sixty four calls for each node, then we stop opening more. The payment is stored and stays pending, and recovery does it later. Without this limit a slow provider fills our memory, and its trouble becomes ours.",
+     "active": [
+      "n1",
+      "n2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "store, later",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "db",
+       "label": "store, later",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Open calls at the peak",
+      "rows": {
+       "provider at 1 s": "192 open",
+       "waiting in the database": "the rest",
+       "lost": "0"
+      }
+     },
+     "ok": [
+      "db"
+     ]
+    },
+    {
+     "say": "Ten times more. Most webhooks tell us what we already know, so we write them in batches. The ledger is cut by month, and the daily report is read in slices, because forty million rows do not fit into memory.",
+     "active": [
+      "db",
+      "lg",
+      "rc"
+     ],
+     "packets": [
+      {
+       "from": "rc",
+       "to": "lg",
+       "label": "slices",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Ten times",
+      "rows": {
+       "peak": "2,300 / s",
+       "webhooks": "in batches",
+       "ledger": "a partition a month",
+       "report": "in slices",
+       "databases": "1, large"
+      }
+     }
+    },
+    {
+     "say": "A hundred times more. Now we cut by merchant. A payment, its journal and its event all belong to one merchant, so no transaction ever has to cross two databases. Our own accounts exist in every shard, and are added up for the report.",
+     "active": [
+      "n1",
+      "n2",
+      "db",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "db",
+       "label": "shard 3",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "db",
+       "label": "shard 11",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "A hundred times",
+      "rows": {
+       "peak": "23,000 / s",
+       "shards": "16, by merchant",
+       "payments for each shard": "about 1,440 / s",
+       "transactions across shards": "0"
+      }
+     }
+    },
+    {
+     "say": "And what stays the same at every size? Write the wish down before you ask. Ask with the same key each time. Let every answer go through one door. And keep books that add up to zero. That is the whole design.",
+     "active": [
+      "sh",
+      "n1",
+      "pv",
+      "db",
+      "lg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pv",
+       "label": "same key",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "lg",
+       "label": "sum 0",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "What never changes",
+      "rows": {
+       "before the call": "store the intention",
+       "every attempt": "the same key",
+       "every answer": "one door",
+       "every journal": "sum 0"
+      }
+     },
+     "ok": [
+      "db",
+      "lg"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: message-queue
+resources: [../../base]
+patches:
+  - target: { kind: StatefulSet, name: broker }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 6 }
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: "4", memory: 16Gi }, limits: { memory: 16Gi } } }
+      - { op: replace, path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage, value: 4Ti }

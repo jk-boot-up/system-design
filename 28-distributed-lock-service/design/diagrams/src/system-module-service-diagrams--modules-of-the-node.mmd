@@ -1,0 +1,11 @@
+flowchart TB
+  node[node<br/>thread, settings, events, metrics] --> http[http<br/>requests, rights]
+  node --> net[net<br/>connections between nodes]
+  node --> disk[disk<br/>vote, log, snapshot]
+  http --> core
+  node --> core[core<br/>leases, waiting callers]
+  core --> table[table<br/>rules for locks]
+  core --> raft[raft<br/>agreement]
+  table --> raft
+  net --> raft
+  disk --> raft

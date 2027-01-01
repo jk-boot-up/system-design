@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Payment system</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="01-high-level-design">01 High-level design</h1>
+<h2 id="the-picture">The picture <a class="headerlink" href="#the-picture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The picture diagram" src="diagrams/high-level-design--the-picture.light.svg" data-light="diagrams/high-level-design--the-picture.light.svg" data-dark="diagrams/high-level-design--the-picture.dark.svg" loading="lazy"></figure>
+<p>There is one service and one database on purpose. A payment, its ledger lines and its event have to change together or not at all. In one PostgreSQL transaction that is one word, <code>COMMIT</code>. Spread over a payment service and a ledger service it becomes a distributed transaction or a saga, with new states between &quot;paid&quot; and &quot;booked&quot; that somebody has to explain to an auditor. <a href="adr/0006-one-database-outbox-to-kafka.html">ADR 0006</a> says when that changes.</p>
+<h2 id="the-central-idea-three-steps-and-only-two-of-them-are-ours">The central idea: three steps, and only two of them are ours <a class="headerlink" href="#the-central-idea-three-steps-and-only-two-of-them-are-ours" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>Write the intention.</strong> A transaction stores the payment and an operation row in state <code>PENDING</code>, then commits. The operation's id is a fresh UUID.</li>
+<li><strong>Ask the provider.</strong> No transaction and no database connection is held. The operation's id goes along as the provider's idempotency key.</li>
+<li><strong>Write the outcome.</strong> A transaction locks the payment, resolves the operation, moves the state machine, books the journal and stores the event.</li>
+</ol>
+<p>Step 2 cannot be made atomic with our database; no isolation level reaches into another company. What we can do is make step 2 repeatable. Whatever happens after step 1, a crash, a timeout, a lost packet, somebody can look at the <code>PENDING</code> row and send the same command with the same key. If the provider had done it, it returns the old answer; if not, it does it now. That is what &quot;exactly once&quot; means here: <strong>delivery at least once, an effect that happens once.</strong></p>
+<h2 id="four-ways-to-learn-the-truth-one-door">Four ways to learn the truth, one door <a class="headerlink" href="#four-ways-to-learn-the-truth-one-door" title="Permanent link">#</a></h2>
+<p>An outcome can come from the call itself, from recovery, from a webhook or from the daily report. All four end in <code>OutcomeApplier.apply</code>. It takes the payment's row lock and looks at the operation: if it is still pending, this outcome is applied; if it is resolved, nothing happens. So the four sources need not know about each other, may arrive in any order and may repeat themselves.</p>
+<p>They are also ordered by how much they need to work. The call needs the network now. Recovery needs it within hours. The webhook needs the provider to reach us. The report needs one file a day. Each catches what slipped through the ones before.</p>
+<h2 id="the-parts">The parts <a class="headerlink" href="#the-parts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Its work</th>
+<th>Why it is separate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Payment API</td>
+<td>Validation, merchant keys, idempotency</td>
+<td></td>
+</tr>
+<tr>
+<td>State machine (<code>PaymentState</code>)</td>
+<td>Which step is allowed, what is reserved</td>
+<td>Pure code; 20,000 random lives are tested in under a second</td>
+</tr>
+<tr>
+<td>Bookkeeping (<code>Bookkeeping</code>, <code>Journal</code>)</td>
+<td>Which accounts a fact touches</td>
+<td>An accountant can read one file</td>
+</tr>
+<tr>
+<td>Provider gateway</td>
+<td>HTTP, time limit, limit on open calls</td>
+<td>The only place that knows the provider's format</td>
+</tr>
+<tr>
+<td>Recovery</td>
+<td>Repeats operations that are due</td>
+<td>Runs on every node; <code>SKIP LOCKED</code> shares the rows</td>
+</tr>
+<tr>
+<td>Webhook inbox</td>
+<td>Signature, repeats, outcome</td>
+<td>Answers in milliseconds, so the provider's queue stays short</td>
+</tr>
+<tr>
+<td>Outbox relay</td>
+<td>Events to Kafka in order</td>
+<td>One active at a time, by an advisory lock</td>
+</tr>
+<tr>
+<td>Reconciliation</td>
+<td>Compares, repairs, books settlement, opens breaks</td>
+<td>Runs once a day, can be repeated at any time</td>
+</tr>
+<tr>
+<td>Checkpoints</td>
+<td>Fold old ledger lines into one number for each account</td>
+<td>Keep reading a balance fast without a hot row</td>
+</tr>
+</tbody>
+</table>
+<p>All of them are in one deployable. The background parts are threads, not services: they need the same tables and the same code, and separating them would buy only a second thing to deploy. They could be moved into their own deployment with two switches (<code>RECOVERY_ENABLED</code>, <code>OUTBOX_ENABLED</code>) when their load begins to disturb the API.</p>
+<h2 id="the-provider-simulator-and-the-shop">The provider simulator and the shop <a class="headerlink" href="#the-provider-simulator-and-the-shop" title="Permanent link">#</a></h2>
+<p>The <strong>provider simulator</strong> keeps the one promise that matters, one key moves money once, and breaks every other courtesy on demand. The test card decides how: answers after four seconds, an error for a capture that did happen, webhooks three times and newest first, a report that is one cent short. The <strong>demo shop</strong> shows the trust boundaries in a real browser: its page contains the provider's card field in a frame it cannot read, its server alone holds the merchant key, and prices come from the server.</p>
+<h2 id="what-it-costs">What it costs <a class="headerlink" href="#what-it-costs" title="Permanent link">#</a></h2>
+<ul>
+<li>A payment writes about 12 rows and commits three times. A balance column would write less; <a href="adr/0001-ledger-of-journals.html">ADR 0001</a> has the comparison.</li>
+<li>A shop has to understand <code>202</code>. There is no way round it: the honest answer to &quot;was I paid?&quot; is sometimes &quot;not known yet&quot;.</li>
+<li>One primary database limits writes. <a href="14-capacity-and-performance.html">14</a> shows how far that goes and what splits first.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

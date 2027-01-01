@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: payment-system-dev
+resources: [../../base, provider-simulator.yaml]
+configMapGenerator:
+  - name: payment-service
+    behavior: merge
+    literals: [ "PROVIDER_URL=http://provider-simulator" ]
+patches:
+  - target: { kind: Deployment, name: payment-service }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 1 }
+  - target: { kind: HorizontalPodAutoscaler }
+    patch: |-
+      - { op: replace, path: /spec/minReplicas, value: 1 }
+      - { op: replace, path: /spec/maxReplicas, value: 2 }
+  - target: { kind: PodDisruptionBudget }
+    patch: |-
+      - { op: replace, path: /spec/minAvailable, value: 0 }
+  - target: { kind: NetworkPolicy }
+    patch: |-
+      - { op: add, path: /spec/egress/-, value: { to: [ { podSelector: { matchLabels: { app.kubernetes.io/name: provider-simulator } } } ], ports: [ { port: 8080 } ] } }
+      - { op: add, path: /spec/ingress/-, value: { from: [ { podSelector: { matchLabels: { app.kubernetes.io/name: provider-simulator } } } ], ports: [ { port: 8080 } ] } }

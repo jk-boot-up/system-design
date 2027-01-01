@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: stock-exchange }
+resources: [engine.yaml, gateway.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: exchange
+    literals:
+      - WITNESS_URL=jdbc:postgresql://postgres.stock-exchange-data:5432/exchange
+      - DB_URL=jdbc:postgresql://postgres.stock-exchange-data:5432/exchange
+      - EXCHANGE_ENGINES=engine-0.engine:9000,engine-1.engine:9000
+      - IDLE=spin
+# The secret "exchange-secrets" (db-username, db-password, engine-secret, token-secret) is created by the platform, never committed.

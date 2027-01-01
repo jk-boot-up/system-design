@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> Open: written to the log
+  Open --> Open: renewed, only on the leader's clock
+  Open --> Ending: lease over, command on its way
+  Ending --> Gone: ExpireSession is committed
+  Ending --> Open: the leader lost office first, the next one gives a full lease
+  Open --> Gone: closed by the client
+  Gone --> [*]

@@ -1,0 +1,24 @@
+classDiagram
+  class ShardStore {
+    <<interface>>
+    +raise(player, entries)
+    +ban(player, boards)
+    +heads(board, k)
+    +around(board, point, radius)
+    +samples(board, epsilon)
+    +beginLoading(shard) token
+    +finishLoading(shard, token) boolean
+  }
+  ShardStore <|.. RedisShardStore
+  ShardStore <|.. SkipListShardStore
+  RedisShardStore *-- RedisNode
+  SkipListShardStore *-- RankedSkipList
+  ScoreService --> ScoreLedger
+  ScoreService --> ShardStore
+  Projector --> ScoreLedger
+  Projector --> ShardStore
+  Rebuilder --> ScoreLedger
+  Rebuilder --> ShardStore
+  BoardService --> ShardStore
+  BoardService --> ScoreLedger
+  BoardCloser --> ScoreLedger

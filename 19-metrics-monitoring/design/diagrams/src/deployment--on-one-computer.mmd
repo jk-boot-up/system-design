@@ -1,0 +1,11 @@
+flowchart LR
+  subgraph compose[compose project metrics-monitoring]
+    A[metrics-a<br/>384 MB] ; B[metrics-b<br/>384 MB]; R[alert-router<br/>192 MB]; S[demo-shop<br/>224 MB]
+  end
+  A & B -->|scrape| S
+  A <--> B
+  A & B --> R --> S
+  H[Your browser] -->|20900| A
+  H -->|20901| B
+  H -->|20902| R
+  H -->|20903| S

@@ -1,0 +1,75 @@
+# The local stack: two navigation nodes, one traffic node, a simulated fleet of drivers, Kafka and PostgreSQL. Memory limits add up to 1,888 MB.
+name: maps-navigation
+
+x-maps: &maps
+  build: ../../services/maps-service
+  image: maps-navigation/maps-service:0.1.0
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-environment: &environment
+  KAFKA: kafka:9092
+  DB_URL: jdbc:postgresql://postgres:5432/maps
+  DB_USER: maps
+  DB_PASSWORD: maps
+  MAPS_OPERATOR_TOKEN: local-operator-token-not-secret      # local only
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    mem_limit: 160m
+    environment: { POSTGRES_DB: maps, POSTGRES_USER: maps, POSTGRES_PASSWORD: maps }
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=30"]
+    ports: ["127.0.0.1:22032:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U maps -h 127.0.0.1"], interval: 3s, timeout: 3s, retries: 30 }
+
+  kafka:
+    image: apache/kafka:4.1.0
+    mem_limit: 448m
+    environment:
+      KAFKA_HEAP_OPTS: -Xms192m -Xmx192m
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: INSIDE://:9092,CONTROLLER://:9093,OUTSIDE://:22092
+      KAFKA_ADVERTISED_LISTENERS: INSIDE://kafka:9092,OUTSIDE://localhost:22092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INSIDE:PLAINTEXT,OUTSIDE:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INSIDE
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    ports: ["127.0.0.1:22092:22092"]
+    healthcheck: { test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/9092'"], interval: 3s, timeout: 3s, retries: 40 }
+
+  navigation-1: &navigation
+    <<: *maps
+    mem_limit: 352m
+    cpus: 2
+    environment: { <<: *environment, MAPS_ROLE: navigation }
+    ports: ["127.0.0.1:22081:8080"]
+
+  navigation-2:
+    <<: *navigation
+    ports: ["127.0.0.1:22082:8080"]
+
+  traffic:
+    <<: *maps
+    mem_limit: 320m
+    cpus: 2
+    environment: { <<: *environment, MAPS_ROLE: traffic }
+    depends_on: { postgres: { condition: service_healthy }, kafka: { condition: service_healthy } }
+    ports: ["127.0.0.1:22083:8080"]
+
+  fleet:
+    <<: *maps
+    mem_limit: 256m
+    cpus: 1
+    environment: { <<: *environment, MAPS_ROLE: fleet, NAVIGATION_URL: "http://navigation-1:8080", TRAFFIC_URL: "http://traffic:8080" }
+    ports: ["127.0.0.1:22084:8080"]

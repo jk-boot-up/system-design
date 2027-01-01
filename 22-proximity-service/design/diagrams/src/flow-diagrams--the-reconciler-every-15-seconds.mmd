@@ -1,0 +1,7 @@
+flowchart LR
+  a{A subscription<br/>command failed?} -->|yes| j[Join all channels again]
+  a -->|no| f
+  j --> f[Friend lists of all people here, one query]
+  f --> d[Join and leave what changed]
+  d --> p[Latest positions of everybody we watch]
+  p --> c[Newer than known: show. None: remove]

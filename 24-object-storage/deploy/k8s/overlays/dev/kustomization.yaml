@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: object-storage-dev
+resources: [../../base]
+patches:
+  - target: { kind: Deployment }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 1 }
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 512Mi } } }
+      - { op: replace, path: /spec/template/spec/containers/0/env/1/value, value: "100663296" }
+  - target: { kind: HorizontalPodAutoscaler }
+    patch: |-
+      - { op: replace, path: /spec/minReplicas, value: 1 }
+      - { op: replace, path: /spec/maxReplicas, value: 2 }
+  - target: { kind: PodDisruptionBudget, name: object-gateway }
+    patch: |-
+      - { op: replace, path: /spec/minAvailable, value: 0 }
+  - target: { kind: StatefulSet }                     # small disks, and no demand for nine machines in three real zones
+    patch: |-
+      - { op: remove, path: /spec/template/spec/affinity }
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: 50m, memory: 192Mi }, limits: { memory: 192Mi } } }
+      - { op: replace, path: /spec/template/spec/containers/0/env/3/value, value: "9000000000" }
+      - { op: replace, path: /spec/volumeClaimTemplates/0/spec, value: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 10Gi } } } }

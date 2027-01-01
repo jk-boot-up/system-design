@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compaction in place, and when a tombstone may go</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Object storage</a>
+  <span class="src">0007-compaction-and-tombstones.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="compaction-in-place-and-when-a-tombstone-may-go">Compaction in place, and when a tombstone may go</h1>
+<p>Status: accepted</p>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>A delete appends a tombstone, 48 bytes that say &quot;this shard is gone&quot;. The bytes of the shard stay until a compaction copies the living records to a new file. The question
+that breaks many such stores: when may the tombstone itself be thrown away? Too early, and after a restart the scan finds the old record and no tombstone: deleted data is
+back. Never, and the files fill with tombstones.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Can deleted data return?</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drop tombstones at any compaction</td>
+<td>yes, if an older file still has the record</td>
+<td>none</td>
+</tr>
+<tr>
+<td>Drop them after a fixed time (10 days)</td>
+<td>yes, if a compaction is late</td>
+<td>simple, wrong under load</td>
+</tr>
+<tr>
+<td>Keep them for ever</td>
+<td>no</td>
+<td>files that never shrink</td>
+</tr>
+<tr>
+<td>Copy the living records to the end of the log</td>
+<td>no, but order between files is lost: a copied record looks newer than its tombstone</td>
+<td>needs sequence comparisons everywhere</td>
+</tr>
+<tr>
+<td><strong>Rewrite each file under its own number, and drop a tombstone only when all older files are clean</strong></td>
+<td>no</td>
+<td>one number per file</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>A compaction of volume 5 writes <code>volume-000005.dat.compact</code> and renames it over volume 5. The order of the log stays: whatever is in a lower volume is older. The header of the new file
+stores <code>cleanAsOf</code>, the sequence number at the start of the compaction: every record that was dead at that moment is gone from this file.</p>
+<p>A tombstone with sequence s may go if each older volume either has no dead records, or has <code>cleanAsOf</code> ≥ s.</p>
+<p>Volumes are compacted when at least half of their bytes are garbage. Copied records keep their stored checksum even if the data is damaged, so that damage is not made to look valid.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>A test with 1,500 random puts, repairs, deletes, compactions and restarts per seed compares the store with a plain map after every restart. A second test builds the exact trap.</li>
+<li>With the limit at one half, copying costs at most one byte for each byte won.</li>
+<li>A crash during the copy leaves the old file complete; the unfinished one is deleted at the start. The rename is atomic.</li>
+<li>Readers that found the shard before the rename finish on the old file, because the open file stays readable until it is closed. After that they look the shard up again.</li>
+<li>Files become smaller but not fewer. A disk whose objects are mostly short-lived ends with many small files; merging neighbours would be the next step.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Data with a common end of life</strong> (logs kept for 30 days): put data with the same end into the same volume and delete the whole file, without copying.</li>
+<li><strong>If secure erasure is required:</strong> encrypt each object with its own key and delete the key; the bytes may then wait for the compaction.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

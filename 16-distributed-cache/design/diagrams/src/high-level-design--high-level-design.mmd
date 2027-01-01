@@ -1,0 +1,12 @@
+flowchart TB
+  C[Client] --> API[catalog-api<br/>near cache · single-flight · early refresh · load limit]
+  API -->|GETL, SETL, DEL| O[Owner of the key]
+  API -.->|GETR, when the owner is silent| R[Holder of the copy]
+  O -->|REPL SET, not waited for<br/>REPL DEL, waited for| R
+  API -->|load on a miss| DB[(PostgreSQL)]
+  API -->|change + note in one transaction| DB
+  RL[Invalidation relay] -->|notes that are due| DB
+  RL -->|DEL again| O
+  V[Voters: cache-1, 2, 3] -->|cluster map| O
+  V -->|cluster map| R
+  API -->|CLUSTER MAP, twice per second| V

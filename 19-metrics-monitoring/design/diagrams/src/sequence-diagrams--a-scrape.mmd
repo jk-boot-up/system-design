@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant T as Target
+  participant S as Scraper
+  participant H as Head
+  participant W as Log
+  S->>T: GET /metrics (deadline 10 s)
+  T-->>S: text, compressed
+  S->>S: line → known series, or parse the labels
+  S->>H: append(batch)
+  H->>H: lock, check times and limits
+  H->>W: one record
+  W-->>H: written to the operating system
+  H->>H: add to the open chunks, unlock
+  H-->>S: stored / duplicate / refused, for each sample
+  Note over W: forced to the disk once a second

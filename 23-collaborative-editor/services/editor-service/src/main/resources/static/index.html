@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galley</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='1' width='10' height='14' fill='%23f7f3e8' stroke='%2323303b'/%3E%3Cpath d='M5 5h6M5 8h6M5 11h3' stroke='%23c23b2e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="desk" class="desk" hidden>
+  <h1 class="wordmark">Galley</h1>
+  <p class="lead">One sheet, many pens. Type together, lose the connection, keep typing: the sheet puts itself in order.</p>
+  <form id="sign-in"><label>Your name <input id="user" maxlength="40" autocomplete="off" required></label><button>Take a seat</button></form>
+  <div id="shelf" hidden>
+    <form id="new-sheet"><label>Title <input id="title" maxlength="200" autocomplete="off" required></label><button>New sheet</button></form>
+    <h2>Your sheets</h2>
+    <ul id="sheets"></ul>
+  </div>
+  <p id="desk-note" class="note" role="alert"></p>
+</section>
+
+<section id="press" class="press" hidden>
+  <header>
+    <a class="wordmark small" href="./">Galley</a>
+    <h1 id="sheet-title"></h1>
+    <span id="state" class="state" role="status"></span>
+    <span id="writers" class="writers" aria-label="People on this sheet"></span>
+  </header>
+  <div class="tools" role="toolbar" aria-label="Sheet">
+    <button id="undo" title="Undo your last edit (Ctrl or ⌘ Z)">Undo</button>
+    <button id="redo" title="Redo (Shift Ctrl or ⌘ Z)">Redo</button>
+    <button id="cable" title="Cut the connection and type on" aria-pressed="false">Pull the cable</button>
+    <form id="share"><input id="share-with" placeholder="Name" aria-label="Share with" maxlength="40" required>
+      <select id="share-role" aria-label="Role"><option value="editor">may write</option><option value="viewer">may read</option></select><button>Share</button></form>
+    <span id="note" class="note" role="alert"></span>
+  </div>
+  <main>
+    <div class="sheet"><div class="marks" id="marks" aria-hidden="true"></div>
+      <textarea id="text" spellcheck="false" aria-label="Text of the sheet" disabled></textarea></div>
+    <aside aria-label="How the sheet is stored">
+      <h2>Under the paper</h2>
+      <p>Each strip is a run of letters typed by one pen, in the order of the document. Hatched strips are deleted: the place stays, the text is gone.</p>
+      <dl><div><dt>letters</dt><dd id="n-letters">0</dd></div><div><dt>deleted</dt><dd id="n-deleted">0</dd></div>
+        <div><dt>strips</dt><dd id="n-blocks">0</dd></div><div><dt>log</dt><dd id="n-seq">0</dd></div>
+        <div><dt>my site</dt><dd id="n-site">–</dd></div><div><dt>not stored yet</dt><dd id="n-waiting">0</dd></div></dl>
+      <ol id="strips"></ol>
+    </aside>
+  </main>
+</section>
+<script type="module" src="page.js"></script>
+</body>
+</html>

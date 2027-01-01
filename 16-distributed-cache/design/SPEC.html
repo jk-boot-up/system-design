@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distributed cache: specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed cache</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="distributed-cache-specification">Distributed cache: specification</h1>
+<h2 id="1-the-problem">1. The problem <a class="headerlink" href="#1-the-problem" title="Permanent link">#</a></h2>
+<p>A shop reads its product pages a thousand times more often than it changes them. Each page needs a query that joins many tables and takes about 30 ms. The database can do some thousand of these per second; the shop needs a million reads per second on a busy evening. So the finished answers are kept in memory, spread over many machines, and the database is asked only when an answer is missing.</p>
+<p>That sentence hides all of the difficulty. Memory is smaller than the data. Machines die. Prices change. And when a popular answer is missing, a thousand people ask for it in the same moment.</p>
+<p>This system contains three parts, and all of them are built here:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cache-node</code></td>
+<td>One machine's worth of memory: store, eviction, expiry, copies, membership, protocol. Written by hand on the plain Java Development Kit (JDK)</td>
+</tr>
+<tr>
+<td><code>cache-client</code></td>
+<td>The library inside each application: finds the right node, and protects the database</td>
+</tr>
+<tr>
+<td><code>catalog-api</code></td>
+<td>A product catalogue on PostgreSQL that uses the two, so that everything can be seen working</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-what-it-must-do">2. What it must do <a class="headerlink" href="#2-what-it-must-do" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Requirement</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Get, set with a time to live, delete; keys up to 250 bytes, values up to 1 MB</td>
+<td><code>CommandHandler</code></td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Never use more memory than configured; throw out what is worth least</td>
+<td><code>TinyLfuPolicy</code>, ADR 0001</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Never return a value past its time to live</td>
+<td><code>Segment.live</code></td>
+</tr>
+<tr>
+<td>F4</td>
+<td>Spread keys over nodes; when a node joins or leaves, only its share moves</td>
+<td><code>HashRing</code>, ADR 0002</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Keep every value on two nodes; survive the death of one node without a wave of misses</td>
+<td><code>Replicator</code>, ADR 0004</td>
+</tr>
+<tr>
+<td>F6</td>
+<td>Notice a dead node and give its keys to others without a person</td>
+<td><code>Membership</code>, ADR 0005</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>Grow and shrink while it is in use</td>
+<td><code>Rebalancer</code></td>
+</tr>
+<tr>
+<td>F8</td>
+<td>A missing key causes one load, however many ask</td>
+<td><code>LoadingCache</code>, ADR 0007</td>
+</tr>
+<tr>
+<td>F9</td>
+<td>After a change in the database, readers see the new value; a failure in between may delay that but not prevent it</td>
+<td><code>InvalidationRelay</code>, ADR 0006</td>
+</tr>
+<tr>
+<td>F10</td>
+<td>One key that everybody wants does not overload its node</td>
+<td><code>HotKeys</code>, <code>NearCache</code>, ADR 0010</td>
+</tr>
+<tr>
+<td>F11</td>
+<td>When the cache is gone, the application still answers, and the database survives</td>
+<td><code>CircuitBreaker</code>, load limit</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Not included:</strong> lists, sets, scripts and transactions as in Redis; several data centres; users with different rights; storage on disk.</p>
+<h2 id="3-how-well-it-must-do-it">3. How well it must do it <a class="headerlink" href="#3-how-well-it-must-do-it" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Goal</th>
+<th>Why this number</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Speed</td>
+<td>99 of 100 reads under 5 ms at the client, in one data centre</td>
+<td>The page has 100 ms in all and makes several reads</td>
+</tr>
+<tr>
+<td>Throughput</td>
+<td>1,000,000 reads per second over all nodes</td>
+<td>See document 14</td>
+</tr>
+<tr>
+<td>Hit ratio</td>
+<td>At least 95 % at the size of production</td>
+<td>There the memory holds all products, and a life of one hour gives 97.7 % by calculation (document 14). Each point below adds 10,000 queries per second</td>
+</tr>
+<tr>
+<td>Failover</td>
+<td>A dead node is replaced in under 2 seconds; no failed request meanwhile</td>
+<td>Reads go to the copy in this time</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td>99.99 % for &quot;the application gets an answer&quot;, with or without the cache</td>
+<td>4 minutes per month</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-what-it-promises-about-correctness">4. What it promises about correctness <a class="headerlink" href="#4-what-it-promises-about-correctness" title="Permanent link">#</a></h2>
+<p>A cache is a set of copies, and copies can be old. The useful question is: how old, and when?</p>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>A reader may see an old value for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Normal: a change through <code>catalog-api</code></td>
+<td>the milliseconds between the commit and the delete</td>
+</tr>
+<tr>
+<td>The key is hot, and the reader is on another process</td>
+<td>up to 1 second (near cache)</td>
+</tr>
+<tr>
+<td>The process dies between commit and delete, or a node is down</td>
+<td>about 2 seconds, then the relay repeats the delete; longer while the cluster cannot confirm</td>
+</tr>
+<tr>
+<td>Somebody changes a row by hand in the database</td>
+<td>up to the time to live: 10 minutes ± 10 % here, one hour in production</td>
+</tr>
+</tbody>
+</table>
+<p>It never promises that a value <em>is</em> there. Any key may be missing at any time, and the application must be right without the cache.</p>
+<h2 id="5-the-design-in-ten-sentences">5. The design in ten sentences <a class="headerlink" href="#5-the-design-in-ten-sentences" title="Permanent link">#</a></h2>
+<ol>
+<li>A hash places each key on a ring of 2^64 positions; each node owns many small arcs of this ring.</li>
+<li>The owner of the arc answers for the key; the next different node on the ring keeps a copy.</li>
+<li>Clients hold the same map of the ring and go straight to the owner.</li>
+<li>In a node, 16 segments with a lock each keep entries, an eviction policy and timers.</li>
+<li>When memory is full, a small frequency sketch decides whether the new entry is worth more than the one it would push out.</li>
+<li>Three nodes vote on changes of the map; a node that cannot hear a majority stops answering.</li>
+<li>When a node dies, it leaves the ring, and the holder of each copy is the new owner without any move of data.</li>
+<li>On a miss, the node gives one caller the right to load; all others wait for its result.</li>
+<li>A change deletes the key after the commit, and a row written in the same transaction makes sure it is deleted again two seconds later.</li>
+<li>A key with more than 500 requests per second is kept inside the applications for one second.</li>
+</ol>
+<figure class="diagram"><img alt="The design in ten sentences diagram" src="diagrams/spec--the-design-in-ten-sentences.light.svg" data-light="diagrams/spec--the-design-in-ten-sentences.light.svg" data-dark="diagrams/spec--the-design-in-ten-sentences.dark.svg" loading="lazy"></figure>
+<h2 id="6-the-life-of-a-read">6. The life of a read <a class="headerlink" href="#6-the-life-of-a-read" title="Permanent link">#</a></h2>
+<ol>
+<li>Is the value in the near cache of this process? Then answer. Only hot keys are there.</li>
+<li>Is another request for the same key on its way in this process? Then wait for its result.</li>
+<li>Ask the owner with <code>GETL</code>. It answers <code>HIT</code> with the value, <code>LEASE</code> with a token, or <code>WAIT</code>.</li>
+<li><code>HIT</code>: answer. If the end of the life is near, perhaps reload in the background.</li>
+<li><code>LEASE</code>: read the database, answer, store with the token.</li>
+<li><code>WAIT</code>: ask again after 5 to 160 ms, for 3 seconds at most.</li>
+<li>The owner is silent for 150 ms: ask the copy with <code>GETR</code>. If that fails too: read the database, within the limit of 16 loads at a time.</li>
+</ol>
+<h2 id="7-limits-that-are-set-on-purpose">7. Limits that are set on purpose <a class="headerlink" href="#7-limits-that-are-set-on-purpose" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+<th>What happens at the limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Key</td>
+<td>250 bytes, no spaces</td>
+<td><code>ERR</code></td>
+</tr>
+<tr>
+<td>Value</td>
+<td>the smaller of 1 MB and half a segment</td>
+<td><code>TOOBIG</code>, or the connection ends above 1 MB</td>
+</tr>
+<tr>
+<td>Connections per node</td>
+<td>1,000</td>
+<td>The next one is closed at once and counted</td>
+</tr>
+<tr>
+<td>Unanswered commands per connection</td>
+<td>10,000</td>
+<td>Fails at once in the client</td>
+</tr>
+<tr>
+<td>Concurrent loads per process</td>
+<td>16, with 500 ms of waiting</td>
+<td>Status 503 with <code>Retry-After</code></td>
+</tr>
+<tr>
+<td>Remembered deletes per segment</td>
+<td>20,000 for 30 seconds</td>
+<td>Beyond that a very late copy could bring a value back</td>
+</tr>
+</tbody>
+</table>
+<h2 id="8-words">8. Words <a class="headerlink" href="#8-words" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Owner</td>
+<td>The node that answers for a key</td>
+</tr>
+<tr>
+<td>Copy</td>
+<td>The second node with the same entry; it answers only when the owner is silent</td>
+</tr>
+<tr>
+<td>Epoch</td>
+<td>The number of the cluster map; the higher one is right</td>
+</tr>
+<tr>
+<td>Incarnation</td>
+<td>A number that is new at each start of a node; it says &quot;same name, empty memory&quot;</td>
+</tr>
+<tr>
+<td>Lease</td>
+<td>The right to load one key, for two seconds, for one caller</td>
+</tr>
+<tr>
+<td>Fenced</td>
+<td>A node that does not answer because it cannot hear a majority</td>
+</tr>
+<tr>
+<td>Near cache</td>
+<td>A few hot values inside the application</td>
+</tr>
+<tr>
+<td>Stampede</td>
+<td>Many callers that load the same missing key at the same time</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

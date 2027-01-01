@@ -1,0 +1,34 @@
+classDiagram
+  class PaymentService {
+    beginPayment()
+    begin()
+    drive()
+  }
+  class RecoveryWorker { once() }
+  class WebhookService { receive() }
+  class ReconciliationService { run() }
+  class OutcomeApplier { apply(operationId, answer, source) }
+  class PaymentState {
+    <<record>>
+    request()
+    outcome()
+  }
+  class Bookkeeping {
+    capture()
+    refund()
+    payout()
+  }
+  class Journal { <<record, adds up to zero>> }
+  class LedgerStore { post() }
+  class PaymentStore { lock() }
+  class ProviderGateway { <<interface>> }
+  PaymentService --> OutcomeApplier
+  RecoveryWorker --> OutcomeApplier
+  WebhookService --> OutcomeApplier
+  ReconciliationService --> OutcomeApplier
+  OutcomeApplier --> PaymentState
+  OutcomeApplier --> Bookkeeping
+  Bookkeeping --> Journal
+  OutcomeApplier --> LedgerStore
+  OutcomeApplier --> PaymentStore
+  PaymentService --> ProviderGateway

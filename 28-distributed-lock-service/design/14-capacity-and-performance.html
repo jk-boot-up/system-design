@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed lock service</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="14-capacity-and-performance">14 Capacity and performance</h1>
+<h2 id="the-task-in-numbers">The task in numbers <a class="headerlink" href="#the-task-in-numbers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Assumption</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Programs with a session</td>
+<td>50,000</td>
+</tr>
+<tr>
+<td>Lease and renewal</td>
+<td>10 s, renewed after a third</td>
+</tr>
+<tr>
+<td>Locks taken at the busiest time</td>
+<td>2,000 a second</td>
+</tr>
+<tr>
+<td>Locks held at the same time</td>
+<td>20,000</td>
+</tr>
+<tr>
+<td>Name of a lock</td>
+<td>18 characters</td>
+</tr>
+</tbody>
+</table>
+<h2 id="from-there-to-requests-bytes-and-machines">From there to requests, bytes and machines <a class="headerlink" href="#from-there-to-requests-bytes-and-machines" title="Permanent link">#</a></h2>
+<p><strong>Requests.</strong> Renewals: 50,000 / 3.33 s = 15,000 a second. Changes: 2,000 acquires + 2,000 releases = 4,000 a second. Sessions come and go too: if each lives
+for an hour, 2 × 50,000 / 3,600 = 28 a second, which can be ignored.</p>
+<p><strong>Log.</strong> A release is a few bytes shorter than an acquire (04 Data design), so count 104 bytes for both: 4,000 × 104 = 416 KB a second.
+The snapshot removes it again and again; with a snapshot after every 100,000 entries the log file stays under 110,000 × 104 = 11.4 MB.</p>
+<p><strong>State.</strong> Sessions: 38 + 12 + 12 + 4 + 8 = 74 bytes, × 50,000 = 3.7 MB. Locks: 20 + 38 + 8 + 8 + 4 = 78 bytes, × 20,000 = 1.6 MB. A snapshot is thus <strong>5.3 MB</strong>. As
+Java objects it is perhaps ten times as much, still far below 1 GB.</p>
+<p><strong>Snapshots.</strong> With the default of 10,000 entries, 4,000 changes a second would mean 5.3 MB every 2.5 s. Set <code>LOCKS_SNAPSHOT_EVERY</code> to 100,000 at this size:
+5.3 MB every 25 s.</p>
+<p><strong>Network from the leader.</strong> Entries to four followers: 4 × 416 KB = 1.7 MB a second. Heartbeats that prove leadership are about 50 bytes each and
+shared. Even 500 rounds a second are 500 × 4 × 50 = 100 KB. Answers to 19,000 requests of about 300 bytes: 5.7 MB a second. Together under 8 MB a second, or 60 Mbit/s.</p>
+<p><strong>Machines.</strong> Neither memory nor disk space nor network asks for more than one machine. Five are there for safety.</p>
+<h2 id="measured-here">Measured here <a class="headerlink" href="#measured-here" title="Permanent link">#</a></h2>
+<p>The full table with the command and the machine is in <a href="../tests/performance/results.html">results.md</a>.</p>
+<p>@TABLE14@</p>
+<p>@READING14@</p>
+<h2 id="the-bottleneck">The bottleneck <a class="headerlink" href="#the-bottleneck" title="Permanent link">#</a></h2>
+<p>For one client it is waiting: a change needs a disk write on the leader and on the second-fastest follower, plus the way there and back. On this computer all five nodes write
+to <em>one</em> disk at the same moment, which is worse than five machines with a disk each.</p>
+<p>For many clients it is the processor. Group commit takes the disk out of the way, and then HTTP, JSON and the switching between five nodes, a load generator and the
+neighbours on four processor cores of the Docker machine set the limit. On real machines the limit moves to the one thread that owns the leader's table.</p>
+<h2 id="at-10-times-the-load">At 10 times the load <a class="headerlink" href="#at-10-times-the-load" title="Permanent link">#</a></h2>
+<p>500,000 sessions, 40,000 changes, 150,000 renewals a second.</p>
+<ol>
+<li><strong>Renewals first.</strong> One session per machine instead of per program divides them by ten or more. A longer lease for everybody who can live with it divides them again.</li>
+<li><strong>Old answers from followers.</strong> Status pages, dashboards and watchers ask followers, so the leader only decides.</li>
+<li><strong>Two to five groups.</strong> Names are divided by hash; each group is a cluster like this one. Nodes of different groups may share machines, so long as their leaders are
+spread.</li>
+<li>The snapshot moves to a thread of its own: 53 MB in one piece would hold up the heartbeats.</li>
+</ol>
+<h2 id="at-100-times-the-load">At 100 times the load <a class="headerlink" href="#at-100-times-the-load" title="Permanent link">#</a></h2>
+<p>400,000 changes a second. With 10,000 for each group that is 40 groups, and with reserve 60. New problems appear that have nothing to do with Raft:</p>
+<ul>
+<li><strong>Finding the group.</strong> A fixed table of 1,024 slots, each assigned to a group, kept by clients and changed rarely.</li>
+<li><strong>Moving a slot.</strong> Stop new grants, let the leases end, and give the new group a start value for tokens that is larger than any in the old one. If this is
+forgotten, the stores refuse the new holders.</li>
+<li><strong>One very popular lock</strong> stays in one group, and no division helps. Its limit is the work itself: if each holder keeps it for 10 ms, no more than 100 a second can
+have it. Then the lock is the wrong tool. Divide the data, or send the work through a queue.</li>
+</ul>
+<h2 id="failure-in-time">Failure, in time <a class="headerlink" href="#failure-in-time" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Time until locks are given again</th>
+<th>Made of</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Planned stop of the leader</td>
+<td>under 0.3 s in the simulator</td>
+<td>one message, one election without waiting</td>
+</tr>
+<tr>
+<td>Crash of the leader</td>
+<td>@FAILOVER@ measured; at most about 4 s if the first election fails</td>
+<td>1 to 2 s of silence, a question, a vote, the marker</td>
+</tr>
+<tr>
+<td>Crash of a holder</td>
+<td>what is left of its lease, up to 10 s</td>
+<td>the lease</td>
+</tr>
+<tr>
+<td>Crash of both</td>
+<td>election + a full lease, up to 12 s</td>
+<td>the next leader starts all leases again</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

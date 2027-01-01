@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: online-auction }
+resources: [auction-service.yaml, settlement-service.yaml, hpa.yaml, ingress.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: auction-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.online-auction-data:5432/auction
+      - REDIS_URI=redis://redis.online-auction-data:6379
+      - SETTLEMENT_URL=http://settlement-service
+  - name: settlement-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.online-auction-data:5432/settlement
+# The platform creates the secrets; they are never in the repository:
+#   auction-service-secrets:    DB_USER, DB_PASSWORD, AUCTION_TOKEN_SECRET, AUCTION_HANDOVER_SECRET
+#   settlement-service-secrets: DB_USER, DB_PASSWORD, AUCTION_HANDOVER_SECRET (the same value)

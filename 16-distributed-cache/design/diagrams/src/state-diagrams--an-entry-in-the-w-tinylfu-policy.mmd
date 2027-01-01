@@ -1,0 +1,10 @@
+stateDiagram-v2
+  [*] --> Window: set
+  Window --> Candidate: window is over 1 %
+  Candidate --> Probation: more popular than the entry at the end of probation, or there is room
+  Candidate --> [*]: less popular or equal
+  Probation --> Protected: hit
+  Protected --> Probation: protected is over 80 %
+  Probation --> [*]: loses against a candidate
+  Window --> [*]: expired or deleted
+  Protected --> [*]: expired or deleted

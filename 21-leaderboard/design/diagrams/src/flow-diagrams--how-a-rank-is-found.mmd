@@ -1,0 +1,13 @@
+flowchart TD
+  A[rank=auto] --> B{Board over?}
+  B -- yes --> F[Count in PostgreSQL]
+  B -- no --> C{Home shard answers?}
+  C -- no --> D[Key from PostgreSQL]
+  C -- yes --> E{Estimate from the summary<br/>is beyond 10,000?}
+  D --> E2{Estimate beyond 10,000?}
+  E -- yes --> G[Answer the estimate, margin 1 %]
+  E -- no --> H[Ask all shards, add up]
+  E2 -- yes --> G
+  E2 -- no --> F2{One of four places<br/>for counting free?}
+  F2 -- yes --> F
+  F2 -- no --> X[503, ask again or take the estimate]

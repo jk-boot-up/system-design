@@ -1,0 +1,8 @@
+flowchart LR
+  C[Client] --> H[HttpApi on the leader]
+  H --> Q[[Queue]]
+  Q --> R[RaftNode<br/>round 812]
+  R -->|heartbeat, round 812| F[Followers]
+  F -->|still following, round 812| R
+  R -->|two answers| T[LockTable or lease clock]
+  T --> H --> C

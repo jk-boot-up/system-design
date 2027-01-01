@@ -1,0 +1,11 @@
+flowchart TD
+  A([replay]) --> L{lock free?}
+  L -->|no| X1([refused])
+  L -->|yes| C{range closed?}
+  C -->|no| X2([refused])
+  C -->|yes| K{log complete<br/>for the range?}
+  K -->|no| X3([failed: it would count too few])
+  K -->|yes| R[count twice through the log, write rows]
+  R --> G{change over 20 %<br/>and not forced?}
+  G -->|yes| H([HELD, exit code 3])
+  G -->|no| P([PUBLISHED])

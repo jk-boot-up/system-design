@@ -1,0 +1,30 @@
+# Small enough for a cluster on a laptop (kind or minikube): three nodes of 384 MB, one catalogue service.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: distributed-cache-dev
+resources: [../../base]
+configMapGenerator:
+  - name: cache-node
+    behavior: merge
+    literals: [CAPACITY_MB=64]
+  - name: catalog-api
+    behavior: merge
+    literals: [SEED_PRODUCTS=10000]
+patches:
+  - target: { kind: StatefulSet, name: cache }
+    patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: 100m, memory: 384Mi }, limits: { memory: 384Mi } } }
+      - { op: replace, path: /spec/template/spec/containers/0/env/3/value, value: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError" }
+      - { op: remove, path: /spec/template/spec/affinity }
+      - { op: replace, path: /spec/minReadySeconds, value: 5 }
+  - target: { kind: Deployment, name: catalog-api }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 1 }
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests/cpu, value: 100m }
+  - target: { kind: HorizontalPodAutoscaler }
+    patch: |-
+      - { op: replace, path: /spec/minReplicas, value: 1 }
+      - { op: replace, path: /spec/maxReplicas, value: 2 }
+  - target: { kind: PodDisruptionBudget, name: catalog-api }
+    patch: |-
+      - { op: replace, path: /spec/minAvailable, value: 0 }

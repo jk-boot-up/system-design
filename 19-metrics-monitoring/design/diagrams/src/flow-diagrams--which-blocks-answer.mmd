@@ -1,0 +1,6 @@
+flowchart TD
+  A[time range, coarsest allowed window] --> B[take blocks of that window]
+  B --> C{gaps left?}
+  C -->|yes| D[next finer window] --> C
+  C -->|"yes, and nothing finer"| E["coarser than asked:<br/>better than a hole"] --> F
+  C -->|no| F[read in time order, then the head]

@@ -1,0 +1,59 @@
+# A StatefulSet and not a Deployment: a collector keeps clicks on its disk while Kafka is away, and the disk has to come back with it.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: click-collector, labels: { app.kubernetes.io/name: click-collector } }
+spec:
+  serviceName: click-collector
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector: { matchLabels: { app.kubernetes.io/name: click-collector } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: click-collector }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      terminationGracePeriodSeconds: 40
+      securityContext: { fsGroup: 10001 }
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app.kubernetes.io/name: click-collector } } }
+      containers:
+        - name: app
+          image: ad-click-aggregation/click-collector:0.1.0
+          ports: [ { name: http, containerPort: 8080 } ]
+          envFrom: [ { configMapRef: { name: ad-clicks } } ]
+          env:
+            - { name: TOKEN_SECRETS, valueFrom: { secretKeyRef: { name: ad-clicks-secrets, key: token-secrets } } }
+            - { name: PRIVACY_SECRET, valueFrom: { secretKeyRef: { name: ad-clicks-secrets, key: privacy-secret } } }
+            - { name: PARTNER_KEYS, valueFrom: { secretKeyRef: { name: ad-clicks-secrets, key: partner-keys } } }
+            - { name: SPILL_DIR, value: /spill }
+            - { name: FORWARD_HEADERS, value: native }
+          resources: { requests: { cpu: "1", memory: 512Mi }, limits: { memory: 512Mi } }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 10, failureThreshold: 6 }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 2, failureThreshold: 60 }
+          lifecycle: { preStop: { sleep: { seconds: 10 } } }
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [ { name: spill, mountPath: /spill }, { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: {} } ]
+  volumeClaimTemplates:
+    - metadata: { name: spill }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 10Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: click-collector }
+spec: { selector: { app.kubernetes.io/name: click-collector }, ports: [ { name: http, port: 80, targetPort: http } ] }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: click-collector }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: StatefulSet, name: click-collector }
+  minReplicas: 3
+  maxReplicas: 20
+  metrics: [ { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 55 } } } ]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: click-collector }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app.kubernetes.io/name: click-collector } } }

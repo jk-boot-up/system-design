@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> PENDING: upload begins
+  PENDING --> LIVE: commit
+  PENDING --> DELETED: upload failed, or lost a condition
+  LIVE --> DELETED: replaced or deleted
+  DELETED --> [*]: after the grace, one delete task per node
+  PENDING --> [*]: older than 24 hours

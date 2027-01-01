@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Auction room</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#15171c);--card:light-dark(#fff,#1f232b);--ink:light-dark(#22252b,#eceef2);--dim:light-dark(#666c78,#9aa3b2);--line:light-dark(#dcd8ce,#343a46);--go:light-dark(#0b6b57,#5fd0b3);--warn:light-dark(#a8480b,#ffae73)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:980px;margin:auto;padding:24px;display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+header{grid-column:1/-1}h1{margin:0;font-size:1.6rem}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.price{font-size:3rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}.dim{color:var(--dim)}.soon{color:var(--warn);font-weight:700}
+input,button{font:inherit;padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:inherit;max-width:100%}button{background:var(--go);color:var(--card);border:0;font-weight:600;cursor:pointer}
+form{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}ul{list-style:none;padding:0;margin:8px 0}li{padding:7px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}a{color:var(--go)}
+</style></head><body><main>
+<header><h1>Auction room</h1><div class="dim">You are <input id="me" size="12" aria-label="Your name"> · amounts are maximums: you pay only what is needed to lead</div></header>
+<section class="card"><h2 id="title">Choose an auction</h2><div class="price" id="price">–</div><div id="left" class="dim"></div><div id="who" class="dim"></div>
+<form id="bid"><input id="max" type="number" step="0.01" min="0" placeholder="Your maximum" aria-label="Your maximum" required><button>Bid</button></form><div id="answer" role="status"></div><ul id="history"></ul></section>
+<section class="card"><h2>Open auctions</h2><form id="new"><input id="item" value="Brass telescope" aria-label="Item"><input id="secs" type="number" value="90" min="5" aria-label="Seconds" style="width:6em"><button>Start one</button></form><ul id="open"></ul><h2>Notices</h2><ul id="notices"></ul></section>
+</main><script>
+const $=id=>document.getElementById(id),euro=c=>'€'+(c/100).toFixed(2);let current,source,offset=0,view,tokens={};
+$('me').value=localStorage.me||'guest-'+Math.floor(Math.random()*900+100);$('me').onchange=()=>{localStorage.me=$('me').value;notices()};
+async function call(method,path,body){const user=$('me').value;tokens[user]??=(await(await fetch('/v1/dev/tokens',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user})})).json()).token;
+ const r=await fetch(path,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokens[user],'Idempotency-Key':crypto.randomUUID()},body:body&&JSON.stringify(body)});return r.json()}
+const row=(a,b)=>{const li=document.createElement('li'),x=document.createElement('span'),y=document.createElement('span');x.append(a);y.append(b);li.append(x,y);return li};
+async function list(){const all=await(await fetch('/v1/auctions?limit=8')).json();$('open').replaceChildren(...all.map(a=>{const l=document.createElement('a');l.href='#'+a.id;l.textContent=a.title;return row(l,euro(a.price))}))}
+async function notices(){const n=await call('GET','/v1/me/notices');if(Array.isArray(n))$('notices').replaceChildren(...n.slice(0,6).map(x=>row({OUTBID:'Outbid: ',WON:'Won: ',ITEM_SOLD:'Sold: ',ITEM_UNSOLD:'Not sold: '}[x.kind]+x.title,euro(x.price))))}
+async function open_(id){source?.close();current=id;view=null;const a=await(await fetch('/v1/auctions/'+id)).json();$('title').textContent=a.title||'No such auction';$('answer').textContent='';if(!a.id)return;
+ source=new EventSource('/v1/auctions/'+id+'/live');source.addEventListener('clock',e=>offset=new Date(JSON.parse(e.data).serverTime)-Date.now());
+ const show=e=>{view=JSON.parse(e.data);$('price').textContent=euro(view.price);$('who').textContent=(view.leader?view.leader+' leads':'No bid yet')+' · '+view.bidCount+' bids · next from '+euro(view.minimumBid)+(view.extensions?' · extended '+view.extensions+'×':'');$('max').min=view.minimumBid/100;history_();tick()};
+ source.addEventListener('price',show);source.addEventListener('ended',e=>{show(e);source.close();list();setTimeout(notices,800)})}
+async function history_(){const h=await(await fetch('/v1/auctions/'+current+'/bids?limit=8')).json();$('history').replaceChildren(...h.map(b=>row('#'+b.seq+' '+b.bidder,euro(b.priceAfter))))}
+function tick(){if(!view)return;const s=Math.max(0,(new Date(view.endsAt)-Date.now()-offset)/1000);$('left').className=view.status==='OPEN'&&s<30?'soon':'dim';$('left').textContent=view.status==='OPEN'?(s>90?Math.ceil(s/60)+' min left':s.toFixed(0)+' s left'):view.status}
+$('bid').onsubmit=async e=>{e.preventDefault();if(!current)return;const r=await call('POST','/v1/auctions/'+current+'/bids',{maxAmount:Math.round($('max').value*100)});$('answer').textContent=r.outcome?(r.leading?'You lead at '+euro(r.price):'Counted, but someone allowed more. The price is '+euro(r.price)):r.detail};
+$('new').onsubmit=async e=>{e.preventDefault();const a=await call('POST','/v1/auctions',{title:$('item').value,startPrice:5000,durationSeconds:+$('secs').value});if(a.id)location.hash=a.id;list()};
+onhashchange=()=>open_(location.hash.slice(1));if(location.hash)onhashchange();setInterval(tick,250);setInterval(list,4000);setInterval(notices,3000);list();notices();
+</script></body></html>

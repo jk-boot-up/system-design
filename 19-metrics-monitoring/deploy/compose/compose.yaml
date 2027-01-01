@@ -1,0 +1,46 @@
+# Two metrics servers that scrape the same targets, one alert router, and a shop to watch. Memory limits add up to 1.15 GB.
+name: metrics-monitoring
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  stop_grace_period: 15s
+
+x-metrics: &metrics
+  <<: *hardening
+  build: ../../services/metrics-server
+  image: metrics-monitoring/metrics-server:0.1.0
+  mem_limit: 384m
+  cpus: 2
+
+services:
+  metrics-a:
+    <<: *metrics
+    environment: { REPLICA: a, CONFIG: /etc/metrics/config.yaml }
+    ports: ["127.0.0.1:20900:8080"]
+    volumes: ["./metrics.yaml:/etc/metrics/config.yaml:ro", "metrics-a:/data"]
+
+  metrics-b:
+    <<: *metrics
+    environment: { REPLICA: b, CONFIG: /etc/metrics/config.yaml }
+    ports: ["127.0.0.1:20901:8080"]
+    volumes: ["./metrics.yaml:/etc/metrics/config.yaml:ro", "metrics-b:/data"]
+
+  alert-router:
+    <<: *hardening
+    build: ../../services/alert-router
+    image: metrics-monitoring/alert-router:0.1.0
+    mem_limit: 192m
+    ports: ["127.0.0.1:20902:8080"]
+    volumes: ["./router.json:/etc/router/config.json:ro", "router:/data"]
+
+  demo-shop:
+    <<: *hardening
+    build: ../../services/demo-shop
+    image: metrics-monitoring/demo-shop:0.1.0
+    mem_limit: 224m
+    ports: ["127.0.0.1:20903:8080"]
+
+volumes: { metrics-a: {}, metrics-b: {}, router: {} }

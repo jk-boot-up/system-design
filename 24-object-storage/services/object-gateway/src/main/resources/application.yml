@@ -1,0 +1,51 @@
+spring:
+  application.name: object-gateway
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:21432/objects}
+    username: ${DB_USER:objects}
+    password: ${DB_PASSWORD:objects}
+    hikari:
+      maximum-pool-size: 12
+      connection-timeout: 3000
+  threads.virtual.enabled: true
+  servlet.multipart.enabled: false          # bodies are raw bytes; nothing may read them before the handler
+  mvc.formcontent.filter.enabled: false
+  lifecycle.timeout-per-shutdown-phase: 25s
+server:
+  port: 8080
+  shutdown: graceful
+  tomcat:
+    max-swallow-size: -1
+    connection-timeout: 20s
+management:
+  server.port: 8081                         # apart from the public port, where every name can be a bucket
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  metrics.distribution.percentiles-histogram.objects: true
+logging.structured.format.console: ${LOG_FORMAT:}
+objects:
+  nodes: ${OBJECTS_NODES:}                  # id=zone=url, comma separated
+  node-token: ${OBJECTS_NODE_TOKEN:}
+  keys: ${OBJECTS_KEYS:}                    # accessKey:secret:owner[:admin], comma separated
+  data-shards: 4
+  parity-shards: 2
+  stripe-bytes: 4194304
+  small-limit: 131072
+  buffer-bytes: ${OBJECTS_BUFFER_BYTES:83886080}
+  buffer-patience: 5s
+  node-timeout: 5s
+  hedge-after: 300ms
+  straggler-grace: 500ms
+  max-object-bytes: 5368709120
+  min-part-bytes: 5242880
+  maintenance: ${OBJECTS_MAINTENANCE:true}
+  watch-every: 1s
+  repair-every: 1s
+  clean-every: 5s
+  audit-every: ${OBJECTS_AUDIT_EVERY:10m}
+  down-after: ${OBJECTS_DOWN_AFTER:5s}
+  lost-after: ${OBJECTS_LOST_AFTER:15m}
+  delete-grace: ${OBJECTS_DELETE_GRACE:5m}
+  pending-ttl: ${OBJECTS_PENDING_TTL:24h}
+  upload-ttl: 7d
+  repair-parallelism: 4

@@ -1,0 +1,12 @@
+flowchart TD
+  A[range inside the stripe] --> B[which data shards cover it?]
+  B --> C{all their nodes usable?}
+  C -->|yes| D[ask them at the same time]
+  C -->|no| F
+  D --> E{all there within 300 ms?}
+  E -->|yes| Z[copy the bytes, no calculation]
+  E -->|failed, damaged or late| F[ask others until 4 are there]
+  F --> G{4 shards?}
+  G -->|yes| H[compute the missing ones]
+  G -->|no| X[503, or a broken connection<br/>if bytes are already out]
+  H --> Z2[copy the bytes]

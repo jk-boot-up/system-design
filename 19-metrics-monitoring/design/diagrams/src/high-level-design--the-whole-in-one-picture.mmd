@@ -1,0 +1,26 @@
+flowchart TB
+  subgraph targets[Targets]
+    S1[service 1]; S2[service 2]; S3[service n]
+  end
+  subgraph ms[metrics-server, one of two equal copies]
+    SC[Scraper<br/>one virtual thread a target]
+    PU[Push endpoint]
+    HE[(Head<br/>open chunks in memory)]
+    WA[(Write-ahead log)]
+    BL[(Raw blocks)]
+    CO[(Coarse blocks)]
+    MA[Maintenance<br/>cut, downsample, merge, expire]
+    QE[Query engine]
+    RU[Rule engine]
+  end
+  AR[alert-router]
+  S1 --> SC; S2 --> SC; S3 --> SC
+  SC --> WA
+  PU --> WA
+  WA --> HE
+  HE --> MA --> BL
+  MA --> CO
+  QE --> HE & BL & CO
+  RU --> QE
+  RU -->|alerts| AR
+  AR --> PG[Pager]

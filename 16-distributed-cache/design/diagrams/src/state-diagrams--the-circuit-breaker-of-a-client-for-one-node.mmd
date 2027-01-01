@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> Closed
+  Closed --> Open: 5 failures in a row
+  Open --> Probe: 300 ms later, one caller
+  Probe --> Closed: answer
+  Probe --> Open: no answer

@@ -1,0 +1,10 @@
+sequenceDiagram
+  participant A as Client A
+  participant B as Client B
+  participant P as PostgreSQL
+  A->>P: commit, only if absent
+  P->>P: lock on bucket and key
+  B->>P: commit, only if absent
+  Note over B,P: waits for the lock
+  P-->>A: done
+  P-->>B: 412, the object exists

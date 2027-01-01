@@ -1,0 +1,9 @@
+flowchart TB
+  api[api<br/>HTTP, signatures, errors] --> service[service<br/>write, read, complete]
+  maintenance[maintenance<br/>watch, repair, clean, audit] --> service
+  service --> core[core<br/>code, placement, listing, budget]
+  service --> nodes[nodes<br/>directory, client]
+  service --> store[store<br/>all SQL]
+  maintenance --> nodes
+  maintenance --> store
+  maintenance --> core

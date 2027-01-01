@@ -1,0 +1,7 @@
+flowchart TD
+  server --> scrape & rules & query & storage
+  rules --> query & storage
+  scrape --> storage
+  query --> storage
+  storage --> chunk & index & wal
+  chunk & index & wal --> model

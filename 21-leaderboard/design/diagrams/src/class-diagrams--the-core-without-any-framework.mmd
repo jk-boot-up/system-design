@@ -1,0 +1,33 @@
+classDiagram
+  class RankKey {
+    +encode(score, second) long
+    +score(key) long
+    +secondsIntoBoard(key) long
+  }
+  class Standing {
+    player
+    key
+    +compareTo(other)
+  }
+  class RankedSkipList {
+    +insert(standing) boolean
+    +remove(standing) boolean
+    +countAhead(standing) int
+    +range(from, count) List
+  }
+  class BoardWindows {
+    +at(instant) List~BoardWindow~
+    +parse(name, now) Optional
+  }
+  class ShardRouter { +shardOf(player) int }
+  class TopMerge { +merge(heads, limit) List }
+  class Neighbourhood { +of(self, slices, radius) }
+  class RankSummary {
+    +estimateRank(key) long
+    +places(size, epsilon) long[]
+  }
+  class ScoreRule { +objection(score, played) Optional }
+  RankedSkipList o-- Standing
+  TopMerge ..> Standing
+  Neighbourhood ..> Standing
+  BoardWindows ..> RankKey

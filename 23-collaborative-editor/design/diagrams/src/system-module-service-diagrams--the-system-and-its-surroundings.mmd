@@ -1,0 +1,8 @@
+flowchart LR
+  P1((Writer)) --> E[Collaborative editor]
+  P2((Reader)) --> E
+  O((Owner)) -->|shares, deletes| E
+  I[Identity provider<br/>here: signed tokens] -.-> E
+  E --> D[(PostgreSQL)]
+  E -.-> R[(Redis)]
+  M[Prometheus] -->|reads metrics| E

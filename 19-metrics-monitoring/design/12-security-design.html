@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 Security design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Metrics and monitoring</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="12-security-design">12 Security design</h1>
+<h2 id="what-is-worth-protecting">What is worth protecting <a class="headerlink" href="#what-is-worth-protecting" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>The numbers.</strong> Traffic, revenue counters, names of hosts and versions tell an attacker or a competitor a lot.</li>
+<li><strong>The alerts.</strong> Whoever can silence them can work unseen.</li>
+<li><strong>The monitoring itself.</strong> It reaches every service, so it is a good place to stand for an intruder.</li>
+</ul>
+<h2 id="threats-and-answers">Threats and answers <a class="headerlink" href="#threats-and-answers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Answer in the code</th>
+<th>What the platform must add</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Somebody on the network reads metrics</td>
+<td><code>API_TOKEN</code> on everything under <code>/api/</code>, compared in constant time</td>
+<td>TLS in front; network policy: only namespaces with a label may query</td>
+</tr>
+<tr>
+<td>Somebody silences an alert</td>
+<td>a silence needs a name and a reason, matches at least one label, and ends after a week at the latest; it is listed</td>
+<td>the router accepts only the metrics servers (network policy); people go through a proxy that knows who they are</td>
+</tr>
+<tr>
+<td>A target sends endless or huge text</td>
+<td>deadline for the whole answer, 32 MB after unpacking, <code>sampleLimit</code></td>
+<td></td>
+</tr>
+<tr>
+<td>A compressed bomb</td>
+<td>the limit counts unpacked bytes, and unpacking stops there</td>
+<td></td>
+</tr>
+<tr>
+<td>A target pretends to be another</td>
+<td><code>job</code> and <code>instance</code> are set by the server; its own values become <code>exported_job</code></td>
+<td></td>
+</tr>
+<tr>
+<td>Millions of labels to fill the memory</td>
+<td><code>sampleLimit</code>, <code>maxSeries</code></td>
+<td></td>
+</tr>
+<tr>
+<td>A query that takes all memory</td>
+<td>20 million samples, or a quarter of the heap if that is less; 11 000 steps, 20 s, four at a time, nesting of 100</td>
+<td></td>
+</tr>
+<tr>
+<td>A slow regular expression in a matcher</td>
+<td>the deadline is checked between series, <strong>not inside</strong> one expression: a known gap</td>
+<td>trust in those who may query; a time limit in the proxy</td>
+</tr>
+<tr>
+<td>Script in a label shown on the page</td>
+<td>every text is escaped; the content policy allows nothing from elsewhere</td>
+<td></td>
+</tr>
+<tr>
+<td>The scraper used to reach inner addresses</td>
+<td>targets come only from the configuration file; no request can add one</td>
+<td>review of changes to the configuration</td>
+</tr>
+<tr>
+<td>A stolen disk</td>
+<td>nothing in the store</td>
+<td>encrypted volumes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-must-not-be-in-metrics">What must not be in metrics <a class="headerlink" href="#what-must-not-be-in-metrics" title="Permanent link">#</a></h2>
+<p>No names, mail addresses, tokens or customer numbers in labels. They are visible to everyone who can see a graph, they are kept for up to two years, and a single one cannot be deleted. The limit on series finds most of these mistakes, because such labels have many values.</p>
+<h2 id="the-containers">The containers <a class="headerlink" href="#the-containers" title="Permanent link">#</a></h2>
+<p>No root (user 10001), read-only file system, no capabilities, no new privileges. The only place that can be written is the data volume. The local stack binds its ports to 127.0.0.1 and runs without a token; this is right for one computer and for nothing else. <code>demo-shop</code> has no protection at all and never belongs anywhere but there.</p>
+<h2 id="known-limits">Known limits <a class="headerlink" href="#known-limits" title="Permanent link">#</a></h2>
+<ul>
+<li>One token for everybody: no roles, no record of who asked what.</li>
+<li>Four queries that each use their full quarter of the heap at the same moment can still end the process. It starts again from its log and the twin goes on, but a budget shared by all queries would be better.</li>
+<li>Messages from the router are not signed. A receiver should have a secret address or accept only the router.</li>
+<li>The <code>/metrics</code> page and the health pages are open, because the twin and the platform read them. They hold no labels of customers' data.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

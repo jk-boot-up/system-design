@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant P as Phone
+  participant A as friends node 1
+  participant L as Load balancer
+  participant B as friends node 2
+  A->>L: not ready
+  A->>P: close 1012, connect again
+  P->>P: wait a random time
+  P->>L: connect
+  L->>B: connect
+  B->>B: join channels, read latest positions
+  B->>P: all friends who are near

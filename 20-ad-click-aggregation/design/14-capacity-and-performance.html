@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Ad click aggregation</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="14-capacity-and-performance">14 Capacity and performance</h1>
+<h2 id="from-people-to-machines">From people to machines <a class="headerlink" href="#from-people-to-machines" title="Permanent link">#</a></h2>
+<p>The starting point is one billion clicks a day. Everything below is arithmetic from that number, except where a measurement is named.</p>
+<table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Calculation</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clicks a second, average</td>
+<td>1,000,000,000 ÷ 86,400</td>
+<td>11,574</td>
+</tr>
+<tr>
+<td>Clicks a second, peak</td>
+<td>11,574 × 5</td>
+<td>57,870</td>
+</tr>
+<tr>
+<td>Size of a record in Kafka</td>
+<td>measured in the load test, compressed</td>
+<td>{{REC}} bytes</td>
+</tr>
+<tr>
+<td>Into Kafka at the peak</td>
+<td>57,870 × {{REC}}</td>
+<td>{{MBIN}}</td>
+</tr>
+<tr>
+<td>Kafka storage</td>
+<td>1,000,000,000 × {{REC}} bytes × 7 days × 3 copies</td>
+<td>{{TB}}</td>
+</tr>
+<tr>
+<td>Result rows a day</td>
+<td>100,000 ads active in a minute × 1,440</td>
+<td>144 million</td>
+</tr>
+<tr>
+<td>Result storage a day</td>
+<td>144 million × 100 bytes</td>
+<td>14.4 GB</td>
+</tr>
+<tr>
+<td>Ids in memory at the peak</td>
+<td>57,870 × 60 × 15 minutes</td>
+<td>52 million</td>
+</tr>
+<tr>
+<td>Memory for them</td>
+<td>52 million × 19.4 bytes</td>
+<td>1.0 GB</td>
+</tr>
+</tbody>
+</table>
+<p><strong>How many partitions?</strong> One worker thread does everything for its partitions. In memory one thread judges about 500,000 to 600,000 clicks a second; reading from Kafka and parsing JSON (JavaScript Object Notation) costs more than that. The whole local stack, where Kafka, PostgreSQL, the collector and two workers
+share 4 processor cores, carried {{STACKRATE}} clicks a second. If one partition should carry at most 2,000 clicks a second, the peak needs 57,870 ÷ 2,000 = 29. The manifests say 64, because the number can never be changed in place, and with 64 one worker of 8 owns 8.</p>
+<p><strong>How many brokers?</strong> The bandwidth is no reason for more than three. Three are needed for three copies.</p>
+<p><strong>How large must a worker be?</strong> 1.0 GB ÷ 8 workers for the ids, twice that when half of the workers are lost, and the Java heap around it: the manifests give 2 GB.</p>
+<p><strong>PostgreSQL.</strong> Each worker writes the difference once a second. With 64 partitions and 100,000 active ads a minute, at most 100,000 rows change in a second in the worst case, if every ad gets a click every second; with a billion clicks a day an average ad of the 100,000 gets one click in 9 seconds, so at most 11,574 rows change in a second, and at the peak 57,870.
+That is more than one ordinary primary likes. The answer is a longer interval: with 10 seconds between checkpoints, clicks on the same ad and minute fall together, the skew helps, and freshness goes from 1 to 10 seconds. <strong>This is the first real bottleneck.</strong></p>
+<h2 id="measured-on-this-computer">Measured on this computer <a class="headerlink" href="#measured-on-this-computer" title="Permanent link">#</a></h2>
+<p>The full tables, the command and the machine are in <a href="../tests/performance/results.html">results</a>. In short:</p>
+<p>{{SUMMARY}}</p>
+<h2 id="the-core-alone">The core alone <a class="headerlink" href="#the-core-alone" title="Permanent link">#</a></h2>
+<p><code>./gradlew benchmark</code>, one thread, no Kafka and no database:</p>
+<table>
+<thead>
+<tr>
+<th>Measured</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Judge and count, four rounds</td>
+<td>493,000 to 617,000 clicks a second, 1.6 to 2.0 µs each</td>
+</tr>
+<tr>
+<td>Rows in a checkpoint of 5,000 clicks on 100,000 skewed ads</td>
+<td>2,555</td>
+</tr>
+<tr>
+<td>Memory for one remembered id</td>
+<td>19.4 bytes as a fingerprint, 129 bytes as a string in a <code>HashMap</code></td>
+</tr>
+<tr>
+<td>Sketch of 53 KB, 1,000,000 clicks on 223,430 ads</td>
+<td>mean error 80 clicks, worst 954, and none for the 50 hottest ads</td>
+</tr>
+<tr>
+<td>Late clicks for a delay of 5, 15, 30, 60, 120 s (assumed traffic, see <a href="adr/0003-watermark-delay.html">ADR 0003</a>)</td>
+<td>0.70, 0.51, 0.42, 0.35, 0.27 %</td>
+</tr>
+</tbody>
+</table>
+<p>The computer was busy with other builds during this run, so the speeds are a lower limit. Counts, memory and errors do not depend on that.</p>
+<h2 id="what-limits-the-local-stack">What limits the local stack <a class="headerlink" href="#what-limits-the-local-stack" title="Permanent link">#</a></h2>
+<p>{{LIMIT}}</p>
+<h2 id="ten-times-and-a-hundred-times-more">Ten times and a hundred times more <a class="headerlink" href="#ten-times-and-a-hundred-times-more" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Today</th>
+<th>× 10</th>
+<th>× 100</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clicks a second, peak</td>
+<td>57,870</td>
+<td>578,700</td>
+<td>5,787,000</td>
+</tr>
+<tr>
+<td>Into Kafka, before copies</td>
+<td>{{MBIN}}</td>
+<td>{{MBIN10}}</td>
+<td>{{MBIN100}}</td>
+</tr>
+<tr>
+<td>First thing that breaks</td>
+<td>rows a second in PostgreSQL</td>
+<td>the same, clearly</td>
+<td>network and storage of the log</td>
+</tr>
+<tr>
+<td>Change</td>
+<td>checkpoint every 10 s, minutes partitioned by day</td>
+<td>several primaries, chosen by advertiser: a partition of the log then belongs to one database, so position and counts stay in one transaction. Or a column store with absolute values for each window (ADR 0002)</td>
+<td>count in every region, near the collectors; only sums travel. Raw logs stay in their region</td>
+</tr>
+<tr>
+<td>Workers</td>
+<td>8</td>
+<td>80 threads or more, 512 partitions</td>
+<td>thousands of partitions in several clusters</td>
+</tr>
+<tr>
+<td>Ids in memory</td>
+<td>1.0 GB</td>
+<td>ten times that: still possible, but a restart reads 520 million records again. Now saved state pays off, as in Flink</td>
+<td>the same, for each region</td>
+</tr>
+<tr>
+<td>Replay</td>
+<td>one process for two hours</td>
+<td>spread by ad over many processes</td>
+<td>a batch engine over object storage</td>
+</tr>
+</tbody>
+</table>
+<p>Two parts of the design do not change with size: the log is the truth, and position and counts are saved together.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

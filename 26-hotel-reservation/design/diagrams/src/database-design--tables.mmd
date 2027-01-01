@@ -1,0 +1,37 @@
+erDiagram
+  hotels ||--o{ room_types : has
+  room_types ||--o{ rooms : has
+  room_types ||--o{ room_nights : "sells per night"
+  room_types ||--o{ reservations : for
+  reservations ||--o{ room_assignments : "gets at check-in"
+  rooms ||--o{ room_assignments : ""
+  reservations ||--o{ outbox : announces
+  reservations ||--o| idempotency_keys : "made by"
+  room_nights {
+    bigint room_type_id PK
+    date night PK
+    int total
+    int sell_limit
+    int held
+    int sold
+    bigint price_cents
+    bigint version
+  }
+  reservations {
+    uuid id PK
+    text guest
+    date check_in
+    date check_out
+    int rooms
+    text status
+    bigint total_cents
+    timestamptz cancel_by
+    timestamptz expires_at
+    int attempt
+    text payment_key
+  }
+  room_assignments {
+    uuid reservation_id FK
+    bigint room_id FK
+    daterange stay
+  }

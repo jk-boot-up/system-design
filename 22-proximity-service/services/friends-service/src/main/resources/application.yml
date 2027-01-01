@@ -1,0 +1,33 @@
+spring:
+  application.name: friends-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:21232/friends}
+    username: ${DB_USER:friends}
+    password: ${DB_PASSWORD:friends}
+    hikari: { maximum-pool-size: 10, connection-timeout: 1000, initialization-fail-timeout: 30000, data-source-properties: { socketTimeout: 5, connectTimeout: 2 } }
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+  lifecycle.timeout-per-shutdown-phase: 20s
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  metrics.distribution.percentiles-histogram:
+    friends.delivery.delay: true
+logging.structured.format.console: ${LOG_FORMAT:ecs}
+friends:
+  redis-uri: ${REDIS_URI:redis://localhost:21279}
+  token-secret: ${FRIENDS_TOKEN_SECRET:}
+  dev-tokens: ${FRIENDS_DEV_TOKENS:false}
+  allowed-origins: ${FRIENDS_ORIGINS:http://localhost:21210}
+  token-ttl: 1h
+  nearby-metres: 5000
+  min-interval: 1s          # a phone that sends more often is thinned out
+  min-move-metres: 10       # standing still is not news
+  heartbeat: 30s            # but say "still here" this often
+  position-ttl: 120s        # after this silence a friend disappears
+  approximate-cell-metres: 1000
+  hello-timeout: 5s
+  reconcile-interval: 15s

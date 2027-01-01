@@ -1,0 +1,18 @@
+flowchart LR
+  subgraph clients [Clients]
+    A[Worker A<br/>session, lease]
+    B[Worker B<br/>waits in the queue]
+  end
+  subgraph cluster [Lock service, five nodes]
+    L[Leader<br/>lock table, lease clocks]
+    F1[Follower]
+    F2[Follower]
+    F3[Follower]
+    F4[Follower]
+  end
+  S[(Protected store<br/>remembers the highest token)]
+  A -->|acquire, renew| L
+  B -->|acquire and wait| L
+  L -->|log entries| F1 & F2 & F3 & F4
+  A -->|write with token 7| S
+  B -->|write with token 8| S

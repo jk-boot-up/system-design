@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 Security design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Ad click aggregation</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="12-security-design">12 Security design</h1>
+<p>Clicks are money, so the attacker is not somebody who breaks into a server. It is somebody who clicks: a site owner who earns a share of each click on their page, or a competitor who wants to use up a budget.</p>
+<h2 id="threats-and-answers">Threats and answers <a class="headerlink" href="#threats-and-answers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Answer</th>
+<th>What is left</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Making up clicks</td>
+<td>every link carries an impression signed with HMAC-SHA-256 (hash-based message authentication code); without the secret no click is accepted</td>
+<td>an attacker can load the page and get real impressions</td>
+</tr>
+<tr>
+<td>Using one link many times</td>
+<td>the impression id is the idempotency key; ids are remembered for 14 minutes, an impression can be billed for 10</td>
+<td>– (proved by a test that waits every possible time)</td>
+</tr>
+<tr>
+<td>Changing price or ad in the link</td>
+<td>both are inside the signature; only one spelling of a token is accepted</td>
+<td>–</td>
+</tr>
+<tr>
+<td>One device clicks again and again</td>
+<td>3 billed clicks per device, ad and minute</td>
+<td>many devices</td>
+</tr>
+<tr>
+<td>A program that throws cookies away</td>
+<td>address and browser stand in for the device</td>
+<td>a program that changes both</td>
+</tr>
+<tr>
+<td>Many devices behind one address</td>
+<td>60 billed clicks per address, ad and minute</td>
+<td>offices and phone networks share addresses, so the limit is high</td>
+</tr>
+<tr>
+<td>A farm that clicks every ad a little</td>
+<td>the replay counts different ads per device over all partitions: more than 50 in the range and none is billed</td>
+<td>patient farms with many devices need a model over days</td>
+</tr>
+<tr>
+<td>A clock set to the future</td>
+<td>event time is never later than the receipt, so no device can move the watermark</td>
+<td>–</td>
+</tr>
+<tr>
+<td>An advertiser reads the numbers of another</td>
+<td>the key decides the prefix of the ad id; the answer is <code>404</code></td>
+<td>keys that are passed on</td>
+</tr>
+<tr>
+<td>A wrong or malicious rule</td>
+<td>a replay that changes more than 20 % is held; every run keeps before and after</td>
+<td>changes below the limit</td>
+</tr>
+<tr>
+<td>Changing counts through the report API</td>
+<td>its database role has only <code>SELECT</code></td>
+<td>–</td>
+</tr>
+<tr>
+<td>A redirect to a bad site</td>
+<td>the target is built from a fixed address and the ad id; nothing in the request can change it</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<h2 id="personal-data">Personal data <a class="headerlink" href="#personal-data" title="Permanent link">#</a></h2>
+<p>A network address and a device id are personal data. The collector replaces both with the first 8 bytes of an HMAC under <code>PRIVACY_SECRET</code> before anything is stored. A plain hash would not
+help: there are only about four billion IPv4 addresses (Internet Protocol version 4), and a laptop hashes all of them in minutes. The raw log is deleted after 7 days; the counts hold no person at all.
+Changing the privacy secret makes old and new pseudonyms unrelated: the limits per device start at zero once, and duplicates are still found, because they use the impression id.</p>
+<p>The user agent is stored as text, up to 120 characters, because the crawler rule needs it.</p>
+<h2 id="secrets">Secrets <a class="headerlink" href="#secrets" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Secret</th>
+<th>Used for</th>
+<th>Change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TOKEN_SECRETS</code></td>
+<td>signing impressions; a list</td>
+<td>put the new one first, wait until pages with old links are gone (10 minutes is enough for billing), remove the old one</td>
+</tr>
+<tr>
+<td><code>PRIVACY_SECRET</code></td>
+<td>pseudonyms</td>
+<td>at any time, see above</td>
+</tr>
+<tr>
+<td><code>PARTNER_KEYS</code>, <code>REPORT_KEYS</code></td>
+<td>callers</td>
+<td>add the new key, tell the partner, remove the old one</td>
+</tr>
+<tr>
+<td>database passwords</td>
+<td>two roles: one writes, one only reads</td>
+<td>as usual</td>
+</tr>
+</tbody>
+</table>
+<p>No service has a default for a secret: without one, or with one that is too short, it does not start. The values in the compose file are marked as local.</p>
+<h2 id="not-built-here">Not built here <a class="headerlink" href="#not-built-here" title="Permanent link">#</a></h2>
+<p>A limit on requests for each caller belongs to the edge in front of the collector. Encryption between services (TLS, transport layer security) and logins for Kafka are settings of the platform; the local stack has neither.
+Detecting organised fraud needs data over weeks and a trained model; this system offers the two things such a model needs: a complete raw log and a safe way to publish corrected numbers.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

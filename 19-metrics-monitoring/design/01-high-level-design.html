@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Metrics and monitoring</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="01-high-level-design">01 High-level design</h1>
+<h2 id="the-whole-in-one-picture">The whole in one picture <a class="headerlink" href="#the-whole-in-one-picture" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="The whole in one picture diagram" src="diagrams/high-level-design--the-whole-in-one-picture.light.svg" data-light="diagrams/high-level-design--the-whole-in-one-picture.light.svg" data-dark="diagrams/high-level-design--the-whole-in-one-picture.dark.svg" loading="lazy"></figure>
+<h2 id="why-these-parts">Why these parts <a class="headerlink" href="#why-these-parts" title="Permanent link">#</a></h2>
+<p><strong>Everything of one server is in one process.</strong> Scraping, storing, querying and alerting share one memory and one disk. A rule reads a sample a moment after it was scraped, without a network in between. That matters most when the network is the thing that is broken. The price is that one process is also the unit of size: when it is full, targets must be split over several (document 14).</p>
+<p><strong>The alert router is separate</strong> because it has the opposite need. The servers must be independent of each other; the router must see both, or every person would be called twice.</p>
+<p><strong>Two equal copies instead of a cluster.</strong> Each scrapes everything and shares nothing. Losing one costs a gap in its graphs and no alert at all (<a href="adr/0007-two-independent-servers.html">decision 0007</a>).</p>
+<h2 id="the-life-of-a-sample">The life of a sample <a class="headerlink" href="#the-life-of-a-sample" title="Permanent link">#</a></h2>
+<ol>
+<li>The scraper reads the text of a target. The part of each line before the value names the series. After the first scrape it is found in a map of the target, so labels are parsed once and not 5 760 times a day.</li>
+<li><code>Head.append</code> takes one lock, checks each sample (is it newer than the last one of its series, is it not in a block already?), writes one record to the log, then adds the samples to the open chunks.</li>
+<li>After 120 samples, or at the border of a block, the chunk is closed and a new one begins.</li>
+<li>When the head holds one and a half blocks, maintenance writes the older two hours as a block, lets the head forget them, and shortens the log.</li>
+<li>From each raw block two coarse ones are made, with one window for 5 minutes and for one hour.</li>
+<li>Three blocks become one, and three of those become one again.</li>
+<li>Blocks disappear when their newest sample is older than their retention.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts <a class="headerlink" href="#the-hard-parts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Hard part</th>
+<th>Answer</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A million series, a few bytes for each sample</td>
+<td>delta of delta, XOR, bit by bit</td>
+<td><a href="adr/0003-bits-chunks-and-their-length.html">0003</a></td>
+</tr>
+<tr>
+<td>Find 40 series among a million</td>
+<td>sorted lists of numbers per label value; the shortest list leads</td>
+<td>document 06</td>
+</tr>
+<tr>
+<td>Move data without a gap or a double</td>
+<td>the head's lower limit rises first; the swap is one short exclusive step; replay skips what is in a block</td>
+<td>document 05</td>
+</tr>
+<tr>
+<td>Labels that explode</td>
+<td>refuse openly at three places</td>
+<td><a href="adr/0004-cardinality-is-limited-at-three-places.html">0004</a></td>
+</tr>
+<tr>
+<td>Ninety days in a second</td>
+<td>coarse blocks with seven numbers a window</td>
+<td><a href="adr/0008-seven-numbers-a-window.html">0008</a></td>
+</tr>
+<tr>
+<td>Alerts that people still read</td>
+<td>waiting time, slow end, groups, one message for two servers</td>
+<td><a href="adr/0006-from-many-alerts-to-one-message.html">0006</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="consistency-in-plain-words">Consistency, in plain words <a class="headerlink" href="#consistency-in-plain-words" title="Permanent link">#</a></h2>
+<ul>
+<li>One server gives a reader every sample whose append has finished. There is no delay inside a server.</li>
+<li>The two servers are not equal at any moment. They scrape the same targets at slightly different instants.</li>
+<li>A query over many series is not a snapshot of one instant. Series of different targets were scraped at different times, up to one interval apart. This lies in the nature of pulling and not in the store.</li>
+</ul>
+<h2 id="what-was-left-out-on-purpose">What was left out on purpose <a class="headerlink" href="#what-was-left-out-on-purpose" title="Permanent link">#</a></h2>
+<p>Discovery, a query layer over many servers, blocks in object storage, native histograms, and roles for users. Document 14 says when each becomes necessary.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

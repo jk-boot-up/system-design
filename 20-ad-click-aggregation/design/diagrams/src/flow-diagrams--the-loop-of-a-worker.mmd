@@ -1,0 +1,17 @@
+flowchart TD
+  P[poll, at most 100 ms] --> J[judge the records, partition by partition]
+  J --> H{ten-second pane<br/>complete?}
+  H -->|yes| SP[plan splits for ads<br/>whose home is here]
+  H -->|no| Q
+  SP --> Q{a partition quiet<br/>for 5 s?}
+  Q -->|yes| E[ask the broker for the end of the log]
+  E -->|"position = end"| W[move its watermark with the clock]
+  E -->|"no answer, or more to read"| FL
+  W --> FL
+  Q -->|no| FL{a second passed, or<br/>50,000 rows waiting?}
+  FL -->|no| P
+  FL -->|yes| SV[one transaction per partition]
+  SV -->|saved| P
+  SV -->|"database away"| PA[pause reading, keep the counts,<br/>try again in a second]
+  PA --> P
+  SV -->|"other epoch"| X([end, start from the last checkpoint])

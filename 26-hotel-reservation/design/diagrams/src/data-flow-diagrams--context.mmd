@@ -1,0 +1,8 @@
+flowchart LR
+  Guest -- dates, card token --> S((Hotel<br/>reservation))
+  S -- offers, reservation --> Guest
+  Desk[Front desk] -- arrivals, departures --> S
+  S -- room numbers, plan --> Desk
+  S -- charge, settle, refund --> Pay[Payment provider]
+  Pay -- approved, declined --> S
+  S -- messages --> Mail[Messages to guests]

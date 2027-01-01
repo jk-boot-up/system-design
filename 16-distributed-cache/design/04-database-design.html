@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 Data design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed cache</a>
+  <span class="src">04-database-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="04-data-design">04 Data design</h1>
+<p>Two kinds of data: rows in PostgreSQL, which are the truth, and entries in memory, which are copies.</p>
+<h2 id="postgresql">PostgreSQL <a class="headerlink" href="#postgresql" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="PostgreSQL diagram" src="diagrams/database-design--postgresql.light.svg" data-light="diagrams/database-design--postgresql.light.svg" data-dark="diagrams/database-design--postgresql.dark.svg" loading="lazy"></figure>
+<p><strong>No foreign key</strong> from the note to the product: the note names a cache key, not a row, and must survive the deletion of the product.</p>
+<p><strong>The index</strong> <code>cache_invalidations_due (not_before)</code> serves the only query of the relay: the oldest notes that are due, <code>FOR UPDATE SKIP LOCKED</code>, so two instances never work on the same note and never wait for each other. The table is nearly empty all the time: at 100 changes per second and two seconds of waiting, about 200 rows.</p>
+<p><strong>The update</strong> changes a row only when something is different (<code>IS DISTINCT FROM</code>). A request that arrives twice raises the version once and writes one note.</p>
+<h2 id="an-entry-in-memory">An entry in memory <a class="headerlink" href="#an-entry-in-memory" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Bytes, about</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Key and value</td>
+<td>their length</td>
+<td></td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>8</td>
+<td>Which of two writes is newer</td>
+</tr>
+<tr>
+<td><code>expiresAt</code></td>
+<td>8</td>
+<td>Time of the node's own clock that only goes forward</td>
+</tr>
+<tr>
+<td><code>hash</code></td>
+<td>8</td>
+<td>For the frequency sketch</td>
+</tr>
+<tr>
+<td><code>prev</code>, <code>next</code>, <code>list</code></td>
+<td>12</td>
+<td>Place in the eviction list</td>
+</tr>
+<tr>
+<td><code>timerPrev</code>, <code>timerNext</code>, <code>timerSlot</code></td>
+<td>12</td>
+<td>Place in the timer wheel</td>
+</tr>
+<tr>
+<td>Object headers, map slot, string and arrays</td>
+<td>about 140</td>
+<td>The price of plain Java objects</td>
+</tr>
+</tbody>
+</table>
+<p><code>StoreBench</code> fills a store with 200,000 entries of 117 bytes of key and value and measures 302 bytes per entry on the heap, so 185 bytes are overhead. The store counts 200, a little on the safe side. For values of 400 bytes a third of the memory is overhead; for values of 4 kB it is five percent. <strong>Small values are expensive</strong>: ten attributes of a product under ten keys take four times the memory of one entry with all ten.</p>
+<h2 id="keys">Keys <a class="headerlink" href="#keys" title="Permanent link">#</a></h2>
+<p><code>product:v1:42</code> = what : format : id. When the JSON gets another shape, the new version of the service uses <code>v2</code> and never meets the old shape. During a rolling update both exist side by side, and the old entries expire by themselves.</p>
+<h2 id="structures-in-a-segment">Structures in a segment <a class="headerlink" href="#structures-in-a-segment" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Structure</th>
+<th>For</th>
+<th>Cost of one operation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hash map</td>
+<td>Finding a key</td>
+<td>One lookup</td>
+</tr>
+<tr>
+<td>Three linked lists (window, probation, protected)</td>
+<td>Eviction order</td>
+<td>A few pointers</td>
+</tr>
+<tr>
+<td>Frequency sketch, 4 rows of 4-bit counters</td>
+<td>Who is more popular</td>
+<td>Four reads</td>
+</tr>
+<tr>
+<td>Timer wheel, 1,024 slots of 256 ms</td>
+<td>Giving back expired memory without searching</td>
+<td>A few pointers</td>
+</tr>
+<tr>
+<td>Leases</td>
+<td>Who may load</td>
+<td>One lookup, only on a miss</td>
+</tr>
+<tr>
+<td>Tombstones, 30 seconds</td>
+<td>Stopping old copies after a delete</td>
+<td>One lookup per write</td>
+</tr>
+</tbody>
+</table>
+<p>There are 16 segments. The top bits of the hash choose one, so two requests meet at a lock only if their keys fall into the same sixteenth.</p>
+<h2 id="versions">Versions <a class="headerlink" href="#versions" title="Permanent link">#</a></h2>
+<p>A version is <code>max(last version + 1, time of day in microseconds)</code>. A node that receives a copy raises its own counter to the version of the copy. So when it becomes the owner, everything that it writes is newer than everything it has seen, even if its clock is behind. Versions are compared for one key only; they say nothing about the order between keys.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

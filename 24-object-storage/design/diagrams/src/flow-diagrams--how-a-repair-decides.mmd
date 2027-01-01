@@ -1,0 +1,12 @@
+flowchart TD
+  T[task: stripe and shard] --> A{does the stripe still exist?}
+  A -->|no| D[drop the task]
+  A -->|yes| B{is the old node back,<br/>with an intact shard?}
+  B -->|yes, and it is not being drained| D
+  B -->|no| C[compute from 4 others, or copy when draining]
+  C --> K{same checksum as at the start?}
+  K -->|no| L[try again later, never write it]
+  K -->|yes| E{old node answers?}
+  E -->|yes: damage| F[write it back there]
+  E -->|no: lost| G[write to a node outside the stripe,<br/>in the zone with room]
+  G --> H[change the stripe and drop the task<br/>in one transaction]

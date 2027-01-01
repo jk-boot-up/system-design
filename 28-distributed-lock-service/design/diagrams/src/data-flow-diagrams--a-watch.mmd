@@ -1,0 +1,6 @@
+flowchart LR
+  L[Leader] -->|entries and commit index| F[Any follower]
+  F --> T[LockTable on the follower]
+  T --> E[EventHub<br/>last 4,096 events]
+  E -->|server-sent events| W1[Watcher]
+  E --> W2[Watcher]

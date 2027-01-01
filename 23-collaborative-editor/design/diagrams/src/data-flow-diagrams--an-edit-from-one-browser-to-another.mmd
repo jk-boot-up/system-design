@@ -1,0 +1,12 @@
+flowchart LR
+  K[Key press] --> N[Name for the letter<br/>site and counter]
+  N --> S1[Server one]
+  S1 --> V{New, repeated<br/>or wrong?}
+  V -->|new| L[(Log: update 813)]
+  V -->|repeated| Q[Receipt again]
+  V -->|wrong| X[Error to the author]
+  L --> O[Receipt to the author]
+  L --> M[Text to readers on server one]
+  L -.->|head is 813| S2[Server two]
+  S2 -->|read 813| L
+  S2 --> Z[Text to readers on server two]

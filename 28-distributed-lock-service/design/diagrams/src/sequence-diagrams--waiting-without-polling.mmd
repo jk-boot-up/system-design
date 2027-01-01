@@ -1,0 +1,11 @@
+sequenceDiagram
+  participant A as Holder
+  participant L as Leader
+  participant B as Waiter
+  B->>L: acquire, wait up to 20 s
+  L->>L: entry: B is queued
+  Note over B,L: the HTTP answer is held back
+  A->>L: release, token 7
+  L->>L: entry: A released, B granted, token 8
+  L-->>A: released
+  L-->>B: token 8

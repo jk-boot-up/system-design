@@ -1,0 +1,36 @@
+erDiagram
+  merchant ||--o{ payment : has
+  payment ||--o{ operation : "is changed by"
+  merchant ||--o{ account : owns
+  account ||--o{ journal_line : "is touched by"
+  journal ||--|{ journal_line : "adds up to zero"
+  account ||--o| balance_checkpoint : "is folded into"
+  merchant ||--o{ payout : receives
+  reconciliation_run ||--o{ settlement_row : books
+  reconciliation_run ||--o{ reconciliation_break : opens
+  operation ||--o| settlement_row : "is settled by"
+  payment {
+    uuid id PK
+    text status
+    bigint amount_minor
+    bigint captured_minor
+    bigint refunded_minor
+    bigint refund_pending_minor
+  }
+  operation {
+    uuid id PK "also the provider's key"
+    text type
+    text status
+    text idempotency_key "unique with merchant"
+    bytea request_hash
+    timestamptz next_attempt_at
+  }
+  journal {
+    bigint id PK
+    text source_key UK
+    text kind
+  }
+  journal_line {
+    bigint amount_minor "debit plus, credit minus"
+    xid8 xid "transaction that wrote it"
+  }

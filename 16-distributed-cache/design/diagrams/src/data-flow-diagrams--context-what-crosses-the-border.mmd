@@ -1,0 +1,6 @@
+flowchart LR
+  S((Shopper)) -- product id --> SYS[Distributed cache with catalogue]
+  SYS -- product as JSON --> S
+  E((Editor)) -- new name, price, API key --> SYS
+  P((Prometheus)) -- scrape --> SYS
+  SYS -- counters, histograms --> P

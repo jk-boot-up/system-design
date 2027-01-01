@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 Security</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed cache</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="12-security">12 Security</h1>
+<h2 id="what-is-worth-protecting">What is worth protecting <a class="headerlink" href="#what-is-worth-protecting" title="Permanent link">#</a></h2>
+<p>The cache holds copies of product data, which is public. The dangerous part is not reading but <strong>writing</strong>: whoever can store a value in the cache decides what every shopper sees, for example a price or a script in a description. Second comes availability: whoever can empty the cache can send all traffic to the database.</p>
+<h2 id="trust-borders">Trust borders <a class="headerlink" href="#trust-borders" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Trust borders diagram" src="diagrams/security-design--trust-borders.light.svg" data-light="diagrams/security-design--trust-borders.light.svg" data-dark="diagrams/security-design--trust-borders.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Border</th>
+<th>Threat</th>
+<th>Defence</th>
+<th>In this repository</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Requests for ids that do not exist, to get past the cache</td>
+<td>The absence is cached for 30 s; ids are checked; at most 16 loads at a time</td>
+<td>Yes, tested</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Random ids, each only once</td>
+<td>Each is a load, so only the limit helps, and a rate limit per client at the edge</td>
+<td>Limit yes; rate limit belongs to the gateway, not built</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Changing a product without permission</td>
+<td><code>X-Api-Key</code>, compared in constant time</td>
+<td>Yes. A real shop would use tokens with a user behind them, and an audit log</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Forcing slow paths with <code>?protection=none</code></td>
+<td>Refused outside of demo mode</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>2</td>
+<td>A stranger in the network talks to a node</td>
+<td>Password before any other command; network policy admits only the application and the nodes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Reading along on the wire</td>
+<td>Encryption (TLS)</td>
+<td><strong>No.</strong> Use a service mesh, or put TLS into <code>RespServer</code> with an <code>SSLServerSocket</code>. Until then the password is visible in the network</td>
+</tr>
+<tr>
+<td>2</td>
+<td>&quot;$2000000000&quot;: a huge length to exhaust the memory</td>
+<td>Lengths are checked before memory is taken; 1 MB per value, 1,024 arguments</td>
+<td>Yes, tested</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Thousands of idle connections</td>
+<td>1,000 per node; 10 s to say the password</td>
+<td>Yes. A trusted client may stay idle for ever</td>
+</tr>
+<tr>
+<td>2</td>
+<td>A key with a line end that forges a second command or reply</td>
+<td>Keys have no control characters; error texts are cleaned; values have a length in front</td>
+<td>Yes, tested</td>
+</tr>
+<tr>
+<td>3</td>
+<td>A false node votes or takes over keys</td>
+<td>The same password</td>
+<td>Weak: one password for everybody. Whoever has it can call <code>GOSSIP</code>. Client certificates per role would separate application and node</td>
+</tr>
+</tbody>
+</table>
+<h2 id="collisions-on-purpose">Collisions on purpose <a class="headerlink" href="#collisions-on-purpose" title="Permanent link">#</a></h2>
+<p>An attacker who knows the hash can choose ids whose keys all fall on one node or one segment. Product ids are chosen by the shop, so this does not matter here. For keys that users can choose, add a secret to the hash, and accept that all clients need it.</p>
+<h2 id="secrets">Secrets <a class="headerlink" href="#secrets" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Secret</th>
+<th>Local</th>
+<th>Kubernetes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Password of the cache</td>
+<td>A default in <code>compose.yaml</code>, marked as local</td>
+<td>Secret <code>cache-secrets</code></td>
+</tr>
+<tr>
+<td>Database user, admin key</td>
+<td>The same</td>
+<td>Secret <code>catalog-secrets</code></td>
+</tr>
+</tbody>
+</table>
+<p>Processes refuse to start without a password of at least 16 characters. To change the password, nodes would have to accept an old and a new one for a while; that is not built, so today a change means a short outage of the cache, which the application survives.</p>
+<h2 id="containers">Containers <a class="headerlink" href="#containers" title="Permanent link">#</a></h2>
+<p>Not root, a read-only file system, no Linux capabilities, no new privileges; the same in compose and in Kubernetes. <code>/cluster</code> and <code>/metrics</code> have no password: they show key names of hot products, so their port must stay inside.</p>
+<h2 id="personal-data">Personal data <a class="headerlink" href="#personal-data" title="Permanent link">#</a></h2>
+<p>None today. Before caching anything about a person: remember that a delete in the database must reach the cache, that a value lives up to 11 minutes in memory (66 in production), and that <code>HOTKEYS</code> shows key names. Never put an e-mail address or a session token into a key.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

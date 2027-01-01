@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant A as Application
+  participant O as Owner (dies)
+  participant R as Copy
+  participant V as Other voters
+  A-xO: GETL, no answer in 150 ms
+  A->>R: GETR
+  R-->>A: value
+  Note over V: silence for 1,000 ms
+  V->>R: PROPOSE epoch 43 without the owner
+  R-->>V: VOTE yes
+  V->>R: PING with map 43
+  Note over R: is the owner now, and sends copies to the next node
+  A->>V: CLUSTER MAP
+  V-->>A: map 43
+  A->>R: GETL
+  R-->>A: HIT

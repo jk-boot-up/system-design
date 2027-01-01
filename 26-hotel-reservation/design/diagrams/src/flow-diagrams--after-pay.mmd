@@ -1,0 +1,13 @@
+flowchart TD
+  A[confirm] --> B{Status}
+  B -- CONFIRMED or PAYING --> R[Give back the current state]
+  B -- HELD and in time --> C[PAYING, new payment key]
+  B -- too late --> X[410 HOLD_EXPIRED]
+  C --> D[Ask the provider]
+  D -- approved --> E[CONFIRMED]
+  D -- declined --> F[HELD, at least 2 more minutes: 402]
+  D -- no clear answer --> G[Stay PAYING: 202]
+  G --> H[Reconciler: settle the key]
+  H -- it was charged --> E
+  H -- closed --> F
+  H -- still no answer --> G

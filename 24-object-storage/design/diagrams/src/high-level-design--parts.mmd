@@ -1,0 +1,31 @@
+flowchart TB
+  subgraph edge[Requests]
+    G1[object-gateway 1]
+    G2[object-gateway 2]
+  end
+  subgraph meta[Names]
+    DB[(PostgreSQL)]
+  end
+  subgraph data[Bytes]
+    subgraph za[zone a]
+      N1[node 1]
+      N2[node 2]
+      N3[node 3]
+    end
+    subgraph zb[zone b]
+      N4[node 4]
+      N5[node 5]
+    end
+    subgraph zc[zone c]
+      N6[node 6]
+      N7[node 7]
+    end
+  end
+  G1 --> DB
+  G2 --> DB
+  G1 --> za
+  G1 --> zb
+  G1 --> zc
+  G2 --> za
+  G2 --> zb
+  G2 --> zc

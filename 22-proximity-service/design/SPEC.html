@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specification</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Proximity service</a>
+  <span class="src">SPEC.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="specification">Specification</h1>
+<p>What the system promises, in rules that the tests check. The words &quot;node&quot; and &quot;service&quot; are explained in <a href="01-high-level-design.html">the high-level design</a>.</p>
+<h2 id="1-purpose">1. Purpose <a class="headerlink" href="#1-purpose" title="Permanent link">#</a></h2>
+<p>Two questions that sound alike and are not:</p>
+<ol>
+<li><strong>What is near me?</strong> Cafés, pharmacies, parks. Public data, rarely changed, asked by everybody. <em>Places service.</em></li>
+<li><strong>Which of my friends are near me?</strong> People who move all the time and trust us with where they are. <em>Friends service.</em></li>
+</ol>
+<h2 id="2-functional-requirements">2. Functional requirements <a class="headerlink" href="#2-functional-requirements" title="Permanent link">#</a></h2>
+<h3 id="places">Places <a class="headerlink" href="#places" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Checked by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A search has a position, a radius from 1 m to 50 km, optionally a category, and a limit from 1 to 50. It returns the nearest places inside the circle, nearest one first</td>
+<td><code>IndexContractTest</code>, <code>PlacesIT</code></td>
+</tr>
+<tr>
+<td>The answer is exact: what a full scan of all places would return, no more and no less, at the poles and across the 180th meridian too</td>
+<td><code>IndexContractTest.isRightAnywhereOnTheGlobeAndForCirclesOfAnySize</code></td>
+</tr>
+<tr>
+<td>&quot;Nearest <em>k</em>&quot; searches up to 50 km without a radius from the caller</td>
+<td><code>nearestGivesTheSameListAsSortingTheWholeWorld</code></td>
+</tr>
+<tr>
+<td>Whoever asks for the count gets the number of all matches, not only of those returned</td>
+<td><code>theLimitKeepsTheNearestAndStillCountsAll</code></td>
+</tr>
+<tr>
+<td>An owner adds, changes and removes places. Only the owner may change a place</td>
+<td><code>PlacesIT</code></td>
+</tr>
+<tr>
+<td>The same request to add, sent again with the same <code>Idempotency-Key</code>, adds nothing and returns the same place</td>
+<td><code>theSameRequestSentTenTimesAtOnceMakesOnePlace</code></td>
+</tr>
+<tr>
+<td>A change names the version it is based on; an old version is refused</td>
+<td><code>aChangeBasedOnAnOldVersionIsRefusedAndARetryOfTheSameChangeIsNot</code></td>
+</tr>
+<tr>
+<td>A committed change is seen by all nodes after about a second; none is ever lost</td>
+<td><code>aSlowTransactionIsNotLostByTheHorizonAndIsLostByANaiveCursor</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="friends">Friends <a class="headerlink" href="#friends" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Checked by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two people are friends when both have asked for it. One is enough to end it, and it ends at once on all nodes</td>
+<td><code>FriendsIT</code></td>
+</tr>
+<tr>
+<td>Sharing is OFF, APPROXIMATE (the middle of a cell of about 1 km) or EXACT; OFF until the person chooses</td>
+<td><code>sharingIsOffUntilSwitchedOnAndSwitchingItOffHidesAtOnce</code></td>
+</tr>
+<tr>
+<td>A connected person sees friends within 5 km appear, move and disappear; a friend disappears at 5.5 km, so that nobody blinks at the border</td>
+<td><code>ViewerTest</code></td>
+</tr>
+<tr>
+<td>Friends on different nodes see each other as if they were on one</td>
+<td><code>aFriendOnAnotherNodeIsSeenComingAndGoingAndAStrangerIsNot</code></td>
+</tr>
+<tr>
+<td>With APPROXIMATE, the exact position never leaves the node that received it</td>
+<td><code>anApproximatePositionLeavesTheNodeOnlySnapped</code></td>
+</tr>
+<tr>
+<td>After sharing is switched off, no late message brings the position back</td>
+<td><code>aNodeThatHasNotHeardOfTheNewSettingCannotPublishWithTheOldOne</code></td>
+</tr>
+<tr>
+<td>A person who has been silent for 120 seconds disappears</td>
+<td><code>aPositionWhoseMessageWasLostIsFoundByTheReconciler</code></td>
+</tr>
+<tr>
+<td>Whoever connects sees the latest positions at once, without waiting for the next movement</td>
+<td><code>whoConnectsLateSeesTheLatestPositionAtOnce</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-quality-requirements">3. Quality requirements <a class="headerlink" href="#3-quality-requirements" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Target</th>
+<th>Measured here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search, 99th percentile inside the service</td>
+<td>50 ms</td>
+<td>see <a href="../tests/performance/results.html">results</a></td>
+</tr>
+<tr>
+<td>From one phone to a friend's phone, 99th percentile</td>
+<td>500 ms</td>
+<td>see <a href="../tests/performance/results.html">results</a></td>
+</tr>
+<tr>
+<td>New place visible on every node</td>
+<td>2 s</td>
+<td>smoke test: found within the first questions</td>
+</tr>
+<tr>
+<td>Searches while Redis or PostgreSQL does not answer</td>
+<td>go on</td>
+<td><code>PlacesIT</code>, with both stores frozen</td>
+</tr>
+<tr>
+<td>Lost positions</td>
+<td>allowed: the next one comes soon; repaired within 15 s</td>
+<td><code>FriendsIT</code></td>
+</tr>
+<tr>
+<td>Kept positions</td>
+<td>the latest one only, for 120 s, never on disk</td>
+<td>schema <code>V1__friends.sql</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-what-is-left-out-and-why">4. What is left out, and why <a class="headerlink" href="#4-what-is-left-out-and-why" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Opening hours, ratings, text search.</strong> They filter or sort a list of candidates and do not change how the candidates are found.</li>
+<li><strong>Travel time.</strong> &quot;Near&quot; is the straight distance. Roads need a road graph, a different system.</li>
+<li><strong>History of movements.</strong> It would be the most dangerous table of the company. Nobody needs it for &quot;who is near now&quot;.</li>
+<li><strong>Sign-in.</strong> A signed token stands in for an identity provider; <code>POST /api/v1/dev/token</code> gives one out and is switched off by default.</li>
+<li><strong>Friend search, blocking, reporting.</strong> Needed in a product, not specific to positions.</li>
+</ul>
+<h2 id="5-the-generated-world">5. The generated world <a class="headerlink" href="#5-the-generated-world" title="Permanent link">#</a></h2>
+<p>No outside data is used. <code>World</code> makes places from a fixed seed (22), the same ones on every computer. All names are invented. The regions are chosen to hurt:</p>
+<table>
+<thead>
+<tr>
+<th>Region</th>
+<th style="text-align:right">Share</th>
+<th>Why it is there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Velmora</td>
+<td style="text-align:right">39.4 %</td>
+<td>A dense city: 12,002 places within 2 km of its centre in a world of 200,000</td>
+</tr>
+<tr>
+<td>Orsava, Brightmere, Calder Quay, Nembe Falls</td>
+<td style="text-align:right">50 %</td>
+<td>Ordinary cities on four continents</td>
+</tr>
+<tr>
+<td>Tarnwick</td>
+<td style="text-align:right">6 %</td>
+<td>A town</td>
+</tr>
+<tr>
+<td>Lantern Reach</td>
+<td style="text-align:right">4 %</td>
+<td>The 180th meridian runs through it</td>
+</tr>
+<tr>
+<td>Frostholm</td>
+<td style="text-align:right">0.5 %</td>
+<td>Places all around the North Pole</td>
+</tr>
+<tr>
+<td>Sahl Desert</td>
+<td style="text-align:right">0.1 %</td>
+<td>200 places spread over an area hundreds of kilometres wide</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-terms">6. Terms <a class="headerlink" href="#6-terms" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>Cell</strong>: a piece of the map with a number. Which shape the pieces have is the subject of <a href="adr/0002-cells-on-a-curve.html">decision 0002</a>.</li>
+<li><strong>Cover</strong>: the set of cells that together contain a circle. It always contains a little more than the circle.</li>
+<li><strong>Candidate</strong>: a place in the cover, whose distance has to be computed.</li>
+<li><strong>Horizon</strong>: the oldest database transaction that is still running.</li>
+<li><strong>Epoch</strong>: a number that grows with each change of a person's sharing setting.</li>
+<li><strong>Snapping</strong>: replacing a position by the middle of its cell.</li>
+</ul>
+<h2 id="7-limits-of-this-implementation">7. Limits of this implementation <a class="headerlink" href="#7-limits-of-this-implementation" title="Permanent link">#</a></h2>
+<ul>
+<li>One index holds the whole world. The split into shards is described in <a href="14-capacity-and-performance.html">14</a>, not built.</li>
+<li>Distances assume a round Earth: up to about 0.5 % off, 25 m in 5 km.</li>
+<li>The number of friends is not limited by the service; a product would cap it at some hundreds, because each friend is a message.</li>
+<li>A person with two devices has one position: the newest of the two.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

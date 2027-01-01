@@ -1,0 +1,13 @@
+{
+  "replicaLabel": "replica",
+  "groupBy": ["alertname", "job"],
+  "groupWaitMs": 30000,
+  "groupIntervalMs": 300000,
+  "repeatIntervalMs": 14400000,
+  "retryMs": 1000,
+  "retryMaxMs": 60000,
+  "receivers": {"page": "http://pager-bridge.on-call/inbox", "ticket": "http://ticket-bridge.on-call/inbox", "deadman": "http://pager-bridge.on-call/heartbeat"},
+  "defaultReceiver": "ticket",
+  "routes": [{"match": {"severity": "page"}, "receiver": "page"}, {"match": {"alertname": "Watchdog"}, "receiver": "deadman"}],
+  "inhibitions": [{"source": {"alertname": "TargetDown"}, "target": {"severity": "ticket"}, "equal": ["job"]}]
+}

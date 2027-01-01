@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kite Harbour: boards</title>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#f4f6f8, #11161c); --card: light-dark(#fff, #1a222b); --line: light-dark(#dde3e9, #2c3844); --soft: light-dark(#5a6875, #9aa8b6); --main: light-dark(#0b6e63, #4cc9b8); }
+  body { margin: 0; font: 16px/1.45 system-ui, sans-serif; background: var(--bg); }
+  main { max-width: 960px; margin: auto; padding: 24px 16px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  header { grid-column: 1 / -1; } h1 { margin: 0; font-size: 1.5rem; } h2 { font-size: 1.05rem; margin: 0 0 8px; } p { margin: 4px 0; color: var(--soft); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } td { padding: 6px 4px; border-top: 1px solid var(--line); } td:nth-child(3) { text-align: right; } tr.me { color: var(--main); font-weight: 600; }
+  button, input, select { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; } button { background: var(--main); color: light-dark(#fff, #06201c); border: 0; cursor: pointer; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; } #kite { width: 100%; height: 120px; font-size: 2rem; }
+</style>
+<main>
+  <header><h1>Kite Harbour</h1><p>Click as fast as you can for ten seconds. Every click is worth 40 points; more than 500 points a second look suspicious.</p></header>
+  <section><h2>Play</h2>
+    <div class="row"><label>Name <input id="name" maxlength="40" pattern="[A-Za-z0-9_\-]+"></label><button id="start">Start a run</button></div>
+    <button id="kite" disabled aria-label="Lift the kite">🪁</button><p id="status" role="status">Your best score of the day counts.</p>
+    <h2>Around you</h2><table id="around"></table></section>
+  <section><div class="row"><h2>Top ten</h2><select id="board" aria-label="Board"><option value="daily">Today</option><option value="weekly">This week</option><option value="season">Season</option></select></div>
+    <table id="top"></table><p id="source"></p></section>
+</main>
+<script>
+const $ = id => document.getElementById(id), api = '/api/v1';
+$('name').value = localStorage.getItem('name') || 'guest-' + Math.floor(Math.random() * 1e4);
+const call = async (path, token, body) => {
+  const r = await fetch(api + path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: JSON.stringify(body) });
+  const j = await r.json(); if (!r.ok) throw new Error(j.detail); return j;
+};
+const rows = (table, list) => table.replaceChildren(...list.map(r => {
+  const tr = document.createElement('tr'); tr.className = r.player === $('name').value ? 'me' : '';
+  for (const v of [r.rank, r.player, r.score.toLocaleString()]) tr.append(Object.assign(document.createElement('td'), { textContent: v })); return tr; }));
+async function refresh() {
+  const b = $('board').value;
+  try { const t = await call(`/boards/${b}/top`); rows($('top'), t.rows); $('source').textContent = 'Answered from: ' + t.source; } catch (e) { $('source').textContent = e.message; }
+  try { rows($('around'), (await call(`/boards/${b}/players/${encodeURIComponent($('name').value)}/neighbours`)).rows); } catch { $('around').replaceChildren(); }
+}
+$('start').onclick = async () => {
+  try {
+    localStorage.setItem('name', $('name').value);
+    const { token } = await call('/dev/token', null, { player: $('name').value }), run = await call('/runs', token, {});
+    let clicks = 0; $('start').disabled = true; $('kite').disabled = false; $('kite').onclick = () => $('status').textContent = `${++clicks * 40} points`;
+    setTimeout(async () => {
+      $('kite').disabled = true; $('start').disabled = false;
+      try { const s = await call('/scores', token, { runToken: run.token, score: clicks * 40 }); $('status').textContent = s.status === 'RANKED' ? `${s.score} points, better on ${s.improvedBoards.length} boards` : 'Thank you. This score will be looked at.'; } catch (e) { $('status').textContent = e.message; }
+      refresh();
+    }, 10000);
+  } catch (e) { $('status').textContent = e.message; }
+};
+$('board').onchange = refresh; refresh(); setInterval(refresh, 1000);
+</script>
+</html>

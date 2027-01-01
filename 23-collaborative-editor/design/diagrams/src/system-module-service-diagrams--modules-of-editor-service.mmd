@@ -1,0 +1,7 @@
+flowchart TB
+  api[api<br/>WebSocket, HTTP, tokens, limits of a connection] --> session
+  api --> store
+  session[session<br/>one thread per document, protocol] --> core
+  session --> store[store<br/>log, snapshots, roles]
+  session --> bus[bus<br/>words between servers]
+  store --> core[core<br/>tree of letters, merge, undo, binary form]

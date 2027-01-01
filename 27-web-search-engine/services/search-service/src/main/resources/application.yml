@@ -1,0 +1,40 @@
+spring:
+  application.name: search-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:21732/search}
+    username: ${DB_USER:search}
+    password: ${DB_PASSWORD:search}
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 0
+      connection-timeout: 2000
+      initialization-fail-timeout: -1      # a leaf must start, and serve what it has on disk, while the database is away
+  flyway.enabled: ${SEARCH_MIGRATE:false}  # only the builder changes the schema
+  threads.virtual.enabled: true
+  jackson.deserialization.fail-on-unknown-properties: false
+  servlet.multipart.enabled: false
+server:
+  port: 8080
+  shutdown: graceful
+  tomcat.max-http-form-post-size: 1KB
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  health.db.enabled: false                 # searching does not need the database; the state of the log is a metric instead
+  metrics.distribution.percentiles-histogram: { "search.request": true, "search.leaf": true }
+  metrics.tags: { role: "${SEARCH_ROLE:unset}" }
+search:
+  role: ${SEARCH_ROLE:}
+  shards: ${SEARCH_SHARDS:2}
+  internal-token: ${SEARCH_INTERNAL_TOKEN:}
+  admin-token: ${SEARCH_ADMIN_TOKEN:}
+  faults: ${SEARCH_FAULTS:false}
+  leaf:
+    shard: ${SEARCH_SHARD:0}
+    directory: ${SEARCH_DIRECTORY:data/index}
+  root:
+    replicas: ${SEARCH_REPLICAS:}
+    deadline: ${SEARCH_DEADLINE:400ms}
+    hedging: ${SEARCH_HEDGING:true}
+  builder:
+    pages: ${SEARCH_PAGES:20000}

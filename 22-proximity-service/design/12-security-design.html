@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security and privacy</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Proximity service</a>
+  <span class="src">12-security-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="security-and-privacy">Security and privacy</h1>
+<p>A position is the most telling thing a phone knows. This design starts from the question &quot;what if this leaks?&quot; and stores as little as possible.</p>
+<h2 id="what-is-worth-protecting">What is worth protecting <a class="headerlink" href="#what-is-worth-protecting" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Harm if it leaks</th>
+<th>What we do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where a person is now</td>
+<td>Stalking, burglary, violence</td>
+<td>Two-sided consent, OFF by default, snapping before it leaves the node, 120 s of life</td>
+</tr>
+<tr>
+<td>Where a person was</td>
+<td>Home, religion, illness, affairs</td>
+<td>Not stored at all</td>
+</tr>
+<tr>
+<td>Where a person searched</td>
+<td>Much the same</td>
+<td>Not stored, not logged, not in cache keys</td>
+</tr>
+<tr>
+<td>Who is a friend of whom</td>
+<td>Social graph</td>
+<td>Own database and user; never in answers to others</td>
+</tr>
+<tr>
+<td>Places</td>
+<td>None, they are public</td>
+<td>Only owners can change them</td>
+</tr>
+</tbody>
+</table>
+<h2 id="attacks-and-answers">Attacks and answers <a class="headerlink" href="#attacks-and-answers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Attack</th>
+<th>Answer</th>
+<th>Shown by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A stranger watches somebody</td>
+<td>Friends need both sides; channels are joined from the friend list and never from what the phone asks for</td>
+<td><code>FriendsIT</code>: a stranger hears nothing</td>
+</tr>
+<tr>
+<td>A friend averages many positions</td>
+<td>Snapping gives the same value every time</td>
+<td><code>PrivacyTest.averagingMany…</code></td>
+</tr>
+<tr>
+<td>A friend measures distances from three invented spots</td>
+<td>Distances come from the snapped position too</td>
+<td><code>PrivacyTest.measuringTheDistance…</code></td>
+</tr>
+<tr>
+<td>A friend watches when the position jumps to the next cell</td>
+<td>Works against snapping: at the moment of the jump the person is on the border of two cells. Reduced by the 10 m gate; not solved</td>
+<td>Known limit</td>
+</tr>
+<tr>
+<td>A late message brings back a hidden person</td>
+<td>Epoch, checked inside Redis</td>
+<td><code>FriendsIT.aNodeThatHasNotHeard…</code></td>
+</tr>
+<tr>
+<td>&quot;Is this user registered?&quot; by asking for friendship</td>
+<td>The answer is the same for unknown people</td>
+<td>API</td>
+</tr>
+<tr>
+<td>A phone sends 1,000 positions a second</td>
+<td>The gate lets one through; connections and requests need a limit at the gateway</td>
+<td><code>FlowTest</code></td>
+</tr>
+<tr>
+<td>Large or broken messages</td>
+<td>1 KB limit, close with 4400</td>
+<td><code>FriendsIT.strangersAndNonsense…</code></td>
+</tr>
+<tr>
+<td>Open connections without a sign-in</td>
+<td>Closed after 5 s</td>
+<td>the same test</td>
+</tr>
+<tr>
+<td>Another website opens the WebSocket with the visitor's cookies</td>
+<td>No cookies are used, and <code>FRIENDS_ORIGINS</code> lists who may connect</td>
+<td>configuration</td>
+</tr>
+<tr>
+<td>Somebody downloads all places by searching everywhere</td>
+<td>At most 50 for each search; rate limit at the gateway; places are public anyway</td>
+<td>API</td>
+</tr>
+<tr>
+<td>An owner changes another's place</td>
+<td>The owner is part of the <code>WHERE</code></td>
+<td><code>PlacesIT</code></td>
+</tr>
+<tr>
+<td>SQL injection</td>
+<td>Parameters only</td>
+<td>code</td>
+</tr>
+</tbody>
+</table>
+<h2 id="tokens">Tokens <a class="headerlink" href="#tokens" title="Permanent link">#</a></h2>
+<p><code>user.expiry.signature</code> with HMAC-SHA256, compared in constant time, valid for one hour. It stands in for a signed token of an identity provider. The secret must have 32 characters, otherwise the
+service refuses to start: a default secret is an open door that nobody notices. The local compose file has a secret that is public, and <code>…_DEV_TOKENS=true</code>; both must never leave this computer.</p>
+<p>A WebSocket is checked when it opens. A token that runs out later does not close the connection; a product should close it, at the latest after some hours.</p>
+<h2 id="logs-and-metrics">Logs and metrics <a class="headerlink" href="#logs-and-metrics" title="Permanent link">#</a></h2>
+<p>No log line has a position, and none has a search address, because access logs are off. Metrics have no user names. A trace, if you add one, must not record the query string of <code>/places/nearby</code>.
+At the gateway the query string needs the same care: that is the place where positions usually leak.</p>
+<h2 id="containers-and-network">Containers and network <a class="headerlink" href="#containers-and-network" title="Permanent link">#</a></h2>
+<p>Not root (user 10001), read-only file system, no extra rights, default system call filter, no service account token. Pods talk to the data namespace and to DNS and to nothing else. TLS ends at the gateway; between
+the nodes and Redis it should be switched on in production (<code>rediss://</code>), because positions pass there.</p>
+<h2 id="what-the-law-asks">What the law asks <a class="headerlink" href="#what-the-law-asks" title="Permanent link">#</a></h2>
+<p>In many countries a precise position is personal data with special protection. The design helps: consent by an explicit choice, the least data for the purpose, no storage, and an &quot;off&quot; that works at once. A person's
+friendships and setting are the only things to export or delete.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+[versions]
+java = "25"
+spring-boot = "4.2.1"
+testcontainers = "2.0.5"
+lucene = "10.6.1"
+
+[libraries]
+testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "testcontainers" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
+lucene-core = { module = "org.apache.lucene:lucene-core", version.ref = "lucene" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

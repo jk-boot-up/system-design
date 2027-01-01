@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant A as Server a
+  participant B as Server b
+  participant R as Router
+  participant P as Pager
+  A->>R: firing, replica=a
+  B->>R: firing, replica=b
+  R->>R: same alert, wait for company
+  R->>P: message, key K
+  P--xR: 503
+  R->>P: after 1 s, key K
+  P-->>R: 200
+  R->>R: remember what was told, save
+  A->>R: firing (every round)
+  Note over R: nothing new, nothing sent
+  A->>R: resolved
+  B->>R: resolved
+  R->>P: resolved, key K+1

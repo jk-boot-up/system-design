@@ -1,0 +1,10 @@
+flowchart LR
+  C[Client] -->|10 MB of bytes, signature| A{signature valid,<br/>bucket owned?}
+  A -->|no| X[403]
+  A -->|yes| S[cut into stripes<br/>4 MiB, 4 MiB, 1.5 MiB]
+  S --> E[encode<br/>4 data + 2 parity]
+  E -->|shard and CRC-32C| N[(volume files<br/>on six nodes)]
+  S -->|MD5 over all bytes| T[commit]
+  N -->|on disk| T
+  T -->|version, stripes, event| P[(PostgreSQL)]
+  T -->|200 and ETag| C

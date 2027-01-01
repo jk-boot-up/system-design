@@ -1,0 +1,8 @@
+flowchart TD
+  A[group] --> B{last delivery failed?}
+  B -->|yes| C{pause over?} -->|yes| S[send]
+  B -->|no| D{told before?}
+  D -->|no| E{groupWait over?} -->|yes| S
+  D -->|yes| F{news?}
+  F -->|yes| G{groupInterval over?} -->|yes| S
+  F -->|no| H{repeatInterval over<br/>and still firing?} -->|yes| S

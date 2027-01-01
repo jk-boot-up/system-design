@@ -1,0 +1,74 @@
+# Five lock nodes and the PostgreSQL that the lock protects in the demo. The project name keeps it apart from other systems.
+# The secrets below are for this computer only.
+name: distributed-lock-service
+
+x-node: &node
+  build: ../../services/lock-node
+  image: distributed-lock-service/lock-node:0.1.0
+  mem_limit: 192m
+  stop_grace_period: 15s
+  healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"], interval: 3s, timeout: 3s, retries: 40 }
+
+x-env: &env
+  LOCKS_PEERS: 1=lock-1:7000,2=lock-2:7000,3=lock-3:7000,4=lock-4:7000,5=lock-5:7000
+  LOCKS_PUBLIC_URLS: 1=http://127.0.0.1:21801,2=http://127.0.0.1:21802,3=http://127.0.0.1:21803,4=http://127.0.0.1:21804,5=http://127.0.0.1:21805
+  LOCKS_PEER_SECRET: local-secret-between-the-five-nodes-only
+  LOCKS_CLIENT_TOKENS: operations:local-operations-token:*,billing:local-billing-token:billing/
+  LOCKS_SNAPSHOT_EVERY: "5000"
+
+x-client: &client
+  build: ../../services/lock-client
+  image: distributed-lock-service/lock-client:0.1.0
+  mem_limit: 256m
+  environment:
+    LOCK_NODES: 1=http://lock-1:8080,2=http://lock-2:8080,3=http://lock-3:8080,4=http://lock-4:8080,5=http://lock-5:8080
+    LOCK_TOKEN: local-operations-token
+    DB_URL: jdbc:postgresql://postgres:5432/stock
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+
+services:
+  lock-1:
+    <<: *node
+    environment: { <<: *env, LOCKS_NODE_ID: "1" }
+    ports: ["127.0.0.1:21801:8080"]
+    volumes: ["lock-1:/data"]
+  lock-2:
+    <<: *node
+    environment: { <<: *env, LOCKS_NODE_ID: "2" }
+    ports: ["127.0.0.1:21802:8080"]
+    volumes: ["lock-2:/data"]
+  lock-3:
+    <<: *node
+    environment: { <<: *env, LOCKS_NODE_ID: "3" }
+    ports: ["127.0.0.1:21803:8080"]
+    volumes: ["lock-3:/data"]
+  lock-4:
+    <<: *node
+    environment: { <<: *env, LOCKS_NODE_ID: "4" }
+    ports: ["127.0.0.1:21804:8080"]
+    volumes: ["lock-4:/data"]
+  lock-5:
+    <<: *node
+    environment: { <<: *env, LOCKS_NODE_ID: "5" }
+    ports: ["127.0.0.1:21805:8080"]
+    volumes: ["lock-5:/data"]
+
+  postgres:
+    image: postgres:18.7-alpine
+    mem_limit: 128m
+    environment: { POSTGRES_DB: stock, POSTGRES_USER: stock, POSTGRES_PASSWORD: stock }
+    ports: ["127.0.0.1:21832:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U stock"], interval: 3s, timeout: 3s, retries: 20 }
+
+  # Started only by name: the worker and the load test, and a Redis to compare with.
+  client:
+    <<: *client
+    profiles: [tools]
+  redis:
+    image: redis:8.4.8-alpine
+    mem_limit: 48m
+    profiles: [compare]
+    command: redis-server --save "" --appendonly no
+
+volumes: { lock-1: {}, lock-2: {}, lock-3: {}, lock-4: {}, lock-5: {} }

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Hotel reservation</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="runbooks">Runbooks</h1>
+<p><code>psql</code> below means <code>docker compose -f deploy/compose/compose.yaml exec postgres psql -U hotel</code> on this computer.</p>
+<h2 id="the-counters-are-wrong">The counters are wrong <a class="headerlink" href="#the-counters-are-wrong" title="Permanent link">#</a></h2>
+<p><em>Alert InventoryDrift.</em> This should never happen. Treat it as a bug, not as noise.</p>
+<ol>
+<li>See which nights: <code>GET /api/v1/staff/consistency</code>. Each line shows the counter and what the reservations add up to.</li>
+<li>Was somebody in the database by hand? That is the usual reason. Ask before searching in the code.</li>
+<li>Counter too <strong>low</strong>: rooms may be sold twice. Stop the sale of these nights by setting the rooms with <code>PUT /staff/room-types/{id}/nights</code> to what is taken now.</li>
+<li>Counter too <strong>high</strong>: rooms stay empty; less urgent.</li>
+<li>Repair one night under its lock, never all of them with one statement:</li>
+</ol>
+<pre><code class="language-sql">BEGIN;
+SELECT * FROM room_nights WHERE room_type_id = 17 AND night = '2027-05-14' FOR UPDATE;
+UPDATE room_nights n SET
+  held = COALESCE((SELECT sum(rooms) FROM reservations r WHERE r.room_type_id = n.room_type_id AND n.night &gt;= r.check_in AND n.night &lt; r.check_out AND r.status IN ('HELD','PAYING')), 0),
+  sold = COALESCE((SELECT sum(rooms) FROM reservations r WHERE r.room_type_id = n.room_type_id AND n.night &gt;= r.check_in AND n.night &lt; r.check_out AND r.status IN ('CONFIRMED','CHECKED_IN')), 0)
+WHERE room_type_id = 17 AND night = '2027-05-14';
+COMMIT;
+</code></pre>
+<p>If the <code>CHECK</code> refuses this repair, the night really is above its limit: talk to the hotel. Use the statement for future nights only; on past nights, guests who have left still count.</p>
+<h2 id="payments-get-no-answer">Payments get no answer <a class="headerlink" href="#payments-get-no-answer" title="Permanent link">#</a></h2>
+<p><em>Alert PaymentsWaiting.</em></p>
+<ol>
+<li>Is it the provider? <code>rate(hotel_payments_total{outcome=&quot;unknown&quot;}[5m])</code> and their status page.</li>
+<li>Do <strong>not</strong> set these reservations to <code>EXPIRED</code> by hand. Some of these guests have paid.</li>
+<li>When the provider is back, the reconciler works through 50 payments every 3 seconds per node. Nothing has to be started.</li>
+<li>If the provider will be away for hours, consider payment at the hotel: with the hotels' consent only.</li>
+</ol>
+<h2 id="postgresql-is-away">PostgreSQL is away <a class="headerlink" href="#postgresql-is-away" title="Permanent link">#</a></h2>
+<p><em>Alert BookingErrors, with 503 <code>UNAVAILABLE</code>.</em></p>
+<ol>
+<li>Guests are told to repeat; their keys make that safe. Nothing is lost that was confirmed.</li>
+<li>Promote the standby. The nodes find the new primary through the service name; no restart is needed.</li>
+<li>If the standby was behind, or a backup was restored: before opening, ask the provider about all payment keys of the lost minutes.</li>
+<li>Watch <code>hikaricp_connections_pending</code> afterwards. If it stays high, scale the pods <strong>down</strong>: more pods mean more connections, not more work done.</li>
+</ol>
+<h2 id="redis-is-away">Redis is away <a class="headerlink" href="#redis-is-away" title="Permanent link">#</a></h2>
+<p><em>Alert CacheAway or OutboxOld.</em></p>
+<ol>
+<li>Booking is not affected. Search is slower, and answers <code>503 SEARCH_BUSY</code> when more than six searches per node need the database at once.</li>
+<li>Events wait in the outbox. They are sent when Redis returns.</li>
+<li>If Redis comes back empty, the stream is empty as well. To send the last hour again: <code>UPDATE outbox SET published_at = NULL WHERE created_at &gt; now() - interval '1 hour';</code> Readers recognise repeated events.</li>
+</ol>
+<h2 id="one-night-is-wanted-by-everybody">One night is wanted by everybody <a class="headerlink" href="#one-night-is-wanted-by-everybody" title="Permanent link">#</a></h2>
+<p><code>hotel_hold_seconds</code> rises for one hotel while the CPU of the database is low: guests stand in line for one row.</p>
+<ol>
+<li>Look at the line: <code>SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock';</code></li>
+<li>Is a transaction holding the row for long? <code>SELECT pid, now() - xact_start, query FROM pg_stat_activity WHERE state &lt;&gt; 'idle' ORDER BY xact_start;</code> A person with an open <code>psql</code> is a frequent reason.</li>
+<li>If it is real demand: the night will soon be sold out, and refusals are quick. Otherwise put a waiting line in front of this hotel.</li>
+</ol>
+<h2 id="the-house-is-full-and-a-guest-is-at-the-desk">The house is full and a guest is at the desk <a class="headerlink" href="#the-house-is-full-and-a-guest-is-at-the-desk" title="Permanent link">#</a></h2>
+<p>The check-in answered <code>WALKED</code>. The refund is on its way (<code>refund_state</code>). Book the partner hotel and the taxi. If this happens on more than a few evenings a month,
+ask <code>/staff/overbooking-advice</code> again with the arrivals of the last months, and lower the percentage with <code>PUT …/nights</code>.</p>
+<h2 id="releasing-a-new-version">Releasing a new version <a class="headerlink" href="#releasing-a-new-version" title="Permanent link">#</a></h2>
+<p>Old and new pods share the database, so every migration must suit both. Watch <code>hotel_inventory_drift</code> for ten minutes after the release. To go back, deploy the old image; migrations are not undone.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

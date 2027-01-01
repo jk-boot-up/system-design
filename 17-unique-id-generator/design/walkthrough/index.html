@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#141b2e;--panel2:#1b243d;--line:#2a3554;--fg:#e8edf7;--mut:#93a0bd;--accent:#6d8cff;--req:#6d8cff;--res:#2fc46b;--evt:#f5a524;--err:#f0525b;--node:#18213a;--glow:rgba(109,140,255,.55)}
+[data-theme="medium"]{--bg:#283041;--panel:#333b50;--panel2:#3d465c;--line:#56607a;--fg:#eef1f7;--mut:#b7bfd2;--accent:#8aa5ff;--req:#8aa5ff;--res:#4fd88a;--evt:#ffb84d;--err:#ff7078;--node:#2f3850;--glow:rgba(138,165,255,.55)}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d3d9e8;--fg:#18202f;--mut:#5b6780;--accent:#3d63f2;--req:#3d63f2;--res:#138a45;--evt:#c77700;--err:#cc2b35;--node:#ffffff;--glow:rgba(61,99,242,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sub{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{background:var(--panel);color:var(--mut);border:0;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.btn{border:1px solid var(--line);border-radius:10px}
+.btn:hover,.seg button:hover{color:var(--fg)}
+.btn.on{border-color:var(--accent);color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside.left{display:none}}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+aside.right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.scn{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.scn small{display:block;color:var(--mut);font-size:12px}
+.scn.on{background:var(--panel2);border-color:var(--accent)}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px}
+.stage svg{width:100%;height:100%;max-height:calc(100vh - 150px)}
+.edge{stroke:var(--line);stroke-width:2;fill:none}
+.edge.dashed{stroke-dasharray:6 6}
+.edge.hot{stroke:var(--accent);stroke-width:3}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node text{fill:var(--fg);font-size:21px;font-weight:650}
+.node text.tech{fill:var(--mut);font-size:16px;font-weight:500}
+.node text.icon{font-size:28px}
+.node.active rect{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 10px var(--glow))}
+.node.ok rect{stroke:var(--res);stroke-width:3}
+.node.bad rect{stroke:var(--err);stroke-width:3}
+.node.dim{opacity:.35}
+.badge rect{rx:9}
+.badge text{font-size:14px;font-weight:700;fill:#fff}
+.pkt circle{stroke:#fff;stroke-width:2}
+.pkt text{font-size:17px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--fg)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.say{font-size:16px;min-height:5.5em}
+.kv{width:100%;border-collapse:collapse;font-size:13px}
+.kv td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:first-child{color:var(--mut);white-space:nowrap}
+.kv tr.changed td{color:var(--evt);font-weight:600}
+.log{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:220px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log .req{color:var(--req)}.log .res{color:var(--res)}.log .event{color:var(--evt)}.log .error{color:var(--err)}
+footer{display:flex;gap:10px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.progress{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:120px;cursor:pointer}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.count{color:var(--mut);font-size:13px;min-width:90px;text-align:right}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div class="grow"></div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--req)"></i>request</span><span><i style="background:var(--res)"></i>response</span>
+    <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
+  </div>
+  <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
+  </div>
+  <a class="btn" href="../README.html" title="Back to the design document">⟵ Design</a>
+</header>
+<main>
+  <aside class="left"><div id="scenarios" role="list" aria-label="Scenarios"></div></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="right">
+    <div class="card"><h3>Narration</h3><div class="say" id="say" aria-live="polite"></div></div>
+    <div class="card"><h3 id="stateTitle">State</h3><table class="kv"><tbody id="state"></tbody></table></div>
+    <div class="card"><h3>Message log</h3><ul class="log" id="log"></ul></div>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="restart" title="Restart scenario">⟲</button>
+  <button class="btn" id="prev" title="Previous step (←)">◀</button>
+  <button class="btn" id="play" title="Play / pause (space)">▶ Play</button>
+  <button class="btn" id="next" title="Next step (→)">▶|</button>
+  <div class="progress" id="progress" title="Jump to a step"><div id="bar"></div></div>
+  <span class="count" id="count"></span>
+  <label class="sub">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
+  <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
+</footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
+<script>
+window.WALKTHROUGH = {"title": "Unique identifier generator", "subtitle": "Names for billions of objects, from many nodes, without asking anybody at the moment of creation", "nodes": [{"id": "st", "label": "Stranger", "kind": "client", "tech": "sees a link", "x": 130, "y": 80}, {"id": "ca", "label": "Order service", "kind": "service", "tech": "needs names", "x": 130, "y": 300}, {"id": "tb", "label": "Orders table", "kind": "storage", "tech": "primary key index", "x": 130, "y": 520}, {"id": "na", "label": "Node A", "kind": "service", "tech": "generator", "x": 490, "y": 130}, {"id": "nb", "label": "Node B", "kind": "service", "tech": "generator", "x": 490, "y": 470}, {"id": "ka", "label": "Clock of A", "kind": "job", "tech": "may be wrong", "x": 850, "y": 80}, {"id": "db", "label": "PostgreSQL", "kind": "db", "tech": "leases and series", "x": 850, "y": 300}, {"id": "kb", "label": "Clock of B", "kind": "job", "tech": "may be wrong", "x": 850, "y": 520}], "edges": [{"from": "st", "to": "ca"}, {"from": "ca", "to": "tb"}, {"from": "ca", "to": "na"}, {"from": "ca", "to": "nb"}, {"from": "na", "to": "ka", "dashed": true}, {"from": "nb", "to": "kb", "dashed": true}, {"from": "na", "to": "db", "dashed": true}, {"from": "nb", "to": "db", "dashed": true}], "scenarios": [{"id": "anatomy", "title": "What is inside one identifier", "summary": "Time, a worker number and a counter, and nobody is asked", "steps": [{"say": "The order service is about to save an order and needs a name for it. It could let the database count, but there will be many databases. So it asks a small service that only makes names.", "active": ["ca", "na"], "packets": [{"from": "ca", "to": "na", "label": "one identifier", "kind": "req"}], "state": {"title": "The 64 bits", "rows": {"sign (1 bit)": "0", "time (41 bits)": "?", "worker (10 bits)": "?", "sequence (12 bits)": "?", "identifier": "not built yet"}}}, {"say": "Node A reads its clock. It is midnight on New Year's Day of twenty twenty-seven: thirty-one and a half thousand million milliseconds since the start of twenty twenty-six. An own starting point saves fifty-six years of the sixty-nine that forty-one bits can hold.", "active": ["na", "ka"], "packets": [{"from": "ka", "to": "na", "label": "midnight", "kind": "res"}], "state": {"title": "The 64 bits", "rows": {"sign (1 bit)": "0", "time (41 bits)": "31,536,000,000", "worker (10 bits)": "?", "sequence (12 bits)": "?", "identifier": "not built yet"}}}, {"say": "Next come ten bits for the worker number. Node A is worker zero. Another node that counts in the very same millisecond has another number here, so the two can never build the same identifier.", "active": ["na"], "packets": [], "state": {"title": "The 64 bits", "rows": {"sign (1 bit)": "0", "time (41 bits)": "31,536,000,000", "worker (10 bits)": "0", "sequence (12 bits)": "?", "identifier": "not built yet"}}, "badges": [{"node": "na", "text": "worker 0", "tone": "ok"}]}, {"say": "The last twelve bits are a counter for calls in the same millisecond. It starts at thirteen, not at zero. If it always started at zero, quiet systems would produce only multiples of four thousand and ninety-six, and all of them would land on one shard.", "active": ["na"], "packets": [], "state": {"title": "The 64 bits", "rows": {"sign (1 bit)": "0", "time (41 bits)": "31,536,000,000", "worker (10 bits)": "0", "sequence (12 bits)": "13", "identifier": "not built yet"}}}, {"say": "Put together, that is one ordinary positive number. It goes back as text, because a browser would round a number this large. No database was asked, and no lock was taken.", "active": ["na", "ca"], "packets": [{"from": "na", "to": "ca", "label": "…000013", "kind": "res"}], "state": {"title": "The 64 bits", "rows": {"sign (1 bit)": "0", "time (41 bits)": "31,536,000,000", "worker (10 bits)": "0", "sequence (12 bits)": "13", "identifier": "132271570944000013"}}, "ok": ["ca"]}, {"say": "One millisecond later the next identifier is larger, simply because time stands in front. That is why newest first, or everything since ten o'clock, is a walk along the primary key.", "active": ["na", "ca"], "packets": [{"from": "na", "to": "ca", "label": "…194357", "kind": "res"}], "state": {"title": "The 64 bits", "rows": {"sign (1 bit)": "0", "time (41 bits)": "31,536,000,001", "worker (10 bits)": "0", "sequence (12 bits)": "53", "identifier": "132271570948194357"}}, "ok": ["ca"]}]}, {"id": "lease", "title": "Reserve time before you use it", "summary": "How two nodes agree without talking to each other", "steps": [{"say": "Two nodes must never share a worker number in the same millisecond. A table in PostgreSQL has one row for each of the one thousand and twenty-four numbers. Two of them are shown here.", "active": ["db"], "packets": [], "state": {"title": "Table worker_lease", "rows": {"worker 0: epoch": "0", "worker 0: owner": "nobody", "worker 0: reserved until": "never used", "worker 1: epoch": "0", "worker 1: owner": "nobody", "worker 1: reserved until": "never used"}}}, {"say": "Node A starts and takes the number that has rested longest. It does not only write its name. It writes how far it may count: identifiers of worker zero, up to one minute past midnight, are spoken for.", "active": ["na", "db"], "packets": [{"from": "na", "to": "db", "label": "take a number", "kind": "req"}, {"from": "db", "to": "na", "label": "worker 0", "kind": "res"}], "state": {"title": "Table worker_lease", "rows": {"worker 0: epoch": "1", "worker 0: owner": "node A", "worker 0: reserved until": "00:01:00.000", "worker 1: epoch": "0", "worker 1: owner": "nobody", "worker 1: reserved until": "never used"}}, "badges": [{"node": "na", "text": "worker 0", "tone": "ok"}]}, {"say": "Node B starts at the same moment. It skips the row that A has locked and takes the next one, instead of queueing. A hundred nodes can start together, and each gets its own number at once.", "active": ["nb", "db"], "packets": [{"from": "nb", "to": "db", "label": "take a number", "kind": "req"}, {"from": "db", "to": "nb", "label": "worker 1", "kind": "res"}], "state": {"title": "Table worker_lease", "rows": {"worker 0: epoch": "1", "worker 0: owner": "node A", "worker 0: reserved until": "00:01:00.000", "worker 1: epoch": "1", "worker 1: owner": "node B", "worker 1: reserved until": "00:01:00.000"}}, "badges": [{"node": "na", "text": "worker 0", "tone": "ok"}, {"node": "nb", "text": "worker 1", "tone": "ok"}]}, {"say": "Now both give out identifiers. Before each one, a node compares the time that goes into the identifier with the end of its window. Everything it needs for that is in its own memory.", "active": ["ca", "na", "nb"], "packets": [{"from": "na", "to": "ca", "label": "worker 0", "kind": "res"}, {"from": "nb", "to": "ca", "label": "worker 1", "kind": "res"}], "ok": ["na", "nb"], "dim": ["db"]}, {"say": "Every ten seconds a node moves the end forward, long before it gets there. The order matters: first the database confirms, then the node uses the time. An answer that gets lost only means that more is reserved than we know.", "active": ["na", "nb", "db"], "packets": [{"from": "na", "to": "db", "label": "until 00:01:10", "kind": "req"}, {"from": "nb", "to": "db", "label": "until 00:01:10", "kind": "req"}], "state": {"title": "Table worker_lease", "rows": {"worker 0: epoch": "1", "worker 0: owner": "node A", "worker 0: reserved until": "00:01:10.000", "worker 1: epoch": "1", "worker 1: owner": "node B", "worker 1: reserved until": "00:01:10.000"}}}, {"say": "Node A is shut down in an orderly way. It first seals its generator, and then gives the rest of its time back. The next owner starts one millisecond after the last identifier of A. The other order would leave a moment in which the number is free and still in use.", "active": ["na", "db"], "packets": [{"from": "na", "to": "db", "label": "last used 00:00:12.345", "kind": "req"}], "state": {"title": "Table worker_lease", "rows": {"worker 0: epoch": "2", "worker 0: owner": "nobody", "worker 0: reserved until": "00:00:12.346", "worker 1: epoch": "1", "worker 1: owner": "node B", "worker 1: reserved until": "00:01:10.000"}}, "ok": ["db"], "dim": ["na"]}]}, {"id": "burst", "title": "More than a millisecond can hold", "summary": "Five thousand in one call, and two threads at once", "steps": [{"say": "The importer wants five thousand identifiers in one call. A millisecond has room for only four thousand and ninety-six. Many designs would now wait for the clock.", "active": ["ca", "na"], "packets": [{"from": "ca", "to": "na", "label": "5000 please", "kind": "req"}], "state": {"title": "Memory of node A", "rows": {"last tick: time": "none", "last tick: sequence": "none", "clock": "00:00:00.000", "ahead of the clock": "0 ms", "result": ""}}}, {"say": "Here time and counter are one single number, called the tick: milliseconds times four thousand and ninety-six, plus the sequence. So the generator needs only one addition to reserve all five thousand.", "active": ["na"], "packets": [], "state": {"title": "Memory of node A", "rows": {"last tick: time": "00:00:00.000", "last tick: sequence": "13", "clock": "00:00:00.000", "ahead of the clock": "0 ms", "result": "begins at sequence 13"}}}, {"say": "When the sequence is full, the addition carries into the milliseconds, just as ninety-nine plus one becomes one hundred. The last identifier belongs to the next millisecond, with sequence nine hundred and sixteen.", "active": ["na", "ca"], "packets": [{"from": "na", "to": "ca", "label": "5000 texts", "kind": "res"}], "state": {"title": "Memory of node A", "rows": {"last tick: time": "00:00:00.001", "last tick: sequence": "916", "clock": "00:00:00.000", "ahead of the clock": "1 ms", "result": "last one: 132271570948195220"}}, "ok": ["ca"], "badges": [{"node": "na", "text": "1 ms ahead", "tone": "warn"}]}, {"say": "Now two threads ask in the same moment. Both read the same last tick, nine hundred and sixteen, and both want to write nine hundred and seventeen. Without protection they would both give out the same identifier.", "active": ["na"], "packets": [{"from": "ca", "to": "na", "label": "thread one", "kind": "req"}, {"from": "ca", "to": "na", "label": "thread two", "kind": "req"}], "state": {"title": "Memory of node A", "rows": {"last tick: time": "00:00:00.001", "last tick: sequence": "916", "clock": "00:00:00.000", "ahead of the clock": "1 ms", "result": "both plan 917"}}}, {"say": "The write succeeds only if the value is still the one that was read. One thread wins. The other sees that it lost, reads again, and takes nine hundred and eighteen. No lock, and nobody sleeps.", "active": ["na"], "packets": [], "state": {"title": "Memory of node A", "rows": {"last tick: time": "00:00:00.001", "last tick: sequence": "918", "clock": "00:00:00.000", "ahead of the clock": "1 ms", "result": "917 and 918"}}, "ok": ["na"]}, {"say": "Borrowing from the future has a limit of fifty milliseconds. If the clock stood still, a node could give out about two hundred and nine thousand identifiers, and then callers would have to wait. Without a limit, the time inside would soon mean nothing.", "active": ["na", "ka"], "packets": [{"from": "ka", "to": "na", "label": "still 00:00:00.000", "kind": "res"}], "state": {"title": "Memory of node A", "rows": {"last tick: time": "00:00:00.050", "last tick: sequence": "4095", "clock": "00:00:00.000", "ahead of the clock": "50 ms", "result": "208,883 given out, budget used up"}}, "bad": ["na"]}]}, {"id": "clock-back", "title": "The clock goes back", "summary": "A small step is bridged, a large one is refused", "steps": [{"say": "Twenty seconds past midnight. Node A gives out an identifier that carries exactly this time.", "active": ["ca", "na", "ka"], "packets": [{"from": "ka", "to": "na", "label": "00:00:20.000", "kind": "res"}, {"from": "na", "to": "ca", "label": "…080057", "kind": "res"}], "state": {"title": "The clock and the last tick", "rows": {"last identifier of A": "00:00:20.000", "clock of A": "00:00:20.000", "verdict of A": "fine", "node B": "answers normally"}}}, {"say": "The time service finds that the clock of A runs fast, and sets it back by forty milliseconds. That is ordinary; it happens because clocks are being synchronised, not although they are.", "active": ["ka"], "packets": [], "state": {"title": "The clock and the last tick", "rows": {"last identifier of A": "00:00:20.000", "clock of A": "00:00:19.960", "verdict of A": "not asked yet", "node B": "answers normally"}}, "badges": [{"node": "ka", "text": "minus 40 ms", "tone": "warn"}]}, {"say": "A generator that trusts the clock would now live through forty milliseconds for a second time and repeat itself. Ours takes the larger of two values: the clock, or the last tick plus one. It simply counts on.", "active": ["na", "ca"], "packets": [{"from": "na", "to": "ca", "label": "…080058", "kind": "res"}], "state": {"title": "The clock and the last tick", "rows": {"last identifier of A": "00:00:20.000, sequence + 1", "clock of A": "00:00:19.960", "verdict of A": "40 ms ahead, allowed", "node B": "answers normally"}}, "ok": ["na"]}, {"say": "Now somebody sets the clock back by five seconds. Counting on would make the time in every identifier wrong by five seconds. That is more than the budget of fifty milliseconds.", "active": ["ka", "na"], "packets": [{"from": "ka", "to": "na", "label": "00:00:15.000", "kind": "error"}], "state": {"title": "The clock and the last tick", "rows": {"last identifier of A": "00:00:20.000, sequence + 1", "clock of A": "00:00:15.000", "verdict of A": "5000 ms ahead, too much", "node B": "answers normally"}}, "bad": ["ka"], "badges": [{"node": "ka", "text": "minus 5 s", "tone": "bad"}]}, {"say": "So node A refuses, and says how long: four thousand nine hundred and fifty milliseconds. An honest no is better than a possible duplicate, because a duplicate is found weeks later, in somebody else's table.", "active": ["na", "ca"], "packets": [{"from": "na", "to": "ca", "label": "503, clock behind", "kind": "error"}], "state": {"title": "The clock and the last tick", "rows": {"last identifier of A": "00:00:20.000, sequence + 1", "clock of A": "00:00:15.000", "verdict of A": "refused, retry after 4950 ms", "node B": "answers normally"}}, "bad": ["na"]}, {"say": "The caller asks node B, which has its own machine and its own clock, and gets its answer at once. That is why the nodes are spread over different machines.", "active": ["ca", "nb"], "packets": [{"from": "ca", "to": "nb", "label": "one identifier", "kind": "req"}, {"from": "nb", "to": "ca", "label": "worker 1", "kind": "res"}], "state": {"title": "The clock and the last tick", "rows": {"last identifier of A": "00:00:20.000, sequence + 1", "clock of A": "00:00:15.000", "verdict of A": "refused, retry after 4950 ms", "node B": "gives out 132271654913970192"}}, "ok": ["nb"], "bad": ["na"]}, {"say": "A few seconds later the clock of A has passed its last identifier. It works again, without a restart and without anybody's help. A refused call had changed nothing, so nothing has to be repaired.", "active": ["na", "ka"], "packets": [{"from": "ka", "to": "na", "label": "00:00:20.001", "kind": "res"}, {"from": "na", "to": "ca", "label": "…274336", "kind": "res"}], "state": {"title": "The clock and the last tick", "rows": {"last identifier of A": "00:00:20.001", "clock of A": "00:00:20.001", "verdict of A": "fine", "node B": "answers normally"}}, "ok": ["na"]}]}, {"id": "freeze", "title": "A frozen node and its successor", "summary": "The hard part, in slow motion", "steps": [{"say": "To see the danger, imagine that number zero is the only free one. Node A holds it, and may give out identifiers with a time before one minute past midnight.", "active": ["na", "db"], "packets": [{"from": "db", "to": "na", "label": "until 00:01:00", "kind": "res"}], "state": {"title": "Worker number 0", "rows": {"epoch in the table": "1", "owner in the table": "node A", "reserved until": "00:01:00.000", "node A": "worker 0", "node B": "waits for a number", "same identifier possible?": "no"}}, "badges": [{"node": "na", "text": "worker 0", "tone": "ok"}]}, {"say": "At thirty seconds, node A freezes in the middle of its work. Perhaps the virtual machine is being moved. It does not know it, and its clock stands still too. No renewal goes out any more.", "active": ["na", "ka"], "packets": [], "state": {"title": "Worker number 0", "rows": {"epoch in the table": "1", "owner in the table": "node A", "reserved until": "00:01:00.000", "node A": "frozen at 00:00:30", "node B": "waits for a number", "same identifier possible?": "no"}}, "bad": ["na", "ka"], "badges": [{"node": "na", "text": "frozen", "tone": "bad"}]}, {"say": "One minute past midnight the window is over, and node B may have the number. The database tells it where to begin: exactly where the window of A ended. The epoch goes up to two.", "active": ["nb", "db"], "packets": [{"from": "nb", "to": "db", "label": "take a number", "kind": "req"}, {"from": "db", "to": "nb", "label": "0, from 00:01:00", "kind": "res"}], "state": {"title": "Worker number 0", "rows": {"epoch in the table": "2", "owner in the table": "node B", "reserved until": "00:02:00.000", "node A": "frozen at 00:00:30", "node B": "worker 0, from 00:01:00", "same identifier possible?": "no"}}, "bad": ["na"], "badges": [{"node": "na", "text": "frozen", "tone": "bad"}, {"node": "nb", "text": "worker 0", "tone": "ok"}]}, {"say": "Node B works. This identifier carries one minute and ten seconds past midnight, and worker number zero.", "active": ["nb", "ca"], "packets": [{"from": "nb", "to": "ca", "label": "…280038", "kind": "res"}], "state": {"title": "Worker number 0", "rows": {"epoch in the table": "2", "owner in the table": "node B", "reserved until": "00:02:00.000", "node A": "frozen at 00:00:30", "node B": "gave out 132271864545280038", "same identifier possible?": "no"}}, "ok": ["nb"], "bad": ["na"]}, {"say": "Now node A wakes up. It has missed everything, and finishes the call it was working on, as worker zero. With an ordinary lease this is the disaster: it had checked the lease before it froze, and now two processes use the same number.", "active": ["na", "ca"], "packets": [{"from": "na", "to": "ca", "label": "…120016", "kind": "res"}], "state": {"title": "Worker number 0", "rows": {"epoch in the table": "2", "owner in the table": "node B", "reserved until": "00:02:00.000", "node A": "gave out 132271696773120016", "node B": "gave out 132271864545280038", "same identifier possible?": "look at the times"}}, "badges": [{"node": "na", "text": "worker 0", "tone": "warn"}, {"node": "nb", "text": "worker 0", "tone": "warn"}]}, {"say": "But A can only write times before one minute, and B only times from one minute on. The two sets cannot meet, whoever is late and whatever the clocks say. The database reserved time, not just a name.", "active": ["na", "nb"], "packets": [], "state": {"title": "Worker number 0", "rows": {"epoch in the table": "2", "owner in the table": "node B", "reserved until": "00:02:00.000", "node A": "only before 00:01:00", "node B": "only from 00:01:00", "same identifier possible?": "no, by construction"}}, "ok": ["na", "nb"]}, {"say": "At its next renewal A sends epoch one. The table says two, so nothing is changed. A seals its generator and asks for another number. We tested this story with thousands of random faults, and also without the rule: then duplicates appear.", "active": ["na", "db"], "packets": [{"from": "na", "to": "db", "label": "renew, epoch 1", "kind": "req"}, {"from": "db", "to": "na", "label": "0 rows", "kind": "error"}], "state": {"title": "Worker number 0", "rows": {"epoch in the table": "2", "owner in the table": "node B", "reserved until": "00:02:00.000", "node A": "asks for another number", "node B": "worker 0", "same identifier possible?": "no"}}, "ok": ["nb"]}]}, {"id": "db-down", "title": "The database is gone", "summary": "What goes on, what stops, and why", "steps": [{"say": "The database freezes. A renewal has just succeeded, so node A has sixty seconds of identifier time in hand.", "active": ["db", "na"], "packets": [], "state": {"title": "Node A without its database", "rows": {"reserved time left": "60 s", "snowflake": "200", "UUID version 7": "200", "numbers in memory": "1,940"}}, "bad": ["db"], "badges": [{"node": "db", "text": "no answer", "tone": "bad"}]}, {"say": "Callers notice nothing. The database was never on the way of a call; it only confirms the plan. One hundred identifiers take the usual time.", "active": ["ca", "na"], "packets": [{"from": "ca", "to": "na", "label": "100 please", "kind": "req"}, {"from": "na", "to": "ca", "label": "100 texts", "kind": "res"}], "state": {"title": "Node A without its database", "rows": {"reserved time left": "55 s", "snowflake": "200", "UUID version 7": "200", "numbers in memory": "1,940"}}, "ok": ["na"], "bad": ["db"]}, {"say": "Every ten seconds the node tries to renew, and fails. It keeps its window and tries again. The alarm rings when thirty seconds are left, which is thirty seconds before anybody is hurt.", "active": ["na", "db"], "packets": [{"from": "na", "to": "db", "label": "renew", "kind": "error"}], "state": {"title": "Node A without its database", "rows": {"reserved time left": "29 s", "snowflake": "200", "UUID version 7": "200", "numbers in memory": "1,940"}}, "bad": ["db"], "badges": [{"node": "na", "text": "alarm", "tone": "warn"}]}, {"say": "The window is used up. Node A could go on, and very probably nothing would happen. But it cannot prove that nobody else has the number now. It refuses, and asks the caller to come back.", "active": ["na", "ca"], "packets": [{"from": "na", "to": "ca", "label": "503, window ended", "kind": "error"}], "state": {"title": "Node A without its database", "rows": {"reserved time left": "0 s", "snowflake": "503", "UUID version 7": "200", "numbers in memory": "1,940"}}, "bad": ["na", "db"]}, {"say": "Two things still work. UUIDs of version seven need no agreement, because sixty-two random bits keep them apart. And number series go on until the ranges in memory are used up.", "active": ["ca", "na"], "packets": [{"from": "na", "to": "ca", "label": "a UUID", "kind": "res"}, {"from": "na", "to": "ca", "label": "a number", "kind": "res"}], "state": {"title": "Node A without its database", "rows": {"reserved time left": "0 s", "snowflake": "503", "UUID version 7": "200", "numbers in memory": "1,939"}}, "ok": ["na"], "bad": ["db"]}, {"say": "Health checks stay green on purpose. If they looked at the database, all nodes would leave the load balancer in the same second, and the part that still works would be gone as well.", "active": ["na", "nb"], "packets": [], "state": {"title": "Node A without its database", "rows": {"reserved time left": "0 s", "snowflake": "503", "UUID version 7": "200", "numbers in memory": "1,939"}}, "ok": ["na", "nb"], "bad": ["db"]}, {"say": "The database is back. The next renewal succeeds, because the epoch has not changed: nobody took the number in the meantime. The node goes on, without a restart.", "active": ["na", "db"], "packets": [{"from": "na", "to": "db", "label": "renew, epoch 1", "kind": "req"}, {"from": "db", "to": "na", "label": "60 s more", "kind": "res"}], "state": {"title": "Node A without its database", "rows": {"reserved time left": "60 s", "snowflake": "200", "UUID version 7": "200", "numbers in memory": "1,939"}}, "ok": ["na", "db"]}]}, {"id": "series", "title": "Short numbers for people", "summary": "Ranges, a spare range, and a gap", "steps": [{"say": "An order number is read out on the telephone, so nineteen digits are too many. Asking the database for each number would work, but every caller would queue at the same row.", "active": ["ca", "na", "db"], "packets": [{"from": "ca", "to": "na", "label": "an order number", "kind": "req"}], "state": {"title": "Series orders", "rows": {"next range in the database": "1", "node A: in use": "none", "node A: spare": "none", "node B: in use": "none", "given out last": "none"}}}, {"say": "Node A takes a whole range with one statement: one to one thousand. The database only remembers where the next range begins.", "active": ["na", "db"], "packets": [{"from": "na", "to": "db", "label": "plus 1000", "kind": "req"}, {"from": "db", "to": "na", "label": "1 to 1000", "kind": "res"}], "state": {"title": "Series orders", "rows": {"next range in the database": "1,001", "node A: in use": "1 to 1000", "node A: spare": "none", "node B: in use": "none", "given out last": "1"}}}, {"say": "Node B does the same and gets the next thousand. An order at node B is now number one thousand and one, although order number two comes later. Short numbers do not tell who was earlier.", "active": ["nb", "db", "ca"], "packets": [{"from": "db", "to": "nb", "label": "1001 to 2000", "kind": "res"}, {"from": "nb", "to": "ca", "label": "1001", "kind": "res"}], "state": {"title": "Series orders", "rows": {"next range in the database": "2,001", "node A: in use": "1 to 1000", "node A: spare": "none", "node B: in use": "1001 to 2000", "given out last": "1001"}}}, {"say": "When a fifth of the range is left, node A fetches a spare one in the background. So nobody waits when the first is used up, and a short outage of the database is invisible.", "active": ["na", "db"], "packets": [{"from": "na", "to": "db", "label": "plus 1000", "kind": "event"}, {"from": "db", "to": "na", "label": "2001 to 3000", "kind": "res"}], "state": {"title": "Series orders", "rows": {"next range in the database": "3,001", "node A: in use": "1 to 1000, at 800", "node A: spare": "2001 to 3000", "node B: in use": "1001 to 2000", "given out last": "800"}}, "ok": ["na"]}, {"say": "Node A is killed. The numbers eight hundred and one to one thousand, and the whole spare range, were only in its memory. They are lost for ever.", "active": ["na"], "packets": [], "state": {"title": "Series orders", "rows": {"next range in the database": "3,001", "node A: in use": "lost", "node A: spare": "lost", "node B: in use": "1001 to 2000", "given out last": "800"}}, "bad": ["na"], "badges": [{"node": "na", "text": "killed", "tone": "bad"}]}, {"say": "It starts again and simply takes the next range. There is a gap, and no duplicate. That is the deal: whoever needs numbers without gaps, as for invoices, must count inside the transaction that stores the invoice, one at a time.", "active": ["na", "db", "ca"], "packets": [{"from": "db", "to": "na", "label": "3001 to 4000", "kind": "res"}, {"from": "na", "to": "ca", "label": "3001", "kind": "res"}], "state": {"title": "Series orders", "rows": {"next range in the database": "4,001", "node A: in use": "3001 to 4000", "node A: spare": "none", "node B: in use": "1001 to 2000", "given out last": "3001"}}, "ok": ["na"]}]}, {"id": "btree", "title": "Why order is worth money", "summary": "Where a new key lands in the index", "steps": [{"say": "The identifier becomes a primary key. Its index is a tree whose lowest pages hold the keys in order. A new key has to go to its own place, and that place must be in memory.", "active": ["ca", "tb"], "packets": [{"from": "ca", "to": "tb", "label": "insert", "kind": "req"}], "state": {"title": "Two million rows, measured here", "rows": {"key": "any", "where a new key lands": "its place in the order", "index size": "—", "leaf pages filled": "—", "write-ahead log": "—", "pages read back": "—"}}}, {"say": "x", "active": ["ca", "tb"], "packets": [{"from": "ca", "to": "tb", "label": "random key", "kind": "error"}], "state": {"title": "Two million rows, measured here", "rows": {"key": "UUID", "where a new key lands": "any page of the whole index", "index size": "1 MB", "leaf pages filled": "1 %", "write-ahead log": "1 MB", "pages read back": "1"}}, "bad": ["tb"]}, {"say": "x", "active": ["ca", "tb"], "packets": [{"from": "ca", "to": "tb", "label": "UUID version 7", "kind": "req"}], "state": {"title": "Two million rows, measured here", "rows": {"key": "UUID", "where a new key lands": "near the right edge", "index size": "1 MB", "leaf pages filled": "1 %", "write-ahead log": "1 MB", "pages read back": "1"}}, "ok": ["tb"]}, {"say": "x", "active": ["ca", "tb"], "packets": [{"from": "ca", "to": "tb", "label": "snowflake", "kind": "req"}], "state": {"title": "Two million rows, measured here", "rows": {"key": "UUID", "where a new key lands": "near the right edge", "index size": "1 MB", "leaf pages filled": "1 %", "write-ahead log": "1 MB", "pages read back": "1"}}, "ok": ["tb"]}, {"say": "x", "active": ["tb"], "packets": [], "state": {"title": "Two million rows, measured here", "rows": {"key": "UUID", "where a new key lands": "the last page, always", "index size": "1 MB", "leaf pages filled": "1 %", "write-ahead log": "1 MB", "pages read back": "1"}}}, {"say": "Order is not always a gift. In a store that splits tables by key range, all new keys go to the same machine, while the others are idle. There, put a hash in front, and pay for it when you want to read by time.", "active": ["ca", "tb"], "packets": [{"from": "ca", "to": "tb", "label": "all to one place", "kind": "error"}], "state": {"title": "Two million rows, measured here", "rows": {"key": "ordered, in a range-split store", "where a new key lands": "always the same machine", "index size": "—", "leaf pages filled": "—", "write-ahead log": "—", "pages read back": "—"}}, "badges": [{"node": "tb", "text": "hot spot", "tone": "bad"}]}]}, {"id": "public-code", "title": "A code that gives nothing away", "summary": "What strangers may see", "steps": [{"say": "A customer gets a link with the plain identifier in it. Everybody can read from it when the order was made, to the millisecond.", "active": ["ca", "st"], "packets": [{"from": "ca", "to": "st", "label": "…000013", "kind": "res"}], "state": {"title": "Identifier and public code", "rows": {"132271570944000013": "shown as it is", "132271570944000014": "not shown", "what a stranger learns": "time and worker number"}}, "bad": ["st"]}, {"say": "Worse: the neighbour is one higher. If the access check is forgotten in one single place, a stranger can walk through all orders.", "active": ["st", "ca"], "packets": [{"from": "st", "to": "ca", "label": "…000014?", "kind": "error"}], "state": {"title": "Identifier and public code", "rows": {"132271570944000013": "shown as it is", "132271570944000014": "guessed", "what a stranger learns": "the names of all neighbours"}}, "bad": ["ca"]}, {"say": "So we mix the sixty-four bits with a secret key, in eight rounds. Each round changes one half with a value computed from the other half. Every round can be undone, so two identifiers can never get the same code, and we need no table.", "active": ["ca"], "packets": [], "state": {"title": "Identifier and public code", "rows": {"132271570944000013": "eight rounds", "132271570944000014": "eight rounds", "what a stranger learns": "nothing yet"}}}, {"say": "The results of two neighbours have nothing in common. Fourteen characters, without letters that look like digits. The letter in front names the key, so a new key can be brought in while old links go on working.", "active": ["ca", "st"], "packets": [{"from": "ca", "to": "st", "label": "A9GNVJ…", "kind": "res"}], "state": {"title": "Identifier and public code", "rows": {"132271570944000013": "A9GNVJF4R7CWNM", "132271570944000014": "AF2C2JV4Q5YEZH", "what a stranger learns": "nothing"}}, "ok": ["st"]}, {"say": "The code hides, but it is no permission. The service that owns the order still checks who is asking. Only the inside can turn a code back, because only the inside has the key.", "active": ["st", "ca", "tb"], "packets": [{"from": "st", "to": "ca", "label": "A9GNVJ…", "kind": "req"}, {"from": "ca", "to": "tb", "label": "…000013", "kind": "req"}], "state": {"title": "Identifier and public code", "rows": {"132271570944000013": "A9GNVJF4R7CWNM", "132271570944000014": "AF2C2JV4Q5YEZH", "what a stranger learns": "nothing"}}, "ok": ["ca"]}]}, {"id": "growth", "title": "Ten times, a hundred times", "summary": "What changes, and what never does", "steps": [{"say": "Say one hundred million users cause fifty new objects a day each. At the peak that is two hundred and ninety thousand identifiers a second. In batches of one hundred, it is only two thousand nine hundred calls.", "active": ["ca", "na", "nb"], "packets": [{"from": "ca", "to": "na", "label": "batches", "kind": "req"}, {"from": "ca", "to": "nb", "label": "batches", "kind": "req"}], "state": {"title": "From one computer to several regions", "rows": {"identifiers a second": "290,000", "calls a second": "2,900", "nodes": "3, one for each zone", "database writes a second": "0.3", "what gets tight": "nothing"}}}, {"say": "x", "active": ["na", "nb"], "packets": [], "state": {"title": "From one computer to several regions", "rows": {"identifiers a second": "1 measured", "calls a second": "1 measured", "nodes": "2, on this computer", "database writes a second": "0.7", "what gets tight": "the processor, for text and HTTP"}}}, {"say": "At ten times the traffic, more nodes help directly, because they share nothing but a small table. The database gets a write every ten seconds from each node, however many identifiers there are.", "active": ["na", "nb", "db"], "packets": [{"from": "na", "to": "db", "label": "renew", "kind": "event"}, {"from": "nb", "to": "db", "label": "renew", "kind": "event"}], "state": {"title": "From one computer to several regions", "rows": {"identifiers a second": "2,900,000", "calls a second": "29,000", "nodes": "6 to 12", "database writes a second": "1.2", "what gets tight": "callers that ask one by one"}}}, {"say": "At a hundred times, asking over the network is the wasteful part. Then the generator moves into the callers as a library. Now every instance needs a worker number, and one thousand and twenty-four become the scarce good.", "active": ["ca", "db"], "packets": [{"from": "ca", "to": "db", "label": "take a number", "kind": "req"}], "state": {"title": "From one computer to several regions", "rows": {"identifiers a second": "29,000,000", "calls a second": "0, it is a library", "nodes": "up to 1024 processes", "database writes a second": "up to 102", "what gets tight": "worker numbers"}}}, {"say": "With several regions, two of the ten worker bits name the region. Each region has its own table with two hundred and fifty-six numbers, so no call and no renewal ever crosses an ocean, and a lost region hurts only itself.", "active": ["na", "nb", "db"], "packets": [], "state": {"title": "From one computer to several regions", "rows": {"identifiers a second": "29,000,000", "calls a second": "inside the region", "nodes": "256 processes a region", "database writes a second": "up to 26 a region", "what gets tight": "order between regions, by their clocks"}}, "ok": ["na", "nb", "db"]}, {"say": "What never changes is the rule in one sentence: write down how far you may count, before you count there. It holds for time and for ranges, for two nodes and for a thousand.", "active": ["na", "nb", "db"], "packets": [{"from": "db", "to": "na", "label": "reserve, then use", "kind": "res"}, {"from": "db", "to": "nb", "label": "reserve, then use", "kind": "res"}], "ok": ["na", "nb", "db"]}]}]};
+</script>
+<script>
+/*
+ * Walkthrough engine: animates a system diagram step by step.
+ * Data (window.WALKTHROUGH) = { title, subtitle, nodes[], edges[], scenarios[] }
+ *   node:     { id, label, kind, tech, x, y }          kind: client | edge | service | db | cache | queue | search | external | job
+ *   edge:     { from, to, dashed }
+ *   scenario: { id, title, summary, steps[] }
+ *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
+ *             packet kind: req | res | event | error
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
+ */
+(function () {
+  'use strict';
+  const W = window.WALKTHROUGH;
+  const $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICONS = { client: '👤', edge: '🛡', service: '⚙', db: '🛢', cache: '⚡', queue: '📨', search: '🔎', external: '🌐', job: '⏱', analytics: '📊', storage: '🗂' };
+  const NODE_W = 228, NODE_H = 78;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
+  const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
+
+  // ---------- diagram ----------
+  const svg = document.createElementNS(NS, 'svg');
+  const maxX = Math.max(...W.nodes.map(n => n.x)) + NODE_W / 2 + 20, maxY = Math.max(...W.nodes.map(n => n.y)) + NODE_H / 2 + 30;
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', W.title + ' architecture diagram');
+  const gEdges = el('g'), gNodes = el('g'), gPkts = el('g');
+  svg.append(gEdges, gNodes, gPkts);
+  $('#stage').append(svg);
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  const edgeEls = {};
+  for (const e of W.edges || []) {
+    const a = nodesById[e.from], b = nodesById[e.to];
+    if (!a || !b) { console.error('edge with unknown node', e); continue; }
+    const line = el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'edge' + (e.dashed ? ' dashed' : '') });
+    gEdges.append(line);
+    edgeEls[e.from + '>' + e.to] = edgeEls[e.to + '>' + e.from] = line;
+  }
+  const nodeEls = {};
+  for (const n of W.nodes) {
+    const g = el('g', { class: 'node', transform: `translate(${n.x - NODE_W / 2},${n.y - NODE_H / 2})` });
+    g.append(el('rect', { width: NODE_W, height: NODE_H, rx: n.kind === 'db' || n.kind === 'cache' ? 18 : 12 }));
+    g.append(el("text", { x: 16, y: 48, class: "icon" }, ICONS[n.kind] || "■"));
+    g.append(el("text", { x: 56, y: 34 }, n.label));
+    if (n.tech) g.append(el("text", { x: 56, y: 57, class: "tech" }, n.tech));
+    const title = el('title', {}, `${n.label}${n.tech ? ' — ' + n.tech : ''}`);
+    g.append(title);
+    gNodes.append(g);
+    nodeEls[n.id] = g;
+  }
+
+  // ---------- scenario list ----------
+  W.scenarios.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'scn';
+    b.innerHTML = `${esc(s.title)}<small>${esc(s.summary || '')}</small>`;
+    b.onclick = () => { pause(); select(i); };
+    $('#scenarios').append(b);
+  });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- rendering a step ----------
+  function scenario() { return W.scenarios[state.scenario]; }
+
+  function select(i) {
+    state.scenario = i;
+    state.step = -1;
+    state.prevRows = {};
+    document.querySelectorAll('.scn').forEach((b, j) => b.classList.toggle('on', j === i));
+    $('#log').innerHTML = '';
+    show(0);
+  }
+
+  function show(i) {
+    const steps = scenario().steps;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i < state.step) {           // going back: rebuild the log up to this step
+      $('#log').innerHTML = '';
+      state.prevRows = {};
+      for (let k = 0; k < i; k++) appendLog(steps[k]);
+    }
+    state.step = i;
+    const st = steps[i];
+    clearAnimations();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle('active', (st.active || []).includes(id));
+      g.classList.toggle('ok', (st.ok || []).includes(id));
+      g.classList.toggle('bad', (st.bad || []).includes(id));
+      g.classList.toggle('dim', (st.dim || []).includes(id));
+      g.querySelectorAll('.badge').forEach(b => b.remove());
+    }
+    Object.values(edgeEls).forEach(l => l.classList.remove('hot'));
+    for (const b of st.badges || []) badge(b);
+    $('#say').textContent = st.say;
+    renderState(currentState(steps, i));
+    appendLog(st);
+    $('#count').textContent = `Step ${i + 1} / ${steps.length}`;
+    $('#bar').style.width = `${((i + 1) / steps.length) * 100}%`;
+    animatePackets(st.packets || []);
+    speak(st.say);
+    if (state.playing) schedule();
+  }
+
+  function badge({ node, text, tone }) {
+    const g = nodeEls[node];
+    if (!g) return;
+    const color = { ok: 'var(--res)', bad: 'var(--err)', warn: 'var(--evt)' }[tone] || 'var(--accent)';
+    const w = Math.max(34, text.length * 8.5 + 18);
+    const b = el('g', { class: 'badge', transform: `translate(${NODE_W - w + 8},-10)` });
+    b.append(el('rect', { width: w, height: 24, rx: 12, style: `fill:${color}` }), el('text', { x: w / 2, y: 17, 'text-anchor': 'middle' }, text));
+    g.append(b);
+  }
+
+  // the most recent state at or before step i, so the panel keeps showing the latest known values
+  function currentState(steps, i) {
+    for (let k = i; k >= 0; k--) if (steps[k].state) return steps[k].state;
+    return null;
+  }
+
+  function renderState(s) {
+    const box = $('#state'), card = box.closest('.card');
+    if (!s) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    $('#stateTitle').textContent = s.title || 'State';
+    box.innerHTML = Object.entries(s.rows || {}).map(([k, v]) => {
+      const changed = state.prevRows[k] !== undefined && state.prevRows[k] !== String(v);
+      return `<tr class="${changed ? 'changed' : ''}"><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    }).join('');
+    state.prevRows = Object.fromEntries(Object.entries(s.rows || {}).map(([k, v]) => [k, String(v)]));
+  }
+
+  function appendLog(st) {
+    const lines = [];
+    for (const p of st.packets || []) lines.push([p.kind || 'req', `${nodesById[p.from]?.label} → ${nodesById[p.to]?.label}: ${p.label}`]);
+    if (st.log) lines.push(['', st.log]);
+    for (const [cls, text] of lines) {
+      const li = document.createElement('li');
+      li.className = cls;
+      li.textContent = text;
+      $('#log').append(li);
+    }
+    $('#log').scrollTop = $('#log').scrollHeight;
+  }
+
+  // ---------- packets ----------
+  function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
+
+  function animatePackets(packets) {
+    const dur = 900 / state.speed;
+    packets.forEach((p, k) => {
+      const a = nodesById[p.from], b = nodesById[p.to];
+      if (!a || !b) { console.error('packet with unknown node', p); return; }
+      const line = edgeEls[p.from + '>' + p.to];
+      if (line) line.classList.add('hot');
+      const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
+      const g = el('g', { class: 'pkt', opacity: 0 });
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', { x: 14, y: -12 }, p.label));
+      gPkts.append(g);
+      const start = performance.now() + k * dur * 0.6;
+      const frame = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e},${a.y + (b.y - a.y) * e})`);
+        g.setAttribute('opacity', now < start ? 0 : 1);
+        if (t < 1) state.anim.push(requestAnimationFrame(frame));
+      };
+      state.anim.push(requestAnimationFrame(frame));
+    });
+  }
+
+  // ---------- narration ----------
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
+  }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
+
+  let speaking = false;
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    speaking = false;
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
+    speaking = true;
+    synth.speak(u);
+  }
+
+  function setNarration(on) {
+    state.narrate = on;
+    store('wt-narrate', on ? 'on' : 'off');
+    const b = $('#narrate');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
+    b.setAttribute('aria-pressed', on);
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
+  }
+
+  // ---------- playback ----------
+  function schedule(afterSpeech) {
+    clearTimeout(state.timer);
+    if (state.narrate && speaking && !afterSpeech) return;     // wait for the sentence to finish
+    const delay = state.narrate ? 600 : Math.max(1800, 2600 / state.speed);
+    state.timer = setTimeout(next, delay);
+  }
+
+  function next() {
+    const steps = scenario().steps;
+    if (state.step < steps.length - 1) show(state.step + 1);
+    else if (state.scenario < W.scenarios.length - 1 && $('#autoNext').checked) select(state.scenario + 1);
+    else pause();
+  }
+
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
+
+  $('#play').onclick = () => (state.playing ? pause() : play());
+  $('#prev').onclick = () => { pause(); show(state.step - 1); };
+  $('#next').onclick = () => { pause(); show(state.step + 1); };
+  $('#restart').onclick = () => { pause(); select(state.scenario); };
+  $('#narrate').onclick = () => setNarration(!state.narrate);
+  $('#speed').value = String(state.speed);
+  $('#speed').onchange = e => { state.speed = +e.target.value; store('wt-speed', state.speed); };
+  $('#progress').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pause();
+    show(Math.floor(((e.clientX - r.left) / r.width) * scenario().steps.length));
+  };
+
+  // ---------- themes ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store('sd-theme', t);
+    document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('on', b.dataset.setTheme === t));
+  }
+  document.querySelectorAll('[data-set-theme]').forEach(b => (b.onclick = () => setTheme(b.dataset.setTheme)));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); show(state.step + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); show(state.step - 1); }
+    else if (e.key.toLowerCase() === 'n') setNarration(!state.narrate);
+    else if (e.key.toLowerCase() === 't') {
+      const order = ['light', 'medium', 'dark'];
+      setTheme(order[(order.indexOf(document.documentElement.dataset.theme) + 1) % 3]);
+    }
+  });
+
+  // ---------- start ----------
+  $('#title').textContent = W.title;
+  $('#subtitle').textContent = W.subtitle || '';
+  document.title = W.title + ' — walkthrough';
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  setNarration(state.narrate);
+  const hash = location.hash.replace('#', '');
+  const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
+  select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
+
+  // test hook: lets automated checks walk every step
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
+})();
+
+</script>
+</body>
+</html>

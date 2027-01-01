@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: reservation-service, app.kubernetes.io/part-of: hotel-reservation }
+    includeSelectors: true
+resources: [deployment.yaml, service.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: reservation-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.hotel-reservation-data:5432/hotel?connectTimeout=3&socketTimeout=20
+      - DB_POOL=10          # 12 pods x 10 connections = 120: PostgreSQL's max_connections must be above this
+      - REDIS_HOST=redis.hotel-reservation-data
+      - REDIS_PORT=6379
+      - PAYMENTS_URL=https://payments.example.com
+# Secret "reservation-service-secrets" (db-username, db-password, token-secret) is created by the platform and never committed.
+# Every pod runs every job; row locks make that safe, so there is no leader to elect.

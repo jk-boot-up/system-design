@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Object storage</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="interview-guide">Interview guide</h1>
+<p>&quot;Design an object store like S3.&quot; The question looks like a question about files. It is a question about <strong>what happens when disks break</strong>, and about <strong>the order of two writes</strong>: bytes and name.</p>
+<h2 id="questions-to-ask-first">Questions to ask first <a class="headerlink" href="#questions-to-ask-first" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it changes the design</th>
+<th>Assume, if nobody says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How large are the objects, and how many are small?</td>
+<td>small ones cost metadata and requests, large ones cost disk and network</td>
+<td>median 100 KB, a few up to 5 TB; most bytes in objects over 10 MB</td>
+</tr>
+<tr>
+<td>How much data, how many requests?</td>
+<td>number of disks, and whether one database is enough</td>
+<td>1 PB, 2,000 reads and 400 writes per second</td>
+</tr>
+<tr>
+<td>How durable?</td>
+<td>copies or erasure coding, and how fast to rebuild</td>
+<td>eleven nines a year per object</td>
+</tr>
+<tr>
+<td>Must a listing show a write at once?</td>
+<td>decides the metadata store</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Can objects be changed in place?</td>
+<td>if yes, this is another system</td>
+<td>no, only replaced</td>
+</tr>
+<tr>
+<td>One region or several?</td>
+<td>latency of each write</td>
+<td>one region with three zones</td>
+</tr>
+</tbody>
+</table>
+<p>Say what you leave out: billing, access lists, life-cycle rules.</p>
+<h2 id="a-plan-for-45-minutes">A plan for 45 minutes <a class="headerlink" href="#a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>Questions, and the interface: PUT, GET with range, DELETE, LIST, upload in parts</td>
+</tr>
+<tr>
+<td>5–10</td>
+<td>Estimate</td>
+</tr>
+<tr>
+<td>10–18</td>
+<td>The picture: gateway, metadata, storage nodes. A write and a read, step by step</td>
+</tr>
+<tr>
+<td>18–30</td>
+<td>The core: how the bytes survive. Copies or coding, placement, quorum, repair</td>
+</tr>
+<tr>
+<td>30–38</td>
+<td>One deep dive the interviewer chooses: small files, consistency, upload in parts, garbage</td>
+</tr>
+<tr>
+<td>38–43</td>
+<td>What breaks, and what you see on the dashboard</td>
+</tr>
+<tr>
+<td>43–45</td>
+<td>Growth to 100 times, and what you would do next</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-estimate-aloud">The estimate, aloud <a class="headerlink" href="#the-estimate-aloud" title="Permanent link">#</a></h2>
+<ul>
+<li>1 PB of user data with 4+2 is 1.5 PB on disk. With 20% free space and disks of 16 TB: 1.5 PB / 0.8 / 16 TB = 118 disks. With three copies it would be 235. &quot;That is why everybody codes.&quot;</li>
+<li>2,000 reads per second of 500 KB on average: 1 GB per second, or 8 Gbit/s. Two or three gateways carry that; plan six.</li>
+<li>Stripes of 4 MiB: 1 PB / 4.2 MB = 240 million rows. At about 150 bytes: 36 GB. Fits one database with replicas.</li>
+<li>118 disks at 2% failures per year: 2 to 3 disks die each year. With 118,000 disks it would be 6 or 7 each day. Repair is then not an exception but a steady load.</li>
+<li>Rebuilding 16 TB takes reading 64 TB. Over all other disks at 20 MB/s each: 64 TB / (117 × 20 MB/s) = 7.6 hours. <strong>More nodes make repair faster</strong>, because each stripe lies somewhere else.</li>
+</ul>
+<h2 id="the-core-trade-off">The core trade-off <a class="headerlink" href="#the-core-trade-off" title="Permanent link">#</a></h2>
+<p>Three copies: 3 bytes per byte, survive two losses, a read asks one disk, a repair reads what it writes. 4+2: 1.5 bytes, survive the same two losses, but a read asks four disks and a repair reads four times what it writes. So: <strong>code what is large and cold,
+copy what is small and hot.</strong> Then name the sentence that shows depth: replication is the special case k = 1, so one code path does both.</p>
+<p>Be honest about durability. &quot;Eleven nines&quot; comes from a model with independent failures. In real life software errors, operators and shared power are more likely. What helps against them: zones, versions, slow deletes, checksums.</p>
+<h2 id="deep-dives">Deep dives <a class="headerlink" href="#deep-dives" title="Permanent link">#</a></h2>
+<p><strong>Which comes first, the bytes or the name?</strong> The bytes. A crash in between leaves garbage, which can be found. The other order leaves a name that points to nothing: data loss from the customer's view. And before the bytes, a note that an upload has begun,
+so that the garbage is easy to find.</p>
+<p><strong>How do you find a shard on a disk with a hundred million of them?</strong> Not with a file each. Append them to large files, keep the offsets in memory, read with one access. Then talk about deletion: tombstones, compaction, and the trap that a tombstone thrown away
+too early brings deleted data back.</p>
+<p><strong>When is a write confirmed?</strong> With k + 1 shards on disk. With k alone, a single failure loses confirmed data. With all, the slowest disk decides. The missing shard is a task in the same transaction.</p>
+<p><strong>How do you read when a node is slow, not dead?</strong> Ask for another shard after a short time and calculate. The code helps the tail latency, not only durability.</p>
+<p><strong>How do you know that data is still good?</strong> Checksum from the entrance to the disk, checked at each read; a scrub that reads everything in the background; an audit that compares names with bytes.</p>
+<p><strong>How does listing with folders work?</strong> There are no folders, only sorted keys. A delimiter groups them, and the scan jumps over each group. Without the jump, one folder with ten million objects makes the listing of its parent slow.</p>
+<p><strong>What does complete do for an upload in parts?</strong> It writes rows: part 1 starts at byte 0, part 2 at byte 100 million. No byte moves. It is idempotent, because the client may lose the answer after waiting an hour for the upload.</p>
+<h2 id="more-questions-with-short-answers">More questions, with short answers <a class="headerlink" href="#more-questions-with-short-answers" title="Permanent link">#</a></h2>
+<ul>
+<li><em>A node was down for ten minutes and comes back. What now?</em> Nothing. That is why we wait 15 minutes before rebuilding.</li>
+<li><em>Twenty nodes vanish at once?</em> The network, not the disks. A brake stops the rebuild; otherwise the system finishes itself off with copy traffic.</li>
+<li><em>Two clients write the same key?</em> The last commit wins. If they need more: <code>If-Match</code>, compared inside the transaction.</li>
+<li><em>Someone reads while the object is deleted?</em> The bytes stay for some minutes after the name is gone.</li>
+<li><em>What if the metadata grows out of one database?</em> Split by bucket and key range. A write touches one key, so no transaction crosses shards. A listing walks through neighbouring ranges.</li>
+<li><em>One key is read 100,000 times per second?</em> A cache or a content delivery network in front; the version makes objects cachable for ever. Below that, more copies of hot objects.</li>
+<li><em>Billions of objects of 1 KB?</em> Put them into the metadata row, or pack many into one stripe. The fixed cost per object, not the bytes, is the problem.</li>
+<li><em>Could the same content be stored once?</em> By a hash as the name of the blob, with a reference count. It saves much for backups and little for photos, and it can tell an attacker whether a file exists. Not across customers.</li>
+<li><em>Several regions?</em> Commit in one region, copy with the change feed, tell the customer the delay. Synchronous writes over regions cost a round trip of 80 ms or more each.</li>
+<li><em>Encryption?</em> A key per object, wrapped by a master key in a key service. Deleting the key deletes the object everywhere, also in backups.</li>
+</ul>
+<h2 id="common-mistakes">Common mistakes <a class="headerlink" href="#common-mistakes" title="Permanent link">#</a></h2>
+<ul>
+<li>Putting the bytes into the database, or the metadata onto the nodes without saying how listing works.</li>
+<li>Saying &quot;three replicas&quot; and stopping there: no word about repair, and none about the price.</li>
+<li>Naming erasure coding without knowing what a read with a missing shard costs.</li>
+<li>Forgetting garbage: failed uploads, replaced objects, parts that nobody completed.</li>
+<li>Treating durability and availability as one. An object that cannot be read for an hour is not lost.</li>
+<li>Rebuilding at once when a node is silent.</li>
+<li>Promising eleven nines with all shards in one rack.</li>
+</ul>
+<h2 id="try-it-here">Try it here <a class="headerlink" href="#try-it-here" title="Permanent link">#</a></h2>
+<p><code>./run.sh demo</code> shows a flipped bit, two dead nodes and a rebuild in about two minutes. In the walkthrough, &quot;Any four of six&quot; calculates with real numbers from the code.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

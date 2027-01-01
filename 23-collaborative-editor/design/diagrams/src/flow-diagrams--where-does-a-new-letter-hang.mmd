@@ -1,0 +1,6 @@
+flowchart TD
+  S[Type between left and next] --> Q{Does left have<br/>a right child?}
+  Q -->|no| R[Right child of left]
+  Q -->|yes| L[Left child of next]
+  R --> W[Send name, parent, side, text]
+  L --> W

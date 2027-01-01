@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API catalogue</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Proximity service</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="api-catalogue">API catalogue</h1>
+<p>All bodies are JSON. Errors are problem details (RFC 9457, &quot;Problem Details for HTTP APIs&quot;) with a stable <code>code</code>:</p>
+<pre><code class="language-json">{&quot;type&quot;:&quot;urn:problem:version-conflict&quot;,&quot;title&quot;:&quot;Precondition Failed&quot;,&quot;status&quot;:412,&quot;detail&quot;:&quot;the place was changed since you read it; read it again&quot;,&quot;code&quot;:&quot;version-conflict&quot;}
+</code></pre>
+<h2 id="places-service">Places service <a class="headerlink" href="#places-service" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Who</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/v1/places/nearby?lat&amp;lng&amp;radius&amp;category&amp;limit&amp;count</code></td>
+<td>anybody</td>
+<td><code>radius</code> 1 to 50000 m (1000), <code>limit</code> 1 to 50 (20). <code>count=true</code> also gives <code>matched</code>, the number of all places inside</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/places/nearest?lat&amp;lng&amp;category&amp;limit</code></td>
+<td>anybody</td>
+<td>The nearest <code>limit</code> (10) within 50 km</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/places/{id}</code></td>
+<td>anybody</td>
+<td>One place, from the primary database</td>
+</tr>
+<tr>
+<td><code>POST /api/v1/places</code></td>
+<td>signed in</td>
+<td>Header <code>Idempotency-Key</code> required. 201 when added, 200 when this key had already added it, 422 when the key was used for a different place</td>
+</tr>
+<tr>
+<td><code>PUT /api/v1/places/{id}</code></td>
+<td>owner</td>
+<td>Header <code>If-Match</code> with the version seen. 412 when it is not the current one</td>
+</tr>
+<tr>
+<td><code>DELETE /api/v1/places/{id}</code></td>
+<td>owner</td>
+<td>204</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/index</code></td>
+<td>anybody</td>
+<td>Name, size and age of this node's index</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/compare?lat&amp;lng&amp;radius&amp;category</code></td>
+<td>only with <code>PLACES_COMPARE</code></td>
+<td>The same question to three indexes and PostGIS, with the cells opened</td>
+</tr>
+<tr>
+<td><code>POST /api/v1/dev/token</code></td>
+<td>only with <code>PLACES_DEV_TOKENS</code></td>
+<td>A token for any name</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-bash">curl 'http://localhost:21200/api/v1/places/nearby?lat=48.2&amp;lng=11.6&amp;radius=500&amp;limit=1&amp;count=true'
+</code></pre>
+<pre><code class="language-json">{&quot;matched&quot;:782,&quot;partial&quot;:false,&quot;places&quot;:[{&quot;place&quot;:{&quot;id&quot;:105360,&quot;name&quot;:&quot;Maple Bridge grocery&quot;,&quot;category&quot;:&quot;grocery&quot;,&quot;lat&quot;:48.1997689,&quot;lng&quot;:11.5998773,&quot;version&quot;:1},&quot;distanceMetres&quot;:27}]}
+</code></pre>
+<ul>
+<li><code>partial: true</code>: the database does not answer and some names were not in the cache; the list is shorter than it should be.</li>
+<li><code>matched</code> is null without <code>count=true</code>. Counting means checking every place in the circle, which in a dense city is hundreds of times the work (<a href="adr/0003-stop-when-enough.html">decision 0003</a>).</li>
+<li>The answer has <code>Cache-Control: private, max-age=30</code>: the address holds a position, so shared caches must not keep it. Apps should round to 4 decimals (11 m) before they ask.</li>
+<li>A <code>PUT</code> that is sent again after a lost answer returns the changed place, not 412, as long as nobody changed it in between.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>invalid-request</code></td>
+<td>400</td>
+<td>The <code>detail</code> says which value and what is allowed</td>
+</tr>
+<tr>
+<td><code>not-signed-in</code></td>
+<td>401</td>
+<td>No token, or it is wrong or too old</td>
+</tr>
+<tr>
+<td><code>not-your-place</code></td>
+<td>403</td>
+<td></td>
+</tr>
+<tr>
+<td><code>place-not-found</code></td>
+<td>404</td>
+<td></td>
+</tr>
+<tr>
+<td><code>version-conflict</code></td>
+<td>412</td>
+<td>Read again, show the difference, try again</td>
+</tr>
+<tr>
+<td><code>key-reused</code></td>
+<td>422</td>
+<td>A programming error in the client</td>
+</tr>
+<tr>
+<td><code>version-required</code></td>
+<td>428</td>
+<td><code>If-Match</code> is missing</td>
+</tr>
+<tr>
+<td><code>store-unavailable</code></td>
+<td>503</td>
+<td>With <code>Retry-After</code>. Send the same request again, with the same key</td>
+</tr>
+</tbody>
+</table>
+<h2 id="friends-service">Friends service <a class="headerlink" href="#friends-service" title="Permanent link">#</a></h2>
+<p>All requests need a token. The person is always the one in the token; no request can name another &quot;me&quot;.</p>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/v1/friends</code></td>
+<td>The people who agreed on both sides</td>
+</tr>
+<tr>
+<td><code>PUT /api/v1/friends/{user}</code></td>
+<td><code>{&quot;state&quot;:&quot;asked&quot;}</code> or <code>{&quot;state&quot;:&quot;friends&quot;}</code>. The same answer whether the other person exists or not</td>
+</tr>
+<tr>
+<td><code>DELETE /api/v1/friends/{user}</code></td>
+<td>204; ends it for both</td>
+</tr>
+<tr>
+<td><code>GET</code>, <code>PUT /api/v1/me/sharing</code></td>
+<td><code>{&quot;mode&quot;:&quot;OFF&quot;}</code>, <code>APPROXIMATE</code> or <code>EXACT</code>. 503 <code>hide-incomplete</code> when the old position could not be removed at once</td>
+</tr>
+<tr>
+<td><code>POST /api/v1/friends/nearby</code> with <code>{&quot;lat&quot;,&quot;lng&quot;}</code></td>
+<td>The friends within 5 km now. A POST, so that no position gets into an access log</td>
+</tr>
+</tbody>
+</table>
+<h3 id="websocket-wsfriends">WebSocket <code>/ws/friends</code> <a class="headerlink" href="#websocket-wsfriends" title="Permanent link">#</a></h3>
+<p>The app speaks first:</p>
+<pre><code class="language-json">{&quot;type&quot;:&quot;hello&quot;,&quot;token&quot;:&quot;…&quot;}
+{&quot;type&quot;:&quot;position&quot;,&quot;lat&quot;:48.2105,&quot;lng&quot;:11.6005}
+</code></pre>
+<p>The node answers:</p>
+<pre><code class="language-json">{&quot;type&quot;:&quot;welcome&quot;,&quot;user&quot;:&quot;mara&quot;,&quot;nearbyMetres&quot;:5000.0,&quot;sharing&quot;:&quot;APPROXIMATE&quot;}
+{&quot;type&quot;:&quot;friend&quot;,&quot;user&quot;:&quot;ilo&quot;,&quot;near&quot;:true,&quot;lat&quot;:48.2,&quot;lng&quot;:11.6,&quot;distanceMetres&quot;:1170,&quot;approximate&quot;:false,&quot;at&quot;:1798761600000}
+{&quot;type&quot;:&quot;friend&quot;,&quot;user&quot;:&quot;ilo&quot;,&quot;near&quot;:false}
+{&quot;type&quot;:&quot;status&quot;,&quot;state&quot;:&quot;interrupted&quot;}
+</code></pre>
+<p>Each <code>friend</code> message replaces everything said about this friend before. Messages in between may be missing; the newest is always right.</p>
+<table>
+<thead>
+<tr>
+<th>Close code</th>
+<th>Meaning</th>
+<th>What the app does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1012</td>
+<td>The node stops</td>
+<td>Connect again after a random time up to 10 s</td>
+</tr>
+<tr>
+<td>1013</td>
+<td>A store did not answer</td>
+<td>Connect again, waiting longer each time</td>
+</tr>
+<tr>
+<td>4400</td>
+<td>Message not understood</td>
+<td>A programming error: do not connect again</td>
+</tr>
+<tr>
+<td>4401</td>
+<td>No valid token within 5 s</td>
+<td>Get a new token</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

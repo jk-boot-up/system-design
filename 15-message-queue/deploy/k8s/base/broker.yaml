@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: Service
+metadata: { name: broker, labels: { app.kubernetes.io/name: broker } }
+spec:
+  clusterIP: None                       # every pod has its own address: a client must reach the leader, not just any broker
+  publishNotReadyAddresses: true        # brokers find each other before they are ready
+  selector: { app.kubernetes.io/name: broker }
+  ports: [ { name: queue, port: 9092 }, { name: http, port: 8080 } ]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: broker, labels: { app.kubernetes.io/name: broker } }
+spec:
+  serviceName: broker
+  replicas: 3
+  podManagementPolicy: Parallel         # after a power cut all brokers must come back together: each may wait for the other's data
+  updateStrategy: { type: RollingUpdate }
+  selector: { matchLabels: { app.kubernetes.io/name: broker } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: broker, app.kubernetes.io/part-of: message-queue }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /metrics, prometheus.io/port: "8080" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, fsGroupChangePolicy: OnRootMismatch, seccompProfile: { type: RuntimeDefault } }
+      terminationGracePeriodSeconds: 60 # hands over the leadership and flushes
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector: { matchLabels: { app.kubernetes.io/name: broker } }
+              topologyKey: kubernetes.io/hostname
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: broker } }
+      containers:
+        - name: broker
+          image: message-queue/broker:0.1.0
+          ports: [ { name: queue, containerPort: 9092 }, { name: http, containerPort: 8080 } ]
+          env:
+            - { name: NAMESPACE, valueFrom: { fieldRef: { fieldPath: metadata.namespace } } }
+            - { name: POD_NAME, valueFrom: { fieldRef: { fieldPath: metadata.name } } }
+            # The number of the broker comes from the host name (broker-2). In a cluster with zones set QUEUE_ZONE from the node label;
+            # without it all brokers count as one zone and the scheduler alone spreads them.
+            - { name: QUEUE_HOST, value: $(POD_NAME).broker.$(NAMESPACE).svc.cluster.local }
+            - { name: QUEUE_CONTROLLER_HOST, value: controller-0.controller }
+            - { name: QUEUE_MAX_LAG_MS, value: "10000" }
+            - { name: QUEUE_GROUP_SESSION_MS, value: "20000" }
+            - { name: JAVA_OPTS, value: "-XX:MaxRAMPercentage=40 -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError" }    # the rest of the memory is page cache
+            - { name: QUEUE_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: message-queue-secrets, key: client-secret } } }
+            - { name: QUEUE_CLUSTER_SECRET, valueFrom: { secretKeyRef: { name: message-queue-secrets, key: cluster-secret } } }
+            - { name: QUEUE_ADMIN_TOKEN, valueFrom: { secretKeyRef: { name: message-queue-secrets, key: admin-token } } }
+            - { name: QUEUE_LOG, value: json }
+          resources:
+            requests: { cpu: 2, memory: 4Gi }
+            limits: { memory: 4Gi }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 10, failureThreshold: 6 }
+          startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes: [ { name: tmp, emptyDir: {} } ]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 500Gi } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: broker }
+spec:
+  maxUnavailable: 1                     # with three copies and two required, one broker at a time may be away
+  selector: { matchLabels: { app.kubernetes.io/name: broker } }

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ad click aggregation</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Ad click aggregation</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="ad-click-aggregation">Ad click aggregation</h1>
+<p>Advertisers pay for clicks, so each click has to be counted once: not twice after a crash, not zero times because a phone was offline, and not at all if a program made it. This folder counts clicks per ad and minute from a Kafka log,
+shows them within a second or two, says exactly when a minute is final, and corrects the bill later from the raw log.</p>
+<p>Java 25 · Kafka 4.1 · PostgreSQL 18 · Spring Boot 4.2 for the two web services, plain Java for the stream.</p>
+<p><strong>See it move:</strong> <a href="design/walkthrough/index.html">animated walkthrough</a>, read aloud.</p>
+<h2 id="run-it">Run it <a class="headerlink" href="#run-it" title="Permanent link">#</a></h2>
+<pre><code class="language-bash">./run.sh up      # three services, Kafka and PostgreSQL; at most 1.9 GB of memory
+./run.sh demo    # the story in the terminal: a copy, a crawler, a killed worker, an offline phone, a corrected bill
+./run.sh load    # one minute of load, then: is every click counted exactly once?
+./run.sh test    # unit tests, tests on real stores, smoke test
+./run.sh down    # stop everything and delete its data
+</code></pre>
+<p><a href="PREREQUISITES.html">Prerequisites</a> · <a href="STATUS.html">Status: what was run and what was not</a></p>
+<h2 id="what-to-look-at-first">What to look at first <a class="headerlink" href="#what-to-look-at-first" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>If you want to know</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>why a crash cannot count twice</td>
+<td><code>CheckpointStore.save</code>, and <a href="design/adr/0002-position-and-counts-in-one-transaction.html">ADR 0002</a></td>
+</tr>
+<tr>
+<td>when a minute is over</td>
+<td><code>PartitionAggregator.accept</code>, and <a href="design/adr/0003-watermark-delay.html">ADR 0003</a></td>
+</tr>
+<tr>
+<td>how one very hot ad is handled</td>
+<td><code>SplitPlanner</code>, <code>SplitTable</code>, and <a href="design/adr/0004-split-hot-ads-by-impression-time.html">ADR 0004</a></td>
+</tr>
+<tr>
+<td>how old bills are corrected</td>
+<td><code>Recount</code>, <code>ReplayStore.publish</code>, and <a href="design/adr/0006-replay-with-the-same-rules.html">ADR 0006</a></td>
+</tr>
+<tr>
+<td>the whole design</td>
+<td><a href="design/README.html">design documents</a>, beginning with the <a href="design/01-high-level-design.html">high-level design</a></td>
+</tr>
+<tr>
+<td>how to talk about it for 45 minutes</td>
+<td><a href="design/16-interview-guide.html">interview guide</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="layout">Layout <a class="headerlink" href="#layout" title="Permanent link">#</a></h2>
+<pre><code>20-ad-click-aggregation/
+├─ run.sh                       the one command
+├─ services/click-collector     HTTP to Kafka: signature, pseudonyms, routing, spill file
+├─ services/click-aggregator    core/ the algorithms · stream/ the worker · replay/ the recount · store/ PostgreSQL
+├─ services/report-api          counts, bills, reasons, replays; reads only
+├─ tests/e2e                    smoke test and its tools
+├─ tests/performance            load test and results
+├─ deploy/compose, deploy/k8s   local stack; Kubernetes base with dev and prod
+└─ design                       specification, diagrams, decisions, animation
+</code></pre>
+<p>Ports on 127.0.0.1: collector 21080, reports 21081, workers 21082 and 21083 (metrics, <code>/hot</code>), PostgreSQL 21032, Kafka 21092.</p>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not <a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Runs here</th>
+<th>Why, and what stands in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The whole path with two workers, crash, outage and replay</td>
+<td>yes</td>
+<td>–</td>
+</tr>
+<tr>
+<td>10,000 clicks per second for a minute</td>
+<td>yes</td>
+<td>see <a href="tests/performance/results.html">results</a></td>
+</tr>
+<tr>
+<td>A billion clicks a day</td>
+<td>the rate yes, the storage no</td>
+<td>a peak of 58,000 clicks per second needs about 6 brokers; 7 days with 3 copies are 5 TB. The arithmetic is in <a href="design/14-capacity-and-performance.html">capacity</a></td>
+</tr>
+<tr>
+<td>Kafka with 3 brokers and 3 copies</td>
+<td>no</td>
+<td>each broker needs about 600 MB, and the stack would not fit into 2.2 GB. One broker stands in; the manifests ask for 3 copies, 2 of them in sync. So the loss of a broker is not tested here</td>
+</tr>
+<tr>
+<td>64 partitions, 8 workers</td>
+<td>no</td>
+<td>they would run, but 4 processor cores would measure only themselves. 8 partitions and 2 workers show the same behaviour</td>
+</tr>
+<tr>
+<td>The Kubernetes manifests</td>
+<td>rendered only</td>
+<td>a cluster beside this stack does not fit into the memory</td>
+</tr>
+<tr>
+<td>An ad server and a shop</td>
+<td>no</td>
+<td>the endpoint <code>/v1/dev/impressions</code> signs links; the redirect goes to an address that does not exist</td>
+</tr>
+<tr>
+<td>Raw data for years</td>
+<td>no</td>
+<td>Kafka keeps 7 days. Older corrections need the raw log in object storage, which is described but not built</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

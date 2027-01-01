@@ -1,0 +1,72 @@
+# Local stack: PostGIS, Redis, two nodes of each service. Together at most 1.8 GB of memory. Ports only on this computer.
+name: proximity-service
+
+x-places: &places
+  build: ../../services/places-service
+  image: proximity/places-service:0.1.0
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  mem_limit: 384m
+  environment: &places-env
+    DB_URL: jdbc:postgresql://postgres:5432/places
+    DB_USER: places
+    DB_PASSWORD: places
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    PLACES_TOKEN_SECRET: local-development-secret-local-development-secret
+    PLACES_DEV_TOKENS: "true"               # local only
+    PLACES_SEED: ${PLACES_SEED:-200000}
+    PLACES_INDEX: ${PLACES_INDEX:-cells}
+    JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+
+x-friends: &friends
+  build: ../../services/friends-service
+  image: proximity/friends-service:0.1.0
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  mem_limit: 320m
+  environment:
+    DB_URL: jdbc:postgresql://postgres:5432/friends
+    DB_USER: friends
+    DB_PASSWORD: friends
+    REDIS_URI: redis://redis:6379
+    FRIENDS_TOKEN_SECRET: local-development-secret-local-development-secret
+    FRIENDS_DEV_TOKENS: "true"              # local only
+    JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+
+services:
+  postgres:
+    image: imresamu/postgis:18-3.6.1-alpine3.23     # the community image that also exists for ARM processors
+    environment: { POSTGRES_DB: places, POSTGRES_USER: places, POSTGRES_PASSWORD: places }
+    command: postgres -c shared_buffers=96MB -c max_connections=60
+    volumes: ["./init-databases.sh:/docker-entrypoint-initdb.d/90-databases.sh:ro"]
+    ports: ["127.0.0.1:21232:5432"]
+    mem_limit: 320m
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U friends -d friends"], interval: 3s, timeout: 3s, retries: 40 }
+
+  redis:
+    image: redis:8.4.8-alpine
+    # Everything in here can be made again: no persistence, and the oldest entries go when it is full.
+    command: redis-server --save "" --appendonly no --maxmemory 48mb --maxmemory-policy allkeys-lru
+    ports: ["127.0.0.1:21279:6379"]
+    mem_limit: 80m
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, timeout: 3s, retries: 20 }
+
+  places-1:
+    <<: *places
+    ports: ["127.0.0.1:21200:8080"]
+    environment: { <<: *places-env, PLACES_COMPARE: "true" }     # this node also answers the cell explorer
+
+  places-2:
+    <<: *places
+    ports: ["127.0.0.1:21201:8080"]
+
+  friends-1:
+    <<: *friends
+    ports: ["127.0.0.1:21210:8080"]
+
+  friends-2:
+    <<: *friends
+    ports: ["127.0.0.1:21211:8080"]

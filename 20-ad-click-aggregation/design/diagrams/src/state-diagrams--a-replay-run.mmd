@@ -1,0 +1,8 @@
+stateDiagram-v2
+  [*] --> RUNNING
+  RUNNING --> PUBLISHED: small change, or forced
+  RUNNING --> HELD: change over the limit
+  RUNNING --> FAILED: an error, or the next run finds it dead
+  PUBLISHED --> [*]
+  HELD --> [*]
+  FAILED --> [*]

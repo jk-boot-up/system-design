@@ -1,0 +1,22 @@
+spring:
+  application.name: settlement-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:22132/settlement}
+    username: ${DB_USER:auction}
+    password: ${DB_PASSWORD:auction}
+    hikari:
+      maximum-pool-size: 5
+      connection-timeout: 3000
+      connection-init-sql: SET lock_timeout = '2s'; SET statement_timeout = '5s'
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+logging.structured.format.console: ${LOG_FORMAT:ecs}
+settlement:
+  handover-secret: ${AUCTION_HANDOVER_SECRET:}
+  retry-wait: ${SETTLEMENT_RETRY_WAIT:1h}

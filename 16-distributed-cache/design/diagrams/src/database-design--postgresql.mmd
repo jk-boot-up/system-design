@@ -1,0 +1,16 @@
+erDiagram
+  products {
+    bigint id PK
+    text name "1 to 200 characters"
+    text description
+    bigint price_cents "not negative"
+    bigint version "plus one with each change"
+    timestamptz updated_at
+  }
+  cache_invalidations {
+    bigint id PK
+    text cache_key "product:v1:42"
+    timestamptz not_before "when the relay may take it"
+    int attempts
+  }
+  products ||..o{ cache_invalidations : "a change writes a note in the same transaction"

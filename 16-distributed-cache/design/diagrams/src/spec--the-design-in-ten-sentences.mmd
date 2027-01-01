@@ -1,0 +1,16 @@
+flowchart LR
+  U[Shoppers] --> A1[catalog-api, one process]
+  U --> A2[catalog-api, another process]
+  subgraph ring [Cache cluster, one ring]
+    N1[cache-1]
+    N2[cache-2]
+    N3[cache-3]
+    N1 <-. pings, votes, copies .-> N2
+    N2 <-. pings, votes, copies .-> N3
+    N3 <-. pings, votes, copies .-> N1
+  end
+  A1 -- straight to the owner --> N2
+  A2 -- straight to the owner --> N2
+  A1 -. owner is silent: the copy .-> N3
+  A1 -- on a miss, one of all --> D[(PostgreSQL)]
+  A2 -- changes and the relay --> D

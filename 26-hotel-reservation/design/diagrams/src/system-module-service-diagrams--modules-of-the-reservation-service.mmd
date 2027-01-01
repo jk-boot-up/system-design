@@ -1,0 +1,13 @@
+flowchart TD
+  api --> booking
+  api --> search
+  api --> lab
+  booking --> inventory
+  booking --> store
+  booking --> payments
+  booking --> events
+  booking --> search
+  search --> store
+  events --> store
+  lab --> inventory
+  booking & search & store --> core

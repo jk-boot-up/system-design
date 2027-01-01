@@ -1,0 +1,35 @@
+store:
+  block: 2h
+  retention: 15d
+  retentionBytes: 60000000000
+  maxSeries: 1000000
+  downsample:
+    - {resolution: 5m, retention: 90d}
+    - {resolution: 1h, retention: 730d}
+scrape:
+  interval: 15s
+  timeout: 10s
+  sampleLimit: 10000
+  jobs:
+    - {job: metrics-server, targets: ["metrics-server-0.metrics-server-pods:8080", "metrics-server-1.metrics-server-pods:8080"]}
+    - {job: alert-router, targets: ["alert-router:8080"]}
+rules:
+  interval: 15s
+  alert:
+    - name: TargetDown
+      expr: up == 0
+      for: 2m
+      labels: {severity: page}
+      annotations: {summary: "{{ labels.instance }} of {{ labels.job }} does not answer"}
+    - name: SeriesNearLimit
+      expr: store_head_series > 800000
+      for: 15m
+      labels: {severity: ticket}
+      annotations: {summary: "{{ labels.instance }} holds {{ value }} series"}
+    - name: Watchdog
+      expr: sum(up) >= 0
+      labels: {severity: none}
+      annotations: {summary: "Always firing. If this message stops, the monitoring is broken."}
+alerting:
+  routers: ["http://alert-router:8080/api/v1/alerts"]
+  resend: 1m

@@ -1,0 +1,26 @@
+flowchart TB
+  subgraph clients [Callers]
+    G[Guest]
+    D[Front desk]
+  end
+  subgraph node [reservation-service, every node the same]
+    API[api<br/>tokens · problems]
+    S[search]
+    B[booking<br/>hold · pay · cancel · front desk]
+    I[inventory<br/>counters]
+    J[jobs<br/>expire · settle · refund · audit]
+    E[events<br/>relay · messages]
+  end
+  PG[(PostgreSQL)]
+  R[(Redis)]
+  P[Payment provider]
+  G & D --> API
+  API --> S & B
+  B --> I
+  J --> B
+  S --> R
+  S -. on a miss .-> PG
+  I --> PG
+  B --> P
+  E --> PG
+  E --> R

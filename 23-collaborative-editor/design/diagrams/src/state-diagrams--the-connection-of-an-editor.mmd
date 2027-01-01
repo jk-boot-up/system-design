@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> connecting
+  connecting --> online: welcome
+  connecting --> offline: no answer
+  online --> offline: connection lost, server stops, too slow
+  offline --> connecting: after a random wait that grows up to 15 s
+  connecting --> refused: no access, bad token, no such document
+  online --> refused: access taken away, document deleted
+  refused --> [*]

@@ -1,0 +1,18 @@
+flowchart LR
+  net([Internet]) --> gw[Gateway: TLS, rate limits]
+  subgraph ns [namespace proximity-service]
+    ps["places-service<br/>3 to 30 pods, 4 GB each"]
+    fs["friends-service<br/>3 to 60 pods"]
+  end
+  subgraph data [namespace proximity-data]
+    pp[(places primary)] --> pr[(places replicas)]
+    dc[(details cache)]
+    po[("positions: Redis<br/>no eviction")]
+    fp[(friends primary)]
+  end
+  gw --> ps & fs
+  ps -->|writes| pp
+  ps -->|feed, details| pr
+  ps --> dc
+  fs --> po
+  fs --> fp

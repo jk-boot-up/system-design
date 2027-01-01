@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed lock service</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="16-interview-guide">16 Interview guide</h1>
+<h2 id="questions-to-ask-at-the-start">Questions to ask at the start <a class="headerlink" href="#questions-to-ask-at-the-start" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it matters</th>
+<th>Assumed here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Is the lock for saving work, or for correctness?</td>
+<td>It decides everything. For saving work, one Redis key is enough</td>
+<td>Correctness</td>
+</tr>
+<tr>
+<td>How long are locks held?</td>
+<td>Microseconds belong into one process, seconds to hours belong here</td>
+<td>Seconds to hours</td>
+</tr>
+<tr>
+<td>How many clients, how many changes?</td>
+<td>One group or many</td>
+<td>50,000 sessions, 4,000 changes a second</td>
+</tr>
+<tr>
+<td>What do the locks protect? Can it compare a number?</td>
+<td>Without that, no lock is completely safe</td>
+<td>A database, yes</td>
+</tr>
+<tr>
+<td>How long may others wait after a crash?</td>
+<td>The length of the lease</td>
+<td>10 s</td>
+</tr>
+<tr>
+<td>Should clients wait in line, or give up?</td>
+<td>Queue and notification</td>
+<td>Both</td>
+</tr>
+<tr>
+<td>One region or several?</td>
+<td>Every change crosses the distance between a majority</td>
+<td>One region, three zones</td>
+</tr>
+</tbody>
+</table>
+<p>Asking the first question out loud is worth more than any diagram that follows.</p>
+<h2 id="a-plan-for-45-minutes">A plan for 45 minutes <a class="headerlink" href="#a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>Topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>The questions above; name the promise: &quot;never two holders in the table, and tokens for the rest&quot;</td>
+</tr>
+<tr>
+<td>5–8</td>
+<td>The estimate</td>
+</tr>
+<tr>
+<td>8–12</td>
+<td>The interface: session, acquire with a request number, release with a token</td>
+</tr>
+<tr>
+<td>12–20</td>
+<td>One machine first: table, lease, token. Then: this machine dies</td>
+</tr>
+<tr>
+<td>20–30</td>
+<td>The log on five machines; how a change becomes final; how a leader is elected</td>
+</tr>
+<tr>
+<td>30–38</td>
+<td><strong>The frozen client.</strong> Draw the time line. Show the fence in the store, on the read too</td>
+</tr>
+<tr>
+<td>38–43</td>
+<td>Renewals and reads without the log; limits; several groups</td>
+</tr>
+<tr>
+<td>43–45</td>
+<td>What you left out, and what you would measure first</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-estimate">The estimate <a class="headerlink" href="#the-estimate" title="Permanent link">#</a></h2>
+<ul>
+<li>50,000 sessions, a lease of 10 s, a renewal every 3.3 s: 50,000 / 3.33 = <strong>15,000 renewals a second</strong>.</li>
+<li>2,000 locks taken and released each second: <strong>4,000 entries a second</strong>, about 104 bytes each: 0.4 MB/s, times four followers: 1.7 MB/s from the leader.</li>
+<li>State: 50,000 sessions × about 75 bytes + 20,000 held locks × about 80 bytes = <strong>5.4 MB</strong>. It fits in memory a thousand times over.</li>
+</ul>
+<p>The finding: storage and bandwidth do not matter. What matters is the number of disk writes, which group commit solves, and the number of renewals, which should
+stay out of the log.</p>
+<h2 id="the-central-trade-off">The central trade-off <a class="headerlink" href="#the-central-trade-off" title="Permanent link">#</a></h2>
+<p><em>How sure do we want to be, and what do we pay in delay and machines?</em></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>One Redis key</th>
+<th>A row in a database</th>
+<th>Replicated log</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Survives a machine</td>
+<td>no, or with luck</td>
+<td>with a failover</td>
+<td>yes, two of five</td>
+</tr>
+<tr>
+<td>Token</td>
+<td>no</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Queue</td>
+<td>no</td>
+<td>no</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Take and release here, 16 clients</td>
+<td>@REDIS@</td>
+<td>@PG@</td>
+<td>@RAFT@</td>
+</tr>
+<tr>
+<td>Machines</td>
+<td>1</td>
+<td>1 to 2</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<p>And the sentence that belongs with it: <em>none of the three protects against a frozen client. The store has to help.</em></p>
+<h2 id="deep-dives">Deep dives <a class="headerlink" href="#deep-dives" title="Permanent link">#</a></h2>
+<p><strong>Why is a lease with a check before the write not enough?</strong> Because time can pass between the check and the write: a garbage collection, a suspended
+virtual machine, a network that delivers late. Making the gap smaller makes the accident rarer. Comparing a number in the store removes it.
+<code>run.sh demo</code> freezes a real process in exactly this gap. Without the comparison the stock is 150, with it 180.</p>
+<p><strong>Is it enough if the write carries the token?</strong> No. The new holder reads, the old one writes with its older token, and the store has not yet seen the newer one. So
+the new holder shows its token when it reads. This detail separates those who have read about fencing from those who have used it.</p>
+<p><strong>When is an entry committed?</strong> When a majority has it on disk <em>and</em> it belongs to the present term. Copies of an entry from an earlier term do not
+count by themselves: a later leader may still replace it. That is why a new leader writes a marker entry at once. The marker settles everything before it.</p>
+<p><strong>How do you stop two leaders?</strong> You do not. A cut-off leader may believe in itself for up to two seconds. It just cannot <em>do</em> anything: changes need a majority,
+and so do reads and renewals. Two leaders in the <em>same term</em> are impossible, since each node votes once per term and writes its vote to disk first.</p>
+<p><strong>What does a new leader know about leases?</strong> Only that the sessions exist. It gives all of them a full lease from now on. That can only be too long, and too long means
+waiting, not damage.</p>
+<p><strong>The client got no answer. What now?</strong> It asks again with the same request number. If it holds the lock, it gets the same token. And a copy that arrives after
+the release is refused, because its number is not new. Ask interviewers whether they want to see this; most systems get it wrong.</p>
+<p><strong>What if 1,000 clients wait for one lock?</strong> They wait in a queue in the table. A release and the next grant are one entry, and one client wakes up. If all of them were
+told &quot;it is free&quot;, each release would cause 1,000 requests of which 999 fail.</p>
+<h2 id="questions-that-may-follow">Questions that may follow <a class="headerlink" href="#questions-that-may-follow" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How would you add shared locks?</td>
+<td>Several holders per lock, each with a token. The queue grants all shared requests at its head together. A writer that waits must stop later readers from passing, or it waits for ever</td>
+</tr>
+<tr>
+<td>How would you change the members?</td>
+<td>One node at a time, as an entry in the log. Old and new majority then always share a node. A new node first catches up without a vote</td>
+</tr>
+<tr>
+<td>Why five and not four?</td>
+<td>Four also survive only one failure, and have one more node that can fail</td>
+</tr>
+<tr>
+<td>How do you get 100 times the load?</td>
+<td>Several groups, names divided by hash. A token must then never be compared between groups, so a lock may move only together with its counter</td>
+</tr>
+<tr>
+<td>Can a follower answer reads?</td>
+<td>Old ones, yes. Exact ones only after asking the leader how far it is, which saves the leader little</td>
+</tr>
+<tr>
+<td>Clocks?</td>
+<td>No time of day is compared. Only two durations on two steady clocks, for the lease. If one clock ran 10 % fast, a lease of 10 s would be off by a second; a careful client stops that much earlier</td>
+</tr>
+<tr>
+<td>Two regions?</td>
+<td>A majority must be in one of them, and losing that one stops the service. Use three, and accept their distance as the delay of every change</td>
+</tr>
+<tr>
+<td>How do you test it?</td>
+<td>The same code in a simulated world with one seed. And test the test: with disks that lie, it must find errors</td>
+</tr>
+<tr>
+<td>Why not lock the data in the database?</td>
+<td>If everything is in one database, do exactly that</td>
+</tr>
+<tr>
+<td>What about deadlock?</td>
+<td>Take locks in the order of their names, or wait only for a limited time. The service does not search for cycles</td>
+</tr>
+</tbody>
+</table>
+<h2 id="common-mistakes">Common mistakes <a class="headerlink" href="#common-mistakes" title="Permanent link">#</a></h2>
+<ol>
+<li>Talking for 30 minutes about the choice of leader, and never mentioning the frozen client.</li>
+<li>&quot;The lease is 30 seconds, so it is safe.&quot;</li>
+<li>Reading the lock from a follower and acting on it.</li>
+<li>Writing every renewal to the log.</li>
+<li>A lock with an expiry, but no check on release whether it is still one's own.</li>
+<li>Making the cluster larger to make it faster. It gets slower.</li>
+<li>Comparing times of day from two machines.</li>
+<li>Reporting &quot;failed&quot; after a timeout, when the honest answer is &quot;unknown&quot;.</li>
+</ol>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

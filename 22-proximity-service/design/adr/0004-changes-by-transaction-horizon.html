@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0004: Nodes follow the table by transaction horizon</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Proximity service</a>
+  <span class="src">0004-changes-by-transaction-horizon.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="0004-nodes-follow-the-table-by-transaction-horizon">0004: Nodes follow the table by transaction horizon</h1>
+<p>Status: accepted</p>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>Every places node holds a copy of the index (see <a href="0001-index-in-the-memory-of-each-node.html">0001</a>). When an owner adds, moves or removes a place, all nodes must learn of it within about a
+second, and none may miss it: a missed change stays wrong until the node restarts, and nobody notices.</p>
+<p>The usual recipe, &quot;read the rows with a number higher than the last one I saw&quot;, has a hole. Numbers are given out when a transaction <em>starts writing</em>,
+but rows become visible when it <em>commits</em>. Transaction 100 (a slow import) and 101 (a click) run together. 101 commits first; the reader sees 101 and
+remembers it. Then 100 commits. The reader asks for &quot;higher than 101&quot; for ever and never sees 100. A timestamp column has the same hole.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Highest number or timestamp seen</td>
+<td>Loses changes, rarely and silently</td>
+</tr>
+<tr>
+<td>The same, but read the last minute again each time</td>
+<td>Two polls a second repeat a minute of changes 120 times; still loses an import that takes longer than the minute</td>
+</tr>
+<tr>
+<td>One lock around every write, so that numbers and commits have the same order</td>
+<td>Correct; all writers wait for each other, an import blocks every owner</td>
+</tr>
+<tr>
+<td><code>LISTEN/NOTIFY</code></td>
+<td>Quick, but a node that was disconnected for a moment has lost the messages, so a second way is needed anyway; does not work on replicas</td>
+</tr>
+<tr>
+<td>Logical decoding, for example Debezium with Kafka</td>
+<td>Correct and right for many consumers; a connector, a broker and a schema to operate, for one consumer</td>
+</tr>
+<tr>
+<td><strong>Transaction horizon</strong></td>
+<td>One extra column; a long transaction delays all changes behind it</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>Each row stores the id of the transaction that wrote it last (<code>changed_by_tx</code>, set by a trigger, so a person with a SQL prompt cannot forget it). A poll asks
+PostgreSQL for <code>pg_snapshot_xmin</code>: the oldest transaction that is still running. Everything before it is finished. The node reads the rows in
+<code>[last horizon, new horizon)</code> and then remembers the new horizon. Rows are never deleted, only marked, because a deleted row could not be read. A trigger refuses
+<code>DELETE</code>.</p>
+<p>At the start a node notes the horizon <em>before</em> it loads the table. Changes made during the load are read twice, and putting a point twice is the same as once.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>No change is lost. <code>PlacesIT.aSlowTransactionIsNotLostByTheHorizonAndIsLostByANaiveCursor</code> runs both readers side by side.</li>
+<li>It also holds on a streaming replica: <code>ReplicaIT</code> shows it with a real one. The feed therefore reads from <code>DB_READ_URL</code> in production.</li>
+<li>Freshness is one poll (500 ms) plus the longest running write transaction plus replica lag. An import of ten minutes in one transaction stops the news for ten
+minutes, for everything. Imports must commit in portions; the metric <code>places.index.age.seconds</code> does not show this, so the runbook says how to look for it.</li>
+<li>After a restore into a new cluster the transaction ids start again. A node keeps its horizon only in memory and loads everything at its start, so
+restarting the nodes after a restore is enough.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<p>With several consumers (search, analytics, partners) the decoding pipeline pays for itself. If writes are rare and short, one advisory lock is the simplest correct
+answer. If a change may be seen a day late, rebuild a file each night and skip all of this: many real place directories do exactly that.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

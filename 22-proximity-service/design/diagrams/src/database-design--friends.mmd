@@ -1,0 +1,12 @@
+erDiagram
+  FRIEND_LINKS {
+    text from_user PK
+    text to_user PK
+    timestamptz created_at
+  }
+  SHARING {
+    text user_id PK
+    text mode "EXACT, APPROXIMATE, OFF"
+    bigint epoch "plus 1 with every change"
+  }
+  SHARING ||--o{ FRIEND_LINKS : "from_user"

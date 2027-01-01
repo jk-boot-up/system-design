@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: friends-service
+  labels: { app.kubernetes.io/name: friends-service }
+spec:
+  replicas: 3
+  selector: { matchLabels: { app.kubernetes.io/name: friends-service } }
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: friends-service }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      # Each pod holds thousands of open connections. They are closed with code 1012 at the stop and come back to other pods.
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: friends-service } }
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: app
+          image: proximity/friends-service:0.1.0
+          ports: [ { name: http, containerPort: 8080 } ]
+          envFrom: [ { configMapRef: { name: friends-service } } ]
+          env:
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: friends-service-secrets, key: db-username } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: friends-service-secrets, key: db-password } } }
+            - { name: FRIENDS_TOKEN_SECRET, valueFrom: { secretKeyRef: { name: friends-service-secrets, key: token-secret } } }
+          resources:
+            requests: { cpu: "500m", memory: 768Mi }
+            limits: { memory: 768Mi }
+          startupProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 2, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 10, failureThreshold: 6 }
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: {} } ]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: friends-service
+spec:
+  selector: { app.kubernetes.io/name: friends-service }
+  ports: [ { name: http, port: 80, targetPort: http } ]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: friends-service
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: friends-service }
+  minReplicas: 3
+  maxReplicas: 60
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 60 } }
+  behavior:
+    scaleDown: { stabilizationWindowSeconds: 600, policies: [ { type: Pods, value: 1, periodSeconds: 120 } ] }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: friends-service
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: friends-service } }

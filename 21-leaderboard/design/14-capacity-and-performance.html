@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 Capacity and performance</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Leaderboard</a>
+  <span class="src">14-capacity-and-performance.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="14-capacity-and-performance">14 Capacity and performance</h1>
+<h2 id="from-users-to-load">From users to load <a class="headerlink" href="#from-users-to-load" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Arithmetic</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scores a day</td>
+<td>10,000,000 players × 5 rounds</td>
+<td>50,000,000</td>
+</tr>
+<tr>
+<td>Scores a second, average</td>
+<td>50,000,000 ÷ 86,400</td>
+<td>579</td>
+</tr>
+<tr>
+<td>Scores a second, evening peak</td>
+<td>579 × 5</td>
+<td>2,894</td>
+</tr>
+<tr>
+<td>Transactions at peak</td>
+<td>2 per round (start, score)</td>
+<td>5,787 a second</td>
+</tr>
+<tr>
+<td>Reads a day</td>
+<td>10,000,000 × 10 looks × 3 calls</td>
+<td>300,000,000</td>
+</tr>
+<tr>
+<td>Reads a second</td>
+<td>300,000,000 ÷ 86,400</td>
+<td>3,472</td>
+</tr>
+<tr>
+<td>Reads at peak</td>
+<td>3,472 × 5</td>
+<td>17,361 a second</td>
+</tr>
+<tr>
+<td>of these ranks, a third</td>
+<td>17,361 ÷ 3</td>
+<td>5,787 a second</td>
+</tr>
+</tbody>
+</table>
+<h2 id="storage">Storage <a class="headerlink" href="#storage" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Arithmetic</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One row of <code>submission</code></td>
+<td>24 header + 16 run id + 12 player + 8 score + 16 two times + 8 status + padding ≈ 90 bytes, and about 40 bytes in the primary key</td>
+<td>130 bytes</td>
+</tr>
+<tr>
+<td>Scores a year</td>
+<td>50,000,000 × 130 bytes × 365</td>
+<td>2.4 TB</td>
+</tr>
+<tr>
+<td>Entries on open boards</td>
+<td>30 million season + 20 million week + 10 million day</td>
+<td>60 million</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>60,000,000 × @@BYTES@@ bytes (measured)</td>
+<td>@@REDISGB@@ GB</td>
+</tr>
+<tr>
+<td><code>board_best</code></td>
+<td>60,000,000 × @@PGBYTES@@ bytes with both indexes (measured)</td>
+<td>@@PGGB@@ GB</td>
+</tr>
+</tbody>
+</table>
+<p>The history needs partitions and cheap storage for old months. The boards fit into the memory of a few ordinary servers.</p>
+<h2 id="bandwidth">Bandwidth <a class="headerlink" href="#bandwidth" title="Permanent link">#</a></h2>
+<p>A head with ten rows is about 1 KB, a rank 0.3 KB, neighbours 0.7 KB: together 2 KB per look. At peak 17,361 ÷ 3 × 2 KB = 11.6 MB a second, about 93 megabits. Not a concern.</p>
+<h2 id="nodes">Nodes <a class="headerlink" href="#nodes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Arithmetic</th>
+<th>Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Redis</td>
+<td>memory: @@REDISGB@@ GB at 3 GB each and 75 % full</td>
+<td>@@REDISN@@ servers, 16 shards</td>
+</tr>
+<tr>
+<td>Redis, work</td>
+<td>5,787 ranks × 5 % near the top × 16 shards + 5,787 neighbours × 16 + 2,894 raises × 2 = @@REDISCALLS@@ calls a second</td>
+<td>one core does several times that</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>5,787 short transactions a second</td>
+<td>one primary with fast disks, one standby</td>
+</tr>
+<tr>
+<td>Service</td>
+<td>@@NODEARITH@@</td>
+<td>@@NODEN@@, three at least for safety</td>
+</tr>
+</tbody>
+</table>
+<p>The 5 % is an assumption: how many of those who ask are among the best 10,000. Neighbours are always exact, and that makes them the larger part of the work in Redis. If it grows too large, show the neighbours only on demand.</p>
+<h2 id="measured-here">Measured here <a class="headerlink" href="#measured-here" title="Permanent link">#</a></h2>
+<p>Full output, machine and commands are in <a href="../tests/performance/results.html">the results</a>. All parts, load generator included, share 8 cores.</p>
+<p>@@TABLE@@</p>
+<table>
+<thead>
+<tr>
+<th>Other measurements</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Filling all shards from PostgreSQL</td>
+<td>@@ENTRIES@@ entries in @@REBUILD@@</td>
+</tr>
+<tr>
+<td>Memory of both Redis servers</td>
+<td>@@REDISMB@@</td>
+</tr>
+<tr>
+<td>Rank by counting in SQL, places 100 / 500,000 / 990,000</td>
+<td>@@SQL100@@ / @@SQL500@@ / @@SQL990@@ ms</td>
+</tr>
+<tr>
+<td>Skip list, a million players: rank / move</td>
+<td>1.6 µs / 2.5 µs</td>
+</tr>
+<tr>
+<td>Estimate from the summary</td>
+<td>0.45 µs, mean error 0.36 %</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-limits-it">What limits it <a class="headerlink" href="#what-limits-it" title="Permanent link">#</a></h2>
+<p>@@LIMITS@@</p>
+<h2 id="ten-times-more">Ten times more <a class="headerlink" href="#ten-times-more" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>100 million scores a day and more.</strong> 29,000 at peak are too many commits for one primary. Put a log in front, partitioned by player, and write bests in batches of a few hundred. The answer to the player then says &quot;received&quot;, and the board follows within a second.</li>
+<li><strong>600 million entries</strong>: about @@REDIS10@@ GB, so ten times the Redis servers. Filling an empty shard from the database no longer takes seconds. Give each shard a replica, and keep the filling for the case that both are lost.</li>
+<li>Exact ranks now ask over a hundred shards. Lower <code>exact-up-to</code>, or keep a separate small sorted set with only the best 10,000 of all shards.</li>
+</ul>
+<h2 id="a-hundred-times-more">A hundred times more <a class="headerlink" href="#a-hundred-times-more" title="Permanent link">#</a></h2>
+<ul>
+<li>One board for everybody loses its meaning; people compare themselves with their region or league. Cut by group first. Each group is again the system described here.</li>
+<li>The estimate keeps working: its size grows with the logarithm of the board. 25 million players in one shard need fewer than 850 kept places.</li>
+<li>The history belongs in object storage and is read by analytics, not by this service.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cell explorer</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f7f8fa; --card: #fff; --ink: #1c2430; --soft: #5b6675; --line: #d8dee6; --accent: #1f6feb; --in: #0b7a4b; --out: #a9b2bf; --cell: #c2410c; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #10151c; --card: #18202a; --ink: #e6ebf2; --soft: #9aa7b8; --line: #2c3744; --accent: #6ea8fe; --in: #4ade80; --out: #56616f; --cell: #fb923c; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; max-width: 1240px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 22px; margin: 0; } p { color: var(--soft); margin: 4px 0 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 8px; cursor: crosshair; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  select, input[type=range] { width: 100%; font: inherit; } select { padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 4px; text-align: right; border-bottom: 1px solid var(--line); } th { color: var(--soft); font-weight: 500; font-size: 13px; } th:first-child, td:first-child { text-align: left; }
+  tbody tr { cursor: pointer; } tbody tr.on { color: var(--accent); font-weight: 700; } tbody tr:focus-visible { outline: 2px solid var(--accent); }
+  #agree { margin: 12px 0 0; font-weight: 600; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="card"><h1>Cell explorer</h1><p>Click the map to search there. Orange cells are what the index opened; green places are inside the circle, grey ones are not.</p><canvas id="map" width="1200" height="1200" aria-label="Map of the search circle, the opened cells and the places"></canvas></section>
+  <section class="card">
+    <label for="region">Region</label>
+    <select id="region">
+      <option value="48.20,11.60">Velmora: dense city</option><option value="-33.40,18.90">Tarnwick: town</option><option value="23.50,12.00">Sahl Desert: almost empty</option>
+      <option value="-16.80,179.99">Lantern Reach: on the 180th meridian</option><option value="89.60,20.00">Frostholm: near the pole</option>
+    </select>
+    <label for="radius">Radius: <span id="metres"></span></label><input id="radius" type="range" min="2" max="4.69" step="0.01" value="3.2">
+    <table><thead><tr><th>Index</th><th>cells</th><th>checked</th><th>found</th><th>µs</th></tr></thead><tbody id="ways"></tbody></table>
+    <p id="agree" role="status"></p>
+    <p>Checked means that the distance to the place was computed. PostGIS does this inside the database and does not tell. The first answers after a start are slow, until the Java compiler has done its work.</p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id), R = 6371008.7714, rad = d => d * Math.PI / 180;
+let centre = [48.2, 11.6], chosen = 'cells', last = null, timer;
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const radius = () => Math.round(10 ** +$('radius').value);
+// Azimuthal projection around the centre: distances from the centre are true, so the circle stays a circle, also at the pole and the 180th meridian.
+function project(lat, lng) {
+  const [a, o] = centre, p = rad(lat), q = rad(a), l = rad(lng - o);
+  const c = Math.acos(Math.max(-1, Math.min(1, Math.sin(q) * Math.sin(p) + Math.cos(q) * Math.cos(p) * Math.cos(l)))), k = c < 1e-12 ? 1 : c / Math.sin(c);
+  return [R * k * Math.cos(p) * Math.sin(l), R * k * (Math.cos(q) * Math.sin(p) - Math.sin(q) * Math.cos(p) * Math.cos(l))];
+}
+function unproject(x, y) {
+  const [a, o] = centre, c = Math.hypot(x, y) / R, q = rad(a);
+  if (c < 1e-12) return centre;
+  const lat = Math.asin(Math.cos(c) * Math.sin(q) + y / R * Math.sin(c) * Math.cos(q) / c), lng = rad(o) + Math.atan2(x / R * Math.sin(c) / c, Math.cos(c) * Math.cos(q) - y / R * Math.sin(c) / c * Math.sin(q));
+  return [lat * 180 / Math.PI, ((lng * 180 / Math.PI + 540) % 360) - 180];
+}
+const scale = () => 1200 / (radius() * 4.4);
+function draw() {
+  const g = $('map').getContext('2d'), s = scale(), at = (lat, lng) => { const [x, y] = project(lat, lng); return [600 + x * s, 600 - y * s]; };
+  g.fillStyle = css('--bg'); g.fillRect(0, 0, 1200, 1200);
+  if (!last) return;
+  const way = last.ways.find(w => w.index === chosen);
+  g.lineWidth = 3; g.strokeStyle = css('--cell'); g.fillStyle = css('--cell');
+  for (const ring of way.rings) {
+    g.beginPath();
+    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; for (let k = 0; k < 24; k++) { let d = b.lng - a.lng; if (chosen === 'cells') d = ((d + 540) % 360) - 180; const [x, y] = at(a.lat + (b.lat - a.lat) * k / 24, a.lng + d * k / 24); i + k ? g.lineTo(x, y) : g.moveTo(x, y); } });
+    g.closePath(); g.globalAlpha = .13; g.fill(); g.globalAlpha = 1; g.stroke();
+  }
+  for (const p of last.places) { const [x, y] = at(p.lat, p.lng), inside = Math.hypot(x - 600, y - 600) <= radius() * s; g.fillStyle = css(inside ? '--in' : '--out'); g.beginPath(); g.arc(x, y, inside ? 4.5 : 3.5, 0, 7); g.fill(); }
+  g.strokeStyle = css('--accent'); g.lineWidth = 5; g.beginPath(); g.arc(600, 600, radius() * s, 0, 7); g.stroke();
+}
+async function ask() {
+  $('metres').textContent = radius() >= 1000 ? (radius() / 1000).toFixed(1) + ' km' : radius() + ' m';
+  const r = await fetch(`/api/v1/compare?lat=${centre[0].toFixed(6)}&lng=${centre[1].toFixed(6)}&radius=${radius()}`);
+  if (!r.ok) { $('agree').textContent = r.status === 404 ? 'Start the service with PLACES_COMPARE=true to use this page.' : 'The service answered ' + r.status; return; }
+  last = await r.json();
+  $('ways').replaceChildren(...last.ways.map(w => {
+    const tr = document.createElement('tr'); tr.className = w.index === chosen ? 'on' : '';
+    for (const v of [w.index, w.index === 'postgis' ? '–' : w.cells, w.index === 'postgis' ? '–' : w.checked, w.matched, w.micros]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+    if (w.index !== 'postgis') { tr.tabIndex = 0; tr.onclick = () => { chosen = w.index; ask(); }; tr.onkeydown = e => { if (e.key === 'Enter') tr.onclick(); }; }
+    return tr;
+  }));
+  $('agree').textContent = last.allAgree ? 'All four give the same answer.' : 'The answers differ!';
+  draw();
+}
+$('region').onchange = e => { centre = e.target.value.split(',').map(Number); ask(); };
+$('radius').oninput = () => { draw(); clearTimeout(timer); timer = setTimeout(ask, 120); };
+$('map').onclick = e => { const b = e.target.getBoundingClientRect(), s = scale() * b.width / 1200; centre = unproject((e.clientX - b.left - b.width / 2) / s, (b.height / 2 - (e.clientY - b.top)) / s); ask(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+ask();
+</script>
+</body>
+</html>

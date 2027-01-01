@@ -1,0 +1,9 @@
+flowchart TB
+  subgraph repo [This folder]
+    N[services/lock-node<br/>the cluster member]
+    C[services/lock-client<br/>library, worker, load test, comparison]
+  end
+  C -->|HTTP| N
+  N -->|TCP between nodes| N
+  C -->|SQL| P[(PostgreSQL)]
+  C -->|only to compare| R[(Redis)]

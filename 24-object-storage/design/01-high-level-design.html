@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High-level design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Object storage</a>
+  <span class="src">01-high-level-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="high-level-design">High-level design</h1>
+<h2 id="the-idea-in-five-sentences">The idea in five sentences <a class="headerlink" href="#the-idea-in-five-sentences" title="Permanent link">#</a></h2>
+<p>Bytes and names are kept apart. The gateway cuts an object into stripes, codes each stripe into six shards, and puts them on six storage nodes in three zones. When enough shards are on disk, one database
+transaction makes the object visible under its name. A reader looks up the name, fetches four shards per stripe, and calculates what is missing. In the background, damaged and lost shards are written anew,
+and garbage is removed.</p>
+<h2 id="parts">Parts <a class="headerlink" href="#parts" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Parts diagram" src="diagrams/high-level-design--parts.light.svg" data-light="diagrams/high-level-design--parts.light.svg" data-dark="diagrams/high-level-design--parts.dark.svg" loading="lazy"></figure>
+<p><strong>object-gateway</strong> (Java 25, Spring Boot 4.2) checks signatures, cuts and codes data, chooses nodes, and commits. It keeps no state, so any number can run. The same program holds the maintenance jobs:
+node watcher, repairer, cleaner, auditor. A switch turns them off for instances that serve users.</p>
+<p><strong>storage-node</strong> (Java 25, only the JDK) keeps shards in append-only volume files and an index in memory. It checks checksums, scrubs itself and compacts its files. It does not know what an object is, and it never
+calls anybody.</p>
+<p><strong>PostgreSQL</strong> holds the metadata. It decides who wins when two writers meet.</p>
+<h2 id="a-write">A write <a class="headerlink" href="#a-write" title="Permanent link">#</a></h2>
+<ol>
+<li>The gateway checks the signature, the bucket and its owner.</li>
+<li>It inserts a blob row in the state <code>PENDING</code>. This is the note that lets the cleaner find leftovers.</li>
+<li>It reads 4 MiB, computes two parity shards and six checksums, and sends six shards at once. Meanwhile it reads the next 4 MiB.</li>
+<li>Each node appends its shard, syncs, and confirms. Five confirmations are enough.</li>
+<li>In one transaction the blob becomes <code>LIVE</code>, the stripes are recorded, the new version becomes the latest and the old one becomes garbage.</li>
+<li>Only now the client gets its 200.</li>
+</ol>
+<p>The order matters. If the name were committed first, a crash would leave a name without bytes: a lost object. This way round, a crash leaves bytes without a name: garbage that can be collected.</p>
+<h2 id="a-read">A read <a class="headerlink" href="#a-read" title="Permanent link">#</a></h2>
+<ol>
+<li>The gateway finds the latest version, its parts and its stripes. A range needs only the stripes that it touches.</li>
+<li>For each stripe it asks the nodes that hold the data shards. No calculation is needed, because the data shards are the data.</li>
+<li>If a node is down, a checksum is wrong, or a shard takes longer than 300 ms, it asks for others. Any four of six are enough.</li>
+<li>It compares each shard with the checksum in the stripe row and sends the bytes on.</li>
+</ol>
+<h2 id="small-objects">Small objects <a class="headerlink" href="#small-objects" title="Permanent link">#</a></h2>
+<p>An object of at most 128 KiB is one stripe with the scheme 1+2: three identical shards in three zones. A reader asks one of them at random. All other code is the same, because a Reed–Solomon code with one data shard
+is replication.</p>
+<h2 id="what-happens-in-the-background">What happens in the background <a class="headerlink" href="#what-happens-in-the-background" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>How often</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Watch</td>
+<td>each second</td>
+<td>asks all nodes for a sign of life; silent for 5 s: down; for 15 min: lost, and its shards get repair tasks</td>
+</tr>
+<tr>
+<td>Repair</td>
+<td>each second, if there is work</td>
+<td>rebuilds shards, the weakest stripes first</td>
+</tr>
+<tr>
+<td>Clean</td>
+<td>every 5 s</td>
+<td>aborts old uploads, removes shards of deleted and abandoned blobs</td>
+</tr>
+<tr>
+<td>Audit</td>
+<td>every 10 min</td>
+<td>compares metadata and nodes in both directions</td>
+</tr>
+<tr>
+<td>Scrub</td>
+<td>on each node, all the time at 8 MB/s</td>
+<td>reads all shards and compares checksums</td>
+</tr>
+<tr>
+<td>Compaction</td>
+<td>on each node, every 30 s</td>
+<td>rewrites volumes that are at least half garbage</td>
+</tr>
+</tbody>
+</table>
+<p>All jobs can run on several gateways at once. Tasks are rows that are claimed with <code>for update skip locked</code>; the audit takes a lease, so only one runs at a time.</p>
+<h2 id="the-decisions-behind-it">The decisions behind it <a class="headerlink" href="#the-decisions-behind-it" title="Permanent link">#</a></h2>
+<p>The main ones are <a href="adr/0001-erasure-coding-and-copies.html">erasure coding for large data and copies for small</a>, <a href="adr/0002-append-only-volumes.html">append-only volume files</a>, and
+<a href="adr/0003-metadata-in-a-relational-database.html">metadata in one relational database</a>. Each record says what would change our mind.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 API catalogue</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Metrics and monitoring</a>
+  <span class="src">09-api-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="09-api-catalogue">09 API catalogue</h1>
+<h2 id="metrics-server-port-20900-and-20901-here">metrics-server (port 20900 and 20901 here) <a class="headerlink" href="#metrics-server-port-20900-and-20901-here" title="Permanent link">#</a></h2>
+<p>If <code>API_TOKEN</code> is set, everything under <code>/api/</code> needs <code>Authorization: Bearer &lt;token&gt;</code>. Errors are problem details (RFC 9457, <code>application/problem+json</code>) with a sentence that says what to do.</p>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>What it does</th>
+<th>Errors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /</code></td>
+<td>page with graphs, alerts, targets, blocks</td>
+<td></td>
+</tr>
+<tr>
+<td><code>GET /api/v1/query?query=&amp;time=</code></td>
+<td>a value for one moment; without <code>time</code>, now</td>
+<td>400 mistake in the query, 422 too many samples, 503 four queries are running</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/query_range?query=&amp;start=&amp;end=&amp;step=</code></td>
+<td>a graph; times in seconds, step as <code>15</code> or <code>15s</code>; at most 11 000 steps</td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/labels</code></td>
+<td>all label names</td>
+<td></td>
+</tr>
+<tr>
+<td><code>GET /api/v1/label/&lt;name&gt;/values</code></td>
+<td>all values of a label</td>
+<td>404</td>
+</tr>
+<tr>
+<td><code>POST /api/v1/push?job=&amp;instance=[&amp;time=]</code></td>
+<td>samples in the text format; each line needs a time, or <code>time</code> is given for all</td>
+<td>400, 413 above 8 MB</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/targets</code></td>
+<td>every target with state, duration, samples and the reason of a failure</td>
+<td></td>
+</tr>
+<tr>
+<td><code>GET /api/v1/rules</code></td>
+<td>the rules and what is wrong with them</td>
+<td></td>
+</tr>
+<tr>
+<td><code>GET /api/v1/alerts</code></td>
+<td>alerts that are pending, firing, or ended less than 15 minutes ago</td>
+<td></td>
+</tr>
+<tr>
+<td><code>GET /api/v1/status/store</code></td>
+<td>head, log, and each block with samples and bytes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>GET /api/v1/status/cardinality</code></td>
+<td>the ten metrics with the most series, the ten labels with the most values</td>
+<td></td>
+</tr>
+<tr>
+<td><code>GET /metrics</code></td>
+<td>the server's own metrics</td>
+<td></td>
+</tr>
+<tr>
+<td><code>GET /health/live</code>, <code>/health/ready</code></td>
+<td>process alive; ready for traffic (503 while stopping)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="examples">Examples <a class="headerlink" href="#examples" title="Permanent link">#</a></h3>
+<pre><code>curl -s -G http://127.0.0.1:20900/api/v1/query --data-urlencode 'query=sum by (route) (rate(http_requests_total[1m]))'
+
+printf 'backup_bytes 123\n' | curl -s --data-binary @- \
+  &quot;http://127.0.0.1:20900/api/v1/push?job=backup&amp;instance=db1&amp;time=$(date +%s)&quot;
+{&quot;status&quot;:&quot;success&quot;,&quot;data&quot;:{&quot;stored&quot;:1,&quot;duplicate&quot;:0,&quot;out_of_order&quot;:0,&quot;out_of_bounds&quot;:0,&quot;series_limit&quot;:0}}
+</code></pre>
+<p>The second answer lists what happened to each sample. A push is safe to repeat: the second time the sample is counted as <code>duplicate</code>.</p>
+<h3 id="the-query-language">The query language <a class="headerlink" href="#the-query-language" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Supported</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Selectors</td>
+<td><code>name{a=&quot;x&quot;, b!=&quot;y&quot;, c=~&quot;p.*&quot;, d!~&quot;q&quot;}</code>, <code>[5m]</code>, <code>offset 1h</code></td>
+</tr>
+<tr>
+<td>Over a range</td>
+<td><code>rate</code>, <code>increase</code>, <code>irate</code>, <code>delta</code>, <code>avg_</code>, <code>min_</code>, <code>max_</code>, <code>sum_</code>, <code>count_</code>, <code>last_over_time</code></td>
+</tr>
+<tr>
+<td>Others</td>
+<td><code>histogram_quantile</code>, <code>absent</code>, <code>abs</code>, <code>time</code></td>
+</tr>
+<tr>
+<td>Over series</td>
+<td><code>sum</code>, <code>avg</code>, <code>min</code>, <code>max</code>, <code>count</code>, <code>topk</code>, <code>bottomk</code>, <code>quantile</code>, with <code>by</code> or <code>without</code></td>
+</tr>
+<tr>
+<td>Between results</td>
+<td><code>+ - * / %</code>, <code>== != &gt; &lt; &gt;= &lt;=</code> with <code>bool</code>, <code>and or unless</code>, with <code>on</code> or <code>ignoring</code></td>
+</tr>
+</tbody>
+</table>
+<p>Grafana can use the server as a Prometheus data source when its HTTP method is set to GET.</p>
+<h2 id="alert-router-port-20902">alert-router (port 20902) <a class="headerlink" href="#alert-router-port-20902" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>What it does</th>
+<th>Errors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /api/v1/alerts</code></td>
+<td>reports from metrics servers, see document 10</td>
+<td>400</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/alerts</code></td>
+<td>what the router knows, and who reported it</td>
+<td></td>
+</tr>
+<tr>
+<td><code>POST /api/v1/silences</code> with <code>{&quot;match&quot;:{&quot;alertname&quot;:&quot;X&quot;},&quot;minutes&quot;:60,&quot;by&quot;:&quot;jo&quot;,&quot;reason&quot;:&quot;planned&quot;}</code></td>
+<td>keeps matching alerts quiet; 201 with the id</td>
+<td>400 without a label, a name, a reason or an end</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/silences</code>, <code>DELETE /api/v1/silences/&lt;id&gt;</code></td>
+<td>list; end one early (204)</td>
+<td>404</td>
+</tr>
+<tr>
+<td><code>GET /metrics</code>, <code>/health/live</code>, <code>/health/ready</code></td>
+<td>as above</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="demo-shop-port-20903-only-for-trying-things-out">demo-shop (port 20903), only for trying things out <a class="headerlink" href="#demo-shop-port-20903-only-for-trying-things-out" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /faults?errorRate=0.3&amp;latencyMs=800&amp;down=true&amp;users=2000&amp;rps=100</code></td>
+<td>breaks the shop in the chosen way; <code>?clear</code> repairs it</td>
+</tr>
+<tr>
+<td><code>GET /fleet/&lt;n&gt;/metrics</code></td>
+<td>a made-up machine with 500 series</td>
+</tr>
+<tr>
+<td><code>GET /inbox</code>, <code>DELETE /inbox</code>, <code>POST /inbox/broken?value=true</code></td>
+<td>the pager: read, empty, put out of order</td>
+</tr>
+</tbody>
+</table>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

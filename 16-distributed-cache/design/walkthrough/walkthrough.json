@@ -1,0 +1,2446 @@
+{
+ "title": "Distributed cache",
+ "subtitle": "Where a key lives, who may load it, and what happens when a node dies, is cut off, or joins",
+ "nodes": [
+  {
+   "id": "users",
+   "label": "Shoppers",
+   "kind": "client",
+   "tech": "browsers",
+   "x": 130,
+   "y": 80
+  },
+  {
+   "id": "editor",
+   "label": "Editor",
+   "kind": "client",
+   "tech": "changes prices",
+   "x": 130,
+   "y": 215
+  },
+  {
+   "id": "a",
+   "label": "Catalogue A",
+   "kind": "service",
+   "tech": "library inside",
+   "x": 430,
+   "y": 80
+  },
+  {
+   "id": "b",
+   "label": "Catalogue B",
+   "kind": "service",
+   "tech": "library inside",
+   "x": 430,
+   "y": 250
+  },
+  {
+   "id": "c1",
+   "label": "cache-1",
+   "kind": "cache",
+   "tech": "voter",
+   "x": 760,
+   "y": 80
+  },
+  {
+   "id": "c2",
+   "label": "cache-2",
+   "kind": "cache",
+   "tech": "voter",
+   "x": 760,
+   "y": 250
+  },
+  {
+   "id": "c3",
+   "label": "cache-3",
+   "kind": "cache",
+   "tech": "voter",
+   "x": 760,
+   "y": 420
+  },
+  {
+   "id": "c4",
+   "label": "cache-4",
+   "kind": "cache",
+   "tech": "no vote",
+   "x": 760,
+   "y": 590
+  },
+  {
+   "id": "win",
+   "label": "Window",
+   "kind": "queue",
+   "tech": "1 % of memory",
+   "x": 1050,
+   "y": 80
+  },
+  {
+   "id": "sk",
+   "label": "Sketch",
+   "kind": "search",
+   "tech": "4-bit counters",
+   "x": 1050,
+   "y": 250
+  },
+  {
+   "id": "main",
+   "label": "Main area",
+   "kind": "cache",
+   "tech": "probation · protected",
+   "x": 1050,
+   "y": 420
+  },
+  {
+   "id": "db",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "the truth",
+   "x": 130,
+   "y": 500
+  },
+  {
+   "id": "relay",
+   "label": "Relay",
+   "kind": "job",
+   "tech": "in each catalogue",
+   "x": 430,
+   "y": 590
+  }
+ ],
+ "edges": [
+  {
+   "from": "users",
+   "to": "a"
+  },
+  {
+   "from": "users",
+   "to": "b"
+  },
+  {
+   "from": "editor",
+   "to": "a"
+  },
+  {
+   "from": "a",
+   "to": "c1"
+  },
+  {
+   "from": "a",
+   "to": "c2"
+  },
+  {
+   "from": "a",
+   "to": "c3"
+  },
+  {
+   "from": "b",
+   "to": "c1"
+  },
+  {
+   "from": "b",
+   "to": "c2"
+  },
+  {
+   "from": "b",
+   "to": "c3"
+  },
+  {
+   "from": "a",
+   "to": "db"
+  },
+  {
+   "from": "b",
+   "to": "db"
+  },
+  {
+   "from": "relay",
+   "to": "db"
+  },
+  {
+   "from": "relay",
+   "to": "c1"
+  },
+  {
+   "from": "relay",
+   "to": "c2"
+  },
+  {
+   "from": "c1",
+   "to": "c2"
+  },
+  {
+   "from": "c2",
+   "to": "c3"
+  },
+  {
+   "from": "c3",
+   "to": "c4"
+  },
+  {
+   "from": "a",
+   "to": "c4"
+  },
+  {
+   "from": "c2",
+   "to": "win",
+   "dashed": true
+  },
+  {
+   "from": "c2",
+   "to": "sk",
+   "dashed": true
+  },
+  {
+   "from": "c2",
+   "to": "main",
+   "dashed": true
+  },
+  {
+   "from": "win",
+   "to": "sk",
+   "dashed": true
+  },
+  {
+   "from": "sk",
+   "to": "main",
+   "dashed": true
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "miss-hit",
+   "title": "A miss, a load, a hit",
+   "summary": "The way of most requests, and how the key finds its node",
+   "steps": [
+    {
+     "say": "A shopper opens product 11. Catalogue A must answer. The database could do it, but the query joins many tables and takes about 30 milliseconds. A million readers per second would need tens of thousands of such queries at the same time.",
+     "active": [
+      "users",
+      "a"
+     ],
+     "packets": [
+      {
+       "from": "users",
+       "to": "a",
+       "label": "GET product 11",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "empty",
+       "copy cache-1": "empty",
+       "lease": "none",
+       "version": "—"
+      }
+     }
+    },
+    {
+     "say": "Which node has the answer? Nobody is asked. The library hashes the key to a point on a ring, and the next point clockwise belongs to cache-2. Every process computes the same, because the ring depends only on the names of the nodes.",
+     "active": [
+      "a",
+      "c2"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Finding the node",
+      "rows": {
+       "key": "product:v1:11",
+       "hash": "930ee77a80e7cb59",
+       "points on the ring": "3 × 160 = 480",
+       "next point": "cache-2 = owner",
+       "next other node": "cache-1 = copy"
+      }
+     },
+     "badges": [
+      {
+       "node": "c2",
+       "text": "owner",
+       "tone": "ok"
+      },
+      {
+       "node": "c1",
+       "text": "copy",
+       "tone": "warn"
+      }
+     ],
+     "log": "No proxy and no lookup service: one trip"
+    },
+    {
+     "say": "The library asks cache-2. The value is not there, and the answer is more than just no. It is a lease: a random token that says, you may load this key, and nobody else may for the next two seconds.",
+     "active": [
+      "a",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "GETL product 11",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "a",
+       "label": "LEASE 8812",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "empty",
+       "copy cache-1": "empty",
+       "lease": "8812, for 2 s",
+       "version": "—"
+      }
+     },
+     "badges": [
+      {
+       "node": "c2",
+       "text": "miss",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Catalogue A runs the query and gets the row. At this moment the shopper can have the answer. Storing it is for the readers who come after.",
+     "active": [
+      "a",
+      "db",
+      "users"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "db",
+       "label": "SELECT",
+       "kind": "req"
+      },
+      {
+       "from": "db",
+       "to": "a",
+       "label": "row, 30 ms",
+       "kind": "res"
+      },
+      {
+       "from": "a",
+       "to": "users",
+       "label": "product 11",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "empty",
+       "copy cache-1": "empty",
+       "lease": "8812, for 2 s",
+       "version": "—"
+      }
+     }
+    },
+    {
+     "say": "The value is stored together with the token. cache-2 gives it a version and sends a copy to cache-1, but does not wait for it. If that copy is lost, the price is one more query some day. That is cheap, so nobody waits.",
+     "active": [
+      "a",
+      "c2",
+      "c1"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "SETL 8812",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "c1",
+       "label": "copy",
+       "kind": "event"
+      }
+     ],
+     "ok": [
+      "c2",
+      "c1"
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "Lamp, 10 min",
+       "copy cache-1": "Lamp, 10 min",
+       "lease": "used",
+       "version": "…207"
+      }
+     }
+    },
+    {
+     "say": "Now a shopper on catalogue B wants the same product. It computes the same owner and gets a hit in well under a millisecond inside the node. This is what nine of ten requests should look like.",
+     "active": [
+      "users",
+      "b",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "users",
+       "to": "b",
+       "label": "GET product 11",
+       "kind": "req"
+      },
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "GETL",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "b",
+       "label": "HIT",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "c2",
+      "b"
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "Lamp, 10 min",
+       "copy cache-1": "Lamp, 10 min",
+       "lease": "none",
+       "version": "…207"
+      }
+     },
+     "badges": [
+      {
+       "node": "b",
+       "text": "hit",
+       "tone": "ok"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stampede",
+   "title": "Sixty buyers, one missing key",
+   "summary": "How one query answers all of them",
+   "steps": [
+    {
+     "say": "Product 11 is on the front page, and its entry has just ended. In the 30 milliseconds that one query takes, sixty requests arrive, half at each catalogue. Without any defence, each of them asks the database the same question.",
+     "active": [
+      "users",
+      "a",
+      "b"
+     ],
+     "packets": [
+      {
+       "from": "users",
+       "to": "a",
+       "label": "30 readers",
+       "kind": "req"
+      },
+      {
+       "from": "users",
+       "to": "b",
+       "label": "30 readers",
+       "kind": "req"
+      }
+     ],
+     "bad": [
+      "c2"
+     ],
+     "state": {
+      "title": "Who does what",
+      "rows": {
+       "waiting readers": "60",
+       "queries without defence": "up to 60",
+       "queries so far": "0"
+      }
+     }
+    },
+    {
+     "say": "The defence begins inside each process. Thirty readers of the same key become one request, and the other twenty-nine wait for its result. That is called single flight. But there are two processes here, and there could be a hundred.",
+     "active": [
+      "a",
+      "b"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Who does what",
+      "rows": {
+       "waiting readers": "60",
+       "requests to cache-2": "2",
+       "queries so far": "0"
+      }
+     },
+     "badges": [
+      {
+       "node": "a",
+       "text": "30 → 1",
+       "tone": "ok"
+      },
+      {
+       "node": "b",
+       "text": "30 → 1",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "Both requests reach cache-2. The one from A is a hair earlier and gets the lease. B is told to wait. Only the owner of the key can decide this for the whole fleet, because all requests for the key meet there.",
+     "active": [
+      "a",
+      "b",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "GETL",
+       "kind": "req"
+      },
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "GETL",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "a",
+       "label": "LEASE 4471",
+       "kind": "res"
+      },
+      {
+       "from": "c2",
+       "to": "b",
+       "label": "WAIT",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Who does what",
+      "rows": {
+       "waiting readers": "60",
+       "lease": "4471 → catalogue A",
+       "catalogue B": "asks again in 5 to 10 ms",
+       "queries so far": "0"
+      }
+     }
+    },
+    {
+     "say": "A runs the only query. B asks again after five, ten, twenty milliseconds, each time with a random part, so that a hundred waiting processes would not all come back in the same instant.",
+     "active": [
+      "a",
+      "b",
+      "db",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "db",
+       "label": "SELECT",
+       "kind": "req"
+      },
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "GETL again",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "b",
+       "label": "WAIT",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Who does what",
+      "rows": {
+       "waiting readers": "60",
+       "lease": "4471 → catalogue A",
+       "catalogue B": "pauses 5, 10, 20 … 80 ms",
+       "queries so far": "1"
+      }
+     }
+    },
+    {
+     "say": "The row arrives and is stored with the token. The next time B asks, it is a hit, and all sixty readers have their answer.",
+     "active": [
+      "a",
+      "b",
+      "c2",
+      "db",
+      "users"
+     ],
+     "packets": [
+      {
+       "from": "db",
+       "to": "a",
+       "label": "row",
+       "kind": "res"
+      },
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "SETL 4471",
+       "kind": "req"
+      },
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "GETL again",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "b",
+       "label": "HIT",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "a",
+      "b",
+      "c2"
+     ],
+     "state": {
+      "title": "Who does what",
+      "rows": {
+       "waiting readers": "0",
+       "lease": "used",
+       "catalogue B": "has the value",
+       "queries so far": "1"
+      }
+     }
+    },
+    {
+     "say": "And if catalogue A had died during its query? Then its lease ends after two seconds, and the next one who asks gets a new token. A lock without an end would have closed the key for ever.",
+     "active": [
+      "b",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "GETL",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "b",
+       "label": "LEASE 9035",
+       "kind": "res"
+      }
+     ],
+     "bad": [
+      "a"
+     ],
+     "state": {
+      "title": "If the loader dies",
+      "rows": {
+       "lease 4471": "ended after 2 s",
+       "new lease": "9035 → catalogue B",
+       "old token later": "refused"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "race",
+   "title": "A slow reader meets a writer",
+   "summary": "The old value that must not come back",
+   "steps": [
+    {
+     "say": "Another miss on product 11. Catalogue B holds the lease 5120 and reads the row: the price is 10 euros. Then this process stops for a moment, perhaps for its garbage collector. The old price sits in its memory.",
+     "active": [
+      "b",
+      "c2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "GETL",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "b",
+       "label": "LEASE 5120",
+       "kind": "res"
+      },
+      {
+       "from": "db",
+       "to": "b",
+       "label": "price 10",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "empty",
+       "copy cache-1": "empty",
+       "lease": "5120 → B",
+       "version": "…207",
+       "database": "10 €",
+       "in the hands of B": "10 €"
+      }
+     },
+     "badges": [
+      {
+       "node": "b",
+       "text": "paused",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Now an editor changes the price to 12. Catalogue A writes the new price and, in the same transaction, a note that the cache must follow. The commit makes both true at once.",
+     "active": [
+      "editor",
+      "a",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "editor",
+       "to": "a",
+       "label": "price 12",
+       "kind": "req"
+      },
+      {
+       "from": "a",
+       "to": "db",
+       "label": "UPDATE + note",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "db"
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "empty",
+       "copy cache-1": "empty",
+       "lease": "5120 → B",
+       "version": "…207",
+       "database": "12 €",
+       "in the hands of B": "10 €"
+      }
+     }
+    },
+    {
+     "say": "After the commit, A deletes the key. It does not write the new price into the cache, because two writers could arrive in the wrong order. Two deletes never can. The delete also ends the lease 5120, although A knows nothing about B.",
+     "active": [
+      "a",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "DEL",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "empty",
+       "copy cache-1": "empty",
+       "lease": "none",
+       "version": "deleted at …311",
+       "database": "12 €",
+       "in the hands of B": "10 €"
+      }
+     },
+     "badges": [
+      {
+       "node": "c2",
+       "text": "lease ended",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "For a delete, cache-2 does wait for the copy. A lost copy of a value costs a query. A lost delete would bring the old price back when cache-2 dies, and it would stay for ten minutes.",
+     "active": [
+      "c2",
+      "c1",
+      "a"
+     ],
+     "packets": [
+      {
+       "from": "c2",
+       "to": "c1",
+       "label": "delete",
+       "kind": "req"
+      },
+      {
+       "from": "c1",
+       "to": "c2",
+       "label": "done",
+       "kind": "res"
+      },
+      {
+       "from": "c2",
+       "to": "a",
+       "label": "done",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "c1",
+      "c2"
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "empty",
+       "copy cache-1": "empty",
+       "lease": "none",
+       "version": "deleted at …311",
+       "database": "12 €",
+       "in the hands of B": "10 €"
+      }
+     }
+    },
+    {
+     "say": "Now B wakes up and wants to store what it has read: 10 euros, with token 5120. cache-2 does not know this token any more and refuses. Without the token it would have stored the old price without any suspicion.",
+     "active": [
+      "b",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "SETL 5120, 10 €",
+       "kind": "error"
+      },
+      {
+       "from": "c2",
+       "to": "b",
+       "label": "0, refused",
+       "kind": "error"
+      }
+     ],
+     "ok": [
+      "c2"
+     ],
+     "bad": [
+      "b"
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "empty",
+       "copy cache-1": "empty",
+       "lease": "none",
+       "version": "deleted at …311",
+       "database": "12 €",
+       "in the hands of B": "10 €, worthless"
+      }
+     },
+     "badges": [
+      {
+       "node": "c2",
+       "text": "refused",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The next reader misses, gets a new lease and loads 12 euros. One mechanism has solved two problems: the crowd at a missing key, and the old value that arrives late.",
+     "active": [
+      "users",
+      "a",
+      "c2",
+      "db",
+      "c1"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "GETL",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "a",
+       "label": "LEASE 6004",
+       "kind": "res"
+      },
+      {
+       "from": "db",
+       "to": "a",
+       "label": "price 12",
+       "kind": "res"
+      },
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "SETL 6004",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "a",
+      "c2"
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "12 €",
+       "copy cache-1": "12 €",
+       "lease": "used",
+       "version": "…354",
+       "database": "12 €"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "eviction",
+   "title": "A new key must earn its place",
+   "summary": "Why a report that reads everything cannot empty the cache",
+   "steps": [
+    {
+     "say": "Look inside cache-2. One place is left in this segment. After that, for each new entry an old one must go, and choosing badly means more queries. The usual rule is to throw out what was not used for the longest time. We do something better, and here is why.",
+     "active": [
+      "c2",
+      "main"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Memory of one segment, room for 100",
+      "rows": {
+       "window (1)": "p99",
+       "probation": "19 entries",
+       "protected (79)": "79 entries",
+       "counts in the sketch": "known keys: 1 to 6",
+       "verdict": "—"
+      }
+     },
+     "badges": [
+      {
+       "node": "main",
+       "text": "99 of 100",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "A report begins to read every product once. scan-1 arrives. Each new entry starts in the window, one percent of the memory. The one that was there is pushed out into the main area, and takes the last free place.",
+     "active": [
+      "c2",
+      "win"
+     ],
+     "packets": [
+      {
+       "from": "c2",
+       "to": "win",
+       "label": "scan-1",
+       "kind": "req"
+      },
+      {
+       "from": "win",
+       "to": "main",
+       "label": "p99 moves on",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Memory of one segment, room for 100",
+      "rows": {
+       "window (1)": "scan-1",
+       "probation": "20 entries",
+       "protected (79)": "79 entries",
+       "counts in the sketch": "p99: 4",
+       "verdict": "there is room, p99 stays"
+      }
+     }
+    },
+    {
+     "say": "Next comes scan-2, and now scan-1 is the candidate. The sketch compares: how often was scan-1 asked for, and how often the entry that would have to go? One against one. A tie goes to the one that is already here, and nothing in the main area has moved.",
+     "active": [
+      "win",
+      "sk"
+     ],
+     "packets": [
+      {
+       "from": "win",
+       "to": "sk",
+       "label": "scan-1?",
+       "kind": "req"
+      },
+      {
+       "from": "sk",
+       "to": "win",
+       "label": "1 against 1: no",
+       "kind": "error"
+      }
+     ],
+     "ok": [
+      "main"
+     ],
+     "bad": [
+      "win"
+     ],
+     "state": {
+      "title": "Memory of one segment, room for 100",
+      "rows": {
+       "window (1)": "scan-2",
+       "probation": "20 entries",
+       "protected (79)": "79 entries",
+       "counts in the sketch": "scan-1: 1, oldest on probation: 1",
+       "verdict": "scan-1 goes"
+      }
+     }
+    },
+    {
+     "say": "Five thousand keys later the report is done. All 79 popular entries in the protected part are still there. With the rule of the longest unused, every one of them would be gone, and the database would feel it for minutes.",
+     "active": [
+      "sk",
+      "main"
+     ],
+     "packets": [],
+     "ok": [
+      "main"
+     ],
+     "state": {
+      "title": "Memory of one segment, room for 100",
+      "rows": {
+       "window (1)": "scan-5000",
+       "probation": "20 entries, some replaced",
+       "protected (79)": "79 entries, untouched",
+       "counts in the sketch": "each scan key: 1",
+       "verdict": "the scan never got in"
+      }
+     }
+    },
+    {
+     "say": "Now a product becomes popular for real. The sketch counts each request, also those that miss. With the second one it is worth more than the oldest entry on probation, and it gets in. One more hit moves it to the protected part.",
+     "active": [
+      "c2",
+      "win",
+      "sk",
+      "main"
+     ],
+     "packets": [
+      {
+       "from": "win",
+       "to": "sk",
+       "label": "star?",
+       "kind": "req"
+      },
+      {
+       "from": "sk",
+       "to": "main",
+       "label": "2 against 1: yes",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "main"
+     ],
+     "state": {
+      "title": "Memory of one segment, room for 100",
+      "rows": {
+       "window (1)": "other-1",
+       "probation": "star + 19",
+       "protected (79)": "79 entries",
+       "counts in the sketch": "star: 2",
+       "verdict": "star stays"
+      }
+     }
+    },
+    {
+     "say": "Counters have only four bits, so they end at fifteen, and from time to time all of them are halved. So the sketch is tiny, and yesterday's favourites fade. In our measurement with room for a tenth of the keys, this gives 78 percent hits. The simple rule gives 72.",
+     "active": [
+      "sk"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Hit ratio, 10,000 of 100,000 keys",
+      "rows": {
+       "least recently used": "72.42 %",
+       "with the sketch": "78.45 %",
+       "knows the future": "84.49 %",
+       "if popularity shifts fast": "71.51 % against 68.19 %: the simple rule wins"
+      }
+     },
+     "badges": [
+      {
+       "node": "sk",
+       "text": "÷ 2",
+       "tone": "ok"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failover",
+   "title": "The owner dies",
+   "summary": "Second by second, from silence to a new owner",
+   "steps": [
+    {
+     "say": "cache-2 loses its power. It owned about a third of all keys, product 11 among them. Nobody has been told. There is only silence.",
+     "active": [
+      "a",
+      "c2"
+     ],
+     "packets": [],
+     "bad": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "epoch …041: cache-1, 2, 3",
+       "owner of product 11": "cache-2 (silent)",
+       "copy": "cache-1",
+       "time": "0 ms"
+      }
+     },
+     "badges": [
+      {
+       "node": "c2",
+       "text": "dead",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "A reader asks cache-2 and hears nothing for 150 milliseconds. Then the library asks the copy on cache-1 instead, and the reader has the answer. A little late, but right.",
+     "active": [
+      "a",
+      "c1"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "GETL",
+       "kind": "error"
+      },
+      {
+       "from": "a",
+       "to": "c1",
+       "label": "GETR from the copy",
+       "kind": "req"
+      },
+      {
+       "from": "c1",
+       "to": "a",
+       "label": "Lamp",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "c1"
+     ],
+     "bad": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "epoch …041: cache-1, 2, 3",
+       "owner of product 11": "cache-2 (silent)",
+       "copy": "cache-1, answers",
+       "time": "150 ms"
+      }
+     }
+    },
+    {
+     "say": "After five failures in a row a circuit breaker opens. From now on nobody waits for cache-2 at all; every read goes to the copy at once. Waiting is what turns a small failure into a big one, because waiting requests pile up.",
+     "active": [
+      "a",
+      "b",
+      "c1"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "c1",
+       "label": "GETR",
+       "kind": "req"
+      },
+      {
+       "from": "b",
+       "to": "c1",
+       "label": "GETR",
+       "kind": "req"
+      }
+     ],
+     "bad": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "epoch …041: cache-1, 2, 3",
+       "owner of product 11": "cache-2 (silent)",
+       "copy": "cache-1, answers",
+       "time": "about 200 ms"
+      }
+     },
+     "badges": [
+      {
+       "node": "a",
+       "text": "breaker open",
+       "tone": "warn"
+      },
+      {
+       "node": "b",
+       "text": "breaker open",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "The nodes ping each other four times per second. After one second of silence cache-1 proposes a map without cache-2. cache-3 has not heard it either, and agrees. Two of three votes are a majority. One voter alone could be wrong, perhaps it is the one with the bad cable.",
+     "active": [
+      "c1",
+      "c3"
+     ],
+     "packets": [
+      {
+       "from": "c1",
+       "to": "c3",
+       "label": "PROPOSE …042",
+       "kind": "event"
+      },
+      {
+       "from": "c3",
+       "to": "c1",
+       "label": "yes",
+       "kind": "res"
+      }
+     ],
+     "bad": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "voting on …042",
+       "owner of product 11": "cache-2 (silent)",
+       "copy": "cache-1",
+       "time": "about 1,100 ms"
+      }
+     },
+     "badges": [
+      {
+       "node": "c1",
+       "text": "2 of 3",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "With cache-2 off the ring, the next point for product 11 belongs to cache-1. That is exactly the node that already has the copy, and it is so for every key. No data had to move. This is why the copy lives on the next node.",
+     "active": [
+      "c1"
+     ],
+     "packets": [],
+     "ok": [
+      "c1"
+     ],
+     "bad": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "epoch …042: cache-1, 3",
+       "owner of product 11": "cache-1",
+       "copy": "none yet",
+       "time": "about 1,200 ms",
+       "entries moved before serving": "0"
+      }
+     },
+     "badges": [
+      {
+       "node": "c1",
+       "text": "owner now",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "Clients ask for the map twice per second and find the new one. In the background cache-1 sends its new keys to cache-3, so that each has two places again before the next accident.",
+     "active": [
+      "a",
+      "c1",
+      "c3"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "c1",
+       "label": "CLUSTER MAP",
+       "kind": "req"
+      },
+      {
+       "from": "c1",
+       "to": "a",
+       "label": "…042",
+       "kind": "res"
+      },
+      {
+       "from": "c1",
+       "to": "c3",
+       "label": "copies, 256 at a time",
+       "kind": "event"
+      }
+     ],
+     "ok": [
+      "c1",
+      "c3"
+     ],
+     "bad": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "epoch …042: cache-1, 3",
+       "owner of product 11": "cache-1",
+       "copy": "cache-3",
+       "time": "about 1,700 ms"
+      }
+     }
+    },
+    {
+     "say": "Later cache-2 starts again, with the same name and an empty memory. A new incarnation number tells the others so. They vote it in, and those who hold its keys send them. It takes its old place on the ring as if it had never been away.",
+     "active": [
+      "c2",
+      "c1",
+      "c3"
+     ],
+     "packets": [
+      {
+       "from": "c1",
+       "to": "c2",
+       "label": "entries",
+       "kind": "event"
+      },
+      {
+       "from": "c3",
+       "to": "c2",
+       "label": "entries",
+       "kind": "event"
+      }
+     ],
+     "ok": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "epoch …043: cache-1, 2, 3",
+       "owner of product 11": "cache-2, filled again",
+       "copy": "cache-1",
+       "lost for good": "what was set in the last milliseconds"
+      }
+     },
+     "badges": [
+      {
+       "node": "c2",
+       "text": "new incarnation",
+       "tone": "ok"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partition",
+   "title": "Cut off, but alive",
+   "summary": "Why a node must know when to be silent",
+   "steps": [
+    {
+     "say": "This time cache-2 is healthy, but a switch between it and the others has failed. It has all of its data and could answer. The clients can still reach it. That is more dangerous than a dead node.",
+     "active": [
+      "c2"
+     ],
+     "packets": [],
+     "bad": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "epoch …041: cache-1, 2, 3",
+       "owner of product 11": "cache-2",
+       "copy": "cache-1",
+       "silence": "0 ms"
+      }
+     },
+     "badges": [
+      {
+       "node": "c2",
+       "text": "cut off",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Think of what could go wrong. The others give its keys to cache-1. A price is changed, and the delete goes to cache-1. A client with the old map still reads from cache-2, and sees the old price for minutes. Two owners are worse than none.",
+     "active": [
+      "a",
+      "b",
+      "c1",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "c1",
+       "label": "DEL product 11",
+       "kind": "req"
+      },
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "GETL product 11",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "b",
+       "label": "old price",
+       "kind": "error"
+      }
+     ],
+     "bad": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "two maps?",
+       "owner of product 11": "cache-1 and cache-2!",
+       "copy": "—",
+       "risk": "old values without any error"
+      }
+     }
+    },
+    {
+     "say": "So the node watches itself. It may answer only while a majority of the voters has confirmed it within the last 800 milliseconds. cache-2 hears nobody, and at 800 it stops: cluster down. The library treats that like silence and reads the copy.",
+     "active": [
+      "b",
+      "c2",
+      "c1"
+     ],
+     "packets": [
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "GETL",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "b",
+       "label": "CLUSTERDOWN",
+       "kind": "error"
+      },
+      {
+       "from": "b",
+       "to": "c1",
+       "label": "GETR",
+       "kind": "req"
+      },
+      {
+       "from": "c1",
+       "to": "b",
+       "label": "value",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "c1"
+     ],
+     "bad": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "epoch …041: cache-1, 2, 3",
+       "owner of product 11": "cache-2, silent by itself",
+       "copy": "cache-1, answers",
+       "silence": "800 ms"
+      }
+     },
+     "badges": [
+      {
+       "node": "c2",
+       "text": "fenced",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "The others need a full second of silence before they vote, and they start counting later than cache-2 does. So it is silent before anybody else can own its keys. These 200 milliseconds are the whole safety of the design.",
+     "active": [
+      "c1",
+      "c3"
+     ],
+     "packets": [
+      {
+       "from": "c1",
+       "to": "c3",
+       "label": "PROPOSE …042",
+       "kind": "event"
+      },
+      {
+       "from": "c3",
+       "to": "c1",
+       "label": "yes",
+       "kind": "res"
+      }
+     ],
+     "bad": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "epoch …042: cache-1, 3",
+       "owner of product 11": "cache-1",
+       "copy": "cache-3",
+       "silence": "1,000 ms"
+      }
+     },
+     "badges": [
+      {
+       "node": "c1",
+       "text": "2 of 3",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The test of this rule plays 120 random histories with lost messages, cut lines, crashes and restarts. It found a gap in our own code: a voter could confirm a node just after voting against it. Now a voter keeps back its confirmation until the vote is over.",
+     "active": [
+      "c1",
+      "c3"
+     ],
+     "packets": [],
+     "state": {
+      "title": "What is checked after each message",
+      "rows": {
+       "one epoch": "never two maps",
+       "a removed node": "never answers",
+       "after healing": "all agree again within 8 s"
+      }
+     },
+     "badges": [
+      {
+       "node": "c3",
+       "text": "voted: no confirming",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The switch is repaired. cache-2 hears that the world has moved on without it, and forgets everything. Deletes went to others in the meantime, so nothing it has can be trusted. Then it joins like a new node, and is filled.",
+     "active": [
+      "c2",
+      "c1",
+      "c3"
+     ],
+     "packets": [
+      {
+       "from": "c1",
+       "to": "c2",
+       "label": "map …042",
+       "kind": "event"
+      },
+      {
+       "from": "c3",
+       "to": "c2",
+       "label": "entries",
+       "kind": "event"
+      }
+     ],
+     "ok": [
+      "c2"
+     ],
+     "state": {
+      "title": "The cluster",
+      "rows": {
+       "cluster map": "epoch …043: cache-1, 2, 3",
+       "owner of product 11": "cache-2, filled again",
+       "copy": "cache-1",
+       "old entries of cache-2": "thrown away"
+      }
+     },
+     "badges": [
+      {
+       "node": "c2",
+       "text": "forgets all",
+       "tone": "warn"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "outbox",
+   "title": "The process dies after the commit",
+   "summary": "A delete that cannot be forgotten",
+   "steps": [
+    {
+     "say": "An editor changes product 11 through catalogue A. The database commits the new price. The next line of the program would delete the key from the cache.",
+     "active": [
+      "editor",
+      "a",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "editor",
+       "to": "a",
+       "label": "price 15",
+       "kind": "req"
+      },
+      {
+       "from": "a",
+       "to": "db",
+       "label": "UPDATE + note",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "db"
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "12 €",
+       "copy cache-1": "12 €",
+       "lease": "none",
+       "version": "…354",
+       "database": "15 €",
+       "note": "product:v1:11, due in 2 s"
+      }
+     }
+    },
+    {
+     "say": "And exactly here the process dies. The database is right, the cache is wrong, and the program that knew about it is gone. No retry in the code can help, because the code is not running.",
+     "active": [
+      "a"
+     ],
+     "packets": [],
+     "bad": [
+      "a"
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "12 €, old",
+       "copy cache-1": "12 €, old",
+       "lease": "none",
+       "version": "…354",
+       "database": "15 €",
+       "note": "product:v1:11, due in 2 s"
+      }
+     },
+     "badges": [
+      {
+       "node": "a",
+       "text": "crashed",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "But the note was written in the same transaction as the price. Either both exist or neither. After two seconds the relay in catalogue B finds it. Notes that another relay is working on are skipped, so nobody does the work twice.",
+     "active": [
+      "relay",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "relay",
+       "to": "db",
+       "label": "notes that are due",
+       "kind": "req"
+      },
+      {
+       "from": "db",
+       "to": "relay",
+       "label": "product:v1:11",
+       "kind": "res"
+      }
+     ],
+     "bad": [
+      "a"
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "12 €, old",
+       "copy cache-1": "12 €, old",
+       "lease": "none",
+       "version": "…354",
+       "database": "15 €",
+       "note": "in work, locked"
+      }
+     }
+    },
+    {
+     "say": "The relay deletes the key, and cache-2 waits until the copy has done the same. Only then does the relay remove the note. If the cluster had not confirmed, the note would stay, and be tried again after one, two, four seconds.",
+     "active": [
+      "relay",
+      "c2",
+      "c1",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "relay",
+       "to": "c2",
+       "label": "DEL",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "c1",
+       "label": "delete",
+       "kind": "req"
+      },
+      {
+       "from": "c1",
+       "to": "c2",
+       "label": "done",
+       "kind": "res"
+      },
+      {
+       "from": "relay",
+       "to": "db",
+       "label": "remove the note",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "c2",
+      "c1"
+     ],
+     "bad": [
+      "a"
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "empty",
+       "copy cache-1": "empty",
+       "lease": "none",
+       "version": "deleted at …590",
+       "database": "15 €",
+       "note": "gone"
+      }
+     }
+    },
+    {
+     "say": "The relay does this for every change, also when all went well. A key could have changed its owner in the very moment of the delete, and the second delete catches that too. The price is at most one more miss per change.",
+     "active": [
+      "users",
+      "b",
+      "c2",
+      "db"
+     ],
+     "packets": [
+      {
+       "from": "users",
+       "to": "b",
+       "label": "GET product 11",
+       "kind": "req"
+      },
+      {
+       "from": "db",
+       "to": "b",
+       "label": "price 15",
+       "kind": "res"
+      },
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "SETL",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "b",
+      "c2"
+     ],
+     "state": {
+      "title": "One key on two nodes",
+      "rows": {
+       "key": "product:v1:11",
+       "owner cache-2": "15 €",
+       "copy cache-1": "15 €",
+       "lease": "used",
+       "version": "…612",
+       "database": "15 €",
+       "note": "gone"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "hotkey",
+   "title": "One key for everybody",
+   "summary": "Why more nodes do not help, and what does",
+   "steps": [
+    {
+     "say": "Product 11 is on television. Every request for it goes to cache-2, because a key has one owner. The other nodes are bored. A hundred more nodes would be bored too. Sharding spreads keys, not requests.",
+     "active": [
+      "users",
+      "a",
+      "b",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "users",
+       "to": "a",
+       "label": "very many",
+       "kind": "req"
+      },
+      {
+       "from": "users",
+       "to": "b",
+       "label": "very many",
+       "kind": "req"
+      },
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "product 11",
+       "kind": "req"
+      },
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "product 11",
+       "kind": "req"
+      }
+     ],
+     "bad": [
+      "c2"
+     ],
+     "dim": [
+      "c1",
+      "c3"
+     ],
+     "state": {
+      "title": "Requests per second for product 11",
+      "rows": {
+       "at cache-2": "20,000",
+       "at cache-1 and cache-3": "0",
+       "in the near caches": "0"
+      }
+     },
+     "badges": [
+      {
+       "node": "c2",
+       "text": "hot",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "say": "cache-2 notices it. It counts one request in sixteen, which costs almost nothing. A key with more than 500 requests in the last second is hot, and from now on each answer for it says so.",
+     "active": [
+      "c2",
+      "a",
+      "b"
+     ],
+     "packets": [
+      {
+       "from": "c2",
+       "to": "a",
+       "label": "HIT, hot",
+       "kind": "res"
+      },
+      {
+       "from": "c2",
+       "to": "b",
+       "label": "HIT, hot",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Requests per second for product 11",
+      "rows": {
+       "counted": "1,250 × 16 = 20,000",
+       "limit": "500",
+       "verdict": "hot"
+      }
+     },
+     "badges": [
+      {
+       "node": "c2",
+       "text": "counts 1 of 16",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The library keeps a hot value inside the process for one second. The next thousands of readers do not cause any network traffic. That works however many readers there are.",
+     "active": [
+      "users",
+      "a",
+      "b"
+     ],
+     "packets": [
+      {
+       "from": "users",
+       "to": "a",
+       "label": "very many",
+       "kind": "req"
+      },
+      {
+       "from": "users",
+       "to": "b",
+       "label": "very many",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "a",
+      "b"
+     ],
+     "state": {
+      "title": "Requests per second for product 11",
+      "rows": {
+       "at cache-2": "about 2, one per process",
+       "in the near caches": "the other 19,998"
+      }
+     },
+     "badges": [
+      {
+       "node": "a",
+       "text": "near cache",
+       "tone": "ok"
+      },
+      {
+       "node": "b",
+       "text": "near cache",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The price of that is honesty about time. When catalogue A changes the product, it clears its own near cache. B does not know, and may show the old value for up to one second. For a product page that is fine. For the last item in stock it is not, so do not keep that here.",
+     "active": [
+      "editor",
+      "a",
+      "b",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "editor",
+       "to": "a",
+       "label": "price 16",
+       "kind": "req"
+      },
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "DEL",
+       "kind": "req"
+      }
+     ],
+     "bad": [
+      "b"
+     ],
+     "state": {
+      "title": "Who sees what after the change",
+      "rows": {
+       "readers on A": "16 € at once",
+       "readers on B": "15 € for up to 1 s",
+       "then": "16 € everywhere"
+      }
+     },
+     "badges": [
+      {
+       "node": "b",
+       "text": "old for ≤ 1 s",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "One second later B asks cache-2 again. When the rush is over, the key drops below the limit, the answers say so, and nobody keeps it any longer. The defence comes and goes by itself.",
+     "active": [
+      "b",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "b",
+       "to": "c2",
+       "label": "GETL",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "b",
+       "label": "HIT 16 €",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "b",
+      "c2"
+     ],
+     "state": {
+      "title": "Requests per second for product 11",
+      "rows": {
+       "at cache-2": "falling",
+       "limit": "500",
+       "verdict": "not hot any more"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "growth",
+   "title": "A fourth node joins",
+   "summary": "What moves, what stays, and what readers notice",
+   "steps": [
+    {
+     "say": "The shop has grown, and the memory is too small. We start cache-4. It knows only the addresses of the three voters, and pings them. Of 1,000 products cache-1 owns 350, cache-2 312, and cache-3 338.",
+     "active": [
+      "c4",
+      "c3"
+     ],
+     "packets": [
+      {
+       "from": "c4",
+       "to": "c3",
+       "label": "PING, no map",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Growing",
+      "rows": {
+       "cluster map": "epoch …041: cache-1, 2, 3",
+       "of 1,000 products": "350 / 312 / 338",
+       "product 500": "owner cache-3, copy cache-2"
+      }
+     },
+     "badges": [
+      {
+       "node": "c4",
+       "text": "new",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The voters agree on a map with four names. No table of keys is sent around. Each process computes the new ring from the names, and 160 points of cache-4 have appeared between the others.",
+     "active": [
+      "c1",
+      "c2",
+      "c3",
+      "c4"
+     ],
+     "packets": [
+      {
+       "from": "c1",
+       "to": "c2",
+       "label": "PROPOSE …044",
+       "kind": "event"
+      },
+      {
+       "from": "c2",
+       "to": "c1",
+       "label": "yes",
+       "kind": "res"
+      },
+      {
+       "from": "c3",
+       "to": "c4",
+       "label": "map …044",
+       "kind": "event"
+      }
+     ],
+     "ok": [
+      "c4"
+     ],
+     "state": {
+      "title": "Growing",
+      "rows": {
+       "cluster map": "epoch …044: cache-1, 2, 3, 4",
+       "of 1,000 products": "265 / 247 / 256 / 232",
+       "product 500": "owner cache-4, copy cache-3"
+      }
+     }
+    },
+    {
+     "say": "232 of 1,000 keys have a new owner, all of them cache-4, taken in small pieces from everybody. With the simple rule, hash modulo number of nodes, three of four keys would have moved, and the cache would be nearly empty for a moment.",
+     "active": [
+      "c4"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Growing",
+      "rows": {
+       "cluster map": "epoch …044: cache-1, 2, 3, 4",
+       "of 1,000 products": "265 / 247 / 256 / 232",
+       "moved with the ring": "23 %",
+       "moved with modulo": "75 %",
+       "fair share": "25 %"
+      }
+     },
+     "badges": [
+      {
+       "node": "c4",
+       "text": "232 keys",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The old owners send these entries in batches of 256 and wait for each batch, so that readers keep most of the network. Each entry carries its version. If a newer value is already there, the late one is ignored.",
+     "active": [
+      "c3",
+      "c4"
+     ],
+     "packets": [
+      {
+       "from": "c3",
+       "to": "c4",
+       "label": "256 entries",
+       "kind": "event"
+      },
+      {
+       "from": "c4",
+       "to": "c3",
+       "label": "done",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "c4"
+     ],
+     "state": {
+      "title": "Growing",
+      "rows": {
+       "cluster map": "epoch …044: cache-1, 2, 3, 4",
+       "of 1,000 products": "265 / 247 / 256 / 232",
+       "product 500": "on its way to cache-4"
+      }
+     }
+    },
+    {
+     "say": "Catalogue A still has the old map and asks cache-3 for product 500. cache-3 checks each key itself, and answers: moved. The library fetches the new map and asks cache-4. One extra trip, but never a wrong answer.",
+     "active": [
+      "a",
+      "c3",
+      "c4"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "c3",
+       "label": "GETL 500",
+       "kind": "req"
+      },
+      {
+       "from": "c3",
+       "to": "a",
+       "label": "MOVED cache-4",
+       "kind": "error"
+      },
+      {
+       "from": "a",
+       "to": "c4",
+       "label": "GETL 500",
+       "kind": "req"
+      },
+      {
+       "from": "c4",
+       "to": "a",
+       "label": "HIT",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "c4"
+     ],
+     "state": {
+      "title": "Growing",
+      "rows": {
+       "cluster map": "A: …041 → …044",
+       "of 1,000 products": "265 / 247 / 256 / 232",
+       "product 500": "owner cache-4: hit"
+      }
+     }
+    },
+    {
+     "say": "And to shrink, cache-4 says goodbye. It stops answering, the copies take over within a moment, and before the process ends it hands every entry to the next owner. Growing and shrinking are ordinary work, not an event with a night shift.",
+     "active": [
+      "c4",
+      "c3",
+      "a"
+     ],
+     "packets": [
+      {
+       "from": "c4",
+       "to": "c3",
+       "label": "entries",
+       "kind": "event"
+      },
+      {
+       "from": "a",
+       "to": "c3",
+       "label": "GETR 500",
+       "kind": "req"
+      },
+      {
+       "from": "c3",
+       "to": "a",
+       "label": "value",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "c3"
+     ],
+     "state": {
+      "title": "Growing",
+      "rows": {
+       "cluster map": "epoch …045: cache-1, 2, 3",
+       "of 1,000 products": "350 / 312 / 338",
+       "product 500": "owner cache-3 again"
+      }
+     },
+     "badges": [
+      {
+       "node": "c4",
+       "text": "leaving",
+       "tone": "warn"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "early",
+   "title": "Shortly before the end",
+   "summary": "A key that never goes missing",
+   "steps": [
+    {
+     "say": "The lease makes a missing key cheap. Better still is a key that never goes missing. Product 11 lives for ten minutes, and its load took 30 milliseconds. That number was stored beside the value.",
+     "active": [
+      "c2"
+     ],
+     "packets": [],
+     "state": {
+      "title": "Will somebody reload?",
+      "rows": {
+       "time left": "10 min",
+       "load time": "30 ms",
+       "chance per reader": "0"
+      }
+     }
+    },
+    {
+     "say": "Each reader who gets a hit throws a die. The formula: minus the logarithm of a random number, times the load time. If the result is larger than the time left, this reader reloads. Ten minutes before the end that never happens.",
+     "active": [
+      "users",
+      "a",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "users",
+       "to": "a",
+       "label": "GET",
+       "kind": "req"
+      },
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "GETL",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "a",
+       "label": "HIT, 10 min left",
+       "kind": "res"
+      }
+     ],
+     "ok": [
+      "a"
+     ],
+     "state": {
+      "title": "Will somebody reload?",
+      "rows": {
+       "time left": "10 min",
+       "load time": "30 ms",
+       "chance per reader": "0"
+      }
+     }
+    },
+    {
+     "say": "60 milliseconds before the end, the chance is e to the power of minus two: thirteen and a half percent per reader. With hundreds of readers per second, one of them wins about now. Nobody had to agree on who it is.",
+     "active": [
+      "a",
+      "c2"
+     ],
+     "packets": [
+      {
+       "from": "c2",
+       "to": "a",
+       "label": "HIT, 60 ms left",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Will somebody reload?",
+      "rows": {
+       "time left": "60 ms",
+       "load time": "30 ms",
+       "chance per reader": "13.5 %"
+      }
+     },
+     "badges": [
+      {
+       "node": "a",
+       "text": "the die says yes",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "The winner answers its shopper at once with the value it has, and reloads in the background. It takes a lease for that, so that a second winner in another process finds the job taken.",
+     "active": [
+      "a",
+      "c2",
+      "db",
+      "users"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "users",
+       "label": "product 11",
+       "kind": "res"
+      },
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "LEASE",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "a",
+       "label": "7719",
+       "kind": "res"
+      },
+      {
+       "from": "a",
+       "to": "db",
+       "label": "SELECT",
+       "kind": "req"
+      }
+     ],
+     "ok": [
+      "users"
+     ],
+     "state": {
+      "title": "Will somebody reload?",
+      "rows": {
+       "time left": "40 ms",
+       "lease": "7719 → catalogue A",
+       "readers waiting": "0"
+      }
+     }
+    },
+    {
+     "say": "The new value arrives before the old one ends, and its life starts again, ten minutes give or take ten percent. That spread keeps a thousand products that were loaded together from ending together. A key that nobody asks for simply ends, because nobody throws the die.",
+     "active": [
+      "a",
+      "c2",
+      "c1"
+     ],
+     "packets": [
+      {
+       "from": "a",
+       "to": "c2",
+       "label": "SETL 7719",
+       "kind": "req"
+      },
+      {
+       "from": "c2",
+       "to": "c1",
+       "label": "copy",
+       "kind": "event"
+      }
+     ],
+     "ok": [
+      "c2",
+      "c1"
+     ],
+     "state": {
+      "title": "Will somebody reload?",
+      "rows": {
+       "time left": "9 to 11 min",
+       "readers who waited": "0",
+       "queries": "1"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

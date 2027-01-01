@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database design</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Object storage</a>
+  <span class="src">04-database-design.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="database-design">Database design</h1>
+<p>There are two stores with their own formats: tables for the names, volume files for the bytes.</p>
+<h2 id="tables">Tables <a class="headerlink" href="#tables" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="Tables diagram" src="diagrams/database-design--tables.light.svg" data-light="diagrams/database-design--tables.light.svg" data-dark="diagrams/database-design--tables.dark.svg" loading="lazy"></figure>
+<p><strong>Why a blob between version and stripes?</strong> An upload in parts makes one blob per part. Completing it writes rows in <code>object_part</code> and moves no bytes: joining a thousand parts takes as long as writing a thousand small rows.</p>
+<p><strong>Why one row per stripe and not per shard?</strong> The six places always change and are always read together. As arrays they take one row of about 150 bytes for 4 MiB; as rows they would be six rows with six keys.</p>
+<h2 id="indexes-and-the-question-that-each-answers">Indexes, and the question that each answers <a class="headerlink" href="#indexes-and-the-question-that-each-answers" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Index</th>
+<th>Question</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>object_latest</code> (bucket, key) where latest, unique</td>
+<td>GET by key; listing in order; and there can be only one latest</td>
+</tr>
+<tr>
+<td><code>object_history</code> (bucket, key, id descending)</td>
+<td>all versions of a key</td>
+</tr>
+<tr>
+<td><code>object_idempotency</code> (bucket, key, idempotency key), unique</td>
+<td>was this request already done?</td>
+</tr>
+<tr>
+<td><code>stripe</code> primary key (blob, seq)</td>
+<td>the stripes 17 to 20 of a blob</td>
+</tr>
+<tr>
+<td><code>stripe_by_node</code> (GIN on nodes)</td>
+<td>everything on node 4, when it is lost</td>
+</tr>
+<tr>
+<td><code>blob_to_clean</code> where state is not LIVE</td>
+<td>what to clean; the many living blobs are not in it</td>
+</tr>
+<tr>
+<td><code>repair_order</code> (margin, created_at)</td>
+<td>the weakest stripe first</td>
+</tr>
+</tbody>
+</table>
+<p>The key column has the collation &quot;C&quot;. Its order is that of the bytes. With a language collation, the order would depend on the version of a library of the operating system, and an update could break the index.</p>
+<h2 id="locks">Locks <a class="headerlink" href="#locks" title="Permanent link">#</a></h2>
+<p>A commit takes a share lock on the bucket row, then an advisory lock on bucket and key. Writers of the same key wait for each other; all others do not. Deleting a bucket takes the exclusive lock, so no object can slip into
+a bucket that is being deleted. Completing an upload locks the upload row first. This fixed order excludes deadlocks.</p>
+<p>The repair of a stripe takes a share lock on the blob. A delete changes the blob row, so it waits for the repair or makes it fail. In the second case the repairer removes the shard it has just written.</p>
+<h2 id="volume-files">Volume files <a class="headerlink" href="#volume-files" title="Permanent link">#</a></h2>
+<p>A volume has a header of 32 bytes, then records one after another, each filled up to a multiple of 8 bytes.</p>
+<table>
+<thead>
+<tr>
+<th>Offset</th>
+<th>Bytes</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>4</td>
+<td>magic number &quot;OBJR&quot;</td>
+</tr>
+<tr>
+<td>4</td>
+<td>1</td>
+<td>1 shard, 2 tombstone</td>
+</tr>
+<tr>
+<td>5</td>
+<td>1</td>
+<td>index of the shard in the stripe</td>
+</tr>
+<tr>
+<td>6</td>
+<td>2</td>
+<td>not used</td>
+</tr>
+<tr>
+<td>8</td>
+<td>16</td>
+<td>blob id</td>
+</tr>
+<tr>
+<td>24</td>
+<td>4</td>
+<td>number of the stripe</td>
+</tr>
+<tr>
+<td>28</td>
+<td>4</td>
+<td>length of the data</td>
+</tr>
+<tr>
+<td>32</td>
+<td>8</td>
+<td>sequence number of the node</td>
+</tr>
+<tr>
+<td>40</td>
+<td>4</td>
+<td>CRC-32C of the data</td>
+</tr>
+<tr>
+<td>44</td>
+<td>4</td>
+<td>CRC-32C of the 44 bytes before</td>
+</tr>
+<tr>
+<td>48</td>
+<td>n</td>
+<td>data</td>
+</tr>
+</tbody>
+</table>
+<p>The header of the file holds the volume number and <code>cleanAsOf</code>, the sequence number up to which all garbage has been removed (<a href="adr/0007-compaction-and-tombstones.html">decision</a>).</p>
+<h2 id="growth-and-cleaning">Growth and cleaning <a class="headerlink" href="#growth-and-cleaning" title="Permanent link">#</a></h2>
+<p>Events and closed uploads are deleted after 7 days. Blobs leave the table when their delete tasks have been written. Versions stay until somebody deletes them. The largest table is <code>stripe</code>; when it no longer fits, it is split by
+blob id, because every access except &quot;everything on node 4&quot; knows the blob.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

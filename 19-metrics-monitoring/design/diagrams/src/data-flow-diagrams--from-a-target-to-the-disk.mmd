@@ -1,0 +1,10 @@
+flowchart LR
+  A["text<br/>x{a=&quot;1&quot;} 5"] -->|parse, look up the line| B[batch of samples]
+  B -->|check time and limits| C[accepted samples]
+  C -->|one record, checksum| D[(log, OS cache)]
+  D -->|every second| E[(log, disk)]
+  C -->|append| F[(open chunk)]
+  F -->|120 samples or border of a block| G[(closed chunk)]
+  G -->|at 1.5 blocks| H[(raw block)]
+  H --> I[(5 min block)]
+  H --> J[(1 h block)]

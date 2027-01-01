@@ -1,0 +1,5 @@
+flowchart LR
+  api[api<br/>HTTP, problem documents] --> service[service<br/>transactions, jobs, fallbacks]
+  service --> store[store<br/>SQL, Lua scripts, skip-list shards]
+  service --> core[core<br/>order, positions, estimate, windows]
+  store --> core

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 Interview guide</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Ad click aggregation</a>
+  <span class="src">16-interview-guide.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="16-interview-guide">16 Interview guide</h1>
+<p>&quot;Design a system that counts clicks on ads.&quot; It sounds like a counter. It is a question about time, about failure, and about money.</p>
+<h2 id="questions-to-ask-first">Questions to ask first <a class="headerlink" href="#questions-to-ask-first" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Ask</th>
+<th>Because</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Are the numbers for a chart or for a bill?</td>
+<td>It decides everything: exactness, finality, corrections. Here: both</td>
+</tr>
+<tr>
+<td>How many clicks a day, how many ads, how large is the peak?</td>
+<td>Assume a billion clicks, a million ads, a peak of five times the average</td>
+</tr>
+<tr>
+<td>How soon must a number be visible, and how soon must it be final?</td>
+<td>Two different answers. Assume 5 seconds and 2 minutes</td>
+</tr>
+<tr>
+<td>Can clicks come late? How late?</td>
+<td>Apps that were offline. Assume hours for a few</td>
+</tr>
+<tr>
+<td>What counts as one click?</td>
+<td>A double tap is one. This leads to an id for each impression</td>
+</tr>
+<tr>
+<td>Which questions are asked?</td>
+<td>Per ad and minute, and the top ads. Country or device type multiply the rows</td>
+</tr>
+<tr>
+<td>Who removes false clicks, and when?</td>
+<td>Simple rules at once, the rest later</td>
+</tr>
+</tbody>
+</table>
+<h2 id="a-plan-for-45-minutes">A plan for 45 minutes <a class="headerlink" href="#a-plan-for-45-minutes" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Minutes</th>
+<th>Do</th>
+<th>Say this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–5</td>
+<td>Questions</td>
+<td>&quot;I will treat it as a billing system that also feeds a dashboard.&quot;</td>
+</tr>
+<tr>
+<td>5–10</td>
+<td>Estimate</td>
+<td>12,000 a second on average, 58,000 at the peak; small records; few result rows</td>
+</tr>
+<tr>
+<td>10–20</td>
+<td>Draw: collector, log, aggregator, store, report</td>
+<td>&quot;The log is the truth. Everything after it can be computed again.&quot;</td>
+</tr>
+<tr>
+<td>20–35</td>
+<td>Two deep dives: exactly once, and event time</td>
+<td>Kill the worker on the whiteboard, at the worst moment</td>
+</tr>
+<tr>
+<td>35–40</td>
+<td>Hot ad, fraud, replay</td>
+<td>&quot;What is the largest single key, and does it fit on one machine?&quot;</td>
+</tr>
+<tr>
+<td>40–45</td>
+<td>What breaks at ten times the size</td>
+<td>Name the first bottleneck and what you would do</td>
+</tr>
+</tbody>
+</table>
+<p>If time is short, leave out storage engines and keep the crash. The crash shows whether the design is understood.</p>
+<h2 id="the-estimate">The estimate <a class="headerlink" href="#the-estimate" title="Permanent link">#</a></h2>
+<ul>
+<li>1,000,000,000 clicks ÷ 86,400 seconds = 11,574 a second; × 5 = 57,870 at the peak.</li>
+<li>A record is about 350 bytes: 57,870 × 350 = 20 MB a second into the log, 61 MB with three copies. That is not much for Kafka.</li>
+<li>1,000,000,000 × 350 bytes = 350 GB a day; 7 days and three copies: 7.35 TB before compression.</li>
+<li>Results: if 100,000 ads get clicks in a minute, 100,000 × 1,440 = 144 million rows a day; at 100 bytes 14.4 GB. The results are 24 times smaller than the clicks, and that is the reason to aggregate.</li>
+<li>Say aloud what the numbers mean: <strong>the number of records is no problem; keeping them exact is.</strong></li>
+</ul>
+<h2 id="the-core-trade-off-fresh-final-exact">The core trade-off: fresh, final, exact <a class="headerlink" href="#the-core-trade-off-fresh-final-exact" title="Permanent link">#</a></h2>
+<p>One number cannot be all three. A fresh number still changes. A final number had to wait. An exact number needs a look back at everything.</p>
+<p>The answer is to have three moments and to name them: visible after a second (&quot;not final&quot;), final when the watermark has passed, corrected by a replay with a run number. Whoever tries to give one answer for all readers gets a dashboard that is too slow or a bill that changes.</p>
+<h2 id="deep-dives">Deep dives <a class="headerlink" href="#deep-dives" title="Permanent link">#</a></h2>
+<p><strong>How do you count exactly once?</strong> You do not deliver once; you make a second delivery harmless. Put the position in the log and the counts into one transaction. After a crash the position tells exactly which records are counted. Add an epoch, because an old owner may wake up and write. Then draw what happens if the process dies
+before, during and after the commit: before, nothing is saved; during, the database rolls back; after, the new owner starts behind it.</p>
+<p><em>&quot;But the memory for duplicates is lost.&quot;</em> Yes, and it can be built again from the log, if the rule for a duplicate depends only on the log. This is the detail most candidates miss: counts and memory have different recovery.</p>
+<p><strong>When is a minute over?</strong> Never for sure. A watermark is a bet: the latest event time minus a delay. Choose the delay by measuring how late clicks are. Then handle what is later: count it beside, correct with a replay. Two traps to mention without being asked: a device with a wrong clock must not push the watermark, and a partition with no
+traffic must not stop it.</p>
+<p><strong>One ad gets a third of all clicks. What now?</strong> Adding a random part to the key spreads the load, but two copies of a click then land on two machines. Spread by the device instead: the copies and the limit per device stay together. And while the split begins, some copies go the old way and some the new way, unless the way depends on something that is the same in all copies.
+The time of the impression is.</p>
+<p><strong>Why not let the database do it: one row per click and <code>count(*)</code>?</strong> It works up to some thousand clicks a second, and it is a good first version: say so. The unique key makes it exact. It stops working because of the writes and because a chart over a day reads millions of rows.</p>
+<p><strong>Flink, Kafka Streams or your own?</strong> Flink for a team with many such jobs or with large state. Kafka Streams if the results stay in Kafka. In both cases you still have to explain how the result reaches the database exactly once. This folder has its own worker to show the parts.</p>
+<p><strong>How would you know that it is right?</strong> By adding up. Every record has one verdict; verdicts plus unreadable records must equal the length of the log. Then compare stream and replay every hour. A system for money needs a check that does not use the same path.</p>
+<h2 id="follow-up-questions">Follow-up questions <a class="headerlink" href="#follow-up-questions" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Break the numbers down by country</td>
+<td>add it to the key of the counts; 50 countries give up to 50 times more rows for large ads, but most ads have few. Alternatively a column store that reads the raw clicks. Do not add ten dimensions to the key: the product explodes</td>
+</tr>
+<tr>
+<td>Count different people, not clicks</td>
+<td>exact sets do not fit; use a HyperLogLog sketch for each ad and minute (12 KB, 0.8 % error); sketches of minutes can be merged into hours. Fine for a chart, not for a bill</td>
+</tr>
+<tr>
+<td>Stop an ad at its budget</td>
+<td>read the live numbers, not the final ones; accept that a few clicks come after the stop, or reserve budget in portions for each ad server</td>
+</tr>
+<tr>
+<td>The rules had a bug for three days</td>
+<td>repair, replay hour by hour, look at the held runs, publish; before and after are both kept</td>
+</tr>
+<tr>
+<td>Kafka lost data</td>
+<td>the bill is too low and nothing can prove it. This is why there are three copies with two in sync, and a copy in object storage</td>
+</tr>
+<tr>
+<td>Can it run in two regions?</td>
+<td>each region counts its own clicks from its own log; results are added at the end, as region is just one more part of the key. Copies across regions are found only by a replay over both logs</td>
+</tr>
+<tr>
+<td>Why 8 partitions here?</td>
+<td>it is a laptop. For the peak: 57,870 ÷ (clicks a second that one partition should carry). Choose double, because the number cannot be changed later</td>
+</tr>
+<tr>
+<td>How do you test it?</td>
+<td>rules as pure functions with random logs and fixed seeds; crashes at random places; a store that commits and then kills the process; a load test that ends with a comparison, not only with a latency</td>
+</tr>
+<tr>
+<td>Delete the data of one person</td>
+<td>the log has pseudonyms and lives 7 days; the counts hold no person</td>
+</tr>
+<tr>
+<td>Why not serve from a cache?</td>
+<td>the counts are read by key in a few milliseconds. A cache would add a second answer to &quot;how many?&quot;</td>
+</tr>
+</tbody>
+</table>
+<h2 id="common-mistakes">Common mistakes <a class="headerlink" href="#common-mistakes" title="Permanent link">#</a></h2>
+<ul>
+<li>Saying &quot;Kafka gives us exactly once&quot;. It does inside Kafka. The database is outside.</li>
+<li>Counting by the time of arrival. After an outage of ten minutes, all clicks land in the eleventh.</li>
+<li>Closing windows by the wall clock. A worker that catches up after an hour would call everything late.</li>
+<li>Throwing late clicks away without counting them. Nobody then knows how much money is missing.</li>
+<li>Changing old numbers in place. The advertiser has a screenshot.</li>
+<li>A random part in the key without a word about duplicates.</li>
+<li>Using a sketch for the bill.</li>
+<li>Forgetting the quiet partition: the demo works, and at three in the morning nothing becomes final.</li>
+<li>Making the person who clicked wait for the database.</li>
+</ul>
+<h2 id="what-a-strong-answer-sounds-like">What a strong answer sounds like <a class="headerlink" href="#what-a-strong-answer-sounds-like" title="Permanent link">#</a></h2>
+<p>&quot;The log is the truth, the counts are a cache that I can prove. I separate three moments: visible, final, corrected. I can kill any process at any time, and I can tell you which line makes that safe.&quot;</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

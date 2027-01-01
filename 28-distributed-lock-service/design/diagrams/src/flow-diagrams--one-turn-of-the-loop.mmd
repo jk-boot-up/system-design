@@ -1,0 +1,15 @@
+flowchart TB
+  A[Take up to 1,024 items from the queue] --> B[Run each: propose, receive, read]
+  B --> C[Tick: heartbeats, elections, ends of leases]
+  C --> D{Leader with news?}
+  D -->|yes| E[Send entries to the followers]
+  D -->|no| F
+  E --> F[Write and sync, once for all]
+  F --> G[Send votes and confirmations]
+  G --> H[Leader: what does a majority have?]
+  H --> I[Apply committed entries, answer callers]
+  I --> J[Answer reads whose round is confirmed]
+  J --> K{10,000 entries since the last snapshot?}
+  K -->|yes| M[Write a snapshot, shorten the log]
+  K -->|no| A
+  M --> A

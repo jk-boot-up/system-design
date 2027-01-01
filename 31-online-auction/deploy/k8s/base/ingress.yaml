@@ -1,0 +1,15 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: auction-service
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"          # live events must pass at once
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"        # longer than the 15 s heartbeat
+    nginx.ingress.kubernetes.io/limit-rps: "20"
+spec:
+  rules:
+    - host: auction.example.com
+      http:
+        paths:
+          - { path: /actuator, pathType: Prefix, backend: { service: { name: nothing-here, port: { number: 80 } } } }
+          - { path: /, pathType: Prefix, backend: { service: { name: auction-service, port: { name: http } } } }

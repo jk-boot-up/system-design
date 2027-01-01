@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant V as Viewer
+  participant S as leaderboard-service
+  participant H as Home shard
+  participant N as Every shard
+  V->>S: GET neighbours of mira
+  S->>H: ZSCORE mira
+  H-->>S: sort key
+  par all shards at the same time
+    S->>N: around.lua(sort key, mira, radius)
+    N-->>S: how many ahead, closest above and below
+  end
+  S->>S: add the counts, sort the candidates
+  S-->>V: rank and rows

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#141b2e;--panel2:#1b243d;--line:#2a3554;--fg:#e8edf7;--mut:#93a0bd;--accent:#6d8cff;--req:#6d8cff;--res:#2fc46b;--evt:#f5a524;--err:#f0525b;--node:#18213a;--glow:rgba(109,140,255,.55)}
+[data-theme="medium"]{--bg:#283041;--panel:#333b50;--panel2:#3d465c;--line:#56607a;--fg:#eef1f7;--mut:#b7bfd2;--accent:#8aa5ff;--req:#8aa5ff;--res:#4fd88a;--evt:#ffb84d;--err:#ff7078;--node:#2f3850;--glow:rgba(138,165,255,.55)}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d3d9e8;--fg:#18202f;--mut:#5b6780;--accent:#3d63f2;--req:#3d63f2;--res:#138a45;--evt:#c77700;--err:#cc2b35;--node:#ffffff;--glow:rgba(61,99,242,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .sub{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{background:var(--panel);color:var(--mut);border:0;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.btn{border:1px solid var(--line);border-radius:10px}
+.btn:hover,.seg button:hover{color:var(--fg)}
+.btn.on{border-color:var(--accent);color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside.left{display:none}}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+aside.right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.scn{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--fg);padding:9px 10px;border-radius:10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.scn small{display:block;color:var(--mut);font-size:12px}
+.scn.on{background:var(--panel2);border-color:var(--accent)}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px}
+.stage svg{width:100%;height:100%;max-height:calc(100vh - 150px)}
+.edge{stroke:var(--line);stroke-width:2;fill:none}
+.edge.dashed{stroke-dasharray:6 6}
+.edge.hot{stroke:var(--accent);stroke-width:3}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node text{fill:var(--fg);font-size:21px;font-weight:650}
+.node text.tech{fill:var(--mut);font-size:16px;font-weight:500}
+.node text.icon{font-size:28px}
+.node.active rect{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 10px var(--glow))}
+.node.ok rect{stroke:var(--res);stroke-width:3}
+.node.bad rect{stroke:var(--err);stroke-width:3}
+.node.dim{opacity:.35}
+.badge rect{rx:9}
+.badge text{font-size:14px;font-weight:700;fill:#fff}
+.pkt circle{stroke:#fff;stroke-width:2}
+.pkt text{font-size:17px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--fg)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.say{font-size:16px;min-height:5.5em}
+.kv{width:100%;border-collapse:collapse;font-size:13px}
+.kv td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:first-child{color:var(--mut);white-space:nowrap}
+.kv tr.changed td{color:var(--evt);font-weight:600}
+.log{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:220px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log .req{color:var(--req)}.log .res{color:var(--res)}.log .event{color:var(--evt)}.log .error{color:var(--err)}
+footer{display:flex;gap:10px;align-items:center;padding:10px 18px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.progress{flex:1;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;min-width:120px;cursor:pointer}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.count{color:var(--mut);font-size:13px;min-width:90px;text-align:right}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div class="grow"></div>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--req)"></i>request</span><span><i style="background:var(--res)"></i>response</span>
+    <span><i style="background:var(--evt)"></i>event</span><span><i style="background:var(--err)"></i>failure</span>
+  </div>
+  <button class="btn" id="narrate" aria-pressed="false" title="Narration on/off (N)">🔇 Narration off</button>
+  <select class="btn" id="voice" aria-label="Voice of the narration" title="Voice of the narration"></select>
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-set-theme="light">☀ Light</button><button data-set-theme="medium">◐ Medium</button><button data-set-theme="dark">☾ Dark</button>
+  </div>
+  <a class="btn" href="../README.html" title="Back to the design document">⟵ Design</a>
+</header>
+<main>
+  <aside class="left"><div id="scenarios" role="list" aria-label="Scenarios"></div></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="right">
+    <div class="card"><h3>Narration</h3><div class="say" id="say" aria-live="polite"></div></div>
+    <div class="card"><h3 id="stateTitle">State</h3><table class="kv"><tbody id="state"></tbody></table></div>
+    <div class="card"><h3>Message log</h3><ul class="log" id="log"></ul></div>
+  </aside>
+</main>
+<footer>
+  <button class="btn" id="restart" title="Restart scenario">⟲</button>
+  <button class="btn" id="prev" title="Previous step (←)">◀</button>
+  <button class="btn" id="play" title="Play / pause (space)">▶ Play</button>
+  <button class="btn" id="next" title="Next step (→)">▶|</button>
+  <div class="progress" id="progress" title="Jump to a step"><div id="bar"></div></div>
+  <span class="count" id="count"></span>
+  <label class="sub">Speed <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label class="sub"><input type="checkbox" id="autoNext" checked> continue to next scenario</label>
+  <span class="sub"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step · <kbd>N</kbd> narration · <kbd>T</kbd> theme</span>
+</footer>
+<script src="https://jk-boot-up.github.io/voice/amy.js"></script>
+<script src="https://jk-boot-up.github.io/player/player.js"></script>
+<script>
+window.WALKTHROUGH = {"title": "Metrics and monitoring", "subtitle": "A time-series store, its queries and its alerts, from one scrape to ninety days", "nodes": [{"id": "shop", "label": "Shop", "kind": "service", "tech": "exposes /metrics", "x": 120, "y": 80}, {"id": "job", "label": "Short job", "kind": "client", "tech": "gone in seconds", "x": 120, "y": 230}, {"id": "view", "label": "Viewer", "kind": "client", "tech": "graphs and dashboards", "x": 120, "y": 380}, {"id": "maint", "label": "Maintenance", "kind": "job", "tech": "cuts, merges, deletes", "x": 360, "y": 530}, {"id": "scr", "label": "Scraper", "kind": "job", "tech": "one virtual thread a target", "x": 360, "y": 80}, {"id": "wal", "label": "Write-ahead log", "kind": "storage", "tech": "checksummed records", "x": 360, "y": 230}, {"id": "qe", "label": "Query engine", "kind": "service", "tech": "rate, sum, quantile", "x": 360, "y": 380}, {"id": "head", "label": "Head", "kind": "cache", "tech": "newest samples, in memory", "x": 600, "y": 80}, {"id": "blk", "label": "Raw blocks", "kind": "storage", "tech": "two hours each, on disk", "x": 600, "y": 230}, {"id": "coarse", "label": "Coarse blocks", "kind": "storage", "tech": "5 min and 1 h windows", "x": 600, "y": 380}, {"id": "idx", "label": "Label index", "kind": "search", "tech": "label value → series", "x": 600, "y": 530}, {"id": "rules", "label": "Rules", "kind": "job", "tech": "pending, then firing", "x": 840, "y": 80}, {"id": "router", "label": "Alert router", "kind": "service", "tech": "groups, silences", "x": 840, "y": 230}, {"id": "pager", "label": "Pager", "kind": "external", "tech": "wakes a person", "x": 840, "y": 380}, {"id": "twin", "label": "Second server", "kind": "service", "tech": "same targets, own disk", "x": 1080, "y": 80}], "edges": [{"from": "shop", "to": "scr"}, {"from": "scr", "to": "head"}, {"from": "scr", "to": "wal"}, {"from": "job", "to": "head"}, {"from": "view", "to": "qe"}, {"from": "qe", "to": "head"}, {"from": "qe", "to": "blk"}, {"from": "qe", "to": "coarse"}, {"from": "qe", "to": "idx"}, {"from": "maint", "to": "blk"}, {"from": "maint", "to": "coarse"}, {"from": "head", "to": "blk"}, {"from": "head", "to": "rules"}, {"from": "rules", "to": "router"}, {"from": "router", "to": "pager"}, {"from": "twin", "to": "router"}], "scenarios": [{"id": "graph", "title": "A scrape becomes a graph", "summary": "The main path, from a counter to a line", "steps": [{"say": "Every fifteen seconds the scraper asks the shop for its numbers. We pull instead of waiting for a push, because then silence means something: a target that does not answer is down, and we know it.", "active": ["shop", "scr"], "packets": [{"from": "scr", "to": "shop", "label": "GET /metrics", "kind": "req"}], "state": {"title": "Series http_requests_total{route=\"/cart\"}", "rows": {"last sample": "12:00:00 → 1000", "next scrape": "12:00:15"}}}, {"say": "The answer is plain text, one line for each series. This line says that the cart has served one thousand and ten requests since the shop started. A counter only grows, so a missed scrape loses detail but never loses requests.", "active": ["shop", "scr"], "packets": [{"from": "shop", "to": "scr", "label": "…{route=\"/cart\"} 1010", "kind": "res"}], "state": {"title": "Series http_requests_total{route=\"/cart\"}", "rows": {"last sample": "12:00:00 → 1000", "next scrape": "arrived: 1010"}}}, {"say": "The samples of the whole scrape go into the write-ahead log first, as one record with a checksum. Only then may anybody see them. If the process dies now, the log still has them.", "active": ["scr", "wal"], "packets": [{"from": "scr", "to": "wal", "label": "one record, 500 samples", "kind": "req"}], "state": {"title": "Series http_requests_total{route=\"/cart\"}", "rows": {"last sample": "12:00:00 → 1000", "in the log": "12:00:15 → 1010"}}, "ok": ["wal"]}, {"say": "Now the sample is added to the open chunk of its series in memory. The scraper remembers which line belongs to which series, so it does not parse or look up labels that it has seen before.", "active": ["scr", "head"], "packets": [{"from": "scr", "to": "head", "label": "append 1010", "kind": "req"}], "state": {"title": "Series http_requests_total{route=\"/cart\"}", "rows": {"open chunk": "1000, 1010", "last sample": "12:00:15 → 1010"}}, "ok": ["head"]}, {"say": "A person opens a graph and asks for the rate over one minute. A counter by itself is a boring line that climbs. Its rate is what people mean by traffic.", "active": ["view", "qe"], "packets": [{"from": "view", "to": "qe", "label": "rate(http_requests_total[1m])", "kind": "req"}], "state": {"title": "Series http_requests_total{route=\"/cart\"}", "rows": {"open chunk": "1000, 1010, 1020, 1030, 1040", "window": "the last 60 s"}}}, {"say": "The engine asks the index which series match, and loads the samples of the whole graph once. Loading them again for every point would decode the same chunk again and again.", "active": ["qe", "idx", "head"], "packets": [{"from": "qe", "to": "idx", "label": "route=\"/cart\"", "kind": "req"}, {"from": "head", "to": "qe", "label": "1010 … 1040", "kind": "res"}], "state": {"title": "Series http_requests_total{route=\"/cart\"}", "rows": {"samples in the window": "1010, 1020, 1030, 1040", "growth": "30 in 45 s"}}}, {"say": "Thirty more in forty-five seconds. The window is sixty seconds long, so the engine stretches the growth to the edges and gets forty in a minute, or two thirds of a request each second. That is one point of the line.", "active": ["qe", "view"], "packets": [{"from": "qe", "to": "view", "label": "0.667 a second", "kind": "res"}], "state": {"title": "Series http_requests_total{route=\"/cart\"}", "rows": {"growth, stretched": "40 in 60 s", "rate": "0.667 a second"}}, "ok": ["view"]}]}, {"id": "bits", "title": "Sixteen bytes become two bits", "summary": "Compression in slow motion", "steps": [{"say": "A sample is a time and a value, eight bytes each. A million series every fifteen seconds would be more than ninety gigabytes a day. But neighbours look alike, and we only have to store what changed.", "active": ["head"], "packets": [], "state": {"title": "Chunk of open_carts", "rows": {"samples": "0", "bits used": "0", "bytes a sample": "16 without compression"}}}, {"say": "The first sample is written in full: sixty-four bits of time, sixty-four bits of value. The value is one thousand.", "active": ["head"], "packets": [], "state": {"title": "Chunk of open_carts", "rows": {"sample": "12:00:00 → 1000", "written": "64 + 64 bits", "bits used": "128"}}}, {"say": "The second comes fifteen thousand milliseconds later. That distance is new, and costs twenty-eight bits. The value one thousand and ten differs from one thousand in only a few bits in the middle, so we write where they are, and those four bits.", "active": ["head"], "packets": [], "state": {"title": "Chunk of open_carts", "rows": {"sample": "12:00:15 → 1010", "time": "distance 15000: 28 bits", "value": "XOR has 4 bits that count: 17 bits", "bits used": "173"}}}, {"say": "The third is again fifteen seconds later. The distance did not change, and that is said with a single zero bit. The changed bits of the value fit in the same place as before, so the place is not repeated. Six bits.", "active": ["head"], "packets": [], "state": {"title": "Chunk of open_carts", "rows": {"sample": "12:00:30 → 1020", "time": "same distance: 1 bit", "value": "same place, 4 bits: 6 bits", "bits used": "180"}}, "ok": ["head"]}, {"say": "This scrape was twelve milliseconds late, and the distance changed. Nine bits for the time. The value stayed the same: one bit. That is why the scraper writes down the planned moment whenever it was only a little late.", "active": ["scr", "head"], "packets": [{"from": "scr", "to": "head", "label": "12 ms late", "kind": "req"}], "state": {"title": "Chunk of open_carts", "rows": {"sample": "12:00:45.012 → 1020", "time": "12 ms more: 9 bits", "value": "unchanged: 1 bit", "bits used": "190"}}, "badges": [{"node": "scr", "text": "12 ms late", "tone": "warn"}]}, {"say": "A quiet gauge that is scraped on time costs two bits a sample: same distance, same value. A busy counter costs more. In our measurement it takes 2.23 bytes a sample instead of sixteen.", "active": ["head"], "packets": [], "state": {"title": "Bytes a sample, measured", "rows": {"constant value": "0.42", "counter": "2.23", "gauge with one decimal": "6.08", "random numbers": "7.44"}}, "ok": ["head"]}, {"say": "After one hundred and twenty samples the chunk is closed and a new one begins. A longer chunk would be a little smaller, but whoever wants its last value has to unpack all of it from the start.", "active": ["head"], "packets": [], "state": {"title": "Length of a chunk, measured", "rows": {"30 samples": "2.87", "120 samples, ours": "2.27", "480 samples": "2.10"}}}]}, {"id": "labels", "title": "One customer number too many", "summary": "How series are found, and how they explode", "steps": [{"say": "A series is named by its labels. For each value of each label the index keeps a sorted list of series numbers. This is the same idea as the index at the end of a book.", "active": ["idx"], "packets": [], "state": {"title": "Label index", "rows": {"name = http_requests_total": "1, 2, 3, 4", "route = /cart": "2, 4, 9", "code = 500": "3, 4, 11"}}}, {"say": "Someone asks for the errors of the cart. The engine takes the shortest list and looks each number up in the others. Only series four is in all three. No other series is touched, no matter how many there are.", "active": ["view", "qe", "idx"], "packets": [{"from": "view", "to": "qe", "label": "route=\"/cart\", code=\"500\"", "kind": "req"}, {"from": "qe", "to": "idx", "label": "intersect", "kind": "req"}], "state": {"title": "Label index", "rows": {"name = http_requests_total": "1, 2, 3, 4", "route = /cart": "2, 4, 9", "code = 500": "3, 4, 11", "in all lists": "4"}}, "ok": ["idx"]}, {"say": "Now a developer adds a label with the customer number, to see who logs in. It looks harmless. But every new value is a new series, with its own chunk in memory and its own places in the index.", "active": ["shop", "scr"], "packets": [{"from": "shop", "to": "scr", "label": "logins_total{user_id=\"u1\"} …", "kind": "error"}], "state": {"title": "Series in memory", "rows": {"http_requests_total": "6", "logins_total": "2 000 and growing", "one more customer": "one more series"}}, "bad": ["shop"]}, {"say": "With fifty thousand customers the text of the shop is over its limit of three thousand samples. The whole scrape is refused, not a part of it. Half of the samples would make every sum wrong, and nobody would notice.", "active": ["scr", "shop"], "packets": [{"from": "shop", "to": "scr", "label": "50 000 lines", "kind": "error"}], "state": {"title": "Limits", "rows": {"samples from one target": "3 000 allowed", "this scrape": "refused", "up": "0"}}, "bad": ["scr", "shop"], "badges": [{"node": "scr", "text": "limit", "tone": "bad"}]}, {"say": "If many targets grow slowly, no single limit is hit. Then the limit of the whole store holds. New series are refused, the known ones go on. An explosion must not take away the graphs that we need to find it.", "active": ["scr", "head"], "packets": [{"from": "scr", "to": "head", "label": "new series", "kind": "error"}], "state": {"title": "Limits", "rows": {"series in the store": "200 000 of 200 000", "known series": "stored", "new series": "refused and counted"}}, "badges": [{"node": "head", "text": "full", "tone": "warn"}]}, {"say": "The cardinality page lists the metrics with the most series. The guilty one is on top. The repair is to drop the label: customer numbers belong in logs, where a line is written once and not kept as a series.", "active": ["view", "head"], "packets": [{"from": "view", "to": "qe", "label": "status/cardinality", "kind": "req"}, {"from": "qe", "to": "view", "label": "logins_total is on top", "kind": "res"}], "state": {"title": "Series by metric", "rows": {"logins_total": "2 000", "node_work_total": "7 500", "after the repair": "logins_total: gone"}}, "ok": ["shop", "view"]}]}, {"id": "kill", "title": "Killed in the middle of a write", "summary": "The log, a torn record, and what is lost", "steps": [{"say": "The newest two or three hours exist only in memory and in the log. Let us see what the log is worth. A scrape arrives and its record is written.", "active": ["scr", "wal"], "packets": [{"from": "scr", "to": "wal", "label": "record 41", "kind": "req"}], "state": {"title": "Log file 00000007", "rows": {"record 40": "complete", "record 41": "complete", "record 42": "—"}}}, {"say": "Now the process is killed while record forty-two is on its way to the disk. Its length says five thousand six hundred bytes, but only two thousand arrived.", "active": ["wal", "scr", "head"], "packets": [{"from": "scr", "to": "wal", "label": "record 42, cut short", "kind": "error"}], "state": {"title": "Log file 00000007", "rows": {"record 40": "complete", "record 41": "complete", "record 42": "torn"}}, "bad": ["scr", "head", "wal"], "dim": ["qe", "maint", "rules"]}, {"say": "The server starts again. It reads the log from the beginning and checks each record: is the length possible, does the checksum fit? Forty and forty-one are good, and their samples go back to memory.", "active": ["wal", "head"], "packets": [{"from": "wal", "to": "head", "label": "replay", "kind": "req"}], "state": {"title": "Log file 00000007", "rows": {"record 40": "checksum good", "record 41": "checksum good", "record 42": "not checked yet"}}}, {"say": "Record forty-two is shorter than it claims. Here the log ends. The torn rest is cut off, because the next record must not be written behind garbage. Nobody had been told that these samples were stored.", "active": ["wal"], "packets": [], "state": {"title": "Log file 00000007", "rows": {"record 40": "checksum good", "record 41": "checksum good", "record 42": "cut off"}}, "ok": ["wal"], "badges": [{"node": "wal", "text": "tail cut", "tone": "warn"}]}, {"say": "In our smoke test we kill a server like this and count the samples of the last minute before and after. The numbers are equal. What is missing are the seconds in which nobody scraped.", "active": ["head", "qe"], "packets": [], "state": {"title": "After the restart", "rows": {"samples before the kill": "all there", "seconds of the outage": "a gap in the line", "second server": "has no gap"}}, "ok": ["head"]}, {"say": "A power cut is harder: the operating system may still hold the last writes. We force the log to the disk once a second, so one second is what we can lose. Doing it at each scrape would cost much and save a few dots.", "active": ["wal"], "packets": [], "state": {"title": "What can be lost", "rows": {"process killed": "nothing that was accepted", "power cut": "up to 1 s", "disk broken": "this copy; the second server has its own"}}}]}, {"id": "blocks", "title": "From memory to a block, and a crash in between", "summary": "How data moves without a gap or a double", "steps": [{"say": "Three hours of samples are in memory. That is one and a half blocks, and time to move the older two hours to the disk. The last hour stays, so that a late scrape still finds its place.", "active": ["head", "maint"], "packets": [], "state": {"title": "Where the samples are", "rows": {"10:00 to 12:00": "memory + log", "12:00 to 13:00": "memory + log", "blocks": "none"}}}, {"say": "First the door is closed: samples from before twelve are refused from now on. Without that, one could slip into memory behind the back of the writer and then be deleted unseen.", "active": ["head"], "packets": [], "state": {"title": "Where the samples are", "rows": {"10:00 to 12:00": "memory + log, closed", "12:00 to 13:00": "memory + log", "blocks": "none"}}, "badges": [{"node": "head", "text": "closed before 12", "tone": "warn"}]}, {"say": "The block is written under a temporary name, forced to the disk, and then renamed. A rename happens completely or not at all. So there is no moment with half a block.", "active": ["head", "blk"], "packets": [{"from": "head", "to": "blk", "label": "chunks, index, meta", "kind": "req"}], "state": {"title": "Where the samples are", "rows": {"10:00 to 12:00": "memory + log + block", "12:00 to 13:00": "memory + log", "blocks": "raw 10–12"}}}, {"say": "And here the process dies. The block is there, but the log still has the same two hours. After the restart they would be counted twice.", "active": ["head", "blk", "wal"], "packets": [], "state": {"title": "Where the samples are", "rows": {"10:00 to 12:00": "block + log", "12:00 to 13:00": "log", "blocks": "raw 10–12"}}, "bad": ["head"], "badges": [{"node": "head", "text": "crash", "tone": "bad"}]}, {"say": "They are not. At the start the server looks at its blocks first and sees that the newest one ends at twelve. While it replays the log it skips everything before that. No flag and no transaction, just one comparison.", "active": ["wal", "head", "blk"], "packets": [{"from": "wal", "to": "head", "label": "only after 12:00", "kind": "req"}], "state": {"title": "Where the samples are", "rows": {"10:00 to 12:00": "block", "12:00 to 13:00": "memory + log", "blocks": "raw 10–12"}}, "ok": ["head", "blk"]}, {"say": "Later, three blocks are merged into one, and three of those into a bigger one. Each block repeats all label texts, and every query has to open it. The merged block names its parents, so leftovers of a crash are recognised in the same way.", "active": ["maint", "blk"], "packets": [{"from": "maint", "to": "blk", "label": "merge 3 into 1", "kind": "req"}], "state": {"title": "Where the samples are", "rows": {"06:00 to 12:00": "one block of 6 h", "parents": "raw 6–8, raw 8–10, raw 10–12", "parents on disk": "deleted"}}, "ok": ["blk"]}]}, {"id": "alert", "title": "Two servers see it, one person is told", "summary": "From a bad minute to one message", "steps": [{"say": "A third of the requests begin to fail. Both servers scrape the shop on their own, and both evaluate the same rule: more than five percent errors.", "active": ["shop", "scr", "rules", "twin"], "packets": [{"from": "shop", "to": "scr", "label": "code=\"500\"", "kind": "error"}], "state": {"title": "Alert HighErrorRate", "rows": {"server a": "condition true for 0 s", "server b": "condition true for 0 s", "router": "knows nothing"}}, "bad": ["shop"]}, {"say": "The alert is only pending. The rule wants to see the problem for ten seconds. One bad scrape at three in the morning is no reason to wake anybody.", "active": ["rules"], "packets": [{"from": "head", "to": "rules", "label": "0.31 > 0.05", "kind": "req"}], "state": {"title": "Alert HighErrorRate", "rows": {"server a": "PENDING since 03:00:00", "server b": "PENDING since 03:00:01", "router": "knows nothing"}}, "badges": [{"node": "rules", "text": "pending", "tone": "warn"}]}, {"say": "Ten seconds have passed and it is still true. The alert fires, on both servers, and both tell the router. The start is stored as a series, so a server that restarts now does not begin to count again.", "active": ["rules", "router", "twin"], "packets": [{"from": "rules", "to": "router", "label": "firing, replica=a", "kind": "event"}, {"from": "twin", "to": "router", "label": "firing, replica=b", "kind": "event"}], "state": {"title": "Alert HighErrorRate", "rows": {"server a": "FIRING", "server b": "FIRING", "router": "2 reports"}}, "badges": [{"node": "rules", "text": "firing", "tone": "bad"}, {"node": "twin", "text": "firing", "tone": "bad"}]}, {"say": "The router removes the label that tells the servers apart. Now both reports are the same alert. It waits three seconds for company: when a switch fails, forty machines report it, and that should be one message.", "active": ["router"], "packets": [], "state": {"title": "Alert HighErrorRate", "rows": {"router": "1 alert, 2 senders", "group": "HighErrorRate, shop", "waits until": "03:00:14"}}}, {"say": "One message goes out. The pager does not answer. The router tries again after one second, then two, then four, always with the same key. If the first one did arrive after all, the pager can see the repeat.", "active": ["router", "pager"], "packets": [{"from": "router", "to": "pager", "label": "key …#7", "kind": "error"}], "state": {"title": "Alert HighErrorRate", "rows": {"attempt 1": "no answer", "attempt 2": "after 1 s, same key", "group": "HighErrorRate, shop"}}, "bad": ["pager"]}, {"say": "It arrives, and one person is awake, once. Nothing more is sent while nothing changes, except a reminder after hours.", "active": ["router", "pager"], "packets": [{"from": "router", "to": "pager", "label": "HighErrorRate", "kind": "req"}], "state": {"title": "Alert HighErrorRate", "rows": {"attempt 2": "delivered", "told": "firing", "next message": "when something changes"}}, "ok": ["pager"]}, {"say": "The errors stop. The rule keeps firing for ten more seconds, because a value that dances around its limit should make one alert and not twenty. Then both servers say that it is over, and one last message goes out.", "active": ["rules", "router", "pager", "twin"], "packets": [{"from": "rules", "to": "router", "label": "resolved, a", "kind": "event"}, {"from": "twin", "to": "router", "label": "resolved, b", "kind": "event"}, {"from": "router", "to": "pager", "label": "resolved", "kind": "res"}], "state": {"title": "Alert HighErrorRate", "rows": {"server a": "RESOLVED", "server b": "RESOLVED", "told": "resolved"}}, "ok": ["shop", "rules", "router", "pager", "twin"]}]}, {"id": "reset", "title": "The counter that fell", "summary": "Why a restart is not a negative rate", "steps": [{"say": "The shop counts requests and is at one hundred. Then a new version is rolled out, the process starts again, and counts from zero. The next scrape says three.", "active": ["shop", "scr"], "packets": [{"from": "shop", "to": "scr", "label": "3", "kind": "req"}], "state": {"title": "Samples, one every 10 s", "rows": {"values": "90, 100, 3, 13, 23, 33", "window": "60 s"}}, "badges": [{"node": "shop", "text": "restarted", "tone": "warn"}]}, {"say": "Last value minus first value is minus fifty-seven. A graph with minus one request a second would be nonsense, and an average over it would hide real traffic.", "active": ["qe"], "packets": [], "state": {"title": "Samples, one every 10 s", "rows": {"values": "90, 100, 3, 13, 23, 33", "last − first": "−57"}}, "bad": ["qe"]}, {"say": "A counter can only fall when its process began again. So the engine treats each fall as a restart from zero. From ninety to one hundred is ten. From zero to three is three. Then thirty more. Together forty-three.", "active": ["qe"], "packets": [], "state": {"title": "Samples, one every 10 s", "rows": {"values": "90, 100 | 3, 13, 23, 33", "growth": "10 + 3 + 30 = 43"}}, "ok": ["qe"]}, {"say": "The samples cover fifty seconds and the window has sixty. Forty-three is stretched by six fifths, to fifty-one point six. A real Prometheus gives the same number: we load the same samples into both and compare the answers.", "active": ["qe", "view"], "packets": [{"from": "qe", "to": "view", "label": "51.6 in a minute", "kind": "res"}], "state": {"title": "Samples, one every 10 s", "rows": {"growth": "43 in 50 s", "stretched to 60 s": "51.6", "rate": "0.86 a second"}}, "ok": ["view"]}, {"say": "What happened between the last scrape and the restart is lost: nobody saw it. That is the price of asking every few seconds. For money you need a log of events. For watching a system this is precise enough.", "active": ["shop", "scr"], "packets": [], "state": {"title": "What a counter can tell", "rows": {"seen": "every request up to the last scrape", "lost": "at most one interval per restart", "good for": "rates, ratios, alerts"}}}]}, {"id": "growth", "title": "Ninety days in one graph", "summary": "Coarse blocks, and the next ten times", "steps": [{"say": "Someone wants to see a quarter of a year. At one sample every fifteen seconds that is more than half a million samples for each series, to draw a line that is a thousand pixels wide.", "active": ["view", "qe"], "packets": [{"from": "view", "to": "qe", "label": "90 days", "kind": "req"}], "state": {"title": "One series, 90 days", "rows": {"raw samples": "518 400", "pixels": "about 1 000"}}}, {"say": "So maintenance makes coarse copies. For each window of five minutes, and of one hour, it stores seven numbers: count, sum, lowest, highest, first, last, and how much a counter grew.", "active": ["maint", "blk", "coarse"], "packets": [{"from": "maint", "to": "coarse", "label": "7 numbers a window", "kind": "req"}], "state": {"title": "One series, one window", "rows": {"count, sum": "for averages", "min, max": "a peak stays visible", "first, last, increase": "for rates"}}}, {"say": "There is no average among them, and that is on purpose. An average of averages is wrong when one window has fewer samples. Sum and count can be added up over any number of windows and divided at the end.", "active": ["coarse"], "packets": [], "state": {"title": "Two windows", "rows": {"window 1": "20 samples, sum 200", "window 2": "5 samples, sum 150", "average of averages": "20, wrong", "sum ÷ count": "350 ÷ 25 = 14, right"}}}, {"say": "The engine takes the coarsest blocks that still give each step its own data. For the quarter that is the hourly copy. It has two thousand one hundred and sixty windows, and reading it takes 6 milliseconds instead of 196.", "active": ["qe", "coarse", "view"], "packets": [{"from": "coarse", "to": "qe", "label": "2 160 windows", "kind": "res"}, {"from": "qe", "to": "view", "label": "the line", "kind": "res"}], "state": {"title": "10 series, 90 days, measured", "rows": {"raw": "196 ms", "5 minutes": "40 ms", "1 hour": "6 ms"}}, "ok": ["view"]}, {"say": "Raw samples can go after fifteen days, five-minute windows after ninety, and the hourly ones stay for two years. Most questions about last year are about months, not about seconds.", "active": ["maint", "blk", "coarse"], "packets": [], "state": {"title": "Kept for", "rows": {"raw": "15 days", "5 minutes": "90 days", "1 hour": "2 years"}}}, {"say": "And when one server is too small? Then several share the targets: each takes the ones that a hash gives it, and a query asks all of them. A sum can be added up from parts. That step comes at about a million series, not before.", "active": ["scr", "head", "twin"], "packets": [], "state": {"title": "Growth", "rows": {"up to about 1 million series": "one server and its twin", "10 times": "ten pairs, targets split by hash", "100 times": "blocks in object storage, separate query servers"}}}]}, {"id": "watcher", "title": "Who watches the watcher", "summary": "When the monitoring itself fails", "steps": [{"say": "The machine of the first server loses its power. Every second graph would now be empty, and no alert would ever come from it. A dead monitoring system looks exactly like a healthy company: it is quiet.", "active": ["scr", "head", "rules", "wal"], "packets": [], "state": {"title": "Watching", "rows": {"server a": "dead", "server b": "scrapes and evaluates", "router": "alive"}}, "bad": ["scr", "head", "rules", "wal"], "dim": ["maint", "idx"]}, {"say": "The second server shares nothing with the first: own scrapes, own disk, own rules. It goes on as if nothing had happened. And because each server scrapes the other, it sees that its twin does not answer.", "active": ["twin", "router"], "packets": [{"from": "twin", "to": "router", "label": "TargetDown: server a", "kind": "event"}], "state": {"title": "Watching", "rows": {"server a": "dead", "server b": "up{instance=a} = 0", "router": "TargetDown from b"}}, "ok": ["twin"]}, {"say": "What about the alerts that only the first server had reported? Each report says how long it is valid, four rounds ahead. The dead server does not renew it. The time runs out, and the router closes the alert by itself.", "active": ["router"], "packets": [], "state": {"title": "Alert reported by a", "rows": {"valid until": "four rounds after the last report", "renewed by a": "no more", "renewed by b": "yes, so it stays open"}}}, {"say": "If the router dies too, nobody can tell us anything. So one rule is always true. It sends a heartbeat to a service outside our own house. That one raises the alarm when the heartbeat stops.", "active": ["twin", "router", "pager"], "packets": [{"from": "twin", "to": "router", "label": "Watchdog", "kind": "event"}, {"from": "router", "to": "pager", "label": "heartbeat", "kind": "req"}], "state": {"title": "Dead man's switch", "rows": {"Watchdog": "always firing", "heartbeat": "arrives: all is well", "heartbeat missing": "the outside service calls"}}}, {"say": "The first server comes back, replays its log and goes on. Its graphs have a gap for the time of the outage. We do not copy the missing samples from the twin: a viewer who needs them asks the other server.", "active": ["scr", "head", "rules", "wal", "twin"], "packets": [{"from": "wal", "to": "head", "label": "replay", "kind": "req"}], "state": {"title": "Watching", "rows": {"server a": "back, with a gap", "server b": "complete", "told": "TargetDown resolved"}}, "ok": ["scr", "head", "rules", "wal", "twin"]}]}]};
+</script>
+<script>
+/*
+ * Walkthrough engine: animates a system diagram step by step.
+ * Data (window.WALKTHROUGH) = { title, subtitle, nodes[], edges[], scenarios[] }
+ *   node:     { id, label, kind, tech, x, y }          kind: client | edge | service | db | cache | queue | search | external | job
+ *   edge:     { from, to, dashed }
+ *   scenario: { id, title, summary, steps[] }
+ *   step:     { say, active[], ok[], bad[], dim[], packets[{from, to, label, kind}], state{title, rows{}}, log, badges[{node, text, tone}] }
+ *             packet kind: req | res | event | error
+ * Amy reads the narration. She runs in the browser (amy.js, shared by all the websites) and sounds the same on every computer;
+ * the list beside the switch also has the computer's own voices, which read when she cannot be loaded. The switch and the
+ * voice are remembered.
+ */
+(function () {
+  'use strict';
+  const W = window.WALKTHROUGH;
+  const $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const ICONS = { client: '👤', edge: '🛡', service: '⚙', db: '🛢', cache: '⚡', queue: '📨', search: '🔎', external: '🌐', job: '⏱', analytics: '📊', storage: '🗂' };
+  const NODE_W = 228, NODE_H = 78;
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  const state = { scenario: 0, step: -1, playing: false, speed: +(store('wt-speed') || 1), narrate: store('wt-narrate') !== 'off', timer: null, anim: [], prevRows: {} };
+  const nodesById = Object.fromEntries(W.nodes.map(n => [n.id, n]));
+
+  // ---------- diagram ----------
+  const svg = document.createElementNS(NS, 'svg');
+  const maxX = Math.max(...W.nodes.map(n => n.x)) + NODE_W / 2 + 20, maxY = Math.max(...W.nodes.map(n => n.y)) + NODE_H / 2 + 30;
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', W.title + ' architecture diagram');
+  const gEdges = el('g'), gNodes = el('g'), gPkts = el('g');
+  svg.append(gEdges, gNodes, gPkts);
+  $('#stage').append(svg);
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  const edgeEls = {};
+  for (const e of W.edges || []) {
+    const a = nodesById[e.from], b = nodesById[e.to];
+    if (!a || !b) { console.error('edge with unknown node', e); continue; }
+    const line = el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'edge' + (e.dashed ? ' dashed' : '') });
+    gEdges.append(line);
+    edgeEls[e.from + '>' + e.to] = edgeEls[e.to + '>' + e.from] = line;
+  }
+  const nodeEls = {};
+  for (const n of W.nodes) {
+    const g = el('g', { class: 'node', transform: `translate(${n.x - NODE_W / 2},${n.y - NODE_H / 2})` });
+    g.append(el('rect', { width: NODE_W, height: NODE_H, rx: n.kind === 'db' || n.kind === 'cache' ? 18 : 12 }));
+    g.append(el("text", { x: 16, y: 48, class: "icon" }, ICONS[n.kind] || "■"));
+    g.append(el("text", { x: 56, y: 34 }, n.label));
+    if (n.tech) g.append(el("text", { x: 56, y: 57, class: "tech" }, n.tech));
+    const title = el('title', {}, `${n.label}${n.tech ? ' — ' + n.tech : ''}`);
+    g.append(title);
+    gNodes.append(g);
+    nodeEls[n.id] = g;
+  }
+
+  // ---------- scenario list ----------
+  W.scenarios.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'scn';
+    b.innerHTML = `${esc(s.title)}<small>${esc(s.summary || '')}</small>`;
+    b.onclick = () => { pause(); select(i); };
+    $('#scenarios').append(b);
+  });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- rendering a step ----------
+  function scenario() { return W.scenarios[state.scenario]; }
+
+  function select(i) {
+    state.scenario = i;
+    state.step = -1;
+    state.prevRows = {};
+    document.querySelectorAll('.scn').forEach((b, j) => b.classList.toggle('on', j === i));
+    $('#log').innerHTML = '';
+    show(0);
+  }
+
+  function show(i) {
+    const steps = scenario().steps;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i < state.step) {           // going back: rebuild the log up to this step
+      $('#log').innerHTML = '';
+      state.prevRows = {};
+      for (let k = 0; k < i; k++) appendLog(steps[k]);
+    }
+    state.step = i;
+    const st = steps[i];
+    clearAnimations();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle('active', (st.active || []).includes(id));
+      g.classList.toggle('ok', (st.ok || []).includes(id));
+      g.classList.toggle('bad', (st.bad || []).includes(id));
+      g.classList.toggle('dim', (st.dim || []).includes(id));
+      g.querySelectorAll('.badge').forEach(b => b.remove());
+    }
+    Object.values(edgeEls).forEach(l => l.classList.remove('hot'));
+    for (const b of st.badges || []) badge(b);
+    $('#say').textContent = st.say;
+    renderState(currentState(steps, i));
+    appendLog(st);
+    $('#count').textContent = `Step ${i + 1} / ${steps.length}`;
+    $('#bar').style.width = `${((i + 1) / steps.length) * 100}%`;
+    animatePackets(st.packets || []);
+    speak(st.say);
+    if (state.playing) schedule();
+  }
+
+  function badge({ node, text, tone }) {
+    const g = nodeEls[node];
+    if (!g) return;
+    const color = { ok: 'var(--res)', bad: 'var(--err)', warn: 'var(--evt)' }[tone] || 'var(--accent)';
+    const w = Math.max(34, text.length * 8.5 + 18);
+    const b = el('g', { class: 'badge', transform: `translate(${NODE_W - w + 8},-10)` });
+    b.append(el('rect', { width: w, height: 24, rx: 12, style: `fill:${color}` }), el('text', { x: w / 2, y: 17, 'text-anchor': 'middle' }, text));
+    g.append(b);
+  }
+
+  // the most recent state at or before step i, so the panel keeps showing the latest known values
+  function currentState(steps, i) {
+    for (let k = i; k >= 0; k--) if (steps[k].state) return steps[k].state;
+    return null;
+  }
+
+  function renderState(s) {
+    const box = $('#state'), card = box.closest('.card');
+    if (!s) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    $('#stateTitle').textContent = s.title || 'State';
+    box.innerHTML = Object.entries(s.rows || {}).map(([k, v]) => {
+      const changed = state.prevRows[k] !== undefined && state.prevRows[k] !== String(v);
+      return `<tr class="${changed ? 'changed' : ''}"><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    }).join('');
+    state.prevRows = Object.fromEntries(Object.entries(s.rows || {}).map(([k, v]) => [k, String(v)]));
+  }
+
+  function appendLog(st) {
+    const lines = [];
+    for (const p of st.packets || []) lines.push([p.kind || 'req', `${nodesById[p.from]?.label} → ${nodesById[p.to]?.label}: ${p.label}`]);
+    if (st.log) lines.push(['', st.log]);
+    for (const [cls, text] of lines) {
+      const li = document.createElement('li');
+      li.className = cls;
+      li.textContent = text;
+      $('#log').append(li);
+    }
+    $('#log').scrollTop = $('#log').scrollHeight;
+  }
+
+  // ---------- packets ----------
+  function clearAnimations() { state.anim.forEach(cancelAnimationFrame); state.anim = []; gPkts.innerHTML = ''; }
+
+  function animatePackets(packets) {
+    const dur = 900 / state.speed;
+    packets.forEach((p, k) => {
+      const a = nodesById[p.from], b = nodesById[p.to];
+      if (!a || !b) { console.error('packet with unknown node', p); return; }
+      const line = edgeEls[p.from + '>' + p.to];
+      if (line) line.classList.add('hot');
+      const color = { req: 'var(--req)', res: 'var(--res)', event: 'var(--evt)', error: 'var(--err)' }[p.kind || 'req'];
+      const g = el('g', { class: 'pkt', opacity: 0 });
+      g.append(el('circle', { r: 10, style: `fill:${color}` }), el('text', { x: 14, y: -12 }, p.label));
+      gPkts.append(g);
+      const start = performance.now() + k * dur * 0.6;
+      const frame = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        g.setAttribute('transform', `translate(${a.x + (b.x - a.x) * e},${a.y + (b.y - a.y) * e})`);
+        g.setAttribute('opacity', now < start ? 0 : 1);
+        if (t < 1) state.anim.push(requestAnimationFrame(frame));
+      };
+      state.anim.push(requestAnimationFrame(frame));
+    });
+  }
+
+  // ---------- narration ----------
+  const amy = window.amySpeech || null, synth = amy || window.speechSynthesis || null;
+  function listVoices() {
+    const box = $('#voice'), chosen = amy && amy.chosen();
+    if (!amy) { box.hidden = true; return; }
+    box.replaceChildren(...amy.getVoices().map(v => new Option(v.name, v.name, false, !!chosen && v.name === chosen.name)));
+    box.onchange = () => {
+      amy.choose(amy.getVoices().find(v => v.name === box.value));
+      if (speaking) speak($('#say').textContent);
+    };
+    prepare(state.step);
+  }
+  // The sound of a step is made before it is needed.
+  function prepare(i) {
+    const st = scenario().steps[i];
+    if (amy && state.narrate && st) amy.prepare(st.say, state.speed);
+  }
+
+  let speaking = false;
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    speaking = false;
+    if (!state.narrate || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;   // no sound before the first click
+    const u = amy ? { text } : new SpeechSynthesisUtterance(text);
+    if (amy) u.voice = amy.chosen();
+    u.rate = amy ? state.speed : Math.min(1.6, 0.95 * state.speed);
+    const mine = speak.last = {};
+    u.onstart = () => prepare(state.step + 1);
+    u.onend = u.onerror = () => { if (mine !== speak.last) return; speaking = false; if (state.playing) schedule(true); };
+    speaking = true;
+    synth.speak(u);
+  }
+
+  function setNarration(on) {
+    state.narrate = on;
+    store('wt-narrate', on ? 'on' : 'off');
+    const b = $('#narrate');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🔊 Narration on' : '🔇 Narration off';
+    b.setAttribute('aria-pressed', on);
+    if (on) speak($('#say').textContent); else if (synth) { synth.cancel(); speaking = false; if (state.playing) schedule(); }
+  }
+
+  // ---------- playback ----------
+  function schedule(afterSpeech) {
+    clearTimeout(state.timer);
+    if (state.narrate && speaking && !afterSpeech) return;     // wait for the sentence to finish
+    const delay = state.narrate ? 600 : Math.max(1800, 2600 / state.speed);
+    state.timer = setTimeout(next, delay);
+  }
+
+  function next() {
+    const steps = scenario().steps;
+    if (state.step < steps.length - 1) show(state.step + 1);
+    else if (state.scenario < W.scenarios.length - 1 && $('#autoNext').checked) select(state.scenario + 1);
+    else pause();
+  }
+
+  function play() {
+    state.playing = true;
+    $('#play').textContent = '⏸ Pause';
+    if (state.narrate && synth && !speaking) speak($('#say').textContent);      // the step on the screen first
+    schedule();
+  }
+  function pause() { state.playing = false; clearTimeout(state.timer); if (synth) synth.cancel(); speaking = false; $('#play').textContent = '▶ Play'; }
+
+  $('#play').onclick = () => (state.playing ? pause() : play());
+  $('#prev').onclick = () => { pause(); show(state.step - 1); };
+  $('#next').onclick = () => { pause(); show(state.step + 1); };
+  $('#restart').onclick = () => { pause(); select(state.scenario); };
+  $('#narrate').onclick = () => setNarration(!state.narrate);
+  $('#speed').value = String(state.speed);
+  $('#speed').onchange = e => { state.speed = +e.target.value; store('wt-speed', state.speed); };
+  $('#progress').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pause();
+    show(Math.floor(((e.clientX - r.left) / r.width) * scenario().steps.length));
+  };
+
+  // ---------- themes ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store('sd-theme', t);
+    document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('on', b.dataset.setTheme === t));
+  }
+  document.querySelectorAll('[data-set-theme]').forEach(b => (b.onclick = () => setTheme(b.dataset.setTheme)));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); show(state.step + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); show(state.step - 1); }
+    else if (e.key.toLowerCase() === 'n') setNarration(!state.narrate);
+    else if (e.key.toLowerCase() === 't') {
+      const order = ['light', 'medium', 'dark'];
+      setTheme(order[(order.indexOf(document.documentElement.dataset.theme) + 1) % 3]);
+    }
+  });
+
+  // ---------- start ----------
+  $('#title').textContent = W.title;
+  $('#subtitle').textContent = W.subtitle || '';
+  document.title = W.title + ' — walkthrough';
+  setTheme(store('sd-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  setNarration(state.narrate);
+  const hash = location.hash.replace('#', '');
+  const start = Math.max(0, W.scenarios.findIndex(s => s.id === hash));
+  select(start);
+  listVoices();
+  if (amy) amy.onvoiceschanged = listVoices;
+
+  // test hook: lets automated checks walk every step
+  window.__walkthrough = { scenarios: W.scenarios.length, steps: i => W.scenarios[i].steps.length, select, show, scenario: () => state.scenario };
+})();
+
+</script>
+</body>
+</html>

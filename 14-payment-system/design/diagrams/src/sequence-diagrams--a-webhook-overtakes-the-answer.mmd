@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant X as Provider
+  participant P1 as node 1, waiting for the answer
+  participant P2 as node 2, webhook
+  participant D as PostgreSQL
+  X->>P2: capture.succeeded, signed
+  P2->>D: lock payment, C is PENDING: apply, store event id, commit
+  P2-->>X: 200
+  X-->>P1: succeeded
+  P1->>D: lock payment, C is SUCCEEDED: nothing to do
+  X->>P2: the same event again
+  P2->>D: event id is known
+  P2-->>X: 200

@@ -1,0 +1,8 @@
+flowchart LR
+  SH([Shopper]) --> ME[Merchant's shop]
+  ME --> PS[Payment system]
+  PS --> PV[Card provider]
+  PV --> BK[Banks and card networks]
+  PS --> EV[Receipts, analytics]
+  OP([Operator]) --> PS
+  AU([Auditor]) --> PS

@@ -1,0 +1,8 @@
+flowchart TD
+  I[Insert arrives] --> E{Does it continue<br/>its own run?}
+  E -->|yes, the usual case| X[Make the run longer]
+  E -->|no| M{Is the parent<br/>inside a run?}
+  M -->|yes| C[Cut the run there]
+  M -->|no| B
+  C --> B[Put it among its siblings<br/>in the order of names]
+  B --> T[Insert the run into the document order]

@@ -1,0 +1,10 @@
+flowchart TD
+  A[PROPOSE arrives] --> B{started at least 800 ms ago?}
+  B -- no --> N[VOTE no]
+  B -- yes --> C{starts from my map?}
+  C -- no --> N
+  C -- yes --> D{epoch higher than every one I voted for?}
+  D -- no --> N
+  D -- yes --> E{leaves out somebody I heard in the last second?}
+  E -- yes --> N
+  E -- no --> Y[remember the epoch, VOTE yes] --> S[do not confirm the nodes it leaves out until the vote is over]

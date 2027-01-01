@@ -1,0 +1,8 @@
+flowchart TD
+  A[matchers] --> B{accepts an<br/>empty value?}
+  B -->|"no, equal"| C[posting list of the value]
+  B -->|"no, pattern"| D[union of the lists of all fitting values]
+  B -->|"yes, e.g. env!=prod"| E[list of all refused series]
+  C & D --> F[sort by length, intersect,<br/>shortest list first]
+  F --> G[subtract the refused]
+  E --> G

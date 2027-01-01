@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> Missing
+  Missing --> Leased: GETL, this caller gets the token
+  Leased --> Leased: GETL by others, WAIT
+  Leased --> Present: SETL with the token
+  Leased --> Missing: DEL, the token is worthless now
+  Leased --> Missing: 2 s without SETL
+  Present --> Missing: DEL, expiry or eviction
+  Present --> Present: early refresh with LEASE and SETL

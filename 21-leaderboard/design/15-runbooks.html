@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 Runbooks</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Leaderboard</a>
+  <span class="src">15-runbooks.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="15-runbooks">15 Runbooks</h1>
+<p>Commands are for the local stack. In Kubernetes use <code>kubectl exec</code> on <code>redis-0</code>, <code>redis-1</code> and the database. <code>C=&quot;docker compose -f deploy/compose/compose.yaml&quot;</code>.</p>
+<h2 id="the-boards-come-from-the-database-boardfromdatabase">The boards come from the database (BoardFromDatabase) <a class="headerlink" href="#the-boards-come-from-the-database-boardfromdatabase" title="Permanent link">#</a></h2>
+<p><em>Seen as:</em> <code>source: &quot;database&quot;</code>, <code>leaderboard_cold_shards</code> above 0.</p>
+<ol>
+<li>Which server? <code>for r in redis-a redis-b; do $C exec $r redis-cli PING; done</code></li>
+<li>No answer: start it, or let Kubernetes replace the pod. Nothing has to be restored.</li>
+<li>It answers: is the filling running? <code>$C logs leaderboard-1 leaderboard-2 | grep -i fill</code></li>
+<li>&quot;filling stopped&quot; again and again: look at the memory, <code>redis-cli INFO memory</code>. If <code>maxmemory</code> is reached, writes are refused. Raise it, then the next attempt succeeds.</li>
+<li>Done when <code>source</code> says <code>shards</code>. Scores were safe the whole time.</li>
+</ol>
+<h2 id="the-outbox-grows-outboxgrows">The outbox grows (OutboxGrows) <a class="headerlink" href="#the-outbox-grows-outboxgrows" title="Permanent link">#</a></h2>
+<ol>
+<li><code>SELECT shard, kind, count(*), min(created_at) FROM projection_outbox GROUP BY 1, 2;</code></li>
+<li>All rows in the shards of one server: that server cannot be reached. See above.</li>
+<li>All shards: is the relay running? Look for errors of <code>Projector</code> in the logs. An <code>IllegalStateException</code> with &quot;OOM&quot; means Redis is full.</li>
+<li>Do not delete rows by hand while a shard is warm. They are the only note of what is missing. If you must, delete the warm markers afterwards (next runbook).</li>
+</ol>
+<h2 id="i-do-not-trust-a-shard">I do not trust a shard <a class="headerlink" href="#i-do-not-trust-a-shard" title="Permanent link">#</a></h2>
+<p>After a failover to a replica, after restoring PostgreSQL, or when a player says that their score is missing.</p>
+<ol>
+<li>Compare: <code>SELECT sort_key FROM board_best WHERE board_id = 'season-12' AND player_id = 'mira'</code> and <code>redis-cli ZSCORE lb:{s0}:season-12 mira</code>.</li>
+<li>PostgreSQL is higher or has rows that Redis lacks: <code>redis-cli DEL lb:{s0}:warm</code>. The shard is filled over the existing data, which only raises.</li>
+<li>Redis has something that PostgreSQL does not (after restoring an older backup): raising does not help. Empty the server with <code>redis-cli FLUSHALL</code>; it is filled from the start.</li>
+</ol>
+<h2 id="add-a-redis-node">Add a Redis node <a class="headerlink" href="#add-a-redis-node" title="Permanent link">#</a></h2>
+<p><code>shard modulo servers</code> decides where a shard lives, so a change moves shards.</p>
+<ol>
+<li>Choose a quiet hour. Check that PostgreSQL has room: it will carry the reads.</li>
+<li>Empty the new server. A server that was used before may hold an old board with a warm marker, and it would be believed.</li>
+<li>Roll out the new <code>REDIS_NODES</code> to all service nodes. While both versions run, each delivers to its own idea of the right server.</li>
+<li>When the last old node is gone, run <code>redis-cli FLUSHALL</code> on <strong>every</strong> server. Everything is filled once, from the truth.</li>
+<li>Watch <code>leaderboard_cold_shards</code> return to 0.</li>
+</ol>
+<p>The same steps apply to <code>LEADERBOARD_SHARDS</code>. For boards that take minutes to fill, write to the old and the new layout for a while instead; this is not built here.</p>
+<h2 id="a-cheat-is-at-the-top">A cheat is at the top <a class="headerlink" href="#a-cheat-is-at-the-top" title="Permanent link">#</a></h2>
+<ol>
+<li><code>POST /api/v1/admin/players/{player}/ban</code> with a moderator's token. The score leaves all open boards at once.</li>
+<li>A closed board already gave out a medal? Final standings are not changed by a ban. Decide with the game team; a correction is a manual SQL change of <code>final_standing</code> with a note.</li>
+<li>Many at once: raise a lower limit in <code>points-per-second</code> and look at <code>GET /admin/reviews</code>.</li>
+</ol>
+<h2 id="a-new-bonus-sends-honest-scores-to-review-manydoubtful">A new bonus sends honest scores to review (ManyDoubtful) <a class="headerlink" href="#a-new-bonus-sends-honest-scores-to-review-manydoubtful" title="Permanent link">#</a></h2>
+<ol>
+<li>Raise <code>leaderboard.start-bonus</code> or <code>points-per-second</code> and roll out.</li>
+<li>Approve what was set aside: list with <code>GET /admin/reviews</code>, approve each. They count from the time they were reached.</li>
+</ol>
+<h2 id="a-board-was-not-closed-boardnotclosed">A board was not closed (BoardNotClosed) <a class="headerlink" href="#a-board-was-not-closed-boardnotclosed" title="Permanent link">#</a></h2>
+<ol>
+<li><code>SELECT id, ends_at FROM board WHERE closed_at IS NULL AND ends_at &lt; now();</code></li>
+<li>Look for errors of <code>BoardCloser</code>. A unique-key error in <code>final_standing</code> means somebody inserted rows by hand; remove them. The next run, within ten seconds, does the rest.</li>
+</ol>
+<h2 id="postgresql-is-down">PostgreSQL is down <a class="headerlink" href="#postgresql-is-down" title="Permanent link">#</a></h2>
+<p>Scores are refused with 503 and <code>Retry-After</code>; clients keep the run and send it again. Tickets are valid for 30 minutes. Open boards are still answered from Redis, but readiness fails, so the load balancer stops sending traffic after a few seconds. In a long outage take <code>db</code> out of the readiness group to keep the boards visible.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

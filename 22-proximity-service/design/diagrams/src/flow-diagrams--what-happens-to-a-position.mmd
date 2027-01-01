@@ -1,0 +1,15 @@
+flowchart TD
+  a[Position arrives] --> v{Valid?}
+  v -->|no| x[Close 4400]
+  v -->|yes| own[Compare with friends already known: who enters, who leaves?]
+  own --> off{Sharing OFF?}
+  off -->|yes| end1[Done: the person still sees others]
+  off -->|no| g{1 s passed, and<br/>10 m moved or 30 s passed?}
+  g -->|no| end2[Stopped]
+  g -->|yes| s[Snap if approximate] --> l[Script in Redis]
+  l -->|1| ok[Published]
+  l -->|0: older than the stored one| late[Dropped]
+  l -->|-1: old epoch| re[Read the setting] --> off2{OFF now?}
+  off2 -->|yes| end3[Done]
+  off2 -->|no| s2[Try once more]
+  l -->|no answer| int[Tell the phone: interrupted;<br/>let the next one pass]

@@ -1,0 +1,75 @@
+name: unique-id-generator / id-service
+
+on:
+  push:
+    paths: ['17-unique-id-generator/services/id-service/**', '17-unique-id-generator/deploy/**', '17-unique-id-generator/tests/**', '.github/workflows/unique-id-generator-id-service.yml']
+  pull_request:
+    paths: ['17-unique-id-generator/services/id-service/**', '17-unique-id-generator/deploy/**', '17-unique-id-generator/tests/**', '.github/workflows/unique-id-generator-id-service.yml']
+
+defaults:
+  run:
+    working-directory: 17-unique-id-generator/services/id-service
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests and PostgreSQL integration tests
+        run: ./gradlew build -PwithContainers
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: id-service-test-reports, path: 17-unique-id-generator/services/id-service/build/reports }
+
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render both overlays
+        working-directory: 17-unique-id-generator/deploy/k8s
+        run: |
+          kubectl kustomize overlays/dev  > /dev/null
+          kubectl kustomize overlays/prod > /dev/null
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: 17-unique-id-generator } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./run.sh up
+      - run: tests/e2e/smoke.sh
+      - name: Logs
+        if: failure()
+        run: docker compose -f deploy/compose/compose.yaml logs --tail 200
+      - if: always()
+        run: ./run.sh down
+
+  image:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.ref == 'refs/heads/main'
+        with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}' }
+      - uses: docker/build-push-action@v6
+        with:
+          context: 17-unique-id-generator/services/id-service
+          load: ${{ github.ref != 'refs/heads/main' }}
+          push: ${{ github.ref == 'refs/heads/main' }}
+          tags: ghcr.io/${{ github.repository_owner }}/unique-id-generator/id-service:${{ github.sha }}
+      - name: Scan for fixable critical vulnerabilities
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/unique-id-generator/id-service:${{ github.sha }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'

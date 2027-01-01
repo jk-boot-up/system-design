@@ -1,0 +1,10 @@
+flowchart LR
+  B[Browser] -->|"GET /c/{token}"| C
+  S[Apps, partners] -->|POST groups| C
+  C[click-collector] --> K[("clicks.raw<br/>Kafka")]
+  C -.-> F[(spill file)]
+  K --> W[click-aggregator<br/>workers]
+  W --> P[(PostgreSQL<br/>counts + positions)]
+  W -->|hot ads| X[(ad-splits)] --> C
+  K --> R[replay] --> P
+  P --> T[report-api] --> A[Advertisers]

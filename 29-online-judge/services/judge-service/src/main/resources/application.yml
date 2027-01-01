@@ -1,0 +1,37 @@
+spring:
+  application.name: judge-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:21932/judge}
+    username: ${DB_USER:judge}
+    password: ${DB_PASSWORD:judge}
+    hikari: { maximum-pool-size: 12, connection-timeout: 3000 }
+  jackson.deserialization.fail-on-unknown-properties: true
+  threads.virtual.enabled: true
+  lifecycle.timeout-per-shutdown-phase: 25s
+  mvc.problemdetails.enabled: true
+server:
+  port: 8080
+  shutdown: graceful
+  tomcat.max-http-form-post-size: 1MB
+logging.structured.format.console: ${LOG_FORMAT:}
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  endpoint.health.group.readiness.include: readinessState,db
+  metrics.distribution.percentiles-histogram.http.server.requests: true
+judge:
+  token-secret: ${JUDGE_TOKEN_SECRET:}        # signs the tokens of people; no default
+  runner-token: ${JUDGE_RUNNER_TOKEN:}        # shared with the agents; no default
+  dev-tokens: ${JUDGE_DEV_TOKENS:false}
+  token-ttl: 12h
+  admin-users: ${JUDGE_ADMIN_USERS:admin}
+  max-source-bytes: 65536
+  max-pending-per-user: ${JUDGE_MAX_PENDING:20}
+  tests-per-task: 5
+  lease: 15s
+  max-attempts: 3
+  sweep-interval: 1s
+  seed-problems: true
+  target-queue-seconds: 20
+  min-runners: 2
+  max-runners: 200

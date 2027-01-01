@@ -1,0 +1,9 @@
+sequenceDiagram
+  participant W1 as worker 1, was frozen
+  participant P as PostgreSQL
+  participant W2 as worker 2
+  W2->>P: claim partition 3
+  P-->>W2: epoch 8
+  W1->>P: position 900 to 1400 if epoch = 7
+  P-->>W1: 0 rows changed
+  W1->>W1: roll back, end, start again

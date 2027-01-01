@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event catalogue</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Proximity service</a>
+  <span class="src">10-event-catalogue.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="event-catalogue">Event catalogue</h1>
+<p>The system has no message broker with memory. Three kinds of news travel; each has its own way of surviving a loss.</p>
+<table>
+<thead>
+<tr>
+<th>News</th>
+<th>From, to</th>
+<th>Carried by</th>
+<th>Lost when</th>
+<th>Repaired by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A place changed</td>
+<td>Table to every places node</td>
+<td>Rows with <code>changed_by_tx</code> between two horizons</td>
+<td>Never: it is read, not sent</td>
+<td>–</td>
+</tr>
+<tr>
+<td>A friend moved</td>
+<td>Node to nodes, channel <code>loc:&lt;user&gt;</code></td>
+<td>Redis pub/sub, at most once</td>
+<td>A node is not connected at that moment</td>
+<td>The next position; the reconciler within 15 s</td>
+</tr>
+<tr>
+<td>A person changed friends or setting</td>
+<td>Node to nodes, channel <code>friends-control</code></td>
+<td>Redis pub/sub, at most once</td>
+<td>The same</td>
+<td>The reconciler within 15 s; for the setting also the epoch, at once</td>
+</tr>
+</tbody>
+</table>
+<h2 id="loc"><code>loc:&lt;user&gt;</code> <a class="headerlink" href="#loc" title="Permanent link">#</a></h2>
+<pre><code class="language-json">{&quot;user&quot;:&quot;mara&quot;,&quot;lat&quot;:48.2128,&quot;lng&quot;:11.6064,&quot;at&quot;:1798761600000,&quot;approximate&quot;:true}
+{&quot;user&quot;:&quot;mara&quot;,&quot;lat&quot;:null,&quot;lng&quot;:null,&quot;at&quot;:1798761601000,&quot;approximate&quot;:false}
+</code></pre>
+<ul>
+<li><code>at</code> is the clock of the node that took the position. Two nodes may differ by some milliseconds; a person sends once a second at most, so the order stays right.</li>
+<li>Without <code>lat</code> the person shares nothing any more. Receivers remove them whatever <code>at</code> says, because hiding must win.</li>
+<li>The position is already snapped when <code>approximate</code> is true. No receiver can find out more.</li>
+<li>Receivers ignore a position that is not newer than the one they have, so a repetition does no harm.</li>
+</ul>
+<h2 id="friends-control"><code>friends-control</code> <a class="headerlink" href="#friends-control" title="Permanent link">#</a></h2>
+<p>The body is a user id: &quot;read the friends and the setting of this person again&quot;. It says <em>who</em> and not <em>what</em>, so a late or doubled message cannot bring back an old state; the database has the last word.</p>
+<h2 id="why-no-event-for-a-place">Why no event for a place <a class="headerlink" href="#why-no-event-for-a-place" title="Permanent link">#</a></h2>
+<p>A message &quot;place 42 changed&quot; would be a second truth beside the row, with its own ways to get lost or to come out of order. The table already has all that is needed, and one more reader costs one small
+query twice a second. When other teams need the changes, decode the write-ahead log into a topic (<a href="adr/0004-changes-by-transaction-horizon.html">decision 0004</a>).</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

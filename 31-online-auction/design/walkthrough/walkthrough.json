@@ -1,0 +1,1962 @@
+{
+ "title": "Online auction",
+ "subtitle": "One row decides the order: proxy bids, late bids, one ending and one payment",
+ "nodes": [
+  {
+   "id": "asha",
+   "label": "Asha",
+   "kind": "client",
+   "tech": "bids first on node one",
+   "x": 130,
+   "y": 60
+  },
+  {
+   "id": "ben",
+   "label": "Ben and Chen",
+   "kind": "client",
+   "tech": "bid on either node",
+   "x": 130,
+   "y": 260
+  },
+  {
+   "id": "view",
+   "label": "Viewers",
+   "kind": "client",
+   "tech": "server-sent events",
+   "x": 130,
+   "y": 480
+  },
+  {
+   "id": "n1",
+   "label": "Node one",
+   "kind": "service",
+   "tech": "auction service",
+   "x": 460,
+   "y": 160
+  },
+  {
+   "id": "redis",
+   "label": "Redis",
+   "kind": "cache",
+   "tech": "live messages",
+   "x": 460,
+   "y": 320
+  },
+  {
+   "id": "n2",
+   "label": "Node two",
+   "kind": "service",
+   "tech": "auction service",
+   "x": 460,
+   "y": 480
+  },
+  {
+   "id": "pg",
+   "label": "PostgreSQL",
+   "kind": "db",
+   "tech": "auction row · bids",
+   "x": 770,
+   "y": 160
+  },
+  {
+   "id": "job",
+   "label": "Closing job",
+   "kind": "job",
+   "tech": "runs on every node",
+   "x": 1040,
+   "y": 160
+  },
+  {
+   "id": "out",
+   "label": "Outbox",
+   "kind": "queue",
+   "tech": "same database",
+   "x": 770,
+   "y": 340
+  },
+  {
+   "id": "set",
+   "label": "Settlement",
+   "kind": "service",
+   "tech": "one row per auction",
+   "x": 1040,
+   "y": 340
+  },
+  {
+   "id": "inbox",
+   "label": "Notices",
+   "kind": "db",
+   "tech": "one line per person",
+   "x": 770,
+   "y": 520
+  },
+  {
+   "id": "pay",
+   "label": "Provider",
+   "kind": "external",
+   "tech": "payments, simulated",
+   "x": 1040,
+   "y": 520
+  }
+ ],
+ "edges": [
+  {
+   "from": "asha",
+   "to": "n1"
+  },
+  {
+   "from": "ben",
+   "to": "n1"
+  },
+  {
+   "from": "ben",
+   "to": "n2"
+  },
+  {
+   "from": "view",
+   "to": "n1"
+  },
+  {
+   "from": "view",
+   "to": "n2"
+  },
+  {
+   "from": "n1",
+   "to": "redis"
+  },
+  {
+   "from": "redis",
+   "to": "n2"
+  },
+  {
+   "from": "n1",
+   "to": "pg"
+  },
+  {
+   "from": "n2",
+   "to": "pg"
+  },
+  {
+   "from": "job",
+   "to": "pg"
+  },
+  {
+   "from": "pg",
+   "to": "out"
+  },
+  {
+   "from": "out",
+   "to": "set"
+  },
+  {
+   "from": "out",
+   "to": "inbox"
+  },
+  {
+   "from": "set",
+   "to": "pay"
+  },
+  {
+   "from": "asha",
+   "to": "n2"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "proxy",
+   "title": "Your maximum bids for you",
+   "summary": "Three people, one telescope, and why nobody overpays",
+   "steps": [
+    {
+     "say": "Sofia sells a brass telescope. The start price is fifty euros. Everything needed to decide the next bid fits into one database row: price, leader, the leader's secret maximum, and a number that counts events.",
+     "active": [
+      "pg"
+     ],
+     "state": {
+      "title": "The auction row",
+      "rows": {
+       "price": "50.00",
+       "leader": "nobody",
+       "leader's maximum (secret)": "–",
+       "number (seq)": 0,
+       "next bid from": "50.00"
+      }
+     }
+    },
+    {
+     "say": "Asha allows up to one hundred and twenty. That is not what Asha pays. With no rival, the price stays at the start, fifty euros. A maximum is a permission, not a price.",
+     "active": [
+      "asha",
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "asha",
+       "to": "n1",
+       "label": "maximum 120.00",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "lock, decide, save",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "asha",
+       "label": "leading at 50.00",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The auction row",
+      "rows": {
+       "price": "50.00",
+       "leader": "Asha",
+       "leader's maximum (secret)": "120.00",
+       "number (seq)": 1,
+       "next bid from": "51.00"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "Ben allows eighty. The service answers for Asha at once: one step above eighty is eighty-one. Ben is outbid in the same moment, and nobody had to sit in front of a screen.",
+     "active": [
+      "ben",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "n2",
+       "label": "maximum 80.00",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "lock, decide, save",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "ben",
+       "label": "counted, but outbid",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "The auction row",
+      "rows": {
+       "price": "81.00",
+       "leader": "Asha",
+       "leader's maximum (secret)": "120.00",
+       "number (seq)": 2,
+       "next bid from": "82.00"
+      }
+     }
+    },
+    {
+     "say": "Chen allows two hundred. That beats Asha's one hundred and twenty. The step at this price is five euros, so Chen leads at one hundred and twenty-five, not at two hundred.",
+     "active": [
+      "ben",
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "n1",
+       "label": "Chen: maximum 200.00",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "lock, decide, save",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "ben",
+       "label": "Chen leads at 125.00",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The auction row",
+      "rows": {
+       "price": "125.00",
+       "leader": "Chen",
+       "leader's maximum (secret)": "200.00",
+       "number (seq)": 3,
+       "next bid from": "130.00"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "Asha lost the lead, so a note about it goes into the outbox in the same transaction as the bid. Either both are saved or neither. A notice can be late, but it cannot be forgotten.",
+     "active": [
+      "pg",
+      "out",
+      "inbox"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "out",
+       "label": "Asha was outbid",
+       "kind": "event"
+      },
+      {
+       "from": "out",
+       "to": "inbox",
+       "label": "one line, latest price",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Outbox and notices",
+      "rows": {
+       "outbox": "empty again",
+       "Asha's notice": "OUTBID at 125.00",
+       "if it happens ten times": "still one line"
+      }
+     }
+    },
+    {
+     "say": "Ben tries ninety. The next bid starts at one hundred and thirty, so the bid is refused with a code and the minimum. Refusals are not stored: prices only rise, so this answer can never change.",
+     "active": [
+      "ben",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "n2",
+       "label": "maximum 90.00",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "ben",
+       "label": "TOO_LOW, from 130.00",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "The auction row",
+      "rows": {
+       "price": "125.00",
+       "leader": "Chen",
+       "leader's maximum (secret)": "200.00",
+       "number (seq)": 3,
+       "next bid from": "130.00"
+      }
+     },
+     "bad": [
+      "ben"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lock",
+   "title": "Two nodes, one row",
+   "summary": "The hard part in slow motion: who was first?",
+   "steps": [
+    {
+     "say": "Three bids arrive in the same millisecond, on two nodes. Dev allows two hundred and ten and Eli one hundred and fifty, on node one. Fay allows two hundred and thirty, on node two. Which one is first?",
+     "active": [
+      "asha",
+      "ben",
+      "n1",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "asha",
+       "to": "n1",
+       "label": "Dev 210, Eli 150",
+       "kind": "req"
+      },
+      {
+       "from": "ben",
+       "to": "n2",
+       "label": "Fay 230",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Queues and lock",
+      "rows": {
+       "node one waits": "Dev 210, Eli 150",
+       "node two waits": "Fay 230",
+       "row lock held by": "nobody",
+       "row": "125.00, Chen, number 3"
+      }
+     }
+    },
+    {
+     "say": "Computer clocks disagree by milliseconds, so arrival times cannot answer that. The row lock can. Both nodes ask PostgreSQL for it. Node one gets it; node two waits.",
+     "active": [
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "SELECT … FOR UPDATE",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "waits for the lock",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Queues and lock",
+      "rows": {
+       "node one waits": "Dev 210, Eli 150",
+       "node two waits": "Fay 230",
+       "row lock held by": "node one",
+       "row": "125.00, Chen, number 3"
+      }
+     },
+     "badges": [
+      {
+       "node": "pg",
+       "text": "locked",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "Only now does node one ask for the time, and it asks the database. Read in the same statement as the lock, the time would be from before the wait, and a late bid could pass as punctual.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "clock_timestamp()",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "n1",
+       "label": "11:58:02.417",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Queues and lock",
+      "rows": {
+       "node one waits": "Dev 210, Eli 150",
+       "node two waits": "Fay 230",
+       "row lock held by": "node one",
+       "row": "125.00, Chen, number 3"
+      }
+     }
+    },
+    {
+     "say": "The rules run in memory on the locked row. Dev beats Chen's two hundred and leads at two hundred and five, number four. Eli's one hundred and fifty is now too low. No other query is needed to decide.",
+     "active": [
+      "n1"
+     ],
+     "state": {
+      "title": "Queues and lock",
+      "rows": {
+       "node one waits": "Dev: leads, number 4 · Eli: too low",
+       "node two waits": "Fay 230",
+       "row lock held by": "node one",
+       "row": "205.00, Dev, number 4 (not saved yet)"
+      }
+     }
+    },
+    {
+     "say": "One transaction saves the bid, the row and the note for Chen. The commit releases the lock. Only after the commit do Dev and Eli get an answer, because an answer is a promise.",
+     "active": [
+      "n1",
+      "pg",
+      "asha"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "COMMIT",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "asha",
+       "label": "number 4 · too low",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Queues and lock",
+      "rows": {
+       "node one waits": "empty",
+       "node two waits": "Fay 230",
+       "row lock held by": "nobody",
+       "row": "205.00, Dev, number 4"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "Now node two gets the lock and reads the new row, not the old one. Fay beats two hundred and ten and leads at two hundred and fifteen, number five. The order is a fact in the table: no gap, no number twice.",
+     "active": [
+      "n2",
+      "pg",
+      "ben"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "lock, decide, COMMIT",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "ben",
+       "label": "Fay leads, number 5",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Queues and lock",
+      "rows": {
+       "node one waits": "empty",
+       "node two waits": "empty",
+       "row lock held by": "nobody",
+       "row": "215.00, Fay, number 5"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "Nodes share no memory and elect no leader. If a node dies, its transaction ends, the lock is free, and the other node goes on. That is why correctness lives in the row, and not in the nodes.",
+     "active": [
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "goes on alone",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Queues and lock",
+      "rows": {
+       "node one waits": "node is gone",
+       "node two waits": "next bids",
+       "row lock held by": "node two",
+       "row": "215.00, Fay, number 5"
+      }
+     },
+     "bad": [
+      "n1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hot",
+   "title": "A hot auction",
+   "summary": "Two hundred bidders on one row",
+   "steps": [
+    {
+     "say": "Two hundred people bid on one signed guitar. With a transaction for each bid, every commit waits for the one before. In our load test, that plain design accepted 0 bids a second.",
+     "active": [
+      "asha",
+      "ben",
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "asha",
+       "to": "n1",
+       "label": "bid",
+       "kind": "req"
+      },
+      {
+       "from": "ben",
+       "to": "n2",
+       "label": "bid",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "one bid, one commit",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Mailbox of the hot auction",
+      "rows": {
+       "waiting": "99 bids on each node",
+       "in the open transaction": "1 bid",
+       "commits so far": 1,
+       "note": "the queue grows"
+      }
+     }
+    },
+    {
+     "say": "So each node keeps a mailbox for the auction, and only one worker empties it. The first bid does not wait for company. It goes alone.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "batch of 1",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Mailbox of the hot auction",
+      "rows": {
+       "waiting": "empty",
+       "in the open transaction": "1 bid",
+       "commits so far": 1,
+       "note": "an idle auction has the shortest delay"
+      }
+     }
+    },
+    {
+     "say": "While that commit is on its way to the disk, forty more bids arrive. Nobody planned a batch. It forms by itself, exactly when the database is busy.",
+     "active": [
+      "asha",
+      "ben",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "asha",
+       "to": "n1",
+       "label": "bids",
+       "kind": "req"
+      },
+      {
+       "from": "ben",
+       "to": "n1",
+       "label": "bids",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Mailbox of the hot auction",
+      "rows": {
+       "waiting": "40 bids",
+       "in the open transaction": "1 bid",
+       "commits so far": 1,
+       "note": "waiting time becomes batch size"
+      }
+     }
+    },
+    {
+     "say": "The worker takes all forty, up to sixty-four at once. One lock, forty decisions in memory, one commit. The disk does the same work for forty bids as for one.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "batch of 40",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Mailbox of the hot auction",
+      "rows": {
+       "waiting": "empty",
+       "in the open transaction": "40 bids",
+       "commits so far": 2,
+       "note": "41 bids, 2 commits"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "Measured on this computer: 0 accepted bids a second instead of 0, with 0 bids in an average transaction. The ninety-fifth percentile went from 0 to 0 milliseconds.",
+     "active": [
+      "pg"
+     ],
+     "state": {
+      "title": "Measured, one auction",
+      "rows": {
+       "accepted, one bid per commit": "0 a second",
+       "accepted, in batches": "0 a second",
+       "p95, one bid per commit": "0 ms",
+       "p95, in batches": "0 ms"
+      }
+     }
+    },
+    {
+     "say": "Many bids are hopeless before they start. A node remembers the last price it saw, even if that is old. Prices only rise, so a bid too low for an old price is too low for ever, and needs no lock.",
+     "active": [
+      "ben",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "n1",
+       "label": "too low even for the old price",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "ben",
+       "label": "refused early",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "The early refusal",
+      "rows": {
+       "price in memory": "980.00 (old)",
+       "price in the row": "1,040.00",
+       "bid": "900.00",
+       "answer": "refused, and certainly right"
+      }
+     },
+     "dim": [
+      "pg"
+     ]
+    },
+    {
+     "say": "If two thousand bids of one auction wait on a node, the next one is told to come back in a second. A clear no is better than a queue in which everyone runs out of time.",
+     "active": [
+      "ben",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "n1",
+       "label": "bid 2,001",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "ben",
+       "label": "503, try again in 1 s",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Mailbox of the hot auction",
+      "rows": {
+       "waiting": "2,000 bids (full)",
+       "in the open transaction": "64 bids",
+       "commits so far": "–",
+       "note": "other auctions are not affected"
+      }
+     },
+     "bad": [
+      "n1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "late",
+   "title": "A bid in the last seconds",
+   "summary": "Why waiting for the last moment does not help",
+   "steps": [
+    {
+     "say": "The auction ends at twelve o'clock. Fay leads at two hundred and fifteen. Some bidders wait for the last second, so that nobody can answer. That is called sniping, and it lowers the price for the seller.",
+     "active": [
+      "pg"
+     ],
+     "state": {
+      "title": "The clock of the auction",
+      "rows": {
+       "database time": "11:59:50",
+       "ends at": "12:00:00",
+       "extensions": 0,
+       "leader": "Fay",
+       "price": "215.00"
+      }
+     }
+    },
+    {
+     "say": "Five seconds before the end, Chen allows three hundred. The bid is in time. Chen leads at two hundred and thirty-five, one step above Fay's two hundred and thirty.",
+     "active": [
+      "ben",
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "n1",
+       "label": "Chen: maximum 300.00",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "in time",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The clock of the auction",
+      "rows": {
+       "database time": "11:59:55",
+       "ends at": "12:00:00",
+       "extensions": 0,
+       "leader": "Chen",
+       "price": "235.00"
+      }
+     }
+    },
+    {
+     "say": "Less than thirty seconds were left, so the same transaction moves the end to now plus thirty. Fay has the whole window to think. The new end is part of the row, so both nodes know it at once.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "ends at 12:00:25",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The clock of the auction",
+      "rows": {
+       "database time": "11:59:55",
+       "ends at": "12:00:25",
+       "extensions": 1,
+       "leader": "Chen",
+       "price": "235.00"
+      }
+     },
+     "badges": [
+      {
+       "node": "pg",
+       "text": "+25 s",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "At twelve sharp the closing job looks for auctions that are over. It asks for rows whose end has passed. This one is not among them any more, so nothing happens.",
+     "active": [
+      "job",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "job",
+       "to": "pg",
+       "label": "what is due?",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "job",
+       "label": "nothing",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The clock of the auction",
+      "rows": {
+       "database time": "12:00:00",
+       "ends at": "12:00:25",
+       "extensions": 1,
+       "leader": "Chen",
+       "price": "235.00"
+      }
+     }
+    },
+    {
+     "say": "Chen raises their own maximum to four hundred. The price stays, and so does the end. Rivals learned nothing new, and a leader must not be able to keep an auction open alone.",
+     "active": [
+      "ben",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "ben",
+       "to": "n2",
+       "label": "Chen: maximum 400.00",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "ben",
+       "label": "maximum raised",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The clock of the auction",
+      "rows": {
+       "database time": "12:00:10",
+       "ends at": "12:00:25",
+       "extensions": 1,
+       "leader": "Chen",
+       "price": "235.00"
+      }
+     }
+    },
+    {
+     "say": "Fay does not answer. At twenty-five seconds past twelve, the auction ends. Extensions stop by themselves, because every one of them costs a rival at least one more step in price.",
+     "active": [
+      "job",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "job",
+       "to": "pg",
+       "label": "end it",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "The clock of the auction",
+      "rows": {
+       "database time": "12:00:25",
+       "ends at": "12:00:25",
+       "extensions": 1,
+       "leader": "Chen (sold)",
+       "price": "235.00"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "close",
+   "title": "The end comes exactly once",
+   "summary": "Two closing jobs and a late bid meet at one row",
+   "steps": [
+    {
+     "say": "The time is over. Three workers want the same row in the same moment: the closing job on node one, the one on node two, and a batch with a late bid. Only one of them may end the auction.",
+     "active": [
+      "job",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "job",
+       "to": "pg",
+       "label": "job, node one",
+       "kind": "req"
+      },
+      {
+       "from": "job",
+       "to": "pg",
+       "label": "job, node two",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "late bid",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Closing",
+      "rows": {
+       "status of the row": "OPEN",
+       "orders in the outbox": 0,
+       "what happens": "all three ask for the lock"
+      }
+     }
+    },
+    {
+     "say": "The job on node one gets the lock. The job on node two uses skip locked: it passes over busy rows and takes other auctions. So the jobs share the work, and nobody has to be elected.",
+     "active": [
+      "job",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "job",
+       "to": "pg",
+       "label": "FOR UPDATE SKIP LOCKED",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Closing",
+      "rows": {
+       "status of the row": "OPEN, locked",
+       "orders in the outbox": 0,
+       "what happens": "node two goes on to other auctions"
+      }
+     },
+     "badges": [
+      {
+       "node": "pg",
+       "text": "locked",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "One transaction does it all: the status becomes sold, the order for the payment goes into the outbox, and so do the notices for the winner and the seller. If the process dies before the commit, none of it happened.",
+     "active": [
+      "job",
+      "pg",
+      "out"
+     ],
+     "packets": [
+      {
+       "from": "job",
+       "to": "pg",
+       "label": "SOLD, number 8",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "out",
+       "label": "order 235.00",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Closing",
+      "rows": {
+       "status of the row": "SOLD",
+       "orders in the outbox": 1,
+       "what happens": "saved together"
+      }
+     },
+     "ok": [
+      "pg",
+      "out"
+     ]
+    },
+    {
+     "say": "Now the batch with the late bid gets the lock. It reads sold, and refuses. The rules end only an open auction, so a second ending finds nothing to do.",
+     "active": [
+      "n2",
+      "pg",
+      "ben"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "lock, read: SOLD",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "ben",
+       "label": "ENDED",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "Closing",
+      "rows": {
+       "status of the row": "SOLD",
+       "orders in the outbox": 1,
+       "what happens": "nothing more"
+      }
+     }
+    },
+    {
+     "say": "What if the late bid had been first? Then the batch would see that the time is over and end the auction itself, with the same code. Otherwise a flood of late bids could keep the row busy, and the job would skip it again and again.",
+     "active": [
+      "n2",
+      "pg",
+      "out"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "ends it itself",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "out",
+       "label": "order 235.00",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Closing",
+      "rows": {
+       "status of the row": "SOLD",
+       "orders in the outbox": 1,
+       "what happens": "whoever holds the lock ends it"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "The test lets thirty rounds of the job and sixty late bidders fight over sixty auctions. The result is sixty endings, sixty orders and one hundred and twenty notices. Not one more.",
+     "active": [
+      "pg",
+      "out"
+     ],
+     "state": {
+      "title": "Container test",
+      "rows": {
+       "auctions": 60,
+       "endings": 60,
+       "orders": 60,
+       "notices": 120,
+       "late bids accepted": 0
+      }
+     },
+     "ok": [
+      "pg",
+      "out"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "retry",
+   "title": "The answer gets lost",
+   "summary": "The process dies between the commit and the reply",
+   "steps": [
+    {
+     "say": "Asha allows five hundred for a wall map. The page gives the bid a key, K seven, before it is sent. The key means this bid, and not this attempt.",
+     "active": [
+      "asha",
+      "n1"
+     ],
+     "packets": [
+      {
+       "from": "asha",
+       "to": "n1",
+       "label": "500.00, key K7",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "What is saved",
+      "rows": {
+       "bids of Asha": "none",
+       "in memory of node two": "nothing",
+       "Asha knows": "waiting"
+      }
+     }
+    },
+    {
+     "say": "Node one saves the bid as number one and commits. The key is a column of the bid, with a unique index over auction, key and bidder.",
+     "active": [
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "COMMIT, key K7",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "What is saved",
+      "rows": {
+       "bids of Asha": "number 1, key K7",
+       "in memory of node two": "nothing",
+       "Asha knows": "waiting"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "Then node one dies before it can answer. The bid counts, but Asha cannot know that. A new bid would be dangerous, and doing nothing would be too.",
+     "active": [
+      "n1",
+      "asha"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "asha",
+       "label": "connection lost",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "What is saved",
+      "rows": {
+       "bids of Asha": "number 1, key K7",
+       "in memory of node two": "nothing",
+       "Asha knows": "nothing at all"
+      }
+     },
+     "bad": [
+      "n1"
+     ]
+    },
+    {
+     "say": "The page sends the same bid again, with the same key. This time it reaches node two, which has never heard of it. No memory of node one is needed.",
+     "active": [
+      "asha",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "asha",
+       "to": "n2",
+       "label": "500.00, key K7",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "What is saved",
+      "rows": {
+       "bids of Asha": "number 1, key K7",
+       "in memory of node two": "nothing",
+       "Asha knows": "waiting"
+      }
+     },
+     "bad": [
+      "n1"
+     ]
+    },
+    {
+     "say": "Node two locks the row and looks for the key before it applies any rule. It finds bid number one, and gives exactly the stored answer: leading, number one. The auction does not change.",
+     "active": [
+      "n2",
+      "pg",
+      "asha"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "key K7?",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "n2",
+       "label": "number 1",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "asha",
+       "label": "leading, number 1 (again)",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "What is saved",
+      "rows": {
+       "bids of Asha": "number 1, key K7",
+       "in memory of node two": "still nothing",
+       "Asha knows": "leading, number 1"
+      }
+     },
+     "ok": [
+      "pg"
+     ],
+     "bad": [
+      "n1"
+     ]
+    },
+    {
+     "say": "The same key with another amount is an error, not a new bid. And when the database does not answer, the service says so honestly: the outcome is unknown, send it again with the same key.",
+     "active": [
+      "asha",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "asha",
+       "to": "n2",
+       "label": "600.00, key K7",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "asha",
+       "label": "KEY_REUSED",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "What is saved",
+      "rows": {
+       "bids of Asha": "number 1, key K7",
+       "in memory of node two": "–",
+       "Asha knows": "leading, number 1"
+      }
+     },
+     "bad": [
+      "n1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pay",
+   "title": "The settlement service is down",
+   "summary": "An auction ends, and nobody can take the money",
+   "steps": [
+    {
+     "say": "Chen's auction has ended. The order is in the outbox: auction, buyer, amount. The settlement service is another service with its own database, and right now it is down.",
+     "active": [
+      "pg",
+      "out",
+      "set"
+     ],
+     "packets": [
+      {
+       "from": "pg",
+       "to": "out",
+       "label": "order 235.00",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "The way to the money",
+      "rows": {
+       "outbox": "1 order, attempt 0",
+       "settlement": "down",
+       "charges at the provider": 0
+      }
+     },
+     "bad": [
+      "set"
+     ]
+    },
+    {
+     "say": "The relay takes the order for thirty seconds and sends it. Nobody answers. The auction stays sold, because ending an auction must not depend on somebody else's service.",
+     "active": [
+      "out",
+      "set"
+     ],
+     "packets": [
+      {
+       "from": "out",
+       "to": "set",
+       "label": "order",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "The way to the money",
+      "rows": {
+       "outbox": "1 order, attempt 1",
+       "settlement": "down",
+       "charges at the provider": 0
+      }
+     },
+     "bad": [
+      "set"
+     ]
+    },
+    {
+     "say": "It tries again after one second, then two, four, eight, and at most five minutes. It never gives up. The age of the oldest entry is a metric, and an alert goes off long before a buyer notices.",
+     "active": [
+      "out",
+      "set"
+     ],
+     "packets": [
+      {
+       "from": "out",
+       "to": "set",
+       "label": "attempt 2",
+       "kind": "error"
+      },
+      {
+       "from": "out",
+       "to": "set",
+       "label": "attempt 3",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "The way to the money",
+      "rows": {
+       "outbox": "1 order, attempt 3",
+       "settlement": "down",
+       "charges at the provider": 0
+      }
+     },
+     "bad": [
+      "set"
+     ],
+     "badges": [
+      {
+       "node": "out",
+       "text": "wait 4 s",
+       "tone": "warn"
+      }
+     ]
+    },
+    {
+     "say": "The service is back. It saves the order under the number of the auction and answers. Only then is the outbox entry deleted. If the answer is lost, the order comes twice, and the primary key makes the second one harmless.",
+     "active": [
+      "out",
+      "set"
+     ],
+     "packets": [
+      {
+       "from": "out",
+       "to": "set",
+       "label": "signed order",
+       "kind": "event"
+      },
+      {
+       "from": "set",
+       "to": "out",
+       "label": "saved",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The way to the money",
+      "rows": {
+       "outbox": "empty",
+       "settlement": "DUE",
+       "charges at the provider": 0
+      }
+     },
+     "ok": [
+      "set"
+     ]
+    },
+    {
+     "say": "Settlement asks the provider to charge two hundred and thirty-five euros. The money moves. And before the result is saved, the process dies.",
+     "active": [
+      "set",
+      "pay"
+     ],
+     "packets": [
+      {
+       "from": "set",
+       "to": "pay",
+       "label": "charge, key auction-42",
+       "kind": "req"
+      },
+      {
+       "from": "pay",
+       "to": "set",
+       "label": "charged",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "The way to the money",
+      "rows": {
+       "outbox": "empty",
+       "settlement": "DUE (result unknown)",
+       "charges at the provider": 1
+      }
+     },
+     "bad": [
+      "set"
+     ]
+    },
+    {
+     "say": "After thirty seconds another worker finds the settlement still due and asks again, with the same key. The provider recognises it and returns the earlier charge. One sale, one payment.",
+     "active": [
+      "set",
+      "pay"
+     ],
+     "packets": [
+      {
+       "from": "set",
+       "to": "pay",
+       "label": "charge, key auction-42",
+       "kind": "req"
+      },
+      {
+       "from": "pay",
+       "to": "set",
+       "label": "the same charge",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "The way to the money",
+      "rows": {
+       "outbox": "empty",
+       "settlement": "PAID",
+       "charges at the provider": 1
+      }
+     },
+     "ok": [
+      "set",
+      "pay"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "live",
+   "title": "Everybody watches",
+   "summary": "Live prices, slow phones, and life without Redis",
+   "steps": [
+    {
+     "say": "Viewers keep one connection open and only listen. That is why these are server-sent events, and not a socket in two directions: bids are normal requests with an answer.",
+     "active": [
+      "view",
+      "n1",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "view",
+       "to": "n1",
+       "label": "GET live",
+       "kind": "req"
+      },
+      {
+       "from": "view",
+       "to": "n2",
+       "label": "GET live",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "view",
+       "label": "number 3",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "view",
+       "label": "number 3",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "What viewers see",
+      "rows": {
+       "number in the database": 3,
+       "viewers on node one": "number 3",
+       "viewers on node two": "number 3",
+       "way": "snapshot at the start"
+      }
+     }
+    },
+    {
+     "say": "Asha bids on node one. After the commit, node one tells its own viewers and publishes the state in Redis. Node two listens for this auction, because it has viewers for it, and passes it on.",
+     "active": [
+      "asha",
+      "n1",
+      "redis",
+      "n2",
+      "view"
+     ],
+     "packets": [
+      {
+       "from": "asha",
+       "to": "n1",
+       "label": "bid",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "view",
+       "label": "number 4",
+       "kind": "res"
+      },
+      {
+       "from": "n1",
+       "to": "redis",
+       "label": "number 4",
+       "kind": "event"
+      },
+      {
+       "from": "redis",
+       "to": "n2",
+       "label": "number 4",
+       "kind": "event"
+      },
+      {
+       "from": "n2",
+       "to": "view",
+       "label": "number 4",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "What viewers see",
+      "rows": {
+       "number in the database": 4,
+       "viewers on node one": "number 4",
+       "viewers on node two": "number 4",
+       "way": "Redis"
+      }
+     }
+    },
+    {
+     "say": "A phone in a tunnel cannot keep up. Numbers five to thirty go by. The hub keeps no queue for it. When the phone is ready, it gets thirty, and has missed nothing, because every message is the complete state.",
+     "active": [
+      "n2",
+      "view"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "view",
+       "label": "number 30",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "What viewers see",
+      "rows": {
+       "number in the database": 30,
+       "viewers on node one": "number 30",
+       "viewers on node two": "slow phone: 4, then 30",
+       "way": "only the newest state"
+      }
+     }
+    },
+    {
+     "say": "In our test with one thousand viewers, half of all updates reached the viewer 0 milliseconds after the bid was sent, and ninety-nine percent within 0.",
+     "active": [
+      "n1",
+      "n2",
+      "view"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "view",
+       "label": "one set of bytes",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "view",
+       "label": "one set of bytes",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Measured, 1,000 viewers",
+      "rows": {
+       "p50 from bid to viewer": "0 ms",
+       "p95": "0 ms",
+       "p99": "0 ms",
+       "events arrived": "0"
+      }
+     }
+    },
+    {
+     "say": "Now Redis goes away. A bid is already saved when it is published, so bidding goes on as before. But the viewers on node two do not hear of number thirty-one.",
+     "active": [
+      "asha",
+      "n1",
+      "redis",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "asha",
+       "to": "n1",
+       "label": "bid",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "view",
+       "label": "number 31",
+       "kind": "res"
+      },
+      {
+       "from": "n1",
+       "to": "redis",
+       "label": "dropped",
+       "kind": "error"
+      }
+     ],
+     "state": {
+      "title": "What viewers see",
+      "rows": {
+       "number in the database": 31,
+       "viewers on node one": "number 31",
+       "viewers on node two": "number 30 (old)",
+       "way": "broken"
+      }
+     },
+     "bad": [
+      "redis"
+     ]
+    },
+    {
+     "say": "Every two seconds, each node reads all auctions that its viewers watch, in one query. So number thirty-one arrives, a little late. Redis makes it fast. The database makes it right.",
+     "active": [
+      "n2",
+      "pg",
+      "view"
+     ],
+     "packets": [
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "watched auctions?",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "n2",
+       "label": "number 31",
+       "kind": "res"
+      },
+      {
+       "from": "n2",
+       "to": "view",
+       "label": "number 31",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "What viewers see",
+      "rows": {
+       "number in the database": 31,
+       "viewers on node one": "number 31",
+       "viewers on node two": "number 31",
+       "way": "re-read, up to 2 s late"
+      }
+     },
+     "ok": [
+      "pg"
+     ],
+     "bad": [
+      "redis"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "growth",
+   "title": "Ten times, a hundred times",
+   "summary": "What breaks, and in which order",
+   "steps": [
+    {
+     "say": "Our estimate starts with two hundred thousand open auctions and one thousand bids a second at the evening peak. One database carries that, and about twenty service nodes, most of them only to hold viewers. Simple is right for as long as it is enough.",
+     "active": [
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "open auctions": "200,000",
+       "bids a second (peak)": "1,000",
+       "viewers": "100,000",
+       "what limits": "nothing yet"
+      }
+     },
+     "ok": [
+      "pg"
+     ]
+    },
+    {
+     "say": "At ten times the size, auctions are independent, so they can be split over several databases by their number. A bid touches exactly one auction. No transaction ever needs two databases.",
+     "active": [
+      "n1",
+      "n2",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "even numbers",
+       "kind": "req"
+      },
+      {
+       "from": "n2",
+       "to": "pg",
+       "label": "odd numbers",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "open auctions": "2 million",
+       "bids a second (peak)": "10,000",
+       "viewers": "1 million",
+       "what limits": "commits of one database"
+      }
+     },
+     "badges": [
+      {
+       "node": "pg",
+       "text": "4 shards",
+       "tone": "ok"
+      }
+     ]
+    },
+    {
+     "say": "Viewers grow differently. At five thousand for each node, a million open connections need two hundred nodes. So the live part becomes a service of its own, and bidding stays small.",
+     "active": [
+      "view",
+      "n1",
+      "redis",
+      "n2"
+     ],
+     "packets": [
+      {
+       "from": "redis",
+       "to": "n2",
+       "label": "one message per node",
+       "kind": "event"
+      },
+      {
+       "from": "n2",
+       "to": "view",
+       "label": "5,000 viewers per node",
+       "kind": "res"
+      }
+     ],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "open auctions": "2 million",
+       "bids a second (peak)": "10,000",
+       "viewers": "1 million",
+       "what limits": "open connections"
+      }
+     }
+    },
+    {
+     "say": "One single auction does not split. When it needs more bids than one row can take, send all its bids to one node. Then the batches are larger, and nobody waits for the lock of another node.",
+     "active": [
+      "asha",
+      "ben",
+      "n1",
+      "pg"
+     ],
+     "packets": [
+      {
+       "from": "asha",
+       "to": "n1",
+       "label": "always node one",
+       "kind": "req"
+      },
+      {
+       "from": "ben",
+       "to": "n1",
+       "label": "always node one",
+       "kind": "req"
+      },
+      {
+       "from": "n1",
+       "to": "pg",
+       "label": "full batches",
+       "kind": "req"
+      }
+     ],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "open auctions": "one very hot",
+       "bids a second (peak)": "5,000 on one row",
+       "viewers": "100,000",
+       "what limits": "the lock of one row"
+      }
+     },
+     "dim": [
+      "n2"
+     ]
+    },
+    {
+     "say": "And at a hundred times, the full hour becomes the problem: too many auctions end at eight in the evening. The best answer is not in the software. Spread the end times by a few minutes, and the peak is gone.",
+     "active": [
+      "job",
+      "pg",
+      "out"
+     ],
+     "packets": [
+      {
+       "from": "job",
+       "to": "pg",
+       "label": "50 per round, again and again",
+       "kind": "req"
+      },
+      {
+       "from": "pg",
+       "to": "out",
+       "label": "orders",
+       "kind": "event"
+      }
+     ],
+     "state": {
+      "title": "Growth",
+      "rows": {
+       "open auctions": "20 million",
+       "bids a second (peak)": "100,000",
+       "viewers": "10 million",
+       "what limits": "everything at 20:00"
+      }
+     },
+     "badges": [
+      {
+       "node": "job",
+       "text": "peak",
+       "tone": "warn"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

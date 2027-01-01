@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant A as Ada
+  participant S1 as Server one
+  participant P as PostgreSQL
+  participant S2 as Server two
+  A->>S1: update, site 2, counters 5 to 9
+  S1->>P: append as 4, commit
+  Note over S1: the server dies before it can answer
+  A->>A: connection lost, go on typing
+  A->>S2: hello, read up to 3, my site is 2
+  S2-->>A: update 4, your own
+  A->>A: counters up to 9 are stored, drop them
+  A->>S2: update, site 2, counters 10 to 14
+  S2->>P: append as 5, commit
+  S2-->>A: receipt for 5

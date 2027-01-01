@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erasure coding for large data, copies for small</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Object storage</a>
+  <span class="src">0001-erasure-coding-and-copies.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="erasure-coding-for-large-data-copies-for-small">Erasure coding for large data, copies for small</h1>
+<p>Status: accepted</p>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>Disk is the main cost of an object store. The data must survive the loss of any two storage nodes at the same time: one may be down for maintenance when
+another one breaks. There are two ways to survive losses: store whole copies, or cut the data into k pieces and compute m extra pieces from which any missing
+ones can be calculated.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<p>The last two columns use the model in <code>DurabilityModel</code> with 2% of disks failing in a year and 6 hours to rebuild. &quot;Nines&quot; is the negative logarithm of the
+probability to lose one stripe in one year.</p>
+<table>
+<thead>
+<tr>
+<th>Scheme</th>
+<th>Disk per byte</th>
+<th>Losses survived</th>
+<th>Nodes for a read of one full stripe</th>
+<th>Bytes read to rebuild one lost shard of 1 MiB</th>
+<th>Loss of a stripe in a year</th>
+<th>Nines</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One copy</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td>impossible</td>
+<td>2.0 × 10⁻²</td>
+<td>1.7</td>
+</tr>
+<tr>
+<td>Two copies</td>
+<td>2</td>
+<td>1</td>
+<td>1</td>
+<td>1 MiB</td>
+<td>5.5 × 10⁻⁷</td>
+<td>6.3</td>
+</tr>
+<tr>
+<td>Three copies (1+2)</td>
+<td>3</td>
+<td>2</td>
+<td>1</td>
+<td>1 MiB</td>
+<td>1.1 × 10⁻¹¹</td>
+<td>11.0</td>
+</tr>
+<tr>
+<td><strong>4+2</strong></td>
+<td><strong>1.5</strong></td>
+<td><strong>2</strong></td>
+<td>4</td>
+<td>4 MiB</td>
+<td>2.3 × 10⁻¹⁰</td>
+<td>9.6</td>
+</tr>
+<tr>
+<td>6+3</td>
+<td>1.5</td>
+<td>3</td>
+<td>6</td>
+<td>6 MiB</td>
+<td>2.6 × 10⁻¹⁴</td>
+<td>13.6</td>
+</tr>
+<tr>
+<td>10+4</td>
+<td>1.4</td>
+<td>4</td>
+<td>10</td>
+<td>10 MiB</td>
+<td>7.0 × 10⁻¹⁸</td>
+<td>17.2</td>
+</tr>
+</tbody>
+</table>
+<p>Three copies are a little safer than 4+2, because only three disks take part and not six. They cost twice the disk for it.</p>
+<p>For small data the table turns around. A 10 KB object as 4+2 is six appends, six disk syncs and six records with 48 bytes of header, and each read asks four nodes and
+waits for the slowest. It would save 15 KB of disk. As three copies it is three appends, and a read asks one node.</p>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<ul>
+<li>Data is cut into stripes of 4 MiB. A stripe becomes 4 data shards and 2 parity shards of 1 MiB, on six nodes.</li>
+<li>A stripe of at most 128 KiB is stored as three full copies. This also applies to a small last stripe of a large object.</li>
+<li>Both are the same code: Reed–Solomon with k = 1 gives parity shards that are equal to the data. The scheme (k and m) is written in each stripe row, so there is no
+second path for writing, reading or repair, and the scheme can change without touching old data.</li>
+</ul>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>Rebuilding a lost node of 1 TB of shards reads 4 TB from the others. Repair traffic is the price of the small overhead.</li>
+<li>A healthy read needs no arithmetic, because the data shards are the data. A read with a missing shard needs four others and one pass of the code.</li>
+<li>4+2 needs six nodes. The local stack has seven, so one can be lost and there is still a place to rebuild its shards.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>More than about twelve nodes in three or more zones:</strong> 6+3 costs the same disk and survives three losses. It is what the production overlay with nine
+nodes could use next.</li>
+<li><strong>Archives:</strong> 10+4 or wider. Reads are rare, so the ten-node read does not hurt.</li>
+<li><strong>Data that is read hot and rewritten often</strong> (database files): copies, because every small change in a coded stripe forces new parity.</li>
+<li><strong>Several regions:</strong> a copy of the coded data in each region, not one stripe across regions; otherwise each read crosses the long distance.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+flowchart TD
+  A[Row] --> B{Reference booked before?}
+  B -->|yes| Z[Skip]
+  B -->|no| C{Do we know the operation, and is it unsettled?}
+  C -->|no| D[UNKNOWN_HERE: all of it to suspense]
+  C -->|yes| E{Its state}
+  E -->|PENDING| F[Repair: apply succeeded] --> G
+  E -->|FAILED| H[CONTRADICTED: all of it to suspense]
+  E -->|SUCCEEDED| G{Amounts equal?}
+  G -->|yes| I[MATCHED: receivable becomes bank and fees]
+  G -->|no| J[AMOUNT_DIFFERS: only the difference to suspense]

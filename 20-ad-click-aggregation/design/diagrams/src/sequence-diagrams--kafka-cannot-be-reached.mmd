@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant B as Browser
+  participant S as App gateway
+  participant C as click-collector
+  participant D as spill file
+  participant K as Kafka
+  B->>C: GET /c/{token}
+  C-xK: click
+  C-->>B: 302 after 100 ms
+  Note over C,K: 5 s: the delivery timeout ends
+  C->>D: append, force to the disk
+  S->>C: POST /v1/clicks
+  C-xK: 100 clicks
+  C-->>S: 503, Retry-After 5
+  Note over K: back
+  C->>K: clicks from the file, 500 at a time
+  C->>D: delete the file
+  S->>C: the same group again
+  C->>K: 100 clicks

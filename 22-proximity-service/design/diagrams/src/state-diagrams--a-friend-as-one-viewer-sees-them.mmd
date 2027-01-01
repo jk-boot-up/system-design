@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> Unknown
+  Unknown --> Far: position, more than 5,000 m
+  Unknown --> Near: position, up to 5,000 m
+  Far --> Near: up to 5,000 m
+  Near --> Near: moved, up to 5,500 m
+  Near --> Far: more than 5,500 m
+  Near --> Unknown: silent for 120 s, sharing off, no longer friends
+  Far --> Unknown: the same

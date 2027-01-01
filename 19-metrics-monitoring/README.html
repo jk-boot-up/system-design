@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metrics and monitoring</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Metrics and monitoring</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="metrics-and-monitoring">Metrics and monitoring</h1>
+<p>A time-series store written by hand, with everything around it that makes it a monitoring system: a scraper, a query language, alert rules, and a router that turns many alerts into one message. It answers how a million changing numbers are kept in a few bytes each, how they are found again, and how the right person is woken exactly once.</p>
+<p><strong>Look first:</strong> the <a href="design/walkthrough/index.html">animated walkthrough</a> (9 scenarios, read aloud). Then the <a href="design/README.html">design documents</a>, the <a href="design/adr/README.html">decisions</a> and the <a href="design/16-interview-guide.html">interview guide</a>.</p>
+<h2 id="what-is-inside">What is inside <a class="headerlink" href="#what-is-inside" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>What it does</th>
+<th>By hand</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="services/metrics-server"><code>metrics-server</code></a></td>
+<td>scrapes, stores, answers queries, evaluates rules</td>
+<td>Gorilla-style chunks, write-ahead log, immutable blocks, inverted index, merging, coarse copies, a PromQL subset</td>
+</tr>
+<tr>
+<td><a href="services/alert-router"><code>alert-router</code></a></td>
+<td>removes doubles, groups, silences, delivers with retries</td>
+<td>grouping and delivery with keys that make repeats harmless</td>
+</tr>
+<tr>
+<td><a href="services/demo-shop"><code>demo-shop</code></a></td>
+<td>a shop to watch and to break, 20 made-up machines, a pager</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="run-it">Run it <a class="headerlink" href="#run-it" title="Permanent link">#</a></h2>
+<p>You need Docker; for the tests also JDK 25. See <a href="PREREQUISITES.html">PREREQUISITES</a>.</p>
+<pre><code>./run.sh up       # builds and starts four containers, about 1.2 GB at most
+./run.sh demo     # tells the story in the terminal: an alert, an explosion of labels, a killed server
+./run.sh test     # unit tests, container tests, smoke test on the stack
+./run.sh load     # one minute of pushes and graphs against one server
+./run.sh bench    # what a sample costs in bytes and microseconds
+./run.sh down     # stops everything and removes its volumes
+</code></pre>
+<p>Then open http://127.0.0.1:20900 : graphs, alerts, targets, and the blocks on the disk. Break the shop and watch:</p>
+<pre><code>curl -X POST 'http://127.0.0.1:20903/faults?errorRate=0.3'      # after about 15 s an alert fires
+curl -X POST 'http://127.0.0.1:20903/faults?latencyMs=800'      # slow checkouts
+curl -X POST 'http://127.0.0.1:20903/faults?clear'
+</code></pre>
+<h2 id="measured-here">Measured here <a class="headerlink" href="#measured-here" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bytes a sample: constant, counter, gauge</td>
+<td>0.42, 2.23, 6.08 (16 without compression)</td>
+</tr>
+<tr>
+<td>Against PostgreSQL with the same samples</td>
+<td>@OURB@ bytes instead of @PGB@</td>
+</tr>
+<tr>
+<td>Against Prometheus with the same samples</td>
+<td>@PROMQ@ queries, @PROMN@ numbers, no difference</td>
+</tr>
+<tr>
+<td>Appending in one thread</td>
+<td>2.8 million samples a second</td>
+</tr>
+<tr>
+<td>Over HTTP, with graphs being drawn</td>
+<td>@LOADS@ samples a second, push p99 @PUSH99@ ms</td>
+</tr>
+<tr>
+<td>90 days of 10 series</td>
+<td>196 ms raw, 6 ms from hourly windows</td>
+</tr>
+</tbody>
+</table>
+<p>How, on which machine, and what limits them: <a href="tests/performance/results.html">results</a>.</p>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not <a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Here</th>
+<th>Why not, and what stands in for it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two servers, router, targets, all failures</td>
+<td>runs</td>
+<td></td>
+</tr>
+<tr>
+<td>20 machines with 500 series</td>
+<td>runs</td>
+<td>2 000 real targets need 2 000 processes; one process plays the machines</td>
+</tr>
+<tr>
+<td>A million active series in one server</td>
+<td>not in the stack</td>
+<td>they need about 2.6 GB of heap at 2 600 bytes each, and the containers have 384 MB. The benchmark holds 100 000 series; the index alone is measured with a million</td>
+</tr>
+<tr>
+<td>Blocks of two hours, history of years</td>
+<td>shortened</td>
+<td>two hours are too long to wait. The stack uses two minutes; the benchmark writes 90 days with a pretended clock and the production settings</td>
+</tr>
+<tr>
+<td>Ten pairs of servers and a query layer over them</td>
+<td>not built</td>
+<td>it takes more memory than there is, and teaches little in one place; described in <a href="design/14-capacity-and-performance.html">14</a></td>
+</tr>
+<tr>
+<td>Kubernetes</td>
+<td>rendered only</td>
+<td>the manifests are complete; a cluster beside the stack does not fit into 4 GB of Docker memory</td>
+</tr>
+<tr>
+<td>A power cut</td>
+<td>simulated</td>
+<td>the log is cut at every byte in a test. That a disk keeps what was forced cannot be tested without pulling the plug</td>
+</tr>
+</tbody>
+</table>
+<h2 id="where-to-read-the-code">Where to read the code <a class="headerlink" href="#where-to-read-the-code" title="Permanent link">#</a></h2>
+<p>Start with <code>Tsdb</code> (what a store does), then <code>XorChunk</code> (bits), <code>Head</code> (one lock, log before memory), <code>BlockWriter</code> (complete or not there), <code>LabelIndex.select</code>, <code>Ranges.grown</code> (what a rate is), <code>AlertRule</code> and <code>Router</code>. The core uses only the JDK and is told the time, so the tests need no waiting.</p>
+<p>State of the work: <a href="STATUS.html">STATUS</a>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

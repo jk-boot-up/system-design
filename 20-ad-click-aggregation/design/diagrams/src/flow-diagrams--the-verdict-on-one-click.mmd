@@ -1,0 +1,17 @@
+flowchart TD
+  S([click]) --> D{id seen in the<br/>last 14 minutes?}
+  D -->|yes| DUP[DUPLICATE]
+  D -->|no| N[count it for the device<br/>and for the address]
+  N --> B{crawler?}
+  B -->|yes| BOT[BOT_AGENT]
+  B -->|no| O{more than 10 min<br/>after the impression?}
+  O -->|yes| STA[STALE_IMPRESSION]
+  O -->|no| F{less than 150 ms<br/>after it?}
+  F -->|yes| FAST[TOO_FAST]
+  F -->|no| R{device over 3<br/>this minute?}
+  R -->|yes| REP[REPEAT_CLICKER]
+  R -->|no| I{address over 60<br/>this minute?}
+  I -->|yes| BUSY[BUSY_ADDRESS]
+  I -->|no| L{window closed?}
+  L -->|yes| LATE[LATE]
+  L -->|no| V[VALID: add clicks and price]

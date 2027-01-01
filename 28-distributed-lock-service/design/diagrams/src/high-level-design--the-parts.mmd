@@ -1,0 +1,22 @@
+flowchart TB
+  subgraph client [In the client's process]
+    LC[LockClient<br/>finds the leader, repeats]
+    LS[LockSession<br/>renews, counts the lease]
+  end
+  subgraph node [One lock node]
+    H[HttpApi<br/>checks input and rights]
+    Q[[Queue of work]]
+    subgraph loop [One thread]
+      SV[LockServer<br/>leases, waiting callers]
+      RN[RaftNode<br/>election, replication, reads]
+      T[LockTable<br/>sessions, locks, queues]
+    end
+    D[(FileRaftStorage<br/>vote, log, snapshot)]
+    P[PeerTransport]
+    E[EventHub<br/>last 4,096 events]
+  end
+  O[Four other nodes]
+  LS --> LC --> H --> Q --> SV --> RN --> T
+  RN --> D
+  RN <--> P <--> O
+  T --> E --> H

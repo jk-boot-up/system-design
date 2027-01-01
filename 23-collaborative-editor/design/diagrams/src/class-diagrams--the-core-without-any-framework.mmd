@@ -1,0 +1,43 @@
+classDiagram
+  class SequenceDoc {
+    +insert(site, counter, index, text) Insert
+    +delete(site, counter, index, count) Delete
+    +apply(site, op) List~Change~
+    +indexAfter(id) int
+  }
+  class BlockTree {
+    +find(index) Block
+    +visibleBefore(block) int
+    +insertAfter(place, block)
+  }
+  class Block {
+    site
+    start
+    length
+    parent
+    side
+    text
+  }
+  class Replica {
+    +receive(update) List~Change~
+    +next(site) int
+  }
+  class LocalEditor {
+    +type(index, text) Update
+    +erase(index, count) Update
+    +undo() Update
+    +redo() Update
+  }
+  class Admission {
+    +consider(update) Decision
+  }
+  class Codec {
+    +encode(replica) bytes
+    +decodeReplica(bytes) Replica
+  }
+  SequenceDoc *-- BlockTree
+  BlockTree o-- Block
+  Replica *-- SequenceDoc
+  LocalEditor --> Replica
+  Admission --> Replica : only reads
+  Codec --> Replica

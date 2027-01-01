@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: stock-exchange-dev
+resources: [../../base]
+configMapGenerator:
+  - name: exchange
+    behavior: merge
+    literals: [IDLE=backoff]
+patches:
+  - target: { kind: StatefulSet, name: engine }
+    patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: 200m, memory: 384Mi }, limits: { memory: 384Mi } } }
+      - { op: remove, path: /spec/template/spec/affinity }
+      - { op: replace, path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage, value: 1Gi }
+  - target: { kind: Deployment, name: gateway }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 1 }
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 512Mi } } }
+  - target: { kind: HorizontalPodAutoscaler }
+    patch: |-
+      - { op: replace, path: /spec/minReplicas, value: 1 }
+      - { op: replace, path: /spec/maxReplicas, value: 2 }
+  - target: { kind: PodDisruptionBudget, name: gateway }
+    patch: |-
+      - { op: replace, path: /spec/minAvailable, value: 0 }

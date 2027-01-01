@@ -1,0 +1,20 @@
+# Three nodes, as many on one machine as needed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: distributed-lock-service-dev
+resources: [../../base]
+configMapGenerator:
+  - name: lock-node
+    behavior: merge
+    literals:
+      - LOCKS_PEERS=1=lock-node-0.lock-peers:7000,2=lock-node-1.lock-peers:7000,3=lock-node-2.lock-peers:7000
+      - LOCKS_PUBLIC_URLS=1=http://lock-node-0.lock-peers.distributed-lock-service-dev:8080,2=http://lock-node-1.lock-peers.distributed-lock-service-dev:8080,3=http://lock-node-2.lock-peers.distributed-lock-service-dev:8080
+patches:
+  - target: { kind: StatefulSet, name: lock-node }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 3 }
+      - { op: remove, path: /spec/template/spec/affinity }
+      - { op: remove, path: /spec/template/spec/topologySpreadConstraints }
+      - { op: remove, path: /spec/template/spec/priorityClassName }
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 256Mi } } }
+      - { op: replace, path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage, value: 1Gi }

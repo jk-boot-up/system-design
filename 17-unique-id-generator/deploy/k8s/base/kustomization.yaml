@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/name: id-service, app.kubernetes.io/part-of: unique-id-generator }
+    includeSelectors: true
+resources: [deployment.yaml, service.yaml, hpa.yaml, pdb.yaml, networkpolicy.yaml]
+configMapGenerator:
+  - name: id-service
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.unique-id-generator-data:5432/ids?connectTimeout=2&socketTimeout=3
+      - IDS_LEASE=60s
+      - IDS_RENEW_EVERY=10s
+# The Secret "id-service-secrets" (db-username, db-password, operator-key, code-keys) is created by the platform and never committed.
+# PostgreSQL is run by the platform with a synchronous standby: a lease that a failover forgets could be given out twice.

@@ -1,0 +1,72 @@
+# PostgreSQL, two equal scheduler nodes, two workers, and the small system the demo jobs write to. All limits together: 1.4 GB.
+name: job-scheduler
+
+x-scheduler: &scheduler
+  build: ../../services/scheduler-service
+  image: job-scheduler/scheduler-service:0.1.0
+  mem_limit: 320m
+  depends_on:
+    postgres: { condition: service_healthy }
+  healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080; printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3; grep -q UP <&3"], interval: 3s, timeout: 3s, retries: 40 }
+
+x-scheduler-env: &scheduler-env
+  DB_URL: jdbc:postgresql://postgres:5432/scheduler?reWriteBatchedInserts=true&socketTimeout=20
+  DB_USER: scheduler
+  DB_PASSWORD: scheduler
+  # Local only. In production these come from a secret store.
+  SCHEDULER_CLIENT_TOKENS: demo:local-client-token-demo
+  SCHEDULER_WORKER_TOKEN: local-worker-token-demo
+
+x-worker: &worker
+  build: ../../services/worker-service
+  image: job-scheduler/worker-service:0.1.0
+  mem_limit: 160m
+  depends_on:
+    scheduler-1: { condition: service_healthy }
+    target: { condition: service_healthy }
+  healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080; printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3; grep -q UP <&3"], interval: 3s, timeout: 3s, retries: 20 }
+
+x-worker-env: &worker-env
+  SCHEDULER_URLS: http://scheduler-1:8080,http://scheduler-2:8080
+  SCHEDULER_WORKER_TOKEN: local-worker-token-demo
+  TARGET_URL: http://target:8080
+  SLOTS: "32"
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    mem_limit: 320m
+    shm_size: 64m
+    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=60", "-c", "checkpoint_timeout=15min", "-c", "max_wal_size=1GB"]
+    environment: { POSTGRES_DB: scheduler, POSTGRES_USER: scheduler, POSTGRES_PASSWORD: scheduler }
+    ports: ["127.0.0.1:20832:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U scheduler"], interval: 3s, timeout: 3s, retries: 20 }
+
+  scheduler-1:
+    <<: *scheduler
+    environment: { <<: *scheduler-env, NODE_NAME: scheduler-1 }
+    ports: ["127.0.0.1:20881:8080"]
+
+  scheduler-2:
+    <<: *scheduler
+    # This node's own clock is ten minutes fast, on purpose. Its jobs still fire on time, because it follows the database clock.
+    environment: { <<: *scheduler-env, NODE_NAME: scheduler-2, WALL_CLOCK_ERROR: 10m }
+    ports: ["127.0.0.1:20882:8080"]
+
+  worker-1:
+    <<: *worker
+    environment: { <<: *worker-env, WORKER_ID: worker-1 }
+    ports: ["127.0.0.1:20891:8080"]
+
+  worker-2:
+    <<: *worker
+    environment: { <<: *worker-env, WORKER_ID: worker-2 }
+    ports: ["127.0.0.1:20892:8080"]
+
+  target:
+    build: ../../services/worker-service
+    image: job-scheduler/worker-service:0.1.0
+    command: ["target"]
+    mem_limit: 128m
+    ports: ["127.0.0.1:20895:8080"]
+    healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080; printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3; grep -q UP <&3"], interval: 3s, timeout: 3s, retries: 20 }

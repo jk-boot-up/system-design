@@ -1,0 +1,59 @@
+# Local stack: PostgreSQL with one database per service, Redis for live messages, TWO auction nodes, one settlement node.
+# Memory limits add up to 1472 MB.
+name: online-auction
+
+x-auction: &auction
+  build: ../../services/auction-service
+  image: online-auction/auction-service:0.1.0
+  mem_limit: 384m
+  depends_on:
+    postgres: { condition: service_healthy }
+  environment:
+    DB_URL: jdbc:postgresql://postgres:5432/auction
+    DB_USER: auction
+    DB_PASSWORD: auction
+    REDIS_URI: redis://redis:6379
+    SETTLEMENT_URL: http://settlement:8080
+    AUCTION_TOKEN_SECRET: local-only-token-secret-local-only-token-secret
+    AUCTION_HANDOVER_SECRET: local-only-handover-secret-local-only-secret
+    AUCTION_DEV_TOKENS: "true"                                # local only: anyone can be anyone
+    AUCTION_MAX_BATCH: ${AUCTION_MAX_BATCH:-64}
+  healthcheck: { test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080; printf \"GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n\" >&3; grep -q UP <&3'"], interval: 5s, timeout: 5s, retries: 40 }
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    mem_limit: 384m
+    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=60"]
+    environment: { POSTGRES_DB: auction, POSTGRES_USER: auction, POSTGRES_PASSWORD: auction }
+    volumes: ["./databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro"]
+    ports: ["127.0.0.1:22132:5432"]
+    healthcheck: { test: ["CMD-SHELL", "psql -U auction -d settlement -c 'SELECT 1'"], interval: 3s, timeout: 3s, retries: 30 }
+
+  redis:
+    image: redis:8.4.8-alpine
+    mem_limit: 64m
+    command: ["redis-server", "--save", "", "--appendonly", "no"]   # it carries messages and keeps nothing
+    ports: ["127.0.0.1:22179:6379"]
+
+  auction-1:
+    <<: *auction
+    ports: ["127.0.0.1:22181:8080"]
+
+  auction-2:
+    <<: *auction
+    ports: ["127.0.0.1:22182:8080"]
+
+  settlement:
+    build: ../../services/settlement-service
+    image: online-auction/settlement-service:0.1.0
+    mem_limit: 256m
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/settlement
+      DB_USER: auction
+      DB_PASSWORD: auction
+      AUCTION_HANDOVER_SECRET: local-only-handover-secret-local-only-secret
+      SETTLEMENT_RETRY_WAIT: 2s                                # one hour in production; two seconds make the demo short
+    ports: ["127.0.0.1:22183:8080"]

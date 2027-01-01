@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 Observability and service levels</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed lock service</a>
+  <span class="src">13-observability-and-slos.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="13-observability-and-service-levels">13 Observability and service levels</h1>
+<h2 id="service-levels">Service levels <a class="headerlink" href="#service-levels" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Promise</th>
+<th>Measured by</th>
+<th>Goal over 30 days</th>
+<th>Room for error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The service decides</td>
+<td>Share of requests without <code>503</code> and <code>421</code> that remain after the client's repetitions; from outside, a probe that takes and releases a lock every 5 s</td>
+<td>99.99 %</td>
+<td>4.3 minutes</td>
+</tr>
+<tr>
+<td>It decides quickly</td>
+<td><code>locks_acquire_seconds</code>, requests that do not wait</td>
+<td>99 % within 50 ms</td>
+<td></td>
+</tr>
+<tr>
+<td>It is never wrong</td>
+<td>Two holders, or a token that does not grow</td>
+<td>100 %</td>
+<td>none; every case is examined</td>
+</tr>
+</tbody>
+</table>
+<p>4.3 minutes a month are about 100 changes of leader of 2.5 seconds. Planned restarts hand over the leadership and use almost nothing of it.</p>
+<p>The third line cannot be watched from inside, because a service that is wrong does not know it. The protected stores can tell: a write that was refused as
+too old is worth a count in <em>their</em> metrics. A few are normal, after pauses. Many mean that leases are too short.</p>
+<h2 id="metrics-of-a-node">Metrics of a node <a class="headerlink" href="#metrics-of-a-node" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Meaning</th>
+<th>Worry when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>locks_is_leader</code></td>
+<td>1 on the leader</td>
+<td>the sum over all nodes is not 1 for 10 s</td>
+</tr>
+<tr>
+<td><code>locks_has_leader</code></td>
+<td>1 if this node knows one</td>
+<td>0 on a majority for 5 s</td>
+</tr>
+<tr>
+<td><code>locks_term</code></td>
+<td>Present term</td>
+<td>it grows more than twice an hour</td>
+</tr>
+<tr>
+<td><code>locks_disk_sync_seconds</code></td>
+<td>Time for one write to the disk</td>
+<td>p99 above 100 ms: heartbeats are in danger</td>
+</tr>
+<tr>
+<td><code>locks_follower_lag_max</code></td>
+<td>Entries that the slowest follower lacks</td>
+<td>it grows for a minute</td>
+</tr>
+<tr>
+<td><code>locks_commit_index</code>, <code>locks_applied_index</code></td>
+<td>Positions in the log</td>
+<td>the applied one stays behind</td>
+</tr>
+<tr>
+<td><code>locks_loop_queue</code></td>
+<td>Work waiting for the thread</td>
+<td>above 1,000 for some seconds</td>
+</tr>
+<tr>
+<td><code>locks_requests_total{operation,result}</code></td>
+<td>Requests by result</td>
+<td><code>outcome-unknown</code> without a change of leader</td>
+</tr>
+<tr>
+<td><code>locks_acquire_seconds</code>, <code>locks_release_seconds</code>, <code>locks_keepalive_seconds</code>, <code>locks_read_seconds</code></td>
+<td>Duration</td>
+<td>above the goal</td>
+</tr>
+<tr>
+<td><code>locks_sessions</code>, <code>locks_held</code>, <code>locks_waiting</code></td>
+<td>Size of the table</td>
+<td>near the limits</td>
+</tr>
+<tr>
+<td><code>locks_sessions_expired</code></td>
+<td>Leases that ended without a goodbye</td>
+<td>a jump: clients crash or are cut off</td>
+</tr>
+<tr>
+<td><code>locks_peer_messages_dropped</code></td>
+<td>Messages thrown away because a connection was full</td>
+<td>it grows steadily</td>
+</tr>
+</tbody>
+</table>
+<h2 id="alarms-that-wake-somebody">Alarms that wake somebody <a class="headerlink" href="#alarms-that-wake-somebody" title="Permanent link">#</a></h2>
+<ol>
+<li><strong>No leader for 10 seconds.</strong> Everybody who needs a lock stands still. → <a href="15-runbooks.html">runbook</a></li>
+<li><strong>Only three of five nodes are up.</strong> Everything still works, and the next failure stops it.</li>
+<li><strong>p99 of the disk writes over 200 ms for 5 minutes.</strong> The next step is a change of leader, and then another.</li>
+</ol>
+<p>One missing node, a slow follower or many waiting clients are a message for the morning.</p>
+<h2 id="logs">Logs <a class="headerlink" href="#logs" title="Permanent link">#</a></h2>
+<p>One line of JSON per event, on standard output: start, stop, every change of role with its term, every stranger at the port between nodes, every failed request
+of the kind <code>internal</code>. Requests are not logged; that is what the counters are for.</p>
+<pre><code class="language-json">{&quot;time&quot;:&quot;…&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;node&quot;:2,&quot;message&quot;:&quot;role changed&quot;,&quot;role&quot;:&quot;LEADER&quot;,&quot;term&quot;:4,&quot;leader&quot;:2}
+</code></pre>
+<p>To reconstruct an incident, put the lines &quot;role changed&quot; of all nodes in order of their <em>terms</em>. The clocks of the machines may disagree; the terms do not.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One checksum from the gateway to the disk and back</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../../README.html">Object storage</a>
+  <span class="src">0006-checksums-scrub-repair.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="one-checksum-from-the-gateway-to-the-disk-and-back">One checksum from the gateway to the disk and back</h1>
+<p>Status: accepted</p>
+<h2 id="context">Context <a class="headerlink" href="#context" title="Permanent link">#</a></h2>
+<p>Disks return wrong bits without an error, memory flips, and network cards break checksums. Over years and petabytes this is certain to happen. Erasure coding repairs what is <em>known</em> to be
+missing; it cannot tell by itself that a shard is wrong, and a wrong shard put into the calculation spoils all others.</p>
+<h2 id="options">Options <a class="headerlink" href="#options" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Finds disk errors</th>
+<th>Finds errors on the way</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trust the file system</td>
+<td>only with one that has checksums</td>
+<td>no</td>
+<td>none</td>
+</tr>
+<tr>
+<td>Checksum made and checked by the node</td>
+<td>yes</td>
+<td>no</td>
+<td>one pass</td>
+</tr>
+<tr>
+<td><strong>Checksum made by the gateway, stored with the shard and in the metadata</strong></td>
+<td>yes</td>
+<td>yes</td>
+<td>one more pass; 24 bytes per stripe</td>
+</tr>
+<tr>
+<td>Cryptographic hash</td>
+<td>yes, also against attackers</td>
+<td>yes</td>
+<td>about ten times the processor time of CRC-32C</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decision">Decision <a class="headerlink" href="#decision" title="Permanent link">#</a></h2>
+<p>The gateway computes CRC-32C for each shard before sending. The node compares it before writing, stores it, and compares it at each read. The gateway keeps the same number in the stripe row and compares what
+it receives. A rebuilt shard must have the original number too, otherwise it is not written. CRC-32C has an instruction in current processors, so its cost is not visible beside the network.</p>
+<p>Damage is found in three ways:</p>
+<ol>
+<li><strong>A read</strong> hits it, gets the bytes from the other shards, and adds a repair task.</li>
+<li><strong>The scrub</strong> of each node reads all shards again and again at a limited rate (8 MB/s by default). Without it, damage in parity shards would stay hidden until they are needed.</li>
+<li><strong>The audit</strong> compares the metadata with the lists of the nodes: shards that should exist and do not, and the other way round.</li>
+</ol>
+<p>Repairs run in the order of what the stripe can still lose. A task is a row; gateways take rows with <code>for update skip locked</code>, so two never take the same.</p>
+<h2 id="consequences">Consequences <a class="headerlink" href="#consequences" title="Permanent link">#</a></h2>
+<ul>
+<li>A flipped bit costs one degraded read of some milliseconds. The smoke test flips a real bit in a real file and compares the answer.</li>
+<li>3.8 TB at 8 MB/s take 5.5 days. Damage in a second and third shard of the same stripe within that time is what remains as a risk.</li>
+<li>The whole shard must be read to check it, so a range of 10 bytes reads 1 MiB from the disk. Checksums per 64 KiB would fix that and are the first thing to add for workloads with many small ranges.</li>
+</ul>
+<h2 id="when-to-choose-differently">When to choose differently <a class="headerlink" href="#when-to-choose-differently" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>If the store must prove to a customer that nobody changed the data:</strong> SHA-256 per object, signed. CRC finds accidents, not attacks.</li>
+<li><strong>A file system with checksums and self-healing below:</strong> the node's check is then double work, but the check on the way is still needed.</li>
+</ul>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

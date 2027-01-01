@@ -1,0 +1,18 @@
+# One node of ours beside Redis, with the same processors and memory, measured by the same tool. Run it with ./run.sh yardstick
+name: distributed-cache-yardstick
+services:
+  ours:
+    image: distributed-cache/cache-node:0.1.0
+    mem_limit: 512m
+    cpus: 2
+    environment: { NODE_ID: ours, CLUSTER_VOTERS: "ours:7000", CACHE_PASSWORD: local-development-password, CAPACITY_MB: "128" }
+  redis:
+    image: redis:8.4.8-alpine
+    mem_limit: 512m
+    cpus: 2
+    command: ["redis-server", "--requirepass", "local-development-password", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lfu", "--save", "", "--port", "7000"]
+  tool:
+    image: redis:8.4.8-alpine
+    mem_limit: 64m
+    cpus: 1.5
+    entrypoint: ["sleep", "infinity"]

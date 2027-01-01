@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 Observability and goals</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Distributed cache</a>
+  <span class="src">13-observability-and-slos.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="13-observability-and-goals">13 Observability and goals</h1>
+<h2 id="goals">Goals <a class="headerlink" href="#goals" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Goal (service level objective, SLO)</th>
+<th>Measured with</th>
+<th>Budget</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>99.99 % of product reads are answered (not 5xx)</td>
+<td>HTTP status of <code>catalog-api</code></td>
+<td>4 minutes per month</td>
+</tr>
+<tr>
+<td>99 % of product reads in under 50 ms, misses included</td>
+<td><code>http_server_requests_seconds</code></td>
+<td>1 %</td>
+</tr>
+<tr>
+<td>99 % of cache commands in under 1 ms inside the node</td>
+<td><code>cache_command_seconds</code></td>
+<td>1 %</td>
+</tr>
+<tr>
+<td>Hit ratio at least 90 % over 10 minutes</td>
+<td><code>cache_hits_total</code>, <code>cache_misses_total</code></td>
+<td>Below: a ticket, below 80 %: look now</td>
+</tr>
+<tr>
+<td>99.9 % of changes visible everywhere in 3 seconds</td>
+<td><code>catalog_invalidations_pending</code> stays near changes per second × 2</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The first goal is about the application on purpose. The cache may be down while nobody notices; that is what it was built for.</p>
+<h2 id="what-to-look-at">What to look at <a class="headerlink" href="#what-to-look-at" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Metric</th>
+<th>Healthy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Does the cache do its work?</td>
+<td>hits / (hits + misses)</td>
+<td>Above 0.9</td>
+</tr>
+<tr>
+<td>Is the memory large enough?</td>
+<td><code>cache_evictions_total</code> against <code>cache_expirations_total</code></td>
+<td>Many evictions with a falling hit ratio: too small</td>
+</tr>
+<tr>
+<td>Do stampedes happen?</td>
+<td><code>cache_lease_waits_total</code>; <code>catalog_cache_answers_total{source=&quot;waited&quot;}</code></td>
+<td>Small spikes. Each wait is a query that did not happen</td>
+</tr>
+<tr>
+<td>Do slow readers meet writers?</td>
+<td><code>cache_lease_refusals_total</code></td>
+<td>Near 0, but not 0: each one is an old value that was stopped</td>
+</tr>
+<tr>
+<td>Is one key too hot?</td>
+<td><code>cache_hot_keys</code>, <code>/cluster</code>, one node with more commands than the others</td>
+<td></td>
+</tr>
+<tr>
+<td>Are the copies good?</td>
+<td><code>cache_copies_failed_total</code>, <code>cache_deletes_unconfirmed_total</code></td>
+<td>Flat</td>
+</tr>
+<tr>
+<td>Does everybody agree?</td>
+<td><code>cache_map_epoch</code> equal on all nodes; <code>cache_serving</code> = 1</td>
+<td></td>
+</tr>
+<tr>
+<td>Is the database protected?</td>
+<td><code>catalog_cache_rejected_loads_total</code>, <code>source=&quot;direct&quot;</code></td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>Watch the <strong>miss</strong> ratio in absolute numbers too. From 98 % to 96 % hits looks harmless and doubles the queries.</p>
+<h2 id="alerts">Alerts <a class="headerlink" href="#alerts" title="Permanent link">#</a></h2>
+<p>In <code>deploy/observability/alerts.yaml</code>; each one names its runbook. Four of the seven wake somebody up: a node that does not serve, maps that differ for a minute, notes that pile up, and loads that are refused. A single dead node is a ticket, not a page: the cluster has repaired itself before a person has found the laptop.</p>
+<h2 id="logs">Logs <a class="headerlink" href="#logs" title="Permanent link">#</a></h2>
+<p>One JSON object per line. The node logs changes, not requests: at 40,000 commands per second a line for each would be the largest load on the machine. To see single requests, use <code>HOTKEYS</code>, the histogram, or <code>redis-cli MONITOR</code>-like tools on the client side; the node has no such command on purpose, since it would halve its speed.</p>
+<h2 id="traces">Traces <a class="headerlink" href="#traces" title="Permanent link">#</a></h2>
+<p>The library is the right place for a span per cache call, because only it knows whether an answer came from the near cache, the owner or the copy. Not built. <code>X-Cache</code> on each response gives the same answer for one request by hand.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

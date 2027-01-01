@@ -1,0 +1,12 @@
+stateDiagram-v2
+  [*] --> HELD: rooms taken
+  HELD --> PAYING: guest pays
+  PAYING --> CONFIRMED: approved
+  PAYING --> HELD: declined or closed
+  HELD --> EXPIRED: 10 minutes over
+  HELD --> RELEASED: guest gives up
+  CONFIRMED --> CANCELLED: guest cancels
+  CONFIRMED --> CHECKED_IN: room given
+  CONFIRMED --> WALKED: house is full
+  CONFIRMED --> NO_SHOW: day is over
+  CHECKED_IN --> CHECKED_OUT: leaves

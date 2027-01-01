@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 Observability and objectives</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Payment system</a>
+  <span class="src">13-observability-and-slos.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="13-observability-and-objectives">13 Observability and objectives</h1>
+<p>Errors that shout are the smaller problem here. What costs money is quiet: a payment that waits for ever, an event nobody applied, a cent that is missing every day. So the important measures are about <strong>age</strong> and <strong>difference</strong>, not about error rates.</p>
+<h2 id="objectives">Objectives <a class="headerlink" href="#objectives" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Objective</th>
+<th>Measured as</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A payment can be taken</td>
+<td>Share of <code>POST /v1/payments</code> without a 5xx</td>
+<td>99.95 percent in 30 days</td>
+</tr>
+<tr>
+<td>It is quick apart from the provider</td>
+<td>Request time minus provider time</td>
+<td>p99 below 100 ms</td>
+</tr>
+<tr>
+<td>Unknown does not stay unknown</td>
+<td>Operations resolved within 60 s of their creation</td>
+<td>99 percent</td>
+</tr>
+<tr>
+<td>Nothing is parked for long</td>
+<td>Age of the oldest pending operation</td>
+<td>below 26 h, one report cycle</td>
+</tr>
+<tr>
+<td>Events are fresh</td>
+<td>Age of the oldest outbox row</td>
+<td>below 5 s, 99.9 percent of minutes</td>
+</tr>
+<tr>
+<td>The books are right</td>
+<td>Audit questions answered with no</td>
+<td>always 0</td>
+</tr>
+</tbody>
+</table>
+<h2 id="metrics-of-the-service">Metrics of the service <a class="headerlink" href="#metrics-of-the-service" title="Permanent link">#</a></h2>
+<p>On <code>/actuator/prometheus</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>payment_provider_call_seconds</code> by operation</td>
+<td>How slow the provider is</td>
+</tr>
+<tr>
+<td><code>payment_provider_answers_total</code> by operation and result</td>
+<td><code>timeout</code>, <code>http_503</code>, <code>no_free_place</code>: each has another remedy</td>
+</tr>
+<tr>
+<td><code>payment_provider_places_free</code></td>
+<td>How close we are to refusing to wait</td>
+</tr>
+<tr>
+<td><code>payment_outcomes_total</code> by result, source, operation</td>
+<td>Who found the truth. A growing share of <code>recovery</code> or <code>reconciliation</code> means the direct way is getting worse, long before anybody complains</td>
+</tr>
+<tr>
+<td><code>payment_webhooks_total</code> by outcome</td>
+<td><code>conflict</code>, <code>unmatched</code>, <code>bad_signature</code> should be zero</td>
+</tr>
+<tr>
+<td><code>payment_operations_pending</code>, <code>_parked</code>, <code>_oldest_seconds</code></td>
+<td>The queue of open questions</td>
+</tr>
+<tr>
+<td><code>payment_outbox_age_ms</code>, <code>payment_outbox_failures_total</code></td>
+<td>Is Kafka reachable</td>
+</tr>
+<tr>
+<td><code>payment_reconciliation_breaks_open</code></td>
+<td>Money that needs a person</td>
+</tr>
+<tr>
+<td><code>http_server_requests_seconds</code></td>
+<td>Rate, errors, time</td>
+</tr>
+</tbody>
+</table>
+<h2 id="alerts">Alerts <a class="headerlink" href="#alerts" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Alert</th>
+<th>Condition</th>
+<th>Who</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Provider gives no answers</td>
+<td>Unknown share above 20 percent for 5 minutes</td>
+<td>Wake somebody, <a href="15-runbooks.html">runbook</a></td>
+</tr>
+<tr>
+<td>Old question</td>
+<td>Oldest pending above 1 h</td>
+<td>Working hours; wake at 26 h</td>
+</tr>
+<tr>
+<td>Contradiction</td>
+<td>Any <code>conflict</code> in 10 minutes</td>
+<td>Wake somebody: we and the provider disagree about money</td>
+</tr>
+<tr>
+<td>Books</td>
+<td>Audit not ok</td>
+<td>Wake somebody, stop payouts</td>
+</tr>
+<tr>
+<td>Outbox</td>
+<td>Age above 60 s for 5 minutes</td>
+<td>Working hours</td>
+</tr>
+<tr>
+<td>No report</td>
+<td>No reconciliation run for yesterday by 06:00</td>
+<td>Working hours</td>
+</tr>
+<tr>
+<td>Open breaks</td>
+<td>Above 20, or suspense above 1,000.00</td>
+<td>Finance, daily</td>
+</tr>
+</tbody>
+</table>
+<p>A declined card is not an error and has no alert. A sudden change of the decline rate does: it is often the first sign of card testing or of a broken integration.</p>
+<h2 id="following-one-payment">Following one payment <a class="headerlink" href="#following-one-payment" title="Permanent link">#</a></h2>
+<p><code>GET /v1/payments/{id}</code> lists every operation with its attempts and with who resolved it. The operation id is also the key at the provider, so one value finds the payment in our logs, in the provider's console and in the report.</p>
+<p>The structured logs, metrics and health addresses are in the service. Dashboards and an alert manager are not part of the local stack: Prometheus and Grafana together would need several hundred megabytes that the four gigabytes of the Docker machine do not have to spare.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

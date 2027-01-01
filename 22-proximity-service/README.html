@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proximity service</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="README.html">Proximity service</a>
+  <span class="src">README.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="proximity-service">Proximity service</h1>
+<p><em>What is near me, and which of my friends are?</em> Two questions with one word in common and nothing else, so two services:</p>
+<ul>
+<li><strong>Places</strong> finds cafés and pharmacies around a position. Three spatial indexes are written by hand (geohash, quadtree, and cells on a Hilbert curve like Google's S2), pass the same tests, and are measured against each other and against PostGIS.</li>
+<li><strong>Friends</strong> shows moving friends on a live map, across nodes, over WebSocket and Redis channels, without giving away more than each person allows.</li>
+</ul>
+<p>Java 25, Spring Boot 4.2, PostgreSQL 18 with PostGIS 3.6, Redis 8.4.</p>
+<p><strong>Start here:</strong> <a href="design/walkthrough/index.html">the animation, read aloud</a> · <a href="design/01-high-level-design.html">high-level design</a> · <a href="design/16-interview-guide.html">interview guide</a> · <a href="design/README.html">all documents</a> · <a href="STATUS.html">status</a> · <a href="PREREQUISITES.html">prerequisites</a></p>
+<h2 id="run-it">Run it <a class="headerlink" href="#run-it" title="Permanent link">#</a></h2>
+<pre><code class="language-bash">./run.sh up        # builds and starts six containers, 1.8 GB of memory at most
+./run.sh demo      # the story in the terminal
+./run.sh load      # a minute of load on both services
+./run.sh test      # all tests, with real stores in containers
+./run.sh down      # stops everything and deletes the data
+</code></pre>
+<p>Then open <strong>http://localhost:21200</strong>, the cell explorer: move the circle, and see which cells each index opens and how many places it has to check.</p>
+<h2 id="what-to-look-at">What to look at <a class="headerlink" href="#what-to-look-at" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>If you want to see</th>
+<th>Look at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How a point on Earth becomes one number, and why near points get near numbers</td>
+<td><a href="services/places-service/src/main/java/com/jkbootup/proximity/geo/Cell.java"><code>Cell.java</code></a></td>
+</tr>
+<tr>
+<td>How a circle is covered with cells</td>
+<td><a href="services/places-service/src/main/java/com/jkbootup/proximity/geo/CellIndex.java"><code>CellIndex.java</code></a></td>
+</tr>
+<tr>
+<td>Geohash with its neighbours; a quadtree that splits and merges</td>
+<td><a href="services/places-service/src/main/java/com/jkbootup/proximity/geo/GeohashIndex.java"><code>GeohashIndex.java</code></a>, <a href="services/places-service/src/main/java/com/jkbootup/proximity/geo/QuadtreeIndex.java"><code>QuadtreeIndex.java</code></a></td>
+</tr>
+<tr>
+<td>One set of tests for all indexes, at the pole and on the 180th meridian too</td>
+<td><a href="services/places-service/src/test/java/com/jkbootup/proximity/geo/IndexContractTest.java"><code>IndexContractTest.java</code></a></td>
+</tr>
+<tr>
+<td>How nodes follow a table without losing the change of a slow transaction</td>
+<td><a href="services/places-service/src/main/java/com/jkbootup/proximity/places/IndexFeed.java"><code>IndexFeed.java</code></a>, <a href="design/adr/0004-changes-by-transaction-horizon.html">decision 0004</a></td>
+</tr>
+<tr>
+<td>How a movement on node 1 reaches a phone on node 2</td>
+<td><a href="services/friends-service/src/main/java/com/jkbootup/proximity/friends/Hub.java"><code>Hub.java</code></a>, <a href="services/friends-service/src/main/java/com/jkbootup/proximity/friends/Bus.java"><code>Bus.java</code></a></td>
+</tr>
+<tr>
+<td>Attacks on an approximate position, written as tests</td>
+<td><a href="services/friends-service/src/test/java/com/jkbootup/proximity/friends/core/PrivacyTest.java"><code>PrivacyTest.java</code></a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-was-decided-and-why">What was decided, and why <a class="headerlink" href="#what-was-decided-and-why" title="Permanent link">#</a></h2>
+<p>Nine <a href="design/adr/README.html">decision records</a>, each with the price of the alternatives. The three that come up in every interview:
+<a href="design/adr/0002-cells-on-a-curve.html">why cells on a curve</a>, <a href="design/adr/0003-stop-when-enough.html">why the search stops early</a>, <a href="design/adr/0006-one-channel-for-each-person.html">why a channel for each person</a>.</p>
+<h2 id="what-runs-on-this-computer-and-what-does-not">What runs on this computer and what does not <a class="headerlink" href="#what-runs-on-this-computer-and-what-does-not" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Here</th>
+<th>What stands in for it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search, three indexes, PostGIS, change feed, cache, friends on two nodes, privacy, failures</td>
+<td><strong>Runs</strong></td>
+<td>–</td>
+</tr>
+<tr>
+<td>200 million places</td>
+<td>Does not: about 150 bytes each make 30 GB, and this computer has 8 GB</td>
+<td>200,000 generated places with a city as dense as a real one</td>
+</tr>
+<tr>
+<td>Eight shards by ranges of cells</td>
+<td>Not built: with 200,000 places there is nothing to divide</td>
+<td>The arithmetic and the borders in <a href="design/14-capacity-and-performance.html">14</a></td>
+</tr>
+<tr>
+<td>10 million connected phones</td>
+<td>Does not: 13.3 million deliveries a second need about a hundred nodes</td>
+<td>1,000 phones with 10 friends each, on two nodes</td>
+</tr>
+<tr>
+<td>Redis cluster with sharded channels</td>
+<td>Not run: one small Redis is enough for the local load</td>
+<td>Keys already carry the hash tag; described in <a href="design/adr/0006-one-channel-for-each-person.html">0006</a></td>
+</tr>
+<tr>
+<td>A read replica</td>
+<td>Not in the stack, to save 300 MB</td>
+<td><code>ReplicaIT</code> starts a real one and checks the feed's rule on it</td>
+</tr>
+<tr>
+<td>Kubernetes</td>
+<td>Files are rendered, not applied: a cluster would take the memory that the stack needs</td>
+<td>Compose with two nodes of each service</td>
+</tr>
+<tr>
+<td>H3 (hexagons)</td>
+<td>Not written: its tables are large and add nothing to the comparison</td>
+<td>Discussed in <a href="design/adr/0002-cells-on-a-curve.html">0002</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="ports">Ports <a class="headerlink" href="#ports" title="Permanent link">#</a></h2>
+<p>All on 127.0.0.1: places 21200 and 21201 · friends 21210 and 21211 · PostgreSQL 21232 · Redis 21279. Compose project: <code>proximity-service</code>.</p>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

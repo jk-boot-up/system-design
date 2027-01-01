@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant M as Mara's phone
+  participant A as friends node 1
+  participant R as Redis
+  participant B as friends node 2
+  participant I as Ilo's phone
+  I->>B: hello, token
+  B->>R: SUBSCRIBE loc:mara
+  B->>R: latest position of Mara?
+  Note over B: listen first, then ask
+  M->>A: position 48.2105, 11.6005
+  A->>A: gate: news? snap to the cell
+  A->>R: script: epoch 5, time, store, publish
+  R-->>B: message on loc:mara
+  B->>B: distance to Ilo, outbox
+  B->>I: Mara is near, about 1,500 m

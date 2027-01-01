@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> PENDING: condition true
+  PENDING --> [*]: false at any round
+  PENDING --> FIRING: true for "for"
+  FIRING --> RESOLVED: false for "keepFiringFor"
+  RESOLVED --> PENDING: true again
+  RESOLVED --> [*]: after 15 minutes

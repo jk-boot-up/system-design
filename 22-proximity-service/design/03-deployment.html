@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deployment</title>
+<style>
+:root,[data-theme="dark"]{--bg:#0b1020;--panel:#151c2f;--panel2:#1c2540;--line:#2c3757;--fg:#e6ebf5;--mut:#93a0bd;--accent:#6d8cff;--code:#0f1528}
+[data-theme="medium"]{--bg:#2a3142;--panel:#353d51;--panel2:#3f485e;--line:#566079;--fg:#eef1f7;--mut:#b5bdd0;--accent:#8aa5ff;--code:#262c3b}
+[data-theme="light"]{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef2fa;--line:#d5dbe8;--fg:#1b2333;--mut:#5d6880;--accent:#3d63f2;--code:#f1f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+header a.home{color:var(--fg);font-weight:700;text-decoration:none}
+header .src{color:var(--mut);font-size:13px}
+.themes{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.themes button{background:var(--panel);color:var(--mut);border:0;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.themes button.on{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 80px}
+h1,h2,h3{line-height:1.25}
+h1{font-size:2rem;margin-top:0}
+h2{margin-top:2.4rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+a{color:var(--accent)}
+a.headerlink{opacity:0;margin-left:.4rem;text-decoration:none}
+h2:hover a.headerlink,h3:hover a.headerlink{opacity:.7}
+table{border-collapse:collapse;width:100%;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+code{background:var(--code);padding:.1em .35em;border-radius:5px;font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0}
+figure.diagram{margin:1.2rem 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-x:auto}
+figure.diagram img{max-width:100%;height:auto}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../README.html">Proximity service</a>
+  <span class="src">03-deployment.md</span>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-theme="light">☀ Light</button><button data-theme="medium">◐ Medium</button><button data-theme="dark">☾ Dark</button>
+  </div>
+</header>
+<main>
+<h1 id="deployment">Deployment</h1>
+<h2 id="on-this-computer">On this computer <a class="headerlink" href="#on-this-computer" title="Permanent link">#</a></h2>
+<figure class="diagram"><img alt="On this computer diagram" src="diagrams/deployment--on-this-computer.light.svg" data-light="diagrams/deployment--on-this-computer.light.svg" data-dark="diagrams/deployment--on-this-computer.dark.svg" loading="lazy"></figure>
+<p><code>./run.sh up</code> builds two images and starts six containers. The memory limits add up to 384 × 2 + 320 × 2 + 320 + 80 = 1,808 MB. The first places node to come up fills the empty table with
+200,000 generated places (<code>COPY</code> in one transaction); the other one waits for a lock and then finds them there.</p>
+<p>Two nodes of each service, because one would hide the interesting part: how a change reaches the <em>other</em> node.</p>
+<h2 id="in-kubernetes">In Kubernetes <a class="headerlink" href="#in-kubernetes" title="Permanent link">#</a></h2>
+<p><code>deploy/k8s</code> holds a base and the overlays <code>dev</code> (one pod each) and <code>prod</code>. The files are rendered in the checks and in the workflow; they have not been applied to a cluster.</p>
+<figure class="diagram"><img alt="In Kubernetes diagram" src="diagrams/deployment--in-kubernetes.light.svg" data-light="diagrams/deployment--in-kubernetes.light.svg" data-dark="diagrams/deployment--in-kubernetes.dark.svg" loading="lazy"></figure>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start-up limit, places</td>
+<td>150 × 2 s = 5 minutes</td>
+<td>The index is loaded before the pod is ready</td>
+</tr>
+<tr>
+<td>Rolling update</td>
+<td>one more pod, none less</td>
+<td>A places pod is useless for its first seconds; a friends pod sends its phones to the others</td>
+</tr>
+<tr>
+<td>Scale down</td>
+<td>one pod every 2 minutes, after 10 quiet minutes</td>
+<td>Each stopped friends pod makes its phones reconnect</td>
+</tr>
+<tr>
+<td>Grace period, friends</td>
+<td>60 s</td>
+<td>Close all connections with a reason, then stop</td>
+</tr>
+<tr>
+<td>Liveness</td>
+<td>the process only, never the stores</td>
+<td>Restarting a node does not repair a database; it only throws away a good index</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>two installations</td>
+<td>The details cache may evict what it likes; the positions hold the epochs, which must not be evicted</td>
+</tr>
+<tr>
+<td>Network policy</td>
+<td>in from the gateway and monitoring; out to the data namespace and DNS</td>
+<td>A stolen process cannot call out</td>
+</tr>
+</tbody>
+</table>
+<h2 id="configuration">Configuration <a class="headerlink" href="#configuration" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PLACES_INDEX</code></td>
+<td><code>cells</code></td>
+<td><code>cells</code>, <code>geohash</code> or <code>quadtree</code></td>
+</tr>
+<tr>
+<td><code>DB_READ_URL</code></td>
+<td>empty</td>
+<td>Replica for the feed and the details; empty means the primary</td>
+</tr>
+<tr>
+<td><code>PLACES_SEED</code></td>
+<td>0</td>
+<td>Generated places for an empty table; compose sets 200,000</td>
+</tr>
+<tr>
+<td><code>PLACES_COMPARE</code></td>
+<td><code>false</code></td>
+<td>The cell explorer and <code>/api/v1/compare</code>; builds three more copies of the index</td>
+</tr>
+<tr>
+<td><code>PLACES_TOKEN_SECRET</code>, <code>FRIENDS_TOKEN_SECRET</code></td>
+<td>none</td>
+<td>At least 32 characters, otherwise the service does not start</td>
+</tr>
+<tr>
+<td><code>PLACES_DEV_TOKENS</code>, <code>FRIENDS_DEV_TOKENS</code></td>
+<td><code>false</code></td>
+<td>Give tokens to anybody: local use only</td>
+</tr>
+<tr>
+<td><code>FRIENDS_ORIGINS</code></td>
+<td>the local page</td>
+<td>Websites that may open the WebSocket</td>
+</tr>
+</tbody>
+</table>
+<h2 id="order-of-a-release">Order of a release <a class="headerlink" href="#order-of-a-release" title="Permanent link">#</a></h2>
+<ol>
+<li>The database migration, which must work with the running version too (add first, remove one release later).</li>
+<li>One pod of the new version; look at errors and at <code>places.index.age.seconds</code> for ten minutes.</li>
+<li>The rest, one by one. To go back, put the old version in place: nodes keep nothing that a restart would lose.</li>
+</ol>
+
+</main>
+<script>
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sd-theme", t); } catch (e) {}
+  document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.theme === t));
+  document.querySelectorAll("img[data-light]").forEach(i => { i.src = t === "light" ? i.dataset.light : i.dataset.dark; });
+}
+document.querySelectorAll(".themes button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
+let saved = "dark"; try { saved = localStorage.getItem("sd-theme") || saved; } catch (e) {}
+setTheme(saved);
+</script>
+</body>
+</html>

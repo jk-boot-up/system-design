@@ -1,0 +1,13 @@
+{
+  "replicaLabel": "replica",
+  "groupBy": ["alertname", "job"],
+  "groupWaitMs": 3000,
+  "groupIntervalMs": 10000,
+  "repeatIntervalMs": 3600000,
+  "retryMs": 1000,
+  "retryMaxMs": 30000,
+  "receivers": {"page": "http://demo-shop:8080/inbox", "ticket": "http://demo-shop:8080/inbox", "deadman": "http://demo-shop:8080/inbox"},
+  "defaultReceiver": "ticket",
+  "routes": [{"match": {"severity": "page"}, "receiver": "page"}, {"match": {"alertname": "Watchdog"}, "receiver": "deadman"}],
+  "inhibitions": [{"source": {"alertname": "TargetDown"}, "target": {"severity": "ticket"}, "equal": ["job"]}]
+}

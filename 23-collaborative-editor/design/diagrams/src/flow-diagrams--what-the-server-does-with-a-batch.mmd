@@ -1,0 +1,19 @@
+flowchart TD
+  A[Take up to 64 updates from the inbox] --> L[Lock the document]
+  L --> N{Did another server<br/>store something?}
+  N -->|yes| R[Read it, apply it, tell my clients]
+  N -->|no| K
+  R --> K[Look at each update]
+  K --> D{Counter}
+  D -->|already seen| O[Answer: stored]
+  D -->|partly seen| P[Keep only the new part]
+  D -->|as expected| V
+  D -->|too high| Y[Answer: error]
+  P --> V{Do all letters<br/>it names exist?}
+  V -->|no| Y
+  V -->|yes| S[Append]
+  S --> C{Commit}
+  C -->|fails or unknown| Z[Apply nothing, ask to send again]
+  C -->|done| G[Apply, tell everybody, publish the head]
+  G --> H{500 updates since<br/>the last snapshot?}
+  H -->|yes| W[Write one, cut the log]

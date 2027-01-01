@@ -1,0 +1,16 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: leaderboard-service
+spec:
+  minAvailable: 2
+  selector: { matchLabels: { app.kubernetes.io/name: leaderboard-service } }
+---
+# One shard node at a time: the boards fall back to PostgreSQL while a node is filled again.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: redis
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: redis } }

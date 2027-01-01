@@ -1,0 +1,11 @@
+flowchart TD
+  A[Due: PENDING and next_attempt_at has passed] --> B{Authorization older than 5 minutes?}
+  B -->|yes| C[Ask the provider what became of the key]
+  C -->|never seen| D[FAILED: authorization_expired]
+  C -->|certain answer| G
+  B -->|no| E[Send the same command with the same key]
+  E -->|certain answer| G[Apply]
+  E -->|unknown| F{Last of 12 attempts?}
+  C -->|unknown| F
+  F -->|no| H[Next attempt after a doubled, randomised pause]
+  F -->|yes| I[Park: no more attempts. Webhook or report will resolve it]

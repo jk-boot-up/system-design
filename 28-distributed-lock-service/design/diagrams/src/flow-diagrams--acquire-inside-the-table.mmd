@@ -1,0 +1,15 @@
+flowchart TB
+  A[Acquire] --> B{Session known?}
+  B -->|no| X1[session-gone]
+  B -->|yes| C{Same request holds the lock?}
+  C -->|yes| G1[granted, same token]
+  C -->|no| D{Same request is queued?}
+  D -->|yes| Q1[queued, same place]
+  D -->|no| E{Session holds it or waits for it?}
+  E -->|yes| X2[already-held]
+  E -->|no| F{Number larger than all before?}
+  F -->|no| X3[old-request]
+  F -->|yes| H{Lock free?}
+  H -->|yes| G2[granted, next token]
+  H -->|no, will wait| Q2[to the end of the queue]
+  H -->|no, will not wait| X4[lock-busy]

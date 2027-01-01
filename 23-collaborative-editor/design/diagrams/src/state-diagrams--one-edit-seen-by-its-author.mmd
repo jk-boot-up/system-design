@@ -1,0 +1,6 @@
+stateDiagram-v2
+  [*] --> waiting: typed, visible at once
+  waiting --> onItsWay: no other update is on its way
+  onItsWay --> stored: receipt
+  onItsWay --> waiting: connection lost, or "send again"
+  stored --> [*]
