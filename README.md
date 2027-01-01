@@ -21,6 +21,7 @@ reference implementation.
 | [File storage and sync](12-file-storage-sync/README.md) | Files cut into chunks, stored once, synced across devices |
 | [Typeahead](13-typeahead-autocomplete/README.md) | The ten most popular completions on every keystroke |
 | [Payment system](14-payment-system/README.md) | Money moved exactly once, with books that always balance |
+| [Message queue](15-message-queue/README.md) | A replicated log written by hand: what makes a message safe when brokers die or freeze |
 | [Distributed cache](16-distributed-cache/README.md) | Answers kept in memory on many nodes, through stampedes, hot keys and the death of a node |
 | [Unique identifier generator](17-unique-id-generator/README.md) | Names for billions of objects, from many nodes, without asking anybody |
 | [Job scheduler](18-job-scheduler/README.md) | Jobs fired on time by exactly one node, without losing work when machines die |
