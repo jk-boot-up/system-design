@@ -67,9 +67,20 @@ turns them into light and dark SVG and renders the HTML pages.
 
 ## 7. Heavy commands take turns
 
-Every Gradle, Docker, load-test and browser command goes through `tools/systemkit/heavy.sh gradle|docker|browser <command>`. Start it in the
-background and carry on writing while it waits. Always bring your own stack down (`docker compose … down -v` for your project name only), also after a failure.
-Never stop, remove or prune anything that is not yours.
+Every Gradle, Docker, load-test and browser command goes through `tools/systemkit/heavy.sh <kind> <command>`:
+
+| Kind | For | At a time |
+|---|---|---|
+| `gradle` | compile, unit tests, in-process benchmarks | two |
+| `containers` | Testcontainers suites (`-PwithContainers`) | two |
+| `docker` | image builds, compose stacks with smoke and load test | alone |
+| `browser` | `tools/docs.sh`, screenshots | one |
+
+- Start it in the background and carry on writing while it waits. Places are given in the order of asking; `heavy.sh status` shows the queue.
+- Everything ends. A command is stopped after 10 to 25 minutes, but do not count on that: every test that talks to another process has a time limit of its own
+  (`@Timeout`, client timeouts), so a hang is a failing test with a name and not a silent queue.
+- One `docker` turn does it all: build, start, smoke, load test, save the results, and `docker compose … down -v` in a `trap`, for your project only.
+- Scratch files go into a folder of your own, named like your system. Never stop, remove or prune anything that is not yours.
 
 ## 8. Ports, names, workflow
 
