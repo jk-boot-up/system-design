@@ -50,7 +50,13 @@ class ContainmentIT {
         String seccomp = Files.readString(Path.of(System.getProperty("seccomp.profile")));
         cage = new GenericContainer<>(DockerImageName.parse("online-judge/sandbox:0.1.0")).withCreateContainerCmdModifier(c -> lock(c.getHostConfig(), seccomp))
                 .withImagePullPolicy(i -> false).withStartupTimeout(Duration.ofSeconds(60)).waitingFor(Wait.forLogMessage(".*sandbox ready.*", 1));
-        cage.start();
+        StringBuffer said = new StringBuffer();
+        cage.withLogConsumer(line -> said.append(line.getUtf8String()));
+        try {
+            cage.start();
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("The sandbox did not start. It said: " + said, e);       // it names the wall that is missing
+        }
     }
 
     record Seen(Map<String, String> facts) {
