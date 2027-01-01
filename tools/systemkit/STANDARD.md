@@ -80,6 +80,7 @@ Every Gradle, Docker, load-test and browser command goes through `tools/systemki
 - Everything ends. A command is stopped after 10 to 25 minutes, but do not count on that: every test that talks to another process has a time limit of its own
   (`@Timeout`, client timeouts), so a hang is a failing test with a name and not a silent queue.
 - One `docker` turn does it all: build, start, smoke, load test, save the results, and `docker compose … down -v` in a `trap`, for your project only.
+- Waiting costs nothing if you do not look: when only queued work is left, pause until it reports (the Yield tool) instead of asking for the queue again and again.
 - Scratch files go into a folder of your own, named like your system. Never stop, remove or prune anything that is not yours.
 
 ## 8. Ports, names, workflow

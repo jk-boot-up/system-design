@@ -35,7 +35,10 @@ def tickets():
         if not alive(int(pid)):
             p.unlink(missing_ok=True)
             continue
-        found.append((p, int(pid), kind, "running" in p.read_text()))
+        try:
+            found.append((p, int(pid), kind, p.read_text().startswith("running")))
+        except FileNotFoundError:            # it ended between the listing and the reading
+            continue
     return found
 
 
@@ -56,7 +59,10 @@ def main():
     DIR.mkdir(exist_ok=True)
     if sys.argv[1:] == ["status"]:
         for p, pid, kind, running in tickets():
-            print("%-10s %6d %s" % (kind, pid, p.read_text().strip()[:200]))
+            try:
+                print("%-10s %6d %s" % (kind, pid, p.read_text().strip()[:200]))
+            except FileNotFoundError:
+                continue
         return 0
     if len(sys.argv) < 3 or sys.argv[1] not in KINDS:
         print("usage: heavy.sh gradle|containers|docker|browser <command>, or heavy.sh status", file=sys.stderr)
